@@ -1203,6 +1203,13 @@ export function build(K) {
       if (f > 0) {
         wall(-3.65, -1.82, 4.55, -1.82, y, y + 1.05, { thick: 0.055, mat: 0xa2a4a2 });
         wall(4.55, -6.35, 4.55, -1.82, y, y + 1.05, { thick: 0.055, mat: 0xa2a4a2 });
+        // Close the slot between the two flights; the top floor has no upward flight, so its mouth is guarded too.
+        wall(-3.65, -4.35, -3.65, f === floorYs.length - 1 ? -1.82 : -3.8, y, y + 1.05, { thick: 0.055, mat: 0xa2a4a2 });
+      }
+      // Bulkhead from the dropped ceiling up to the slab above, on the two open sides of the stair well.
+      if (f === 0 || f >= 2) {
+        wall(-3.65, -1.85, 4.5, -1.85, ceiling, next - 0.24, { mat: 0xe8e6df, thick: 0.06, solid: false });
+        wall(-3.65, -6.35, -3.65, -1.85, ceiling, next - 0.24, { mat: 0xe8e6df, thick: 0.06, solid: false });
       }
       wall(-5.75, -6.55, 4.7, -6.55, y, next, { mat: 0xf0efea, thick: 0.12 });
       wall(4.72, -6.55, 4.72, -1.8, y, next, { mat: 0xf0efea, thick: 0.12 });
@@ -1220,9 +1227,16 @@ export function build(K) {
           if (end - start < 2.1) continue;
           const targetW = f === 0 ? 5.6 : n === 5 && f === 1 && side < 0 ? 3.6 : f >= 2 ? 6.4 : 6.2;
           const count = Math.max(1, Math.round((end - start) / targetW));
+          let sideOpen = false;
           for (let j = 0; j < count; j++) {
             const a = start + (end - start) * j / count, q = start + (end - start) * (j + 1) / count, mid = (a + q) / 2;
-            if (!rect(a + 0.2, minV + 0.1, q - 0.2, maxV - 0.1).every(p => K.pointInPoly(...p, poly))) continue;
+            if (!rect(a + 0.2, minV + 0.1, q - 0.2, maxV - 0.1).every(p => K.pointInPoly(...p, poly))) {
+              // The bay is skipped (angled corner, recessed end): close the open side of the room before it.
+              if (sideOpen) wall(a, minV, a, maxV, y, ceiling, { mat: f === 0 ? 0xd5c8b6 : 0xeceae5, thick: 0.12 });
+              sideOpen = false;
+              continue;
+            }
+            sideOpen = true;
             let name = names[namedIndex++] || '', kind;
             // Photo37 positively places this cluster in 4동; preserve its facing pair.
             if (f === 0 && n === 4 && end === -6.15) {
@@ -1313,7 +1327,7 @@ export function build(K) {
             }
             serial++;
           }
-          if ([P(end, minV), P(end, maxV)].every(p => K.pointInPoly(...p, poly))) wall(end, minV, end, maxV, y, ceiling, { mat: 0xe7e4dc, thick: 0.12 });
+          if ([P(end, minV), P(end, maxV)].every(p => K.pointInPoly(...p, poly)) || sideOpen) wall(end, minV, end, maxV, y, ceiling, { mat: 0xe7e4dc, thick: 0.12 });
         }
       }
 
@@ -1425,9 +1439,9 @@ export function build(K) {
     for (let f = 0; f < floorYs.length - 1; f++) {
       const y = floorYs[f], next = floorYs[f + 1], half = (y + next) / 2;
       const a = P(-3.8, -2.9), b = P(2.55, -2.9), d = P(2.55, -5.25), e = P(-3.8, -5.25);
-      K.stairs(...a, ...b, { ya: y, yb: half, w: 1.8, mat: 'banpo-terrazzo', railWalls: false });
+      K.stairs(...a, ...b, { ya: y, yb: half, w: 1.8, mat: 'banpo-terrazzo' });
       K.slab(rect(2.5, -6.2, 4.48, -1.95), half, { mat: 'banpo-terrazzo', thick: 0.15 });
-      K.stairs(...d, ...e, { ya: half, yb: next, w: 1.8, mat: 'banpo-terrazzo', railWalls: false });
+      K.stairs(...d, ...e, { ya: half, yb: next, w: 1.8, mat: 'banpo-terrazzo' });
       for (const [ua, ub, v, ya, yb] of [[-3.8, 2.55, -2.9, y, half], [2.55, -3.8, -5.25, half, next]]) {
         const steps = Math.ceil((yb - ya) / 0.17);
         for (let k = 1; k <= steps; k++) box(ua + (ub - ua) * k / steps, ya + (yb - ya) * k / steps + 0.005, v, 0.045, 0.012, 1.77, 0x34393a, { solid: false });
@@ -1437,12 +1451,15 @@ export function build(K) {
         const p0 = P(ua, v - 0.9), p1 = P(ub, v - 0.9), p2 = P(ub, v + 0.9), p3 = P(ua, v + 0.9);
         K.quad(0xa9a99b, [[p0[0], ya - 0.2, p0[1]], [p1[0], yb - 0.2, p1[1]], [p2[0], yb - 0.2, p2[1]], [p3[0], ya - 0.2, p3[1]]], [0, -1, 0]);
       }
-      // Slim individual guard posts do not create infinitely tall barriers below.
+      // Guard posts are visual only; the kit's sloped rail walls (tread -1.3 m to +1.0 m) block the flight sides.
       for (let k = 0; k <= 2; k++) for (const [v, reverse] of [[-2.0, false], [-3.8, false], [-4.35, true], [-6.15, true]]) {
         const u = -3.8 + k * 6.35 / 2, py = reverse ? next - k * (next - half) / 2 : y + k * (half - y) / 2;
         box(u, py, v, 0.045, 0.94, 0.045, 0x748276, { solid: false });
       }
       wall(4.5, -6.25, 4.5, -1.9, half, half + 1.0, { mat: 0x738173, thick: 0.06 });
+      // Mid-landing guards: the slot between the flights and the open edge above the floor below.
+      wall(2.5, -4.35, 2.5, -3.8, half, half + 1.0, { mat: 0x738173, thick: 0.06 });
+      wall(2.5, -1.95, 4.5, -1.95, half, half + 1.0, { mat: 0x738173, thick: 0.06 });
     }
     const lift = P(2.4, 3.1);
     K.elevator({ name: `${n}동 승강기`, x: lift[0], z: lift[1], rotY: angle + PI, w: 2.25, d: 2.4, shaft: false,
