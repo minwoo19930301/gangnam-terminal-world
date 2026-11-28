@@ -67,7 +67,7 @@ export function buildFamilleGarageEntry(K) {
   K.withTerrainSurface(datum,()=>{
     lane(approach,4.6,start,axis(mouth),half);
     lane(start,axis(mouth),mouth,axis(mouth),half);
-    for(let s=mouth;s<7;s+=1.5){const end=Math.min(7,s+1.5);lane(s,axis(s),end,axis(end),half);}
+    for(let s=mouth;s<0;s+=1.5){const end=Math.min(0,s+1.5);lane(s,axis(s),end,axis(end),half);}
     // The foot of the ramp opens straight onto the third-floor parking aisle.
     K.zone({name:'파미에 주차장',floor:'3F',sub:'차량 진입로',poly:[P(roof,axis(roof)-half),P(7,axis(7)-half),P(7,axis(7)+half),P(roof,axis(roof)+half)],y0:-.1,y1:2.05,priority:12});
     // Naver shows white sidewalls, two lanes, a black/yellow island and

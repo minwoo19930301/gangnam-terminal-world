@@ -241,7 +241,24 @@ export function build(K) {
   // The police-front mouth is line 3's numbered exit 1, built by gotomall.
   // Do not cap its descending stairs with a road or island slab.
   const exitOneHole=[[49.686,-104.971],[53.151,-106.269],[49.960,-114.791],[46.495,-113.493]];
-  const cuts=[...cutPaths.map(([a,b])=>stripPoly(a,b,18)),exitOneHole,...G13_WELLS];
+  // The same holds for every other street stair of gotomall and the station
+  // (their K.groundHole quads; keep in step with gotomall EXITS / station exit()).
+  const stairHoles=[
+    [[-53.94,-86.72],[-45.42,-89.91],[-44.12,-86.44],[-52.65,-83.25]], // 8
+    [[-347.22,36.19],[-343.75,34.9],[-340.56,43.42],[-344.02,44.72]], // G1
+    [[-377.9,-14.52],[-369.38,-17.71],[-368.08,-14.24],[-376.6,-11.05]], // G2
+    [[-305.95,12.94],[-302.48,11.65],[-299.29,20.17],[-302.76,21.47]], // G3
+    [[-312.92,-34.9],[-304.4,-38.09],[-303.1,-34.63],[-311.62,-31.43]], // G4
+    [[-226.79,-24.46],[-218.27,-27.65],[-216.97,-24.18],[-225.49,-20.99]], // G5
+    [[50.39,-162.53],[58.92,-165.72],[60.21,-162.26],[51.69,-159.06]], // G10
+    [[223.61,-227.51],[232.13,-230.7],[233.43,-227.24],[224.9,-224.05]], // G12
+    [[309.64,-260.1],[318.17,-263.29],[319.46,-259.82],[310.94,-256.63]], // G14
+    [[325.54,-266.12],[334.06,-269.31],[335.36,-265.84],[326.84,-262.65]], // G16
+    [[49.2,164],[55.02,164],[55.02,179.15],[49.2,179.15]], // station exit 3
+    [[-187,274.44],[-173.56,267.57],[-171.02,272.56],[-184.45,279.43]], // station exit 5, 사평대로 south side
+    [[-196.62,259.07],[-183.18,252.2],[-180.64,257.19],[-194.07,264.06]], // station exit 6
+  ];
+  const cuts=[...cutPaths.map(([a,b])=>stripPoly(a,b,18)),exitOneHole,...stairHoles,...G13_WELLS];
   const inCut=(x,z)=>cuts.some(q=>K.pointInPoly(x,z,q));
   function half(poly,a,b,inside) {
     const cross=p=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
@@ -396,7 +413,8 @@ export function build(K) {
     return along>-38&&along<2&&across>.2&&across<6.3;
   };
   function inBuilding(x,z,ignoreUnderground=false) {return bboxes.some(({b,bb})=>(!ignoreUnderground||Number(b.layer||0)>=0)&&x>bb[0]-1&&x<bb[2]+1&&z>bb[1]-1&&z<bb[3]+1&&K.pointInPoly(x,z,b.poly));}
-  function clearFurniture(x,z) {return !inG13(x,z)&&!inCut(x,z)&&!inBuilding(x,z)&&!inWestCanopy(x,z)&&!inTaxiStand(x,z)&&!indexedMasks.some(m=>K.pointInPoly(x,z,m.poly))&&!stops.some(p=>Math.hypot(p.x-x,p.z-z)<10)&&!exits.some(p=>Math.hypot(p.x-x,p.z-z)<5)&&!crossings.some(r=>nearest(x,z,[r]).d<4);}
+  const flyRoads=[...flyIds].map(id=>byId.get(id)).filter(Boolean);
+  function clearFurniture(x,z) {return nearest(x,z,flyRoads).d>10&&!inG13(x,z)&&!inCut(x,z)&&!inBuilding(x,z)&&!inWestCanopy(x,z)&&!inTaxiStand(x,z)&&!indexedMasks.some(m=>K.pointInPoly(x,z,m.poly))&&!stops.some(p=>Math.hypot(p.x-x,p.z-z)<10)&&!exits.some(p=>Math.hypot(p.x-x,p.z-z)<5)&&!crossings.some(r=>nearest(x,z,[r]).d<4);}
   const furniture=[];
   const gyeseongLanding=gyeseongNorthLanding(byId.get(gyeseongCrossing));
   function lamp(x,z,rot,y=WALK,surveyed=false) {
@@ -1580,6 +1598,9 @@ function buildRoadviewBuildings(K) {
     localWall(0,D,L,D,0,8.05,{mat:stone,mat2:0xe0dfd4,thick:.2});
     const st0=P(1.25,D-1.35),st1=P(L-1.5,D-1.35);
     K.stairs(...st0,...st1,{w:1.45,ya:0,yb:4.05,mat:0xc5c8c1,rails:true});
+    // 2F guard along the stair opening; the arrival end (u=L-1.3) stays open.
+    localWall(1.1,D-2.15,L-1.3,D-2.15,4.05,5.1,{mat:0x8a9096,thick:.05});
+    localWall(1.1,D-2.15,1.1,D-.55,4.05,5.1,{mat:0x8a9096,thick:.05});
     // Photo18/23 show a low suspended office ceiling and a partition in front
     // of the stair/service strip. Keep the upper floor and its stairs intact.
     K.slab(localRect(.18,.18,L-.18,D-2.35),2.78,{mat:0xdad9cf,under:'ceiling',thick:.08,walk:false});
@@ -1916,6 +1937,9 @@ function buildGsCaltex(K) {
     K.sign('222',{x:334.65,z:-213.85,y:2.6,w:.34,h:.45,rotY:ea,bg:'#e6e6dd',fg:'#4d666b'});
     for(const x of [ex-.85,ex+.85])box(x,ez+.48,.03,.04,2.65,.95,{tex:'glass',color:0x82a8a4},false,ea);
     K.stairs(333.3,-202,339.8,-202,{w:1.45,ya:0,yb:3.55,mat:0xb8bdb7,rails:true});
+    // 2F guard on three sides of the stair opening; the east arrival end stays open.
+    for(const [ax,az,bx,bz] of [[333,-202.8,340.1,-202.8],[333,-201.1,340.1,-201.1],[333,-202.8,333,-201.1]])
+      K.wall(ax,az,bx,bz,3.55,4.6,{mat:0x8a9096,thick:.05});
     K.elevator({name:'사무동 승강기',x:331.9,z:-205.1,rotY:PI/2,w:1.8,d:1.8,topH:2.45,
       floors:[{label:'1F',y:0,name:'사무동'},{label:'2F',y:3.55,name:'사무동'}],mat:0xc9ceca});
     K.zone({name:'GS칼텍스 사무동',floor:'1F',sub:'사무동',poly:p,y0:0,y1:3.55,priority:7});
@@ -2355,7 +2379,14 @@ function buildGardenTerrain(K) {
     const a=P(s,v), b=P(t,w), ya=H(s,v), yb=H(t,w);
     K.quad('concrete',[[a[0],-.08,a[1]],[b[0],-.08,b[1]],
       [b[0],yb,b[1]],[a[0],ya,a[1]]],[0,0,-1]);
-    K.phys.addWall(...a,...b,-.08,Math.min(ya,yb)-.14,.06,'streets');
+    // On a sloping end face the collision follows the drawn face in short
+    // pieces; one wall at the lowest height lets people in under the bank.
+    const pieces=Math.abs(ya-yb)>.3?Math.ceil(Math.hypot(t-s,w-v)):1;
+    for(let i=0;i<pieces;i++){
+      const f=i/pieces, g=(i+1)/pieces, mid=(p,q,u)=>p+(q-p)*u;
+      K.phys.addWall(...P(mid(s,t,f),mid(v,w,f)),...P(mid(s,t,g),mid(v,w,g)),-.08,
+        Math.min(H(mid(s,t,f),mid(v,w,f)),H(mid(s,t,g),mid(v,w,g)))-.14,.06,'streets');
+    }
   };
   // Keep the ground against the back of the parking structure. The north
   // service aisle and the P entrance at station 396, offset 2 stay at 1F.
@@ -2394,6 +2425,19 @@ function buildGardenTerrain(K) {
         if(s>=196 && !nose && j===5)mat='garden-grey-paving';
         if(nose)mat=j===1?'garden-stone-panels':j===2||j===3?{tex:'grass',color:0x7e8968}:'streets-pavers';
         const outline=[[s,v],[t,w],[t,W],[s,V]];
+        // Leave the stairwell of the glazed tower (stations 219..223.2,
+        // offsets up to -1.5) open so its top flight reaches the garden.
+        if(j===0 && begin===196 && t>219 && s<223.2){
+          for(const [l,r] of [[s,Math.min(t,219)],[Math.max(s,223.2),t]]){
+            if(r-l<.01) continue;
+            const part=[[l,v],[r,w],[r,W],[l,V]];
+            surface(part,mat); supportPatch(part);
+          }
+          const l=Math.max(s,219), r=Math.min(t,223.2);
+          const part=[[l,-1.5],[r,-1.5],[r,W],[l,V]];
+          surface(part,mat); supportPatch(part);
+          continue;
+        }
         surface(outline,mat);
         if (Math.abs(worldHeight(s,V)-worldHeight(s,v))>.12 || Math.abs(worldHeight(t,W)-worldHeight(t,w))>.12) {
           supportPatch(outline);
@@ -2404,12 +2448,30 @@ function buildGardenTerrain(K) {
       }
       // Where the garage has its own exterior walls the earthwork stops at
       // the wall. The approach between the two structures has a closed face.
-      if(begin>=196 && begin<291.6) rim(s,north,t,north);
+      // The glazed stair tower (stations 219..223.2) stands in this face.
+      if(begin>=196 && begin<291.6){
+        if(t<=219 || s>=223.2) rim(s,north,t,north);
+        else {
+          if(s<219) rim(s,north,219,north);
+          if(t>223.2) rim(223.2,north,t,north);
+        }
+      }
     }
   }
   rim(196,-3.9,196,16.76);
-  rim(291.6,-3.9,291.6,19);
+  // The deck ramps into the east wing pass between offsets -1.4 and 17.
+  rim(291.6,-3.9,291.6,-1.4);
+  rim(291.6,17,291.6,19);
   rim(396.5,19,396.5,outer(396.5));
+  // The surface climbs about 10 m in model height across the street-side
+  // band. Close the hollow beneath it with two low walls that stop people
+  // at street level and stay under the surface: a kerb at the foot of the
+  // bank and a taller one further in, which a jump does not clear.
+  for(let s=-112;s<396;s+=4){
+    if(Math.min(H(s,56.5),H(s+4,56.5))<=2) continue;
+    K.phys.addWall(...P(s,58),...P(s+4,58),-.08,1.1,.06,'streets');
+    K.phys.addWall(...P(s,56.5),...P(s+4,56.5),-.08,1.6,.06,'streets');
+  }
 
   const roads=new Map(K.osm.roads.map(r=>[r.id,r]));
   const lotTurn=roads.get(593858544);
