@@ -1,9 +1,15 @@
 {
+  "sinbanporo_exit8_sidewalk_lamp": {
+    "source": "https://map.naver.com/p?c=18.00,0,0,0,adh&p=lHsXW6lxT97x-yAj0PFdXA,101,8,32,Float",
+    "capture": "네이버 거리뷰 2026년 1월, 신반포로 고속터미널 앞",
+    "observation": "8번 출구 옆 지주의 높은 등기구는 차도로 뻗고 낮은 등기구는 보도 쪽으로 돌아선다. 낮은 등기구의 짧은 가로 지지대와 사선 받침을 확인했다.",
+    "model": "기존 지주에 하부 등기구 한 개를 추가했다. 게임 내 높이 4.1m와 짧은 팔 길이, 상대 광량은 사진 비례에 따른 근삿값이다. 거리뷰는 낮 촬영이어서 야간 조도는 실측하지 않았다."
+  },
   "sinbanpo_public_oaks": {
     "source": "https://data.seoul.go.kr/dataList/OA-23040/S/1/datasetView.do",
     "workbook": "2026 서울시 가로수 위치정보.xlsx · 2026-08-26 · 서초구 시트",
     "observed": "반포센트럴자이 앞 신반포로 공공 보도에서 대왕참나무 10그루의 좌표를 반영했다. 원자료 경위도를 게임의 OSM 원점에 투영했다.",
-    "estimated": "수고 정보가 없어 8m로 표현했고 기존 활엽수 메시를 공유한다."
+    "estimated": "수고가 기록되지 않아 기존 8m를 유지했다. 공도 거리뷰의 1~2월 마른 잎, 3월 빈 가지, 4월 새잎, 5월 녹색 수관, 10월 갈색 섞인 수관을 모델에 반영했다. 각 계절의 시작일과 개별 가지 모양은 근사값이다."
   },
   "goter_pedestrian_island": {
     "checked": "2026-11-26",
