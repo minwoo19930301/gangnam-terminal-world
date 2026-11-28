@@ -13,7 +13,13 @@ Blender에서는 도시 전경을 열어 건물 외관·도로 선형·표고·�
 
 신반포4차·반포르엘·반포센트럴자이(반센자이)는 같은 Blender 파일에 있습니다. 게임에서 **M → 단지명 → 여기로 이동**을 누르면 해당 단지의 보도 카메라 위치에 도착합니다. [아파트 Blender 원본](assets/models/banpo-apartments/banpo-apartments.blend) · [세 단지의 아침·낮·노을·밤](assets/models/banpo-apartments/native-street-views.jpg) · [문주 지도 검색과 모바일 보도 시점](assets/models/banpo-xi-portal/map-search.jpg)
 
+11월 28일에는 걸어서 갈 수 있는 곳을 모두 따라가며 막힌 매장과 계단, 난간 없이 떨어지는 가장자리, 벽 틈을 찾아 고쳤습니다. [통로·계단 점검과 수정](docs/map-audit/walkway-fixes/README.md)
+
 11월 27일에는 지도에서 공개 장소 2,281개를 열어 낮·밤 네 방향을 확인하고, 호남선 승강기에서 신세계 마켓까지 직접 걸었습니다. [보행·모델 점검 결과](docs/map-audit/overnight-2026-11-27.md) · [장소별 확인표](docs/map-audit/public-directory-2026-11-27.csv)
+
+호남선 12·13번 승차홈에서 파미에스테이션 1번 게이트를 바라보면 오른쪽에 스타벅스가 있습니다. 아웃백 접수대는 파미에 중층에 있습니다. 지도(M)에서 **스벅 호남선** 또는 **아웃백**으로 찾을 수 있습니다. [스타벅스 입구와 반계단](assets/models/honam-gate-coffee/README.md) · [아웃백 중층 입구](assets/models/outback-central/README.md) · [신세계 본관 승강장](docs/map-audit/shinsegae-main-8f-lift.md) · [파미에 주차장 상행·하행](docs/map-audit/famille-parking/README.md)
+
+고투몰에서는 A-008 애니타임의 의류 행거 사이와 A-144 명플라워의 꽃다발 진열대 사이로 들어갈 수 있습니다. 중앙광장 G11 유리문을 지나 계단을 오르면 다이소 4번 출입구로 이어집니다. 지도에서 **다이소 홈웨어**와 **다이소 셀프계산대**를 찾을 수 있습니다. [애니타임](assets/models/gotomall-anytime/README.md) · [명플라워](assets/models/gotomall-myeong/README.md) · [G11 유리문](assets/models/gotomall-g11/README.md) · [홈웨어](assets/models/daiso-homewear/README.md) · [셀프계산대](assets/models/daiso-checkout/README.md)
 
 - 고투몰(강남터미널 지하도상가), 고속터미널역(3·7·9호선)
 - 신세계백화점 강남점, JW 메리어트 호텔 서울, 센트럴시티(호남선·파미에스테이션)
