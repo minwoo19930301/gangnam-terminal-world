@@ -1,3 +1,4 @@
+import { passageSections } from './passage.js';
 import { loadFixtureScene, mountFixture } from './load.js';
 
 // The sales-floor plan is digitised in a 1450-pixel-wide reference frame. Its
@@ -42,6 +43,7 @@ export function buildRetailSquare(K) {
   wall([1028,178],[1028,259]);wall([1028,282],[1028,350]);
   wall([700,282],[700,350]);wall([687,259],[687,350]);
   wall([1028,178],[1052,178]);
+  wall([858,259],[887,259]);
   for(const [x0,x1] of [[687,729],[773,1019]]) for(let x=x0+12;x<x1-7;x+=25){
     box(x,375.4,0,.055,2.45,.075,0x756f64);box(x,375.3,2.45,1.85,.06,.08,0x938e80);
   }
@@ -156,9 +158,17 @@ export function buildRetailSquare(K) {
   }
   // Retaining walls preserve the north pedestrian route and the south-eastern
   // approach. Street level is the project's local datum, not a surveyed level.
-  for(const [a,b] of [[[1081,174],[1238,174]],[[1238,174],[1238,104]],[[1292,104],[1292,215]],[[1292,215],[1338,215]],[[1338,215],[1338,328]],[[1370,410],[1081,410]]]){
+  for(const [a,b] of [[[1081,174],[1238,174]],[[1238,174],[1238,104]],[[1292,104],[1292,215]],[[1292,215],[1338,215]],[[1338,215],[1338,328]],[[1370,410],[1081,410]],[[1081,345],[1081,410]],[[1081,174],[1081,178]]]){
     wall(a,b,F,0,stone);wall(a,b,0,1.06,'glass',{thick:.05});
   }
+  // West side above the lobby roof, with street rails either side of the apron mouth.
+  wall([1081,178],[1081,345],H+.2,0,stone);
+  for(const [a,b] of [[[1081,178],[1081,300]],[[1081,326],[1081,345]],[[1338,328],[1395,385]],[[1395,385],[1370,410]],[[1238,104],[1292,104]]])
+    wall(a,b,0,1.06,'glass',{thick:.05});
+  // North-east edge up to the G2 approach, whose open flank continues to its covered section.
+  wall([1338,328],[1373,363],F,0,stone);wall([1373,363],[1395,369],F,0,stone);
+  // South-east tip between the covered approach and the south retaining wall.
+  K.wall(-381.19,-9.62,-381.33,-8.92,F,0,{mat:stone,thick:.12});
   for(const [x,y] of [[1111,202],[1111,356],[1243,305]]){
     K.cyl({x:p(x,y)[0],z:p(x,y)[1],y:F,r:.37,h:.55,mat:0xa9aba2,seg:14});
   }
@@ -172,20 +182,15 @@ export function buildRetailSquare(K) {
   // this surveyed-in-model point. The fit between the two public plans is approximate.
   const mouth=[-365.10823,-13.72263], along=[-.93648,.35072];
   const eastApproach=[mouth,[mouth[0]+12*along[0],mouth[1]+12*along[1]],p(1384,387),p(1315,371)];
-  const section=(a,b,wA,wB,covered,label)=>{
-    const length=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/length,nz=(b[0]-a[0])/length;
-    const cross=(pos,offset)=>[pos[0]+nx*offset,pos[1]+nz*offset];
-    const poly=[cross(a,-wA/2),cross(b,-wB/2),cross(b,wB/2),cross(a,wA/2)];
+  const section=(poly,covered,label)=>{
     slab(poly,stone);if(covered)roof(poly);zone(label,'고투몰 G2 · 원베일리 스퀘어',poly);
-    if(covered)for(const s of [-1,1]){
-      const t=Math.min(.65,length*.08),start=[a[0]+(b[0]-a[0])*t/length,a[1]+(b[1]-a[1])*t/length];
-      const end=[b[0]-(b[0]-a[0])*t/length,b[1]-(b[1]-a[1])*t/length];
-      K.wall(...cross(start,s*wA/2),...cross(end,s*wB/2),F,H,{mat:stone,thick:.10});
-    }
+    if(covered)for(const [i,j] of [[0,1],[3,2]])
+      K.wall(...poly[i],...poly[j],F,H,{mat:stone,thick:.10});
   };
-  for(let i=0;i<eastApproach.length-1;i++) section(eastApproach[i],eastApproach[i+1],[2.66,3.2,4.4][i],[3.2,4.4,5][i],i<2,'고투몰 G2 · 상가 접근로');
+  passageSections(eastApproach,[2.66,3.2,4.4,5]).forEach((poly,i)=>
+    section(poly,i<2,'고투몰 G2 · 상가 접근로'));
   // Northern outlet meets the existing public mural hall at its open end.
-  section(p(1265,126),p(1265,72),4.2,4.2,false,'선큰광장 · 공공보행통로');
-  section(p(1265,72),p(1265,50),4.2,4.2,true,'선큰광장 · 공공보행통로');
+  passageSections([p(1265,126),p(1265,72),p(1265,50)],[4.2,4.2,4.2]).forEach((poly,i)=>
+    section(poly,i===1,'선큰광장 · 공공보행통로'));
   const [sx,sz]=p(1040,363);K.spawn({name:'원베일리 스퀘어 B1 상가',x:sx,y:F,z:sz,yaw:rot+Math.PI});
 }
