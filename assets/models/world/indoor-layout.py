@@ -151,6 +151,20 @@ def sync_layout(here, rows=None):
         fallback=source_origin(primary,(0,0,0))
         for name in row['collections']:
             child=components.get(name)
+            # These two fixtures replace generic stock at the same permanent
+            # shop slot. Keep the artist's placement, component edits and deletions.
+            original_stock={'AnytimeApparel':'apparel','MyeongFlower':'flowers'}.get(name)
+            if child is None and original_stock in old_components:
+                child=components.get(original_stock)
+                if child is None:
+                    continue
+                child[COMPONENT]=name
+                child.instance_collection=linked[(row['library'],name)]
+                serial=key.rsplit('/',1)[1]
+                if anchor.name=='고투몰 진열 · '+original_stock+' '+serial:
+                    anchor.name=row['subject']+' '+serial
+                if child.name.startswith(original_stock+' · 연결 원본'):
+                    child.name=name+' · 연결 원본'
             if child is None and row['library']=='sinbanpo-bus-shelters/shelters.blend' and name.endswith(' 22-020'):
                 # These three roadside bays gain a separate timed light or print.
                 # Reuse their exact former component so position edits survive.
@@ -187,8 +201,16 @@ def sync_layout(here, rows=None):
             exterior_group=branch(city,city.collection,'centralcity/pavilion','파미에파크 · 채광 돔')
         elif city and row['library']=='sinbanpo-bus-shelters/shelters.blend':
             exterior_group=branch(city,city.collection,'streets/median-shelters','신반포로 · 중앙정류소 승차대')
+        elif city and row['library']=='famille-parking-ramp/ramp.blend':
+            exterior_group=branch(city,city.collection,'streets/famille-parking-ramp','파미에주차장 · 차량 경사로')
         elif city and row['library']=='sedan-curb/curb-trim.blend':
             exterior_group=branch(city,city.collection,'shinsegae/parked-cars','신세계 동문 · 지상 주차 승용차')
+        elif city and row['library']=='shinsegae-gate-canopy/north-gate.blend':
+            exterior_group=branch(city,city.collection,'shinsegae/north-entrance','신세계 강남점 · 신반포로 정문')
+        elif city and row['library']=='banpo-xi-portal/silver-portal.blend':
+            exterior_group=branch(city,city.collection,'streets/banpo-xi-portal','반포센트럴자이 · 은색 문주')
+        elif city and row['library']=='exit4-pavilion/pavilion.blend':
+            exterior_group=branch(city,city.collection,'station/exit4-pavilion','고속터미널역 · 4번 출구 승강기')
         elif city and row['library']=='newcore-mamas/front.blend':
             exterior_group=branch(city,city.collection,'newcore/street','뉴코아 · 보도에서 본 외관')
         elif city and row['library']=='sinbanpo-crossing/signal.blend':
@@ -199,6 +221,8 @@ def sync_layout(here, rows=None):
             exterior_group=branch(city,city.collection,'streets/plaza-planters','신반포로 · 석재 화분의 전정 수목')
         elif city and row['library'] in ('central-plaza-spheres/spheres.blend','central-plaza-lantern/lantern.blend','central-plaza-seatwall/seatwall.blend','central-plaza-canopy/canopy.blend'):
             exterior_group=branch(city,city.collection,'centralcity/plaza-sculptures','센트럴시티 광장 · 구체 조형물')
+        elif city and row['library']=='goto-exit81-lift/lift.blend':
+            exterior_group=branch(city,city.collection,'gotomall/exit81-lift','고투몰 · 8-1 보도 승강기')
         if exterior_group:
             for obj in [anchor,*[o for o in anchor.children if COMPONENT in o]]:
                 if obj.name not in exterior_group.objects:
