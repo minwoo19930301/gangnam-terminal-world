@@ -146,6 +146,12 @@ export function buildFamilleAtrium(K,{round,P,mouthWest,mouthEast,wallB1,ceiling
     const a=round[i],b=round[(i+1)%round.length],mz=(a[1]+b[1])/2;
     const ix=-ns[i][0]*.15,iz=-ns[i][1]*.15;
     K.wall(a[0]+ix,a[1]+iz,b[0]+ix,b[1]+iz,mz<202.5?basement+3.4:basement,-.3,{mat:wallB1,thick:.3});
+    if(mz<202.5){
+      // Only the station passage (x -49..-41) has a floor beyond the rim: close the rest below the lintel.
+      const cut=x=>{const t=Math.min(1,Math.max(0,(x-a[0])/(b[0]-a[0])));return [a[0]+(b[0]-a[0])*t+ix,a[1]+(b[1]-a[1])*t+iz];};
+      if(a[0]>-41) K.wall(a[0]+ix,a[1]+iz,...cut(-41),basement,basement+3.4,{mat:wallB1,thick:.3});
+      if(b[0]<-49) K.wall(...cut(-49),b[0]+ix,b[1]+iz,basement,basement+3.4,{mat:wallB1,thick:.3});
+    }
     const wall=(lo,hi,mat,options={})=>K.wall(...a,...b,lo,hi,{mat,thick:.075,...options});
     const upperBridge=i===7, arcade=i>=6&&i<=9, street=i===0;
     const glass={tex:'glass',color:0xc4d8d2};

@@ -150,6 +150,14 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
   const channelCuts = osm.areas.filter(a => a.kind === 'natural:water' && !claimedAreas.has(a.id))
     .map(a => ({poly: waterOutline(a), inner: a.holes}));
   const cuts = [...K._.groundHoles, ...channelCuts].map(c => ({...c, bounds: polyBBox(c.poly)}));
+  // Stair and escalator wells that place modules open in the street. A road, cycleway or sidewalk ribbon
+  // drawn here must not lie over them like a lid; plazas and river banks are larger and keep their own paving.
+  const wells = K._.groundHoles.filter(h => polyArea(h.poly) < 220).map(c => ({...c, bounds: polyBBox(c.poly)}));
+  function wellsAt(poly) {
+    const [x0,z0,x1,z1] = polyBBox(poly);
+    return wells.filter(({bounds: b}) => b[0] <= x1 && b[2] >= x0 && b[1] <= z1 && b[3] >= z0);
+  }
+  const inWell = (x, z) => wells.some(({bounds: b, poly}) => x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && pointInPoly(x, z, poly));
   function cutsAt(poly) {
     const [x0,z0,x1,z1] = polyBBox(poly);
     return cuts.filter(({bounds: b}) => b[0] <= x1 && b[2] >= x0 && b[1] <= z1 && b[3] >= z0);
@@ -334,7 +342,9 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     for (let i = 0; i < n - 1; i++) {
       const seg = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
       const ya = hs[i] + y0, yb = hs[i + 1] + y0;
-      K.quad(mat, [[L[i][0], ya, L[i][1]], [L[i + 1][0], yb, L[i + 1][1]], [R[i + 1][0], yb, R[i + 1][1]], [R[i][0], ya, R[i][1]]], [0, 1, 0], [[u / 6, 0], [(u + seg) / 6, 0], [(u + seg) / 6, w / 6], [u / 6, w / 6]]);
+      const outline = [L[i], L[i + 1], R[i + 1], R[i]], open = elevated ? [] : wellsAt(outline);
+      if (open.length) cutSurface(outline, open, piece => K.hpoly(mat, piece, ya));
+      else K.quad(mat, [[L[i][0], ya, L[i][1]], [L[i + 1][0], yb, L[i + 1][1]], [R[i + 1][0], yb, R[i + 1][1]], [R[i][0], ya, R[i][1]]], [0, 1, 0], [[u / 6, 0], [(u + seg) / 6, 0], [(u + seg) / 6, w / 6], [u / 6, w / 6]]);
       if(streamPath && Math.min(pts[i][0],pts[i+1][0])<-675 && Math.max(pts[i][0],pts[i+1][0])>-775 &&
           Math.min(pts[i][1],pts[i+1][1])<625 && Math.max(pts[i][1],pts[i+1][1])>525){
         K.phys.addSurface([L[i],L[i+1],R[i+1],R[i]],y0,{tag:'stream-greenway'});
@@ -412,6 +422,13 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       const r = j.radius + width / 2;
       if (Math.abs(across) < r) { const d = Math.sqrt(r * r - across * across); cuts.push([along - d, along + d]); }
     }
+    if (wells.length) { // no lane paint across an open stair well
+      const near = wellsAt([[x + e.dx * a, z + e.dz * a], [x + e.dx * b, z + e.dz * b]]);
+      if (near.length) for (let s = a, from = null; s <= b + 0.25; s += 0.25) {
+        const inside = s <= b && inWell(x + e.dx * s, z + e.dz * s);
+        if (inside && from === null) from = s - 0.25; else if (!inside && from !== null) { cuts.push([from, s]); from = null; }
+      }
+    }
     for (const [s, t] of subtractRanges(a, b, cuts)) strip(x + e.dx * s, z + e.dz * s, e.dx, e.dz, 0, 0, t - s, width, color, y);
   }
   function dashed(e, off, color, y) {
@@ -442,6 +459,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       const nx = -dz, nz = dx;
       for (let s = 0.3; s < segL - 0.2; s += 0.9) {
         const cx = x + dx * s, cz = z + dz * s, y = (hs[i] || 0) + 0.05;
+        if (inWell(cx, cz)) continue;
         K.quad(0xf6f6f6, [[cx + nx * 2.2, y, cz + nz * 2.2], [cx + nx * 2.2 + dx * 0.45, y, cz + nz * 2.2 + dz * 0.45], [cx - nx * 2.2 + dx * 0.45, y, cz - nz * 2.2 + dz * 0.45], [cx - nx * 2.2, y, cz - nz * 2.2]], [0, 1, 0]);
       }
     });
@@ -452,10 +470,11 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       for (let s = 4; s < segL; s += 10) for (const sg of [1, -1]) {
         const tx = x + dx * s + nx * off * sg, tz = z + dz * s + nz * off * sg;
         if (buildingAt(tx, tz, 1.5) || onRoad(tx, tz, true, 0.6)) continue;
+        if (inWell(tx, tz)) { rnd(); continue; } // keep the random sequence of the remaining trees
         streetscape.tree(tx, tz, { kind: r.hw === 'primary' ? 'ginkgo' : 'zelkova', h: 7 + rnd() * 3 });
         if (Math.round(s) % 30 < 10) { // street lamp
           const lx = tx + dx * 5, lz = tz + dz * 5;
-          if (!buildingAt(lx, lz, 1)) {
+          if (!buildingAt(lx, lz, 1) && !inWell(lx, lz)) {
             streetscape.lamp(lx, lz, Math.atan2(-nx * sg, -nz * sg));
           }
         }
