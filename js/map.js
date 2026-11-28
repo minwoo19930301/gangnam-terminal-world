@@ -1,5 +1,5 @@
 import { areaIdAt } from './areas.js';
-import { LANDMARKS } from './landmarks.js';
+import { LANDMARKS, STREET_VIEWS } from './landmarks.js';
 // Vector map. Geometry, label metrics and collision storage are prepared once;
 // the full-map base is invalidated only by view/layer changes, not player motion.
 export function createMap(opts) {
@@ -199,13 +199,14 @@ export function createMap(opts) {
   // Use the very same walking position and viewing direction as its local spawn.
   for (const [place, entry] of Object.entries(opts.directory || {})) {
     for (const arrival of entry.mapDestinations || []) {
-      addSearch({...arrival, place, group:entry.name, type:'매장 입구', mapDestination:true, exact:true});
+      addSearch({...arrival, place, group:entry.name, type:arrival.arrivalType??'매장 입구', mapDestination:true, exact:true});
       destinationMarks.push({...arrival, place,
         label: label(arrival.name, arrival.x, arrival.z, 12, true),
         compactLabel: label(arrival.name, arrival.x, arrival.z, 10, true)});
     }
   }
   for (const L of LANDMARKS) addSearch({ name: L.name, sub: L.sub, aliases: L.aliases, exteriorView: L.exteriorView, arrival: L.arrivalFloor ? L : undefined, floor:L.arrivalFloor, x: L.x, z: L.z, y: L.floorY ?? 0, type: '핵심 지점', exact: true });
+  for (const view of STREET_VIEWS) addSearch({...view,y:0,type:'보도 시점',exact:true});
   for (const s of spawns) addSearch({ ...s, type: '출발 지점', exact: true });
   for (const p of placeMarks) addSearch({ name: p.name, x: p.x, z: p.z, y: p.y, place: p.id, type: '탐색 장소' });
   for (const r of zoneRecords) addSearch({ name: r.source.name, sub: r.source.sub, floor: r.floor, x: r.x, z: r.z, y: r.y0, ...r.source.mapArrival, place: r.place, zone: r.source, type: '층별 공간', group: placeIndex.get(r.place)?.name });
@@ -310,12 +311,18 @@ export function createMap(opts) {
     reserve(sx(v, player.x, player.z), sy(v, player.x, player.z), 24, 28, v);
     // The named arrival and the room centroid can be far apart. Label the
     // arrival before general rooms and leave the player arrow readable beside it.
-    if (indoor) for (const entry of destinationMarks) {
+    const nearbyDestinations = indoor ? destinationMarks.filter(entry => {
       const onFloor = isMini ? Math.abs(entry.y - player.y) < 1 :
         layer === 'floor' ? entry.place === floorPlace?.id && entry.floor === floorLabel : entry.floor === 'B1';
-      if (!onFloor) continue;
+      if (!onFloor) return false;
       const x = sx(v, entry.x, entry.z), y = sy(v, entry.x, entry.z);
-      if (x < 0 || x > v.w || y < 0 || y > v.h) continue;
+      return x >= 0 && x <= v.w && y >= 0 && y <= v.h;
+    }) : [];
+    // At a crowded entrance, keep the name under the player or map centre legible as the scale changes.
+    const distanceToCentre = entry => (entry.x - v.x) ** 2 + (entry.z - v.z) ** 2;
+    nearbyDestinations.sort((a,b) => distanceToCentre(a) - distanceToCentre(b));
+    for (const entry of nearbyDestinations) {
+      const x = sx(v, entry.x, entry.z), y = sy(v, entry.x, entry.z);
       if (reserve(x,y,9,9,v)) {
         ctx.beginPath(); ctx.arc(x,y,4.5,0,TAU); ctx.fillStyle='#b65a23'; ctx.fill();
         ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
@@ -490,13 +497,15 @@ export function createMap(opts) {
       if (open) toggle();
       return;
     }
-    const view = !ground && target.exteriorView;
+    const exterior = !ground && target.exteriorView;
+    const view = exterior?.portrait && innerWidth / innerHeight < .8 ? exterior.portrait : exterior;
     const x = clamp(view?.x ?? target.x, bounds[0], bounds[2]), z = clamp(view?.z ?? target.z, bounds[1], bounds[3]);
     const yaw = view ? view.yaw * Math.PI / 180 : target.yaw;
     const address = target.mapDestination && !ground ? target : undefined;
+    const pitchDeg = view?.pitch ?? address?.pitchDeg;
     const selectedZone = ground ? null : target.zone;
     const basementPin = !ground && target.basementPin;
-    if (!selectedZone && opts.leaveArea && opts.leaveArea(x, Number.isFinite(target.y) && !ground ? target.y : null, z, yaw, address, view?.pitch, basementPin)) { if (open) toggle(); return; }
+    if (!selectedZone && opts.leaveArea && opts.leaveArea(x, Number.isFinite(target.y) && !ground ? target.y : null, z, yaw, address, pitchDeg, basementPin)) { if (open) toggle(); return; }
     let destination = null;
     if (basementPin) {
       destination = basementLanding(x, target.y, z);
@@ -517,7 +526,7 @@ export function createMap(opts) {
     if (selectedZone && opts.leaveArea?.(destination.x, destination.y, destination.z, yaw, target)) { if (open) toggle(); return; }
     // The engine's teleport snaps again within +1m; compensate to retain the checked floor.
     player.teleport(destination.x, destination.y, destination.z, yaw ?? player.yaw);
-    if (view) player.pitch = view.pitch * Math.PI / 180;
+    if (Number.isFinite(pitchDeg)) player.pitch = clamp(pitchDeg * Math.PI / 180, -1.5, 1.5);
     player.y = destination.y; player.vy = 0;
     toggle(); miniClock = 1;
   }
