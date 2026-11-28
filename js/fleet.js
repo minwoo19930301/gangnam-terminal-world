@@ -91,6 +91,7 @@ function distantWheel(THREE, wheel) {
 
 function backlitTrim(trim) {
   const material = trim.clone();
+  material.defines = { ...trim.defines }; // clone() drops defines: without BANPO_RIGID the lit trim is lifted by the terrain twice
   material.onBeforeCompile = shader => {
     shader.vertexShader = 'attribute vec3 lampRadiance; varying vec3 vFleetLamp;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFleetLamp=lampRadiance;');
