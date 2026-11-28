@@ -251,7 +251,7 @@ function retailTransfers(F, hall) {
   });
 }
 
-function buildTransfer(F, bank, lo, hi) {
+function buildTransfer(F, bank, lo, hi, closeLow) {
   const {u, v, run, cart} = bank;
   const a = u - run/2, b = u + run/2;
   for (const [offset, dir] of [[-.77, 'up'], [.77, 'down']]) {
@@ -283,6 +283,8 @@ function buildTransfer(F, bank, lo, hi) {
   for (const side of [-1,1]) {
     F.wall(a,v+side*1.52,b,v+side*1.52,hi.y,hi.y+1.02,{mat:'glass',thick:.065});
   }
+  // Nothing boards at the low end when the next bank is elsewhere (or absent).
+  if (closeLow) F.wall(a,v-1.52,a,v+1.52,hi.y,hi.y+1.02,{mat:'glass',thick:.065});
   const name = cart ? '카트 무빙워크' : '에스컬레이터';
   F.S(name+'   '+lo.label+' · '+hi.label, a-.38, lo.y+.70, v+2.05, 1.6, .26,
     '#34443f', {rotY:F.angle+Math.PI/2});
@@ -312,13 +314,19 @@ function core(F, floors, name, roof, retailHall=0) {
       wall(a - 0.2, v1 + 1.4, b + 3, v1 + 1.4, f.y, f.y + 1, { mat: 'glass', thick: 0.07 });
       wall(b + 3, v0 - 1.4, b + 3, v1 + 1.4, f.y, f.y + 1, { mat: C.metal, thick: 0.1 });
       K.slab(Q(a - 2.2, v0 - 1.4, a + 0.1, v1 + 1.4), f.y, { mat: 'tile', thick: 0.18 });
+      // Guard the well edge beside the flights; the top floor has no leaving flight.
+      wall(a + 0.1, next ? v0 + 1.2 : v0 - 1.4, a + 0.1, v1 - 1.2, f.y, f.y + 1.05, { mat: C.metal, thick: 0.08 });
     }
     if (!next) return;
-    if(transfers[i]) buildTransfer(F,transfers[i],f,next);
+    if(transfers[i]) buildTransfer(F,transfers[i],f,next,transfers[i+1]?.u!==transfers[i].u);
     const mid = (f.y + next.y) / 2;
     // The roof-parking stair is steeper than the retail-storey stair runs.
     K.stairs(...P(a, v0), ...P(b, v0), { ya: f.y, yb: mid, w: 2.4, mat: 0xb5b6ae, rails: true });
     K.slab(Q(b - 0.1, v0 - 1.25, b + 2.8, v1 + 1.25), mid, { mat: 'tile', thick: 0.18 });
+    wall(b - 0.1, v0 + 1.2, b - 0.1, v1 - 1.2, mid, mid + 1.05, { mat: C.metal, thick: 0.08 });
+    // The landing's outer end and both sides are open drops as well.
+    wall(b + 2.8, v0 - 1.25, b + 2.8, v1 + 1.25, mid, mid + 1.05, { mat: C.metal, thick: 0.08 });
+    for (const sv of [v0 - 1.25, v1 + 1.25]) wall(b - 0.1, sv, b + 2.8, sv, mid, mid + 1.05, { mat: C.metal, thick: 0.08 });
     K.stairs(...P(b, v1), ...P(a, v1), { ya: mid, yb: next.y, w: 2.4, mat: 0xb5b6ae, rails: true });
   });
   if (floors[0].y < 0) K.groundHole(F.p);
@@ -629,8 +637,11 @@ function foodRoom(F, ci) {
     // Large pale tiles in seating areas, contrasting herringbone aisle.
     K.hpoly({ tex: 'newcore-sales-porcelain', color: 0xd4cebc }, Q(-L / 2 + 2, 17.5, L / 2 - 2, 21), y + 0.012, true);
     for (let u = -L / 2 + 3; u < L / 2 - 1; u += 5.5) {
-      B(u, y + 3.05, W / 2, 0.15, 0.17, W - 1, C.metal, { solid: false });
+      // Stop the beam (and its lamps) short of the stair well, as in 2관.
+      const end = u > ci.a - 0.3 && u < ci.b + 3.1 ? ci.v0 - 1.5 : W - 0.5;
+      B(u, y + 3.05, (end + 0.5) / 2, 0.15, 0.17, end - 0.5, C.metal, { solid: false });
       for (const v of [5, 14.3, 21]) {
+        if (v > end) continue;
         B(u, y + 2.99, v, 1.2, 0.07, 0.07, 0x292d2d, { solid: false });
         for (const du of [-0.40, 0.40]) cyl(u + du, y + 2.82, v, 0.085, 0.15, { tex: 'emit', color: 0xffedc1 }, 8);
       }
@@ -1154,8 +1165,10 @@ function kimsHall(F, ci) {
       }
     });
     for (let u = -L / 2 + 2; u < L / 2 - 1; u += 4) {
-      B(u, 5.1, W / 2, 0.14, 0.22, W - 0.5, C.metal, { solid: false });
-      for (const v of [5, 13.6, 21]) cyl(u, 4.8, v, 0.12, 0.2, { tex: 'emit', color: 0xffecc8 });
+      // Stop the beam (and its lamp) short of the stair well, as in 2관.
+      const end = u > ci.a - 0.3 && u < ci.b + 3.1 ? ci.v0 - 1.5 : W - 0.25;
+      B(u, 5.1, (end + 0.25) / 2, 0.14, 0.22, end - 0.25, C.metal, { solid: false });
+      for (const v of [5, 13.6, 21]) if (v <= end) cyl(u, 4.8, v, 0.12, 0.2, { tex: 'emit', color: 0xffecc8 });
     }
     B(0, 4.95, 13.8, L - 1, 0.26, 0.45, 0x5a6060, { solid: false });
     // Dense wire-mesh trays and lower spot tracks distinguish the indoor arcade.
