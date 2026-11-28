@@ -86,6 +86,8 @@ const TW = [-8, 6, 16, 58];
 const EL = { u: 9.9, v: 32 };                       // guest elevator car centre (2.2 x 2.2), door faces west
 const ELH = [8.75, 30.85, 11.05, 33.15];
 const STH = [10.4, 24.2, 15.8, 30.65];              // stair void (flights run along u)
+// B2–B4 end here (local v): the Line 7 concourse, platform and track trench of station.js pass south of it.
+const VB = 38.2;
 const HALL = [-2, 42, 16.5, 55];                   // ground entrance double-height void; photo plan remains approximate
 const ESC = {                                       // podium escalator voids (hole in the upper floor)
   '2F': [21.6, 30, 25.2, 41.6], '4F': [21.6, 31.7, 25.2, 41.6], '5F': [26.0, 32.6, 29.6, 41.6],
@@ -550,6 +552,7 @@ export function build(K) {
   // SLABS (every floor)
   // =====================================================================
   const FPL = FPOSM;
+  const FPB = [P(UE, VB), FPOSM[1], FPOSM[2], P(UW, VB)];   // basement outline (B2–B4), cut north of Line 7
   // podium slabs inset 6 cm from the facade plane (outer wall face sits on the footprint line → slab edge z-fighting)
   const FPLI = FPL.map(([x, z]) => { const dx = x - C0[0], dz = z - C0[1], u = dx * EV[0] + dz * EV[1], v = dx * SV[0] + dz * SV[1]; return P(u - Math.sign(u) * 0.06, v - Math.sign(v) * 0.06); });
   const holesFor = (k) => {
@@ -574,7 +577,7 @@ export function build(K) {
       continue;
     }
     const tower = y >= Y['8F'];
-    const poly = tower ? RECT(TW[0] + 0.06, TW[1] + 0.06, TW[2] - 0.06, TW[3] - 0.06) : ['3F','4F','5F','6F','7F'].includes(k) ? RECT(UW + .06, 0, UE - .06, 60.5) : (y > 1 ? FPLI : FPL);   // inset: keeps the slab edge off the facade plane (z-fighting)
+    const poly = tower ? RECT(TW[0] + 0.06, TW[1] + 0.06, TW[2] - 0.06, TW[3] - 0.06) : ['3F','4F','5F','6F','7F'].includes(k) ? RECT(UW + .06, 0, UE - .06, 60.5) : y < Y.B1 ? FPB : (y > 1 ? FPLI : FPL);   // inset: keeps the slab edge off the facade plane (z-fighting)
     const holes = holesFor(k).map(h => RECT(...h));
     K.slab(poly, y, { mat: floorMat[k] ?? (tower ? 'jwCarpet' : 'tile'), under: k === 'B4' ? false : { tex: 'ceiling', color: 0xf4efe6 }, thick: 0.3, holes, edgeMat: STONE_D });
   }
@@ -585,7 +588,7 @@ export function build(K) {
   // ENVELOPE
   // =====================================================================
   // basement retaining walls
-  K.polyWalls(FPL, Y.B4, Y.B1 - 0.3, { mat: 0x8d8a84, inner: 0xd9d4cb, thick: 0.4 });
+  K.polyWalls(FPB, Y.B4, Y.B1 - 0.3, { mat: 0x8d8a84, inner: 0xd9d4cb, thick: 0.4 });
   // 1F: shared walls N/W (stone both sides, junction openings), glass storefront E/S
   const H1 = 6;
   // J5 at street level and the skewed department-store mezzanine bridge
@@ -702,7 +705,8 @@ export function build(K) {
   }});
   const coreMat = { tex: 'jwStone', color: 0xe6dccb };
   PR([11.1, 30.75, 15.8, 33.25], Y.B4, ROOF, { mat: coreMat, top: false, bottom: false, walkTop: false });
-  PR([8.8, 33.25, 15.8, 39.5], Y.B4, ROOF, { mat: coreMat, top: false, bottom: false, walkTop: false });
+  PR([8.8, 33.25, 15.8, VB], Y.B4, Y.B1 - 0.3, { mat: coreMat, top: false, bottom: false, walkTop: false });
+  PR([8.8, 33.25, 15.8, 39.5], Y.B1 - 0.3, ROOF, { mat: coreMat, top: false, bottom: false, walkTop: false });
   const topStair = Y['33F'] + 3.2;
   WL(8.85, 24.2, 15.85, 24.2, Y.B4, topStair, { mat: coreMat, mat2: 0xd9d4cb, thick: 0.2 });
   WL(8.85, 30.65, 15.85, 30.65, Y.B4, topStair, { mat: 0xd9d4cb, thick: 0.2 });
@@ -754,7 +758,7 @@ export function build(K) {
     for (const dy of [1.04, 1.2]) B({ u: 8.71, v: 33.6, y: y + dy, w: 0.03, d: 0.07, h: 0.07, mat: { tex: 'emit', color: 0xffd890 }, solid: false });
     if (!['1F', '2F', '8F'].includes(k)) SG([k, ELNAME[k] || ''], { u: 8.68, v: EL.v, y: y + 2.95, w: 2.0, h: 0.55, f: 'W', bg: '#2b241d', fg: '#e8d6b0' });
     else if (k !== '1F') SG(k, { u: 8.68, v: EL.v, y: y + 2.65, w: .35, h: .18, f: 'W', bg: null, fg: '#c5aa7b', bold: false });
-    SUBZS('엘리베이터 · 계단', k, 'B4–33F', [8.8, 24.2, 15.85, 39.5]);
+    SUBZS('엘리베이터 · 계단', k, 'B4–33F', [8.8, 24.2, 15.85, y < Y.B1 ? VB : 39.5]);
   }
   const [ex, ez] = P(EL.u, EL.v);
   // Keep the kit interaction and all stops; draw its shaft locally so photo 06's flush
@@ -827,9 +831,9 @@ export function build(K) {
   // =====================================================================
   const NM = meta.name;
   const zf = (k, sub, rect) => ZN(NM, k, sub, rect ?? (Y[k] >= Y['8F'] ? TW : FPL), Y[k], NEXT[k]);
-  zf('B4', '마르퀴스 스파 & 피트니스 클럽 · 피트니스 · 농구 코트 · 스쿼시 · 85m 조깅트랙');
-  zf('B3', '마르퀴스 스파 & 피트니스 클럽 · 25m 6레인 수영장 · 키즈풀 · 자쿠지 · 스쿠버풀');
-  zf('B2', '마르퀴스 스파 & 피트니스 클럽 · 리셉션 · 스파 트리트먼트 · 라커 · 스파 레스토랑');
+  zf('B4', '마르퀴스 스파 & 피트니스 클럽 · 피트니스 · 농구 코트 · 스쿼시 · 85m 조깅트랙', FPB);
+  zf('B3', '마르퀴스 스파 & 피트니스 클럽 · 25m 6레인 수영장 · 키즈풀 · 자쿠지 · 스쿠버풀', FPB);
+  zf('B2', '마르퀴스 스파 & 피트니스 클럽 · 리셉션 · 스파 트리트먼트 · 라커 · 스파 레스토랑', FPB);
   zf('1F', '호텔 현관 · 컨시어지 · 벨 데스크', [-33.2,4,2,60.4]);
   zf('2F', '플레이버즈(뷔페) · 타마유라(일식) · 파티세리 · 카페 원',[-33.2,-6,2,60.4]);
   zf('3F', '연회장 살롱 1–6 · 프리펑션');
@@ -2398,10 +2402,11 @@ export function build(K) {
     {
       const y = Y.B2, yc = NEXT.B2 - 0.3;
       BOH([-33.1, -60.4, 33.1, -6], y, yc - y);
-      // locker rooms (west block): 남성 v 14–37, 여성 v 37–60.4
-      WL(-6, 14, -6, 60.4, y, yc, { mat: 0xe6dccb, thick: 0.2, openings: [{ at: 3.5, w: 1.8, y0: y, y1: y + 2.5 }, { at: 26, w: 1.8, y0: y, y1: y + 2.5 }] });
-      WL(-33.1, 14, -6, 14, y, yc, { mat: 0xe6dccb, thick: 0.2 }); WL(-33.1, 37, -6, 37, y, yc, { mat: 0xe6dccb, thick: 0.2 });
-      for (const [v0, v1, name, rows, vanV, col] of [[14, 37, '남성 라커', [18.8, 23.3, 27.8], 36.4, 0x5a4636], [37, 60.4, '여성 라커', [42, 46.5, 51], 59.8, 0x8a6e55]]) {
+      HP({ tex: 'ceiling', color: 0xf4efe6 }, [-33.1, -6, 33.1, VB], yc - 0.01, false, [ELH]); // S151: own ceiling (centralcity's B1 slab is not drawn on the hotel page)
+      // locker rooms (west block): 남성 v 14–26, 여성 v 26–38 (the floor ends at VB, north of the Line 7 concourse)
+      WL(-6, 14, -6, VB, y, yc, { mat: 0xe6dccb, thick: 0.2, openings: [{ at: 3.5, w: 1.8, y0: y, y1: y + 2.5 }, { at: 21.5, w: 1.8, y0: y, y1: y + 2.5 }] });
+      WL(-33.1, 14, -6, 14, y, yc, { mat: 0xe6dccb, thick: 0.2 }); WL(-33.1, 26, -6, 26, y, yc, { mat: 0xe6dccb, thick: 0.2 });
+      for (const [v0, v1, name, rows, vanV, col] of [[14, 26, '남성 라커', [17.5, 21.5], 25.4, 0x5a4636], [26, 38, '여성 라커', [29.5, 33.5], 37.4, 0x8a6e55]]) {
         HP({ tex: 'wood', color: 0xb8946a }, [-33, v0, -6, v1], y + 0.01);
         for (const v of rows) {
           B({ u: -19.5, v, y, w: 17, d: 1.2, h: 2.1, mat: col, top: 0xe8e0d0 });
@@ -2420,14 +2425,14 @@ export function build(K) {
         CROWD([-27, v0 + 2, -9, v1 - 2], y, 5, v0 * 7);
         SUBZ(name, 'B2', '사물함 · 파우더룸 · 샤워 · 건식 사우나', [-33.1, v0, -6, v1]);
       }
-      HP({ tex: 'marble', color: 0xe9e0d0 }, [-6, 14, 17, 60.4], y + 0.01, true, [[8.8, 24.2, 15.9, 39.5]]);
+      for (const r of [[-6, 14, 8.8, 38], [8.8, 14, 17, 24.2], [15.9, 24.2, 17, 38]]) HP({ tex: 'marble', color: 0xe9e0d0 }, r, y + 0.01);
       B({ u: -3.2, v: 28, y, w: 0.9, d: 7, h: 1.08, mat: 0x2b241d, top: 0xefe7da }); MAN(-4.3, 26.5, y, { shirt: 0x111111, rotY: FACE.E }); MAN(-4.3, 29.5, y, { shirt: 0x111111, rotY: FACE.E });
       B({ u: -5.9, v: 28, y, w: 0.15, d: 12, h: yc - y, mat: WALNUT, solid: false, skip: ['top', 'bottom'] });
       SG(['MARQUIS'], { u: -5.75, v: 28, y: y + 3.2, w: 6, h: 0.9, f: 'E', bg: '#6b4a32', fg: '#d8b878' });
       SG(['마르퀴스 스파 & 피트니스 클럽'], { u: -5.75, v: 28, y: y + 2.3, w: 5.4, h: 0.5, f: 'E', bg: '#6b4a32', fg: '#efe2c4' });
-      for (const [v, n] of [[17.5, '남성 라커 · 사우나'], [40, '여성 라커 · 사우나']]) SG([n], { u: -5.85, v, y: y + 2.8, w: 2.8, h: 0.38, f: 'E', bg: '#2b241d', fg: '#efe2c4' });
+      for (const [v, n] of [[17.5, '남성 라커 · 사우나'], [35.5, '여성 라커 · 사우나']]) SG([n], { u: -5.85, v, y: y + 2.8, w: 2.8, h: 0.38, f: 'E', bg: '#2b241d', fg: '#efe2c4' });
       SG(['수영장 B3 · 피트니스 B4 →', '엘리베이터 · 계단 이용'], { u: 8.7, v: 20.5, y: y + 2.5, w: 3.0, h: 0.6, f: 'W', bg: '#2b241d', fg: '#efe2c4' });
-      SUBZ('마르퀴스 리셉션', 'B2', '회원 · 투숙객 체크인', [-6, 14, 8.8, 44]);
+      SUBZ('마르퀴스 리셉션', 'B2', '회원 · 투숙객 체크인', [-6, 14, 8.8, 38]);
       // spa corridor + treatment rooms (9 + couples)
       const rooms = []; for (let i = 0; i < 10; i++) rooms.push([-30 + i * 6, -24 + i * 6, i < 9 ? `트리트먼트 ${i + 1}` : '커플 스위트']);
       ROOMROW('v', 8, rooms, y, yc - y, 'S', { dw: 1.2, lw: 1.8, mat: 0xe6dccb });
@@ -2456,21 +2461,21 @@ export function build(K) {
       HP({ tex: 'darkstone', color: 0x6d6258 }, [-33, 8, 33, 14], y + 0.012);
       SUBZ('마르퀴스 스파', 'B2', '트리트먼트룸 9 · 커플 스위트', [-30, -6, 30, 8]);
       // spa restaurant
-      FRONT('u', 17, 14, 58, y, yc, 'W', '스파 레스토랑', { sub: '마르퀴스 · 한식', door: 22, dw: 2.4, signAt: 30, fascia: 0x2b241d, fg: '#efe2c4' });
-      WL(17, 58, 33.1, 58, y, yc, { mat: WARM }); WL(17, 14, 33.1, 14, y, yc, { mat: WARM });
-      HP({ tex: 'wood', color: 0xb8946a }, [17, 14, 33, 58], y + 0.01);
-      for (let u = 20.5; u <= 30; u += 3.2) for (let v = 17; v <= 55; v += 3.8) TABLE(u, v, y, { square: true, r: 0.45, chairs: 4, rot: Math.PI / 4, chair: 0x8a6e55 });
-      CROWD([19, 16, 31, 56], y, 10, 1201);
-      SUBZ('마르퀴스 스파 레스토랑', 'B2', '한식 · 건강식', [17, 14, 33, 58]);
-      for (const [u, v, f] of [[0, 50, 'S'], [4, 55, 'W'], [-4, 55, 'E'], [12, 18, 'S']]) SOFA(u, v, y, 2.4, f, 0xf0e8dc);
-      LIGHTS([-6, 14, 17, 60.4], yc, 4.2, 0.8, 0xfff0d6, (u, v) => inR(u, v, [8.8, 24.2, 15.9, 39.5], 0.6));
+      FRONT('u', 17, 14, 38, y, yc, 'W', '스파 레스토랑', { sub: '마르퀴스 · 한식', door: 22, dw: 2.4, signAt: 30, fascia: 0x2b241d, fg: '#efe2c4' });
+      WL(17, 14, 33.1, 14, y, yc, { mat: WARM });
+      HP({ tex: 'wood', color: 0xb8946a }, [17, 14, 33, 38], y + 0.01);
+      for (let u = 20.5; u <= 30; u += 3.2) for (let v = 17; v <= 36; v += 3.8) TABLE(u, v, y, { square: true, r: 0.45, chairs: 4, rot: Math.PI / 4, chair: 0x8a6e55 });
+      CROWD([19, 16, 31, 36], y, 10, 1201);
+      SUBZ('마르퀴스 스파 레스토랑', 'B2', '한식 · 건강식', [17, 14, 33, 38]);
+      for (const [u, v, f] of [[0, 36, 'N'], [12, 18, 'S']]) SOFA(u, v, y, 2.4, f, 0xf0e8dc);
+      LIGHTS([-6, 14, 17, 38], yc, 4.2, 0.8, 0xfff0d6, (u, v) => inR(u, v, [8.8, 24.2, 15.9, 39.5], 0.6));
       LIGHTS([-33, 8, 33, 14], yc, 3.5, 0.5, 0xffe2b8);
-      CROWD([-4, 15, 8, 58], y, 8, 1202);
+      CROWD([-4, 15, 8, 35], y, 8, 1202);
     }
     // ---------- B3 pool ----------
     {
       const y = Y.B3, yc = NEXT.B3 - 0.3;
-      BOH([-33.1, -8, 4.9, 60.4], y, yc - y, 0xdde6ea); BOH([9.2, -8, 33.1, 24.0], y, yc - y, 0xdde6ea); BOH([4.9, 39.6, 33.1, 60.4], y, yc - y); BOH([15.95, 24.0, 33.1, 39.6], y, yc - y);
+      BOH([-33.1, -8, 4.9, VB], y, yc - y, 0xdde6ea); BOH([9.2, -8, 33.1, 24.0], y, yc - y, 0xdde6ea); BOH([15.95, 24.0, 33.1, VB], y, yc - y);
       BOH([18, -60.4, 33.1, -40], y, yc - y, 0xd8cfc0);
       HP({ tex: 'tile', color: 0xdfe8ec }, [-33, -60.4, 33, -8], y + 0.01, true, [POOL, KIDS, SCUBA]);
       const basin = (r, fy, entry) => {
@@ -2498,8 +2503,8 @@ export function build(K) {
       SG(['MARQUIS POOL'], { u: -20.5, v: -60.2, y: y + 3.2, w: 6, h: 0.8, f: 'S', bg: '#d9d4cb', fg: '#1d3a5a', sub: '마르퀴스 수영장 · 25m 6레인' });
       for (let u = -30; u <= 30; u += 10) for (const v of [-56, -42, -28, -14]) if (!inR(u, v, POOL, 0.8) && !inR(u, v, KIDS, 0.8) && !inR(u, v, SCUBA, 0.8) && !inR(u, v, [18, -60.4, 33.1, -40], 0.6) && !inR(u, v, [-6.6, -37.6, -1.4, -32.4], 0.5)) CY(u, v, y, 0.45, yc - y, 0xeef2f4, { seg: 12 });
       LIGHTS([-33, -60.4, 33, -8], yc, 4, 1.2, 0xeaf6ff, (u, v) => inR(u, v, [18, -60.4, 33.1, -40]));
-      HP({ tex: 'tile', color: 0xdfe8ec }, [4.9, -8, 9.2, 39.5], y + 0.01);
-      LIGHTS([4.9, -8, 9.2, 39.5], yc, 3.5, 0.6);
+      HP({ tex: 'tile', color: 0xdfe8ec }, [4.9, -8, 9.2, VB], y + 0.01);
+      LIGHTS([4.9, -8, 9.2, VB], yc, 3.5, 0.6);
       SG(['수영장 ↑'], { u: 7.05, v: 22, y: y + 2.8, w: 1.8, h: 0.4, f: 'S', bg: '#1d3a5a', fg: '#fff' });
       CROWD([-32, -58, -29, -26], y, 4, 1301); CROWD([-12, -48, 16, -10], y, 6, 1302);
       for (let i = 0; i < 5; i++) { const [x, z] = P(POOL[0] + 1.25 + (i % 6) * 2.5, -45 + i * 4); K.person(x, y - 1.25, z, { shirt: 0x2a5ad2 }); }
@@ -2512,14 +2517,14 @@ export function build(K) {
         K.zone({name,floor:'B3',sub:meta.name+' · '+sub,poly:RECT(west,north,east,south+1.5),
           y0:y,y1:NEXT.B3,priority:1,mapArrival:{x,z,yaw:yawTo(0,-1)}});
       }
-      SUBZ('자쿠지', 'B3', '마르퀴스', [-6.6, -37.6, -1.4, -32.4]); SUBZ('사우나', 'B3', '건식 · 습식 · 냉탕 · 온탕', [18, -60.4, 33.1, -40]); SUBZ('수영장 통로', 'B3', '엘리베이터 ↔ 수영장', [4.9, -8, 9.2, 39.5]);
+      SUBZ('자쿠지', 'B3', '마르퀴스', [-6.6, -37.6, -1.4, -32.4]); SUBZ('사우나', 'B3', '건식 · 습식 · 냉탕 · 온탕', [18, -60.4, 33.1, -40]); SUBZ('수영장 통로', 'B3', '엘리베이터 ↔ 수영장', [4.9, -8, 9.2, VB]);
       SUBZ('마르퀴스 수영장', 'B3', '25m 6레인 · 키즈풀 · 자쿠지 · 스쿠버 다이빙 풀 · 사우나', [-33, -60.4, 33, -8]);
     }
     // ---------- B4 fitness ----------
     {
       const y = Y.B4, yc = NEXT.B4 - 0.3;
       BOH([-33.1, -60.4, 1, -20], y, yc - y, 0x9a968e); SG(['수영장 기계실'], { u: -16, v: -19.9, y: y + 2.6, w: 2.4, h: 0.38, f: 'S', bg: '#333', fg: '#fff' });
-      BOH([-33.1, 22, 4.9, 60.4], y, yc - y); BOH([9.2, 39.6, 33.1, 60.4], y, yc - y); BOH([15.95, 24, 33.1, 39.6], y, yc - y); BOH([4.9, 39.6, 9.2, 60.4], y, yc - y);
+      BOH([-33.1, 22, 4.9, VB], y, yc - y); BOH([15.95, 24, 33.1, VB], y, yc - y);
       // basketball court
       const CT = [2, -58, 32, -43];
       HP({ tex: 'wood', color: 0xd2a26a }, CT, y + 0.012);
