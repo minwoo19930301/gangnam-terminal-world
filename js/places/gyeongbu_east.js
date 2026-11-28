@@ -193,11 +193,15 @@ export function build(K) {
   slab(.4, 4, 3.1, 6.8, thirdDeck);
   railing(3, .8, 14, .8, secondDeck); railing(3, 3.6, 13.8, 3.6, secondDeck);
   railing(3, 4, 13.8, 4, thirdDeck); railing(3, 6.8, 14, 6.8, thirdDeck);
+  // Guard the open end of each stair void (the flights enter from the other end).
+  railing(2.8, .8, 2.8, 3.6, secondDeck); railing(14.2, 4, 14.2, 6.8, thirdDeck);
   ramp(69, 3.2, 99, 3.2, 0, secondDeck, 4.8);
   ramp(99, 8.9, 69, 8.9, secondDeck, thirdDeck, 4.8);
   slab(98.9, .65, 99.7, 5.75, secondDeck); // overlap the ramp and the deck beyond its void
   slab(68.3, 6.35, 69.1, 11.45, thirdDeck);
   for (const [y, v] of [[secondDeck, .65], [secondDeck, 5.75], [thirdDeck, 6.35], [thirdDeck, 11.45]]) railing(69, v, 99, v, y);
+  // Likewise the far end of each vehicle-ramp void.
+  railing(68.5, .65, 68.5, 5.75, secondDeck); railing(99.5, 6.35, 99.5, 11.45, thirdDeck);
   const [ex, ez] = W(15.8, 14.5);
   K.elevator({ name: '동측 주차빌딩 승강기', x: ex, z: ez, rotY: ROT, w: 2.15, d: 2.15, mat: 'glass',
     floors: [{ label: '1F', y: 0, name: '주차장' }, { label: '2F', y: secondDeck, name: '주차장' }, { label: '3F', y: thirdDeck, name: '주차장' }] });
@@ -205,14 +209,31 @@ export function build(K) {
   for (const y of [2.45, secondDeck+2.45, thirdDeck+2.45]) { box(15.8, 13.25, y, 2.6, .13, .12, steel, { solid: false }); sign('주차장 ↑', 15.8, 15.85, y, 1.7, .55, 0, { bg: '#22577b' }); }
   // Transparent stair enclosure alongside the working elevator. Zig-zag
   // flights are visible through the glass, rather than a solid thin shaft.
-  for (const y of [0, secondDeck, thirdDeck]) slab(10.1, 13.1, 14.55, 18.8, y, { mat: 'concrete', holes: y ? [rect(10.25, 13.6, 14.03, 17.6)] : [] });
+  for (const y of [0, secondDeck, thirdDeck]) slab(10.1, 13.1, 14.55, 18.8, y, { mat: 'concrete', holes: y ? [rect(10.25, 13.6, 13.33, 17.6)] : [] });
   for (const y of [0, secondDeck]) {
     K.stairs(...W(10.9, 17.5), ...W(10.9, 13.8), { ya: y, yb: y + secondDeck/2, w: 1.15, mat: 'concrete' });
-    slab(10.3, 13.05, 13.9, 13.85, y + secondDeck/2);
-    K.stairs(...W(13.2, 13.8), ...W(13.2, 17.5), { ya: y + secondDeck/2, yb: y + secondDeck, w: 1.15, mat: 'concrete' });
+    slab(10.3, 13.05, 13.35, 13.85, y + secondDeck/2);
+    railing(11.45, 13.83, 12.2, 13.83, y + secondDeck/2); // well between the two flights
+    railing(13.35, 13.05, 13.35, 13.85, y + secondDeck/2); // landing edge above the lift passage
+    K.stairs(...W(12.75, 13.8), ...W(12.75, 17.5), { ya: y + secondDeck/2, yb: y + secondDeck, w: 1.15, mat: 'concrete' });
     slab(10.3, 17.45, 14.55, 18.8, y + secondDeck);
   }
-  for (const u of [10.05, 14.55]) wall(u, 13, u, 18.8, 0, gardenLevel+.2, { mat: 'glass', thick: .04, solid: false });
+  // The side glass stays walk-through beside the decks (that is the way in on
+  // 2F/3F); past the deck edge, where the landings overhang, it is a real wall.
+  for (const u of [10.05, 14.55]) {
+    wall(u, 13, u, 17.18, 0, gardenLevel+.2, { mat: 'glass', thick: .04, solid: false,
+      // doorway in the pane between the lift lobby and the stair-side passage
+      openings: u > 14 ? [secondDeck, thirdDeck].map(y => ({ at: 3.15, w: 1, y0: y, y1: y + 2.3 })) : [] });
+    wall(u, 17.18, u, 18.8, 0, secondDeck, { mat: 'glass', thick: .04, solid: false });
+    wall(u, 17.18, u, 18.8, secondDeck, gardenLevel+.2, { mat: 'glass', thick: .04 });
+  }
+  // Balustrades around the stair well on both upper decks. The second flight
+  // sits 0.45 m west of the enclosure side, so a 1.2 m passage runs between
+  // its balustrade and the lift from the deck to the lift door and the landing.
+  for (const y of [secondDeck, thirdDeck]) {
+    railing(10.25, 13.6, 13.35, 13.6, y); railing(10.25, 13.6, 10.25, 17.5, y); railing(13.35, 13.6, 13.35, 17.45, y);
+    railing(y === thirdDeck ? 10.25 : 11.45, 17.5, 12.18, 17.5, y);
+  }
   wall(10.05, 18.8, 14.55, 18.8, 0, gardenLevel+.2, { mat: 'glass', thick: .04, openings: [{ at: 2.2, w: 2.1, y0: 0, y1: 2.8 }] });
   for (const u of [10.05, 12.3, 14.55]) for (const v of [13, 18.8]) box(u, v, 0, .11, .11, gardenLevel+.25, white, { solid: false });
   for (const y of [1.2, secondDeck, thirdDeck, gardenLevel+.2]) {
@@ -254,8 +275,10 @@ export function build(K) {
   // End walls seal the new strip; internal former end walls remain behind the
   // north face, so upper parking remains a continuous walkable gallery.
   for (const [u, v0] of [[.18, -4.4], [16.8, 1.3], [64.4, 1.3]]) {
-    railing(u, v0, u, 16.8, secondDeck);
-    wall(u, v0, u, 16.8, thirdDeck, thirdDeck+1.8, { mat: 'ge-blue-deck-glass', thick: .04 });
+    // The rear parking ramps arrive at the west end on 2F and 3F (v -4.4..14): keep that mouth open.
+    const g0 = u === .18 ? 14 : v0;
+    railing(u, g0, u, 16.8, secondDeck);
+    wall(u, g0, u, 16.8, thirdDeck, thirdDeck+1.8, { mat: 'ge-blue-deck-glass', thick: .04 });
     wall(u, v0, u, 16.8, thirdDeck+1.8, gardenLevel-.53, { mat: 'ge-ribbed-cladding', thick: .15 });
     box(u, (v0 + 16.8) / 2, gardenLevel-.53, .5, 16.8 - v0, .25, deckWhite, { solid: false });
   }
@@ -276,6 +299,9 @@ export function build(K) {
   wall(104.86,-4.5,104.86,17.2,-.1,thirdDeck,{mat:stone,thick:.26,
     openings:[{at:3.2,w:4.3,y0:-.1,y1:3.4}]});
   wall(104.86,4.7,104.86,17.2,thirdDeck,gardenLevel,{mat:stone,thick:.26});
+  // The concrete end face of the garden bank continues this wall line south
+  // of the corner; give its first bay collision so the bank top is guarded.
+  wall(104.86,17.2,104.86,21.5,-.1,secondDeck+1.1,{mat:'concrete',thick:.12});
   wall(96,-4.5,104.86,-4.5,-.1,thirdDeck,{mat:stone,thick:.22});
   sign(['P   →','반포천 공영주차장'],101.6,-4.64,4.55,4.7,1.65,PI,
     {bg:'#284b71',fg:'#ffffff'});
@@ -320,12 +346,17 @@ export function build(K) {
     zone('경부선 동측 주차빌딩', y === 0 ? '1F' : y === secondDeck ? '2F' : '3F', '북측 데크 · 연결 통로', 0, -4.5, 104.86, 1.3, y, (y===0?secondDeck:y===secondDeck?thirdDeck:gardenLevel)-.01, 1);
     sign(y === 0 ? '1층 주차장' : y === secondDeck ? '2층 주차장' : '3층 주차장', 66, 13.2, y + 2.3, 2.3, .5, 0);
   }
+  // The garden lot and its bank lie above the ground south of this wing. A
+  // retaining wall closes the light well in front of the stair tower door.
+  wall(.15,20.3,18,20.3,0,gardenLevel-.3,{mat:stone,thick:.22});
+  for (const u of [.15,18]) wall(u,16.85,u,20.3,0,gardenLevel-.3,{mat:stone,thick:.22});
 
   K = diningKit;
   // The neighbouring BP4-8 storefront shares the arcade and its walkable sill.
   slab(-2,0,18,19,0,{mat:'darkstone'});
   wall(-2,0,18,0,0,4.2,{mat:'wood'});
   wall(-2,0,-2,16,0,4.2,{mat:'wood'});
+  wall(18,0,18,1.5,0,4.2,{mat:'wood'}); // closes the corner up to the brick hall
   slab(-2,0,18,16,4.2,{mat:'darkstone',walk:false});
   wall(-2,16,18,16,0,4.2,{mat:'glass',openings:[{at:12,w:3,y0:0,y1:3.2}]});
   box(8,16.08,3.15,20,.28,1.05,0x42352c);
@@ -351,6 +382,10 @@ export function build(K) {
   wall(18, 1.5, 63, 1.5, 7.6, 8.65, { mat: brick, thick: .25 });
   const endOps = [{ at: 7, w: 5, y0: 0, y1: 3.4 }];
   for (const u of [18, 63]) wall(u, 1.5, u, 15.9, 0, 8.65, { mat: brick, thick: .25, openings: u === 18 ? endOps : [{ at: 7, w: 2.5, y0: 0, y1: 2.8 }] });
+  // The east door opens onto a side passage between the hall and the garden
+  // shops, which runs south to the arcade.
+  slab(63, 5, 64.4, 17.05, 0, { mat: 'darkstone' });
+  wall(63, 5, 64.4, 5, 0, 3.35, { mat: stone });
   const windowUs = [21.4, 25.4, 29.4, 41.2, 45.2, 49.2, 57, 61];
   const openings = windowUs.map(u => ({ at: u - 18, w: 2.15, y0: .65, y1: 4.725 }));
   openings.push({ at: 36 - 18, w: 4.8, y0: 0, y1: 4.8 }, { at: 35, w: 3, y0: 0, y1: 3.1 });

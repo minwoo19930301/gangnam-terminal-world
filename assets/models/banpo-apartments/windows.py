@@ -43,9 +43,13 @@ def window_group():
         return math("FLOORED_MODULO", value, limit, x, y)
     cx = math("ADD", col, math("MULTIPLY", face, 3, -510, 240), -320, 430)
     cy = math("ADD", row, face, -320, 85)
-    hx = math("MULTIPLY", modulo(cx, 71, -130, 430), 17, 50, 430)
-    hy = math("MULTIPLY", modulo(cy, 97, -130, 85), 31, 50, 85)
-    seed = modulo(math("ADD", hx, hy, 230, 360), 101, 410, 360)
+    gx = modulo(cx, 71, -130, 430)
+    gy = modulo(cy, 97, -130, 85)
+    hx = math("MULTIPLY", gx, 17, 50, 430)
+    hy = math("MULTIPLY", gy, 31, 50, 85)
+    cross = math("MULTIPLY", gx, gy, 230, 20, "Break repeating diagonal bands")
+    mixed = math("ADD", math("ADD", hx, hy, 230, 360), modulo(cross, 23, 410, 0), 415, 160)
+    seed = modulo(mixed, 101, 520, 430)
     seed = modulo(math("MULTIPLY", seed, math("ADD", seed, 7, 590, 360), 770, 360), 101, 950, 360)
     palette = node("ShaderNodeValToRGB", "Warm, neutral, amber and dark households", 1320, 400)
     palette.color_ramp.interpolation = "CONSTANT"
@@ -87,5 +91,15 @@ def install_windows(material, group):
     lamps.node_tree = group
     lamps.location = (add.location.x - 220, add.location.y - 220)
     tree.links.new(shader, add.inputs[0])
-    tree.links.new(lamps.outputs[0], add.inputs[1])
+    atlas = tree.nodes.get("Storey glazing")
+    emission = lamps.outputs[0]
+    if atlas:
+        # The game discards these pixels via glTF alphaMask before lighting.
+        # Apply the same window opening to the native additive emission.
+        cutout = tree.nodes.new("ShaderNodeMixShader")
+        cutout.name = "Exterior window cutout"
+        tree.links.new(atlas.outputs["Alpha"], cutout.inputs[0])
+        tree.links.new(emission, cutout.inputs[2])
+        emission = cutout.outputs[0]
+    tree.links.new(emission, add.inputs[1])
     tree.links.new(add.outputs[0], surface)

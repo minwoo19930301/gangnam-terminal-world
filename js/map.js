@@ -1,5 +1,5 @@
 import { areaIdAt } from './areas.js';
-import { LANDMARKS } from './landmarks.js';
+import { LANDMARKS, STREET_VIEWS } from './landmarks.js';
 // Vector map. Geometry, label metrics and collision storage are prepared once;
 // the full-map base is invalidated only by view/layer changes, not player motion.
 export function createMap(opts) {
@@ -187,6 +187,7 @@ export function createMap(opts) {
   // A named game entrance supersedes an OSM business point with no arrival floor.
   const arrivalPoiIds = new Set(Object.values(opts.directory || {}).flatMap(entry =>
     (entry.mapDestinations || []).flatMap(arrival => arrival.poiIds || [])));
+  for (const landmark of LANDMARKS) for (const id of landmark.poiIds || []) arrivalPoiIds.add(id);
   const poiRecords = (osm.pois || []).filter(p => !arrivalPoiIds.has(p.id) && p.name && p.kind !== 'platform' && p.kind !== 'stop_position' && p.kind !== 'subway_entrance').map(p => ({ ...p, color: /cafe|bakery/.test(p.kind) ? '#9b6c43' : /restaurant|food/.test(p.kind) ? '#e38354' : /pharmacy|hospital/.test(p.kind) ? '#418e7a' : '#8b79ac', label: label(p.name, p.x, p.z, 11), type: kindNames[p.kind] || '장소', indoorPlace: placeAt(p.x, p.z)?.id }));
   const elevatorRecords = elevators.map(e => ({ ...e, label: label(e.name, e.x, e.z, 10) }));
   const searchItems = [], searchKeys = new Set(), destinationMarks = [];
@@ -198,18 +199,20 @@ export function createMap(opts) {
   // Use the very same walking position and viewing direction as its local spawn.
   for (const [place, entry] of Object.entries(opts.directory || {})) {
     for (const arrival of entry.mapDestinations || []) {
-      addSearch({...arrival, place, group:entry.name, type:'매장 입구', mapDestination:true, exact:true});
+      addSearch({...arrival, place, group:entry.name, type:arrival.arrivalType??'매장 입구', mapDestination:true, exact:true});
       destinationMarks.push({...arrival, place,
         label: label(arrival.name, arrival.x, arrival.z, 12, true),
         compactLabel: label(arrival.name, arrival.x, arrival.z, 10, true)});
     }
   }
   for (const L of LANDMARKS) addSearch({ name: L.name, sub: L.sub, aliases: L.aliases, exteriorView: L.exteriorView, arrival: L.arrivalFloor ? L : undefined, floor:L.arrivalFloor, x: L.x, z: L.z, y: L.floorY ?? 0, type: '핵심 지점', exact: true });
+  for (const view of STREET_VIEWS) addSearch({...view,y:0,type:'보도 시점',exact:true});
   for (const s of spawns) addSearch({ ...s, type: '출발 지점', exact: true });
   for (const p of placeMarks) addSearch({ name: p.name, x: p.x, z: p.z, y: p.y, place: p.id, type: '탐색 장소' });
   for (const r of zoneRecords) addSearch({ name: r.source.name, sub: r.source.sub, floor: r.floor, x: r.x, z: r.z, y: r.y0, ...r.source.mapArrival, place: r.place, zone: r.source, type: '층별 공간', group: placeIndex.get(r.place)?.name });
-  for (const p of poiRecords) addSearch({ name: p.name, x: p.x, z: p.z, y: p.level == null ? undefined : Number(p.level) < 0 ? (K?.LEVELS?.[`B${Math.abs(Number(p.level))}`] ?? Number(p.level) * 5) : undefined, type: p.type });
-  for (const b of buildingRecords) if (b.name) addSearch({ name: b.name, x: b.x, z: b.z, type: '건물', place: b.place });
+  for (const p of poiRecords) addSearch({ basementPin: Number(p.level) < 0, name: p.name, x: p.x, z: p.z, y: p.level == null ? undefined : Number(p.level) < 0 ? (K?.LEVELS?.[`B${Math.abs(Number(p.level))}`] ?? Number(p.level) * 5) : undefined, type: p.type });
+  const landmarkBuildings = new Set(LANDMARKS.flatMap(l => l.buildingIds || []));
+  for (const b of buildingRecords) if (b.name && !landmarkBuildings.has(b.id)) addSearch({ name: b.name, x: b.x, z: b.z, type: '건물', place: b.place });
 
   const levelLabels = Object.entries(K?.LEVELS || { B1: -6, B2: -11, B3: -16, B4: -21, B5: -26, B6: -31 }).sort((a, b) => b[1] - a[1]);
   let floorLevel = 0;
@@ -308,12 +311,18 @@ export function createMap(opts) {
     reserve(sx(v, player.x, player.z), sy(v, player.x, player.z), 24, 28, v);
     // The named arrival and the room centroid can be far apart. Label the
     // arrival before general rooms and leave the player arrow readable beside it.
-    if (indoor) for (const entry of destinationMarks) {
+    const nearbyDestinations = indoor ? destinationMarks.filter(entry => {
       const onFloor = isMini ? Math.abs(entry.y - player.y) < 1 :
         layer === 'floor' ? entry.place === floorPlace?.id && entry.floor === floorLabel : entry.floor === 'B1';
-      if (!onFloor) continue;
+      if (!onFloor) return false;
       const x = sx(v, entry.x, entry.z), y = sy(v, entry.x, entry.z);
-      if (x < 0 || x > v.w || y < 0 || y > v.h) continue;
+      return x >= 0 && x <= v.w && y >= 0 && y <= v.h;
+    }) : [];
+    // At a crowded entrance, keep the name under the player or map centre legible as the scale changes.
+    const distanceToCentre = entry => (entry.x - v.x) ** 2 + (entry.z - v.z) ** 2;
+    nearbyDestinations.sort((a,b) => distanceToCentre(a) - distanceToCentre(b));
+    for (const entry of nearbyDestinations) {
+      const x = sx(v, entry.x, entry.z), y = sy(v, entry.x, entry.z);
       if (reserve(x,y,9,9,v)) {
         ctx.beginPath(); ctx.arc(x,y,4.5,0,TAU); ctx.fillStyle='#b65a23'; ctx.fill();
         ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
@@ -454,7 +463,23 @@ export function createMap(opts) {
     const q = search.value.normalize('NFKC').toLocaleLowerCase().replace(/\s/g, ''); results.replaceChildren();
     if (q) {
       const matches = searchItems.filter(s => s.match.includes(q)); sectionTitle.textContent = `검색 결과 ${matches.length}`;
-      for (const s of matches.slice(0, 80)) resultButton(results, s);
+      let shown = 0;
+      function appendResults() {
+        const previous = shown;
+        for (const item of matches.slice(previous, previous + 80)) {
+          resultButton(results, item);
+          shown++;
+        }
+        if (previous) results.children[previous]?.focus({preventScroll:true});
+        if (shown < matches.length) {
+          const more = button(results, '검색 결과 더 보기', 'gt-more-results', () => {
+            more.remove();
+            appendResults();
+          });
+          more.textContent = '결과 더 보기';
+        }
+      }
+      appendResults();
       if (!matches.length) el('p', 'gt-empty', '검색 결과가 없어요. 장소 이름을 짧게 입력해 보세요.', results);
     } else {
       sectionTitle.textContent = '바로 가기';
@@ -472,28 +497,45 @@ export function createMap(opts) {
       if (open) toggle();
       return;
     }
-    const view = !ground && target.exteriorView;
+    const exterior = !ground && target.exteriorView;
+    const view = exterior?.portrait && innerWidth / innerHeight < .8 ? exterior.portrait : exterior;
     const x = clamp(view?.x ?? target.x, bounds[0], bounds[2]), z = clamp(view?.z ?? target.z, bounds[1], bounds[3]);
     const yaw = view ? view.yaw * Math.PI / 180 : target.yaw;
     const address = target.mapDestination && !ground ? target : undefined;
+    const pitchDeg = view?.pitch ?? address?.pitchDeg;
     const selectedZone = ground ? null : target.zone;
-    if (!selectedZone && opts.leaveArea && opts.leaveArea(x, Number.isFinite(target.y) && !ground ? target.y : null, z, yaw, address, view?.pitch)) { if (open) toggle(); return; }
-    // Unaddressed picks can fall back to street level or the highest walkable surface.
-    const tries = [];
-    if (!ground && Number.isFinite(target.y)) tries.push(target.y);
-    if (!address && !selectedZone) {
-      if (!tries.includes(0)) tries.push(0);
-      tries.push(null);
-    }
+    const basementPin = !ground && target.basementPin;
+    if (!selectedZone && opts.leaveArea && opts.leaveArea(x, Number.isFinite(target.y) && !ground ? target.y : null, z, yaw, address, pitchDeg, basementPin)) { if (open) toggle(); return; }
     let destination = null;
-    for (const ty of tries) { destination = findSpot(x, z, ty, selectedZone); if (destination) break; }
+    if (basementPin) {
+      destination = basementLanding(x, target.y, z);
+    } else {
+      // Unaddressed picks can use street level or the highest walkable surface.
+      const tries = [];
+      if (!ground && Number.isFinite(target.y)) tries.push(target.y);
+      if (!address && !selectedZone) {
+        if (!tries.includes(0)) tries.push(0);
+        tries.push(null);
+      }
+      for (const ty of tries) {
+        destination = findSpot(x, z, ty, selectedZone);
+        if (destination) break;
+      }
+    }
     if (!destination) { announce('이 위치에는 걸을 수 있는 바닥이 없어요. 가까운 출발 지점을 선택하세요.'); return; }
     if (selectedZone && opts.leaveArea?.(destination.x, destination.y, destination.z, yaw, target)) { if (open) toggle(); return; }
     // The engine's teleport snaps again within +1m; compensate to retain the checked floor.
     player.teleport(destination.x, destination.y, destination.z, yaw ?? player.yaw);
-    if (view) player.pitch = view.pitch * Math.PI / 180;
+    if (Number.isFinite(pitchDeg)) player.pitch = clamp(pitchDeg * Math.PI / 180, -1.5, 1.5);
     player.y = destination.y; player.vy = 0;
     toggle(); miniClock = 1;
+  }
+  function basementLanding(x, y, z) {
+    const basement = findSpot(x, z, y);
+    if (basement) return basement;
+    const surface = findSpot(x, z, 0);
+    if (surface) opts.notice?.('이 지점의 지하층은 아직 구현되지 않아 인근 지상에 도착했어요.');
+    return surface;
   }
   function findSpot(x, z, ty, selectedZone) {
     const exactFloor = ty != null;
@@ -633,5 +675,5 @@ export function createMap(opts) {
     if (liveDirty) drawLive();
   }
   renderResults(); resize();
-  return { update, toggle, isOpen: () => open, teleportTo };
+  return { update, toggle, isOpen: () => open, teleportTo, basementLanding };
 }
