@@ -12,14 +12,31 @@ export function boutiqueLobby(K,y){
       g.fillStyle=col;g.fillRect(x+1,z+1,127,127);
     }
   },[1.48,1.48]);
-  K.texture('megabox_lobby_mosaic',128,128,(g,w,h)=>{
-    g.fillStyle='#625947';g.fillRect(0,0,w,h);
-    for(let row=-8;row<17;row++)for(let col=-8;col<17;col++){
-      const x=col*16,z=row*16;
-      g.strokeStyle=(row+col)%3?'#a89478':'#bcaa8e';g.lineWidth=2;
-      g.beginPath();g.moveTo(x,z);g.lineTo(x+7,z+7);g.lineTo(x+15,z);g.stroke();
+  // The concession photographs show concentric hexagons composed of
+  // individual near-black and ivory tesserae. Two staggered centres repeat
+  // exactly over 18 columns × 12 rows, including the tiles at each edge.
+  K.texture('megabox_lobby_mosaic',256,256,(g,w,h)=>{
+    g.fillStyle='#83796c';g.fillRect(0,0,w,h);
+    const pitch=w/18,rowH=h/12;
+    const dark=['#332f2c','#38332f','#302d2b'],ivory=['#d6cbb5','#d1c5af','#ded2bd'];
+    for(let row=-1;row<=12;row++)for(let col=-1;col<=18;col++){
+      const q=col-Math.floor(row/2),cx=(q+row*.5)*pitch,cy=row*rowH;
+      let distance=Infinity;
+      for(let a=-2;a<=3;a++)for(let b=-3;b<=2;b++){
+        const dq=q-6*(a-b),dr=row-6*(a+2*b);
+        distance=Math.min(distance,Math.max(Math.abs(dq),Math.abs(dr),Math.abs(dq+dr)));
+      }
+      const tone=distance%2?ivory:dark;
+      const variant=((col%18+18)%18*7+(row%12+12)%12*5)%3;
+      g.fillStyle=tone[variant];g.beginPath();
+      for(let i=0;i<6;i++){
+        const angle=(i+.5)*Math.PI/3;
+        const x=cx+pitch*.54*Math.cos(angle),z=cy+rowH*.624*Math.sin(angle);
+        if(i===0)g.moveTo(x,z);else g.lineTo(x,z);
+      }
+      g.closePath();g.fill();
     }
-  },[.42,.42]);
+  },[.48,.277]);
   // The B1 guide shows a white diagonal aisle joining the narrow aisle beside
   // the department's food counters. Both lie beyond its above-ground outline.
   K.hpoly('megabox_plaza_stone',publicAisle,y+.008,true);
@@ -33,12 +50,27 @@ export function boutiqueLobby(K,y){
   K.hpoly('megabox_lobby_mosaic',interior,y+.021,true);
   K.hpoly(0x504a40,interior,ceiling-.015,false);
   K.hpoly('ssg_ceil',bounds,ceiling,false);K.phys.addCeiling(bounds,ceiling,{});
+  for(const [poly,h] of [[publicAisle,ceiling+.005],[bounds,ceiling]]){
+    K.occludingSlab({poly,y:h,eyeMin:y+.08,eyeMax:h-.08,eyeMargin:28,wholePlaceOnly:true});
+    K.occludingSlab({poly,y:y+.008,eyeMin:y+.08,eyeMax:h-.08,eyeMargin:28,wholePlaceOnly:true});
+  }
   K.zone({name:'메가박스 센트럴',sub:'더 부티크 · 매표 로비',floor:'B1',y0:y-.25,y1:ceiling,poly:bounds,priority:9});
-  const wall=(a,b,mat,top=ceiling)=>K.wall(...point(...a),...point(...b),y,top,{thick:.12,mat});
+  const wall=(a,b,mat,top=ceiling)=>{
+    const start=point(...a),end=point(...b);
+    K.wall(...start,...end,y,top,{thick:.12,mat});
+    K.occludingWall({a:start,b:end,y0:y+.06,y1:top-.06,eyePoly:bounds,
+      eyeMin:y+.08,eyeMax:ceiling-.08,wholePlaceOnly:true});
+  };
   wall([-6.08,-5],[6.08,-5],0x55504b);
   for(const x of [-6.08,6.08])wall([x,-5],[x,0],0x635f58);
   for(const sign of [-1,1]){
     K.phys.addWall(...point(sign*1.86,0),...point(sign*6.08,0),y,ceiling,.12);
+  }
+  // Match the floor-standing notice faces in entrance.blend. Both stand outside
+  // the opening; their narrow metal feet do not create a step across the threshold.
+  for(const [x,width,turn,height] of [[2.30,.51,.23,1.68],[-2.43,.39,-.23,1.61]]){
+    const dx=width*.5*Math.cos(turn),dz=width*.5*Math.sin(turn);
+    K.phys.addWall(...point(x-dx,.25+dz),...point(x+dx,.25-dz),y,y+height,.035);
   }
   const box=(x,z,width,depth,base,height,mat,solid=false)=>{
     const [wx,wz]=point(x,z);K.box({x:wx,z:wz,y:y+base,w:width,d:depth,h:height,rotY:angle,mat,solid});
@@ -74,8 +106,8 @@ export function boutiqueLobby(K,y){
     K.quad(key,[[a[0],y+base,a[1]],[b[0],y+base,b[1]],[b[0],y+base+height,b[1]],[a[0],y+base+height,a[1]]],[normal[0],0,normal[1]],[[left,0],[right,0],[right,1],[left,1]]);
   }
   for(const [i,x] of [-3.13,-1.8,-.47,.86,2.19].entries()){
-    box(x,-4.86,1.20,.08,1.45,.73,0x23292c);
-    panel(boards,x,-4.796,1.12,1.49,.65,i/5,(i+1)/5);
+    box(x,-4.86,1.20,.08,1.835,.46,0x23292c);
+    panel(boards,x,-4.796,1.12,1.855,.42,i/5,(i+1)/5);
   }
   for(const x of [-1.05,1.08]){
     box(x,-4.07,.43,.23,1.1,.13,0x222623);
@@ -100,6 +132,12 @@ export function boutiqueLobby(K,y){
     const a=point(x-.28,-2.9),b=point(x+.28,-2.9);
     K.phys.addWall(...a,...b,y,y+1.8,.18);
   }
+  // Lettering on the photographed return above the concession. Both the
+  // board and its two arrows face the shopping lobby from the mezzanine rim.
+  K.phys.addWall(...point(4.85,-.95),...point(6.05,-.95),y,y+4.36,.085);
+  const [labelX,labelZ]=point(4.952,-2.83);
+  K.sign('↓  101 / 102 / 103 / 104 / 105  상영관  ↓',{x:labelX,z:labelZ,y:y+2.61,
+    w:3.15,h:.23,bg:null,fg:'#e3bd82',rotY:angle-Math.PI/2,pxPerM:200});
   cinemaEntrance(K,origin[0],y,origin[1],angle);
   eastShoppingArcade(K,y);
   publicRotary(K,y);
