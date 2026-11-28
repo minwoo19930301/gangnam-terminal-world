@@ -13,6 +13,8 @@ export function publicRotary(K,y){
     K.phys.addSurface(poly,y);
     K.hpoly(ceiling,poly,top+.005,false);
     K.phys.addCeiling(poly,top+.005,{});
+    K.occludingSlab({poly,y:top+.005,eyeMin:y+.08,eyeMax:top-.08,eyeMargin:28,wholePlaceOnly:true});
+    K.occludingSlab({poly,y:y+.008,eyeMin:y+.08,eyeMax:top-.08,eyeMargin:28,wholePlaceOnly:true});
   }
   K.zone({name:'메가박스 앞 원형 광장',sub:'카멜커피 · 영풍문고 앞',floor:'B1',poly:court,y0:y-.25,y1:top,priority:7});
   // The concave arcade's automatic map point lies by the far outlet.
@@ -62,6 +64,7 @@ export function publicRotary(K,y){
 
   edge([...arc(223,227,2),[623,950],[634,946],[646,944],[659,945],[669,948],[678,950]].map(p=>plan(...p)),0xcac4b7);
   for(const side of westSides)edge(side,0xd8d0c1);
+  wall(westSides[0].at(-1),westSides[1][0],0,4.45,0xd8d0c1);
   for(const side of [-1,1])wall(cafePoint(3.12*side,-.08),cafePoint(3.12*side,-2.23),0,4.45,0xbcb1a0);
   wall(cafePoint(-3.16,-2.23),cafePoint(3.16,-2.23),0,4.45,0xb49b7b);
   // Low counters and seats are contained on the cafe side of the court.
