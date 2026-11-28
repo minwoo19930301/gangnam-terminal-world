@@ -1,4 +1,30 @@
 {
+  "modernhouse_cat_tableware": {
+    "place": "뉴코아 강남점 1관 4F 모던하우스 주방용품",
+    "operator": "https://www.elandretail.com/store02.do?branchID=00110001&lang=000600KO",
+    "branch": "https://korean.visitseoul.net/gangnam/modernhouse-life/KOPw8jvg2",
+    "photo": "https://korean.visitseoul.net/comm/getImage?srvcId=MEDIA&parentSn=81852&fileTy=MEDIA&fileNo=2",
+    "published": "2026-09-02",
+    "observed": "회색 매대, 포개진 귀 모양 종지와 고양이 공기, 분홍 원접시 및 분홍·노랑 쟁반, 15,900과 4P가 인쇄된 컵 포장.",
+    "estimated": "기존 주방 칸의 보조 진열대 위치·점유 면적을 사용했다. 수량과 치수·구체적인 배치는 사진 비례를 따른다."
+  },
+  "ashley_public_portal": {
+    "floor": "뉴코아 강남점 1관 5F 전문식당가",
+    "guide": "https://www.elandretail.com/m/store/store_04.do?bdID=0003001B&branchID=00110001&displaySeq=5&floorID=0002005F&lang=000600KO",
+    "visitor": "https://johnkth.tistory.com/14471",
+    "photo_published": "2026-11-22",
+    "observed": "검푸른 겹몰딩 기둥과 코니스, 금빛 테두리와 전구가 있는 두 줄 영문 상호, 무늬 타일, 안내 태블릿과 둥근 펜던트 세 개.",
+    "estimated": "공식 영업층과 사진의 입면을 현 게임의 기존 식당 칸에 맞췄다. 실측 치수와 전구·타일 수는 확인되지 않았다."
+  },
+  "mamas_street_front": {
+    "place": "뉴코아 강남점 3관 카페 마마스 보도측 입구",
+    "operator": "https://www.elandretail.com/store02.do?BDID=0003003B&branchID=00110001&lang=000600KO",
+    "photo": "https://skynarara.tistory.com/142",
+    "photo_date": "2025-04-10",
+    "observed": "작성자가 3관 입구로 설명한 사진에 café MAMAS 차양과 아치 안의 숫자 3, 뉴코아3관 입체 글자, 가로 테두리가 함께 보인다. 차양은 검은색이고 좌측 고정창 하단은 불투명하며 우측은 짙은 패널이다.",
+    "placement": "북쪽 킴스클럽 저층동 443718139의 기존 café MAMAS 칸. 2관과 그 사이의 별도 주차 건물 413372931에는 적용하지 않는다.",
+    "estimated": "차양 너비와 경사, 문자 크기·깊이·건물 위 위치는 기존 입면과 사진 비율에 맞춘 근사다. 영업층과 주차층의 수는 이 사진에서 추정하지 않았다."
+  },
   "modernhouse_picnic_rugs": {
     "place": "뉴코아 강남점 1관 4층 모던하우스 홈데코",
     "branch": "https://korean.visitseoul.net/gangnam/modernhouse-life/KOPw8jvg2",
