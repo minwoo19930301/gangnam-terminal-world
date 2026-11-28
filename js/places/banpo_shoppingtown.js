@@ -1003,8 +1003,12 @@ export function build(K) {
     // 4동's entrance sits between piers; do not draw a pier through the door.
     const entryU = n === 4 ? -0.5 : -1.5;
     const fore = rect(-W / 2 + (n === 1 ? 8 : 0.4), front + 0.15, W / 2 - 1, front + 3.8);
-    K.slab(fore, 0.025, { mat: 'banpo-pavers', uvRot: angle, thick: 0.06, ceil: false });
-    K.hpoly(0x8f8e89, rect(-W / 2 + (n === 1 ? 8 : 0.4), front + 2.4, W / 2 - 1, front + 3.0), 0.028);
+    // 1동's forecourt reaches over gotomall's G4 street stair: leave that well open when the mall is built
+    // (gotomall's G4 ground hole, the same quad as streets.js stairHoles).
+    const g4 = [[-312.92, -34.9], [-304.4, -38.09], [-303.1, -34.63], [-311.62, -31.43]];
+    const wells = n === 1 && K.phys.support(-308, -34.8, 0.5).y < -0.5 ? [g4] : undefined;
+    K.slab(fore, 0.025, { mat: 'banpo-pavers', uvRot: angle, thick: 0.06, ceil: false, holes: wells });
+    K.hpoly(0x8f8e89, rect(-W / 2 + (n === 1 ? 8 : 0.4), front + 2.4, W / 2 - 1, front + 3.0), 0.028, true, wells);
     sign(`반포쇼핑타운 ${n}동`, entryU + 2.9, 2.1, front + 0.15, 2.5, 0.5, '#eeebe5', { fg: '#484746' });
     // Slender tactile strip and threshold stay flat enough for the player capsule.
     for (let u = entryU - 0.9; u < entryU + 1; u += 0.26) box(u, 0.027, front + 0.9, 0.14, 0.025, 0.6, 0xd2ad54, { solid: false });
@@ -1523,7 +1527,8 @@ export function build(K) {
     }
     person(-2.6, 0.025, front + 2.7); person(9.8, 0.025, front + 1.7, { shirt: 0x9e7055 });
     const spawn = (name, u, y, v, yaw = angle) => { const p = P(u, v); K.spawn({ name, x: p[0], y, z: p[1], yaw }); };
-    if ([1, 4, 8].includes(n)) spawn(`${n}동 앞 · 신반포로`, -1.5, 0.025, front + 3.0);
+    // gotomall's G4 stair canopy stands on 1동's forecourt: arrive in the passage between it and the shop door.
+    if ([1, 4, 8].includes(n)) spawn(`${n}동 앞 · 신반포로`, -1.5, 0.025, front + (n === 1 ? 0.8 : 3.0));
     if (n === 2) spawn('2동 · LG전자 서비스센터', -6.8, 4, 0, angle + PI / 2);
     if (n === 3) spawn('3동 · 지하 식당가', -6.8, -6, 0, angle + PI / 2);
     if (n === 5) spawn('5동 · 일번지육개장', -6.8, -6, 0, angle + PI / 2);
