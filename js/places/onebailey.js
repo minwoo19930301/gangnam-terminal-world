@@ -160,10 +160,23 @@ export function build(K){
   K.groundHole(skylight);
   // The notch on the east edge leaves gotomall's G4 stair passage to its own ceiling.
   K.slab([[-357,-78],[-300,-78],[-300,-39.85],[-313.05,-34.96],[-311.70,-31.30],[-300,-35.68],[-300,-23],[-357,-23]],C+.25,{mat:'concrete',under:'ob-ceiling',thick:.25,holes:[skylight],walk:false});
-  for(let i=0;i<skylight.length;i++){const a=skylight[i],b=skylight[(i+1)%skylight.length];K.wall(...a,...b,C-.08,0,{mat:0xe6e6e2,thick:.30,solid:false});
-    // Glass parapet on the open rim; the stair head and its street approaches (s > 9.5) stay clear.
-    if(i>=8&&i<40)K.wall(...a,...b,0,1.1,{mat:'glass',thick:.06});}
-  for(const [i,v] of [[8,3.8],[40,-3.8]])K.wall(...skylight[i],...courtPoint(stairLength,v),0,1.1,{mat:'glass',thick:.06});
+  for(let i=0;i<skylight.length;i++){const a=skylight[i],b=skylight[(i+1)%skylight.length];K.wall(...a,...b,C-.08,0,{mat:0xe6e6e2,thick:.30,solid:false});}
+  // Glass parapet round the part of the oval that is open at street level; the stair head and its street
+  // approaches (s > 9.5) stay clear. The north-west half lies under the 7 m 반포대로 service road (OSM 799014370,
+  // a straight way that streets.js paves across the opening), so there the parapet follows the road's
+  // south-east edge instead of the rim and the carriageway stays clear.
+  {const glass=(a,b)=>K.wall(...a,...b,0,1.1,{mat:'glass',thick:.06});
+    const road=K.osm.roads.find(r=>r.id===799014370);let side=()=>1;
+    if(road){const p=road.pts[0],q=road.pts[road.pts.length-1],L=Math.hypot(q[0]-p[0],q[1]-p[1]),c=courtPoint(stairLength/2,-1.8);
+      let n=[(p[1]-q[1])/L,(q[0]-p[0])/L];if((c[0]-p[0])*n[0]+(c[1]-p[1])*n[1]<0)n=[-n[0],-n[1]];
+      side=t=>(t[0]-p[0])*n[0]+(t[1]-p[1])*n[1]-road.width/2;}
+    const edge=[];
+    for(let i=8;i<40;i++){const a=skylight[i],b=skylight[i+1],sa=side(a),sb=side(b);
+      if(sa>0&&sb>0){glass(a,b);continue;}
+      if((sa>0)===(sb>0))continue;
+      const t=sa/(sa-sb),x=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];edge.push(x);glass(sa>0?a:b,x);}
+    if(edge.length===2)glass(...edge);
+    for(const [i,v] of [[8,3.8],[40,-3.8]])glass(skylight[i],courtPoint(stairLength,v));}
   // The tree bed behind the retaining wall covers the last sliver of the oval opening.
   K.slab([courtPoint(stairLength+3.75,-7.5),courtPoint(stairLength+3.75,4),courtPoint(stairLength+4.9,4),courtPoint(stairLength+4.9,-7.5)],0,{mat:floor});
   // Retaining wall lies beyond the stair head; no solid flank masks the daylight opening.
