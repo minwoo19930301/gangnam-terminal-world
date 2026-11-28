@@ -1,3 +1,10 @@
+import {placeG11Door} from '../../assets/models/gotomall-g11/place.js';
+import {placeExit81Lift} from '../../assets/models/goto-exit81-lift/model.js';
+import {detailModule} from '../detail-module.js';
+const windowPrint=detailModule(new URL('../../assets/models/g12-window-print/model.js',import.meta.url),
+  model=>model.drawG12Print);
+export const prepareFullDetail=()=>windowPrint.load();
+if(new URL(import.meta.url).protocol==='file:')await prepareFullDetail();
 import {placeMadang} from '../../assets/models/gotomall-madang/place.js';
 import {placeWestCorner} from '../../assets/models/gotomall-west-corner/place.js';
 import {placeYogurtWorld} from '../../assets/models/gotomall-yogurtworld/room.js';
@@ -186,6 +193,7 @@ const PINK_CEILING_PANELS = [-280,-245,-202];
 const G13_SIGN_COL = [357.6, 12.6]; // uv of the 동편광장 sign column beside the G13 doors (#205/#206)
 
 export function build(K) {
+  const shopArrivals = [];
   const band = K.osmBuilding(1354860678)[0].poly;
   const bandUV = band.map(p => UV(p[0], p[1]));
   const rnd = K.rand(20261106);
@@ -576,6 +584,9 @@ export function build(K) {
   // and its surveyed alignment remain in modeling.junctions_to_add.
   const eastEdge = edgesAtV(0).at(-1);
   { const [x, z] = P(eastEdge, 0); envOpen.push({ x, z, w: 6.4, y0: FL, y1: CY }); }
+  // The station's 9호선 lift lobby (B1) has its only doorway on the south envelope here (world x 33.4..34.7).
+  const LIFT9_DOOR = { u: 31.63, w: 1.3 };
+  { const [x, z] = P(LIFT9_DOOR.u, vS(LIFT9_DOOR.u)); envOpen.push({ x, z, w: LIFT9_DOOR.w, y0: FL, y1: FL + 2.3 }); }
   // toilets / special blocks in the main section (none) — food courts live in the end halls.
 
   // ---------- floor, ceiling, envelope ----------
@@ -1323,12 +1334,39 @@ export function build(K) {
     }
     const sx = (W - .22) / 3.6, sz = (D - .15) / 3.0;
     const [x,z] = P(...Lp(loc,W/2,.045));
-    placeShopStock(K,info.specialty,[x,FL+.02,z],ROT,[sx,1,sz*loc.fr.dv]);
-    // The Blender bays have islands against the flanks and a clear customer aisle.
-    const islands = info.specialty === 'tarot' ? [[-1.57,-.26,.81,2.46],[.94,1.6,1.55,2.29]] :
-      [[-1.54,-.69,.41,1.12],[.69,1.54,.43,1.19]];
-    for (const [a,b,c,d] of islands) lbox(loc,W/2+a*sx,W/2+b*sx,c*sz,d*sz,FL,.8,0xffffff,
-      {skip:['top','bottom','n','s','e','w']});
+    if (loc.num === 'A-008' && info.name === '애니타임') {
+      placeShopStock(K,info.specialty,[x,FL+.02,z],ROT,[sx,1,sz*loc.fr.dv],
+        {file:'../gotomall-anytime/anytime.glb',name:'애니타임'});
+      const footprint = {skip:['top','bottom','n','s','e','w']};
+      // Rack and stand footprints are fitted to this bay in metres.
+      for (const [left,right,near,far] of [[-1.15,-.81,.20,.60],[-1.20,-.32,.86,1.28],
+        [.41,.75,.48,.86],[.84,1.16,.14,.52],[.65,1.07,1.30,3.47],
+        [-1.16,-.48,4.40,5.02],[.48,1.16,4.40,5.02]]) {
+        lbox(loc,W/2+left,W/2+right,near+.045,far+.045,FL,.73,0,footprint);
+      }
+      lsign(loc,'SALE',W*.50,.11,FL+2.22,.61,.30,outFace(loc),
+        {bg:'#ffe994',fg:'#b33d36',box:.012,pxPerM:180});
+      for (const side of [.16,W-.16]) lsign(loc,'ANY TIME',side,-.10,FL+2.37,.51,.19,outFace(loc),
+        {rotY:FACE[outFace(loc)]+(side < W/2 ? .82 : -.82),bg:'#252629',fg:'#faf9ec',box:.035,twoSided:true,pxPerM:180});
+      return;
+    }
+    const myeong = loc.num === 'A-144' && info.name === '명플라워';
+    placeShopStock(K,info.specialty,[x,FL+.02,z],ROT,[sx,1,sz*loc.fr.dv],
+      myeong ? {file:'../gotomall-myeong/myeong.glb',name:'명플라워'} : undefined);
+    if (myeong) {
+      const footprint = {skip:['top','bottom','n','s','e','w']};
+      for (const side of [-1,1]) {
+        const center = W/2+side*1.08*sx;
+        lbox(loc,center-.50*sx,center+.50*sx,.14*sz,1.39*sz,FL,.98,0,footprint);
+      }
+      lbox(loc,W/2-1.66*sx,W/2+1.66*sx,2.22*sz,2.94*sz,FL,1.45,0,footprint);
+    } else {
+      // The Blender bays have islands against the flanks and a clear customer aisle.
+      const islands = info.specialty === 'tarot' ? [[-1.57,-.26,.81,2.46],[.94,1.6,1.55,2.29]] :
+        [[-1.54,-.69,.41,1.12],[.69,1.54,.43,1.19]];
+      for (const [a,b,c,d] of islands) lbox(loc,W/2+a*sx,W/2+b*sx,c*sz,d*sz,FL,.8,0xffffff,
+        {skip:['top','bottom','n','s','e','w']});
+    }
     if (info.name === '틸다블루') {
       for (let a=.04, i=0; a<W-.03; a+=.19, i++) lbox(loc,a,Math.min(a+.19,W-.03),-.025,.10,FL+2.17,.40,
         i%2 ? 0xeceadf : 0x7599bd,{solid:false});
@@ -1441,7 +1479,17 @@ export function build(K) {
     });
     // shop zone (HUD + map)
     const p0 = Lp(loc, 0, 0), p1 = Lp(loc, W, D);
-    K.zone({ name: info.zname || name, floor: 'B1', sub: info.zsub, poly: R(Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])), y0: FL - 0.5, y1: CY, priority: 3 });
+    let mapArrival;
+    if (name === '명플라워' || name === '애니타임') {
+      // Look into the public opening from across the aisle, with room to walk forward.
+      const [x,z] = P(...Lp(loc,W/2+.32,-4.25));
+      const aim = name === '애니타임' ? W/2-.22 : W/2;
+      const [targetX,targetZ] = P(...Lp(loc,aim,.45));
+      mapArrival = {x,y:FL,z,yaw:Math.atan2(x-targetX,z-targetZ),pitchDeg:-3};
+      const brand = name === '애니타임' ? 'ANY TIME' : 'Myeong Flower';
+      shopArrivals.push({name,aliases:[brand,S.num],floor:'B1',mapDestination:true,...mapArrival});
+    }
+    K.zone({ name: info.zname || name, floor: 'B1', sub: info.zsub, mapArrival, poly: R(Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])), y0: FL - 0.5, y1: CY, priority: 4 });
   }
 
   // ---------- sections ----------
@@ -1494,9 +1542,11 @@ export function build(K) {
     for (const Ln of lines) {
       const endFlowerShop = b.k === 79 && ['B', 'C'].includes(Ln.line);
       const ivs = rowIntervals(ua, endFlowerShop ? ub - 1.8 : ub, Ln.v0, Ln.v1);
-      for (const [a, c] of ivs) {
+      for (const [a0, c] of ivs) {
+        // The D row starts just east of the 9호선 lift doorway, so the stall's side wall does not stand in it.
+        const a = Ln.line === 'D' && Math.abs(a0 - LIFT9_DOOR.u) < LIFT9_DOOR.w / 2 + 0.2 ? LIFT9_DOOR.u + LIFT9_DOOR.w / 2 + 0.08 : a0;
         const nm = namedFor(Ln.line, a, c);
-        let n = nm && !nm.small ? 1 : Math.max(1, Math.round((c - a) / (2.7 + rnd() * 1.5)));
+        let n = nm && !nm.small ? 1 : Math.max(1, Math.round((c - a0) / (2.7 + rnd() * 1.5)));
         if (!nm && c - a > 7.5 && n < 2) n = 2;
         const w = (c - a) / n;
         // fascia over the whole run
@@ -1542,7 +1592,7 @@ export function build(K) {
           else if (jewellery) info = { name: '주얼리 하우스', sub: '목걸이·팔찌·반지 · C-083', fx: 'acc', bg: '#3b2a46', fg: '#f3d98b', zsub: 'C-083 · 액세서리' };
           else if (office) info = { ...CAT.office, name: '고투몰 관리사무소', sub: '고객센터 · D-142', zsub: 'D-142 · 고객센터 · 분실물' };
           else { const C = CAT[ck]; info = { name: C.label, sub: num, fx: C.fx, bg: C.bg, fg: C.fg, menu: C.menu, glass: ck === 'cosme' || ck === 'lens', zname: C.label, zsub: num }; }
-          S.num = tenant?.unit || num; S.no = Number(num.slice(2)); S.uc = (S.a0 + S.a1) / 2; S.col = info.bg; S.named = !!tenant || jewellery || office;
+          S.num = tenant?.unit || num; S.uc = (S.a0 + S.a1) / 2; S.col = info.bg; S.named = !!tenant || jewellery || office;
           const documented = directoryBays.find(([row, u]) => row === S.line && u >= S.a0 && u < S.a1);
           if (documented) {
             const [, , unit, name, specialty, bg, fg] = documented;
@@ -1841,7 +1891,22 @@ export function build(K) {
     { u0: 40.6, u1: 359.6, name: '고투몰 EAST ZONE', short: 'EAST ZONE', sub: '여성의류 · 신발 · 가방 · 액세서리' },
     { u0: 359.6, u1: 368.3, name: '고투몰 동편 휴게', short: '동편', sub: '동편 푸드코트 방면' },
   ];
-  const numRange = (line, u0, u1) => { const ns = shops.filter(S => S.line === line && S.uc >= u0 && S.uc < u1).map(S => S.no); if (!ns.length) return null; const f = n => `${line}-${String(n).padStart(3, '0')}`; return `${f(Math.min(...ns))}~${f(Math.max(...ns))}`; };
+  function numRange(line,u0,u1) {
+    const units=new Set();
+    for(const shop of shops){
+      if(shop.line!==line || shop.uc<u0 || shop.uc>=u1)continue;
+      // Use the plates on the current frontages, including shared units like D-069·070.
+      for(const number of shop.num?.match(/\d+/g)??[])units.add(Number(number));
+    }
+    const runs=[];
+    for(const n of [...units].sort((a,b)=>a-b)){
+      const last=runs.at(-1);
+      if(last && n===last[1]+1)last[1]=n;
+      else runs.push([n,n]);
+    }
+    const label=n=>line+'-'+String(n).padStart(3,'0');
+    return runs.map(([a,b])=>a===b?label(a):label(a)+'~'+label(b)).join(' · ');
+  }
   for (const s of SECT) {
     const Ls = lay((s.u0 + s.u1) / 2);
     K.zone({ name: s.name, floor: 'B1', sub: s.sub, poly: R(s.u0, Ls.n - 0.3, s.u1, Ls.s + 0.3), y0: FL - 0.5, y1: CY, priority: 1 });
@@ -1918,7 +1983,7 @@ export function build(K) {
     ];
     for (const { a, b, depth, name } of plazaUnits) {
       const back = Math.min(vS(a), vS(b)) - 0.16;
-      K.zone({ name, floor: 'B1', sub: '중앙광장 상점', poly: R(a, back - depth, b, back), y0: FL - 0.5, y1: CY, priority: 4 });
+      K.zone({ name, floor: 'B1', sub: '중앙광장 상점', poly: R(a, back - depth, b, back), y0: FL - 0.5, y1: CY, priority: 5 });
     }
     // The documented pale planted seating is near the line 9 gallery. The dark granite seats belong to the west lounge.
     const arcPoly = (u, v, rx, rz, a0, a1, n = 20) => Array.from({ length: n + 1 }, (_, i) => {
@@ -2386,7 +2451,8 @@ export function build(K) {
     const eastFront = { pu: fu, pv: 0, au: 0, av: 1, du: 1, dv: 0 };
     // gm-L6: the east-facing return has a plain south wall. Retain its food tenants west of u388.
     stallRow(east.slice(0, 3), eastFront, -15.5, -3.7, v => uE(v) - 0.14 - fu, '동편 푸드코트');
-    stallRow(east.slice(3), { pu: 0, pv: 7.0, au: 1, av: 0, du: 0, dv: 1 }, 370.5, 386.8, u => Math.min(6.2, vS(u) - 7.14), '동편 푸드코트');
+    stallRow(east.slice(3), { pu: 0, pv: 7.0, au: 1, av: 0, du: 0, dv: 1 }, 370.5, 386.8, u => Math.min(4.0, vS(u) - 7.14), '동편 푸드코트');
+    wallU(370.5, 386.8, 11.0, FL, CY, { mat: M.wall, thick: 0.14 }); // shop backs; leaves a 2.5 m corridor to the toilet doors
     wallV(fu, 3.7, 9.5, FL, CY, { mat: 0xe1ddd4, thick: 0.14 });
     stallRow([{ name: '카페', sub: '동편 식당가', bg: '#efe6d6', fg: '#4a3324', fx: 'cafe', menu: ['커피 · 음료'] }], { pu: fu, pv: 0, au: 0, av: 1, du: 1, dv: 0 }, 10.0, 15.2, v => uE(v) - 0.14 - fu, '동편 푸드코트');
     const north = [{ name: '떡볶이 · 튀김', sub: '푸드코트', bg: '#b3261e', menu: ['떡볶이 · 튀김 · 순대'] }, { name: 'COMPOSE COFFEE', sub: '컴포즈커피', bg: '#22221f', fg: '#f4ce20', fx: 'cafe', menu: ['커피 · 음료'] }, { name: '돈가스', sub: '푸드코트', bg: '#4b3b2b', menu: ['돈가스 · 우동'] }];
@@ -2643,7 +2709,11 @@ export function build(K) {
     K.slab(R(pu0, pv0, pu1, pv1), FL, { mat: M.floor, under: false, edge: false });
     if (X.id === 'G2') {
       // Extend across the diagonal OSM edge so the corner of the threshold has support.
-      K.slab(R(pu0,pv1-.15,pu1,pv1+2),FL,{mat:M.floor,under:false,edge:false});
+      const westEnd=vN(pu0);
+      const patch=[P(pu0,pv1),P(pu0,westEnd),P(X.uc,pv1)];
+      K.slab(patch,FL,{mat:M.floor,under:false,edge:false});
+      K.slab(patch,CY+.3,{mat:'concrete',under:M.ceil,thick:.3,walk:false,edge:false});
+      wallV(pu0,pv1,westEnd,FL,CY,{mat:M.wall,thick:.2});
     }
     K.slab(R(pu0 - 0.1, pv0, pu1 + 0.1, pv1), CY + 0.3, { mat: 'concrete', under: M.ceil, thick: 0.3, walk: false, edge: false });
     if (pv1 - pv0 > 0.7) {
@@ -2793,13 +2863,26 @@ export function build(K) {
       };
       for (const side of [-1, 1]) {
         wallAlong(CAN0, CAN1, side * 1.75, 0, BASE, { mat: 0x8e8f8c, thick: 0.2, capMat: 0x8e8f8c });
-        wallAlong(CAN0, RAKE, side * 1.75, BASE, TOP, { mat: glass, thick: 0.03 });
+        const printedSide=X.id==='G12'&&side===1;
+        // On the street side the printed film sits flush with frosted green glass.
+        if(printedSide)K.material('g12-street-glass',new K.THREE.MeshLambertMaterial({
+          color:0x75958b,transparent:true,opacity:.67,depthWrite:false,
+        }));
+        wallAlong(CAN0, RAKE, side * 1.75, BASE, TOP,
+          { mat: printedSide?'g12-street-glass':glass, thick: 0.03 });
+        if(printedSide){
+          const [x,z]=P(...E(RAKE-2.8,1.773));
+          K.detail({name:'고투몰 G12 · 지상 유리 점인쇄',floor:'지상',y0:0,y1:3.15,
+            poly:polyOf(rect(RAKE-5.4,RAKE,1.75,2)),resource:windowPrint,visualOnly:true,
+            visibleFrom:(px,py,pz)=>py>=-.25&&(px-x)*DV[0]+(pz-z)*DV[1]>0,
+          },()=>windowPrint.value(K,x,(BASE+TOP)/2,z,ROT));
+        }
         const n = [DV[0] * side, 0, DV[1] * side];
         K.quad(glass, [vertex(RAKE, side * 1.75, BASE), vertex(CAN1, side * 1.75, BASE), vertex(RAKE, side * 1.75, TOP), vertex(RAKE, side * 1.75, TOP)], n);
         for (let al = CAN0; al < RAKE - 0.04; al += 1.5) cbx(al - 0.04, al + 0.04, side * 1.75 - 0.04, side * 1.75 + 0.04, BASE, TOP - BASE, FRAME);
         cbx(RAKE - 0.04, RAKE + 0.04, side * 1.75 - 0.04, side * 1.75 + 0.04, BASE, TOP - BASE, FRAME);
         cbx(CAN0, RAKE, side * 1.75 - 0.04, side * 1.75 + 0.04, TOP - 0.08, 0.08, FRAME);
-        for (let al = CAN0 + 4.5; al < RAKE; al += 4.5) fin(al, BASE, al - 0.65, TOP, side * 1.75);
+        if(!printedSide)for (let al = CAN0 + 4.5; al < RAKE; al += 4.5) fin(al, BASE, al - 0.65, TOP, side * 1.75);
         fin(CAN1, BASE, RAKE, TOP, side * 1.75);
       }
       wallAcross(CAN1, -1.85, 1.85, 0, BASE, { mat: 0x8e8f8c, thick: 0.2, capMat: 0x8e8f8c });
@@ -2809,7 +2892,8 @@ export function build(K) {
       for (let al = CAN0; al < RAKE; al += 2.5) cbx(al - 0.04, al + 0.04, -1.75, 1.75, TOP - 0.08, 0.08, FRAME);
       for (const al of [CAN0, RAKE]) cbx(al, al + 0.08, -1.75, 1.75, TOP - 0.15, 0.15, FRAME);
       // Collision stays just inside the sloping end, without adding a visible vertical glass panel.
-      wallAcross(RAKE, -1.75, 1.75, BASE, TOP, { mat: 'gt_canopy_collision', thick: 0.02 });
+      wallAcross(CAN1, -1.85, 1.85, 0, TOP, { mat: 'gt_canopy_collision', thick: 0.02 });
+      for (const side of [-1, 1]) wallAlong(RAKE, CAN1, side * 1.75, 0, TOP, { mat: 'gt_canopy_collision', thick: 0.02 });
       const hp = ac => E(CAN0 - 0.06, ac);
       cbx(CAN0 - 0.07, CAN0 - 0.02, -1.3, 1.3, 2.18, 0.4, FRAME);
       if (metro) {
@@ -2854,39 +2938,15 @@ export function build(K) {
       // bp_01 + corrected manifest: the freestanding glass lift is beside 8-1, not 8-2.
       // Keep the B1 cabin at the existing passage end; the small horizontal offset is recorded as a guess.
       const e0 = L1 + 0.25, e1 = e0 + 2.0, ew = 1.0, dw = 0.6;
-      const steel = 0xc3c8cd, frame = 0x6b7075;
+      const steel = 0xc3c8cd;
       K.slab(polyOf(rect(e0, e1, -ew, ew)), FL, { mat: { tex: 'metal', color: 0xb0b5ba }, ceil: false, edge: false });
       wallAcross(e1, -ew, ew, FL, CY, { mat: steel, thick: 0.12 });
       for (const side of [-1, 1]) wallAlong(e0, e1, side * ew, FL, CY, { mat: steel, thick: 0.12 });
       for (const [p0, p1] of [[-ew, -dw], [dw, ew]]) wallAcross(e0, p0, p1, FL, CY, { mat: steel, thick: 0.12 });
       wallAcross(e0, -dw, dw, FL + 2.2, CY, { mat: steel, thick: 0.12 });
       sg('엘리베이터', ...E(e0 - 0.08, 0), FL + 2.5, 1.1, 0.22, faceNA, { bg: '#e1e5e5', fg: '#303a36' });
-      // 2.6 × 2.6 m, 4 m high; north/east/west glazing and south-facing doors.
-      const ex = -84, ez = -113, HALF = 1.25, TOPY = 4.0, ROOF = TOPY - 0.06;
-      const x0 = ex - HALF, x1 = ex + HALF, z0 = ez - HALF, z1 = ez + HALF;
-      const footprint = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-      const sides = [[x0, z0, x1, z0], [x0, z0, x0, z1], [x1, z0, x1, z1]];
-      K.slab(footprint, 0, { mat: 0x8e8f8c, thick: 0.06, ceil: false, edge: false });
-      for (const edge of sides) {
-        K.wall(...edge, 0, 0.4, { mat: 0x8e8f8c, thick: 0.1 });
-        K.wall(...edge, 0.4, ROOF, { mat: 'gt_lift_glass', thick: 0.025 });
-      }
-      for (const [a0, a1] of [[x0, ex - 0.65], [ex + 0.65, x1]]) {
-        K.wall(a0, z1, a1, z1, 0, 0.4, { mat: 0x8e8f8c, thick: 0.1 });
-        K.wall(a0, z1, a1, z1, 0.4, ROOF, { mat: 'gt_lift_glass', thick: 0.025 });
-      }
-      K.wall(ex - 0.65, z1, ex + 0.65, z1, 2.25, ROOF, { mat: 'gt_lift_glass', thick: 0.025 });
-      for (const x of [x0, x1]) for (const z of [z0, z1]) K.box({ x, z, y: 0.4, w: 0.1, d: 0.1, h: ROOF - 0.4, mat: frame, solid: false });
-      for (const y of [0.4, 2.25]) {
-        for (const z of [z0, z1]) K.box({ x: ex, z, y, w: 2.5, d: 0.06, h: 0.06, mat: frame, solid: false });
-        for (const x of [x0, x1]) K.box({ x, z: ez, y, w: 0.06, d: 2.5, h: 0.06, mat: frame, solid: false });
-      }
-      // Open, flush threshold; thin glass door leaves are visual only, as with the other elevator cars.
-      for (const side of [-1, 1]) {
-        K.box({ x: ex + side * 0.65, z: z1, y: 0, w: 0.06, d: 0.08, h: 2.25, mat: frame, solid: false });
-        K.box({ x: ex + side * 0.325, z: z1, y: 0.02, w: 0.63, d: 0.018, h: 2.17, mat: 'gt_lift_glass', solid: false });
-      }
-      K.box({ x: ex, z: ez, y: ROOF, w: 2.6, d: 2.6, h: 0.06, mat: frame, solid: false });
+      const ex = -84, ez = -113, TOPY = 4.0;
+      const footprint = placeExit81Lift(K, ex, ez);
       const [bx1, bz1] = Q((e0 + e1) / 2, 0);
       const elevator = K.elevator({ name: `${title} 엘리베이터`, x: ex, z: ez, rotY: 0, w: 2.6, d: 2.6, shaft: false,
         floors: [{ label: '1F', y: 0, name: '신반포로 보도 · 8-1번 출구' }, { label: 'B1', y: FL, name: '고투몰 · 고속터미널역', dx: bx1 - ex, dz: bz1 - ez }] });
@@ -2937,7 +2997,7 @@ export function build(K) {
     bx(u-0.41,u+0.41,v-0.41,v+0.41,FL,0.10,0xb09b69,{solid:false});
     bx(u-0.018,u+0.018,v-0.415,v+0.415,FL+0.1,CY-FL-0.1,0x5c5951,{solid:false});
   }
-  K.zone({name:'중앙광장',floor:'B1',sub:'GOTO ZONE · G11 · G12',poly:R(PLAZA_U0,-9.4,258.7,14.1),y0:FL,y1:CY,priority:4});
+  K.zone({name:'중앙광장',floor:'B1',sub:'다이소 강남고속버스터미널점은 G11 방면 · 맞은편 G12',poly:R(PLAZA_U0,-9.4,258.7,14.1),y0:FL,y1:CY,priority:4});
   K.zone({name:'동편광장',floor:'B1',sub:'G13 · G14 · 엘리베이터',poly:R(350,-8.4,364,13.5),y0:FL,y1:CY,priority:4});
   furnish(252,()=>{
     const ovals=[[251.4,5.8,5.5,2.05],[251.4,-4.9,5.5,2.05]];
@@ -3114,18 +3174,13 @@ export function build(K) {
       K.wall(...F.p(i?w:-w,-len),...F.p(i?w:-w,0.3),FL,AY,{mat:M.wall,thick:0.16});
     }
     // No artificial up/down detour: gyeongbu owns the rise beyond these doors.
-    K.zone({name:'G11 다이소 연결통로',floor:'B1',sub:'중앙광장 · 다이소 4번 출입구',poly:F.poly(-w,-len,w,0.3),y0:FL,y1:CY,priority:4});
-    K.zone({name:'G11 중앙광장 진입홀',floor:'B1',poly:join,y0:FL,y1:CY,priority:4});
+    K.zone({name:'G11 다이소 연결통로',floor:'B1',sub:'G11 문을 지나 계단 위 다이소 4번 출입구',poly:F.poly(-w,-len,w,0.3),y0:FL,y1:CY,priority:4});
+    K.zone({name:'G11 중앙광장 진입홀',floor:'B1',sub:'통로 끝 G11 문을 지나 다이소 4번 출입구로',poly:join,y0:FL,y1:CY,priority:4});
     furnish(G11.u,()=>{
-      // Three bays: two narrow side lights and the paired central door leaves.
-      for(const [a,b] of [[-2.2,-1.12],[-1.12,0],[0,1.12],[1.12,2.2]]) {
-        F.box(a+0.03,b-0.03,-0.025,0.025,FL+0.05,2.35,{tex:'glass',color:0xdde5df},{solid:false});
-        for(const y of [FL+0.025,FL+2.4]) F.box(a,b,-0.05,0.05,y,0.055,0x252827,{solid:false});
+      placeG11Door(K,[G11.door[0],FL,G11.door[1]],F.rot);
+      for (const a of [-1.12,1.12]) {
+        F.sign('G11 출구 | 고속버스터미널',a,-0.105,FL+2.77,2.08,0.26,{sub:'경부·영동선'});
       }
-      for(const a of [-2.22,-1.12,0,1.12,2.22]) F.box(a-0.027,a+0.027,-0.055,0.055,FL+0.02,2.45,0x252827,{solid:false});
-      for(const a of [-0.1,0.1]) F.box(a-0.016,a+0.016,-0.09,-0.06,FL+0.6,1.25,0x343835,{solid:false});
-      F.box(-2.25,2.25,-0.08,0.08,FL+2.45,0.6,0xdf5a78,{solid:false});
-      F.sign('G11 출구 | 고속버스터미널',0,-0.09,FL+2.77,4.25,0.28,{sub:'경부·영동선'});
       F.sign('고투몰에 오신 것을 환영합니다',1.6,0.09,FL+2.77,1.1,0.3,{rotY:F.rot});
       F.sign(['리뉴얼 오픈','고투몰'],-1.65,0.065,FL+1.65,0.8,0.65,{rotY:F.rot,bg:'#f3eee6',fg:'#a64761'});
       F.sign(['서초','요트 모먼트'],1.65,0.068,FL+1.65,0.8,0.65,{rotY:F.rot,bg:'#20232c',fg:'#fff'});
@@ -3236,7 +3291,9 @@ export function build(K) {
     K.elevator({name:'G13 엘리베이터',x:339,z:-232,rotY:Math.PI,w:2.2,d:2.2,shaft:false,floors:[{label:'B1',y:FL,name:'동편광장'},{label:'1F',y:0,name:'신반포로 보도'}]});
     K.zone({name:'G13 동편광장 출입홀',floor:'B1',sub:'고속버스터미널 · 엘리베이터',poly:[...hall.slice(0,2),[342,-230.5],[337.8,-230.5],hall[3]],y0:FL,y1:CY,priority:4});
     K.zone({name:'G13 출구 계단',floor:'B1',sub:'신반포로 · 버스정류장',poly:lowerHole,y0:FL,y1:0,priority:4});
-    K.zone({name:'G13 출구 계단',floor:'B1',poly:upperHole,y0:FL,y1:0,priority:4});
+    const [landingX,landingZ]=U.p(0,(rest0+rest1)/2);
+    K.zone({name:'G13 출구 계단',floor:'B1',sub:'신반포로 · 상부 계단참',poly:upperHole,y0:FL,y1:0,priority:4,
+      mapArrival:{x:landingX,y:restY,z:landingZ,yaw:U.rot+Math.PI}});
     K.spawn({name:'G13 동편광장 출입문',x:338.2,y:FL,z:-240.5,yaw:156*Math.PI/180});
     furnish(354,()=>{
       // Retain four glass leaves, double handles, dotted graphics and the map.
@@ -3456,4 +3513,5 @@ export function build(K) {
   sp('사진 의류 · BYC', 164, -5.1, FL, 0, -1);
   sp('사진 동편광장 · 카페', 383.1, 6.6, FL, 0, -1);
   { const X = EXITS.find(e => e.id === '8-1'); const t = X.E(-2.5, 0); sp('고속터미널역 8-1번 출구 (지상)', t[0], t[1], 0, 1, 0); }
+  for (const arrival of shopArrivals) K.spawn(arrival);
 }

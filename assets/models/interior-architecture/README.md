@@ -11,6 +11,12 @@
 
 부재 단면, 금속 표면, 반복 간격과 글자 윤곽은 사진 비례에 맞춘 근사치다. 방문객이 서는 바닥과 가구의 물리 형태는 기존 장소 모델에서 가져온다.
 
+## 파미에스테이션 1층 천창
+
+운영사 사진에는 흰 둥근 천장 가운데에 검은 테두리와 마룻대로 나뉜 밝은 채광면이 보인다. 게임에서는 기존 아치 사이에 경사진 유백색 패널과 접힌 창틀, 양쪽 천장에 길게 이어지는 패널 줄눈을 넣었다. 유리의 투과율과 창틀 치수는 사진에서 확인하기 어려워 기존 경간에 맞췄다. 서울의 해가 지면 채광면이 어두워지며, 기둥에 붙은 전기 벽등은 계속 켜진다. [신세계센트럴 운영사 사진](https://www.shinsegaecentral.com/public/img/famille_block_1_img.png) · [양방향 보행 시점 비교](famille-rooflight.jpg)
+
+게임에서 벽돌 홀과 식당가 양쪽에서 90프레임씩 측정했다. 드로 호출 범위는 각각 332~335회, 430~433회로 변경 전후가 같았고, gallery-rib.glb는 3,032바이트 늘었다. [벽돌 홀에서 식당가 방향](https://minwoo19930301.github.io/gangnam-terminal-world/?pitch=15#/famille/1F?p=4.94576,0,159.42347,111.16126) · [식당가에서 홀 방향](https://minwoo19930301.github.io/gangnam-terminal-world/?pitch=15#/famille/1F?p=-24.89642,0,170.97528,-68.83874)
+
 ## 편집과 재출력
 
 `interiors.blend`의 네 컬렉션은 편집 화면에서 서로 떨어져 있다. 컬렉션 내부의 부재는 각각 편집할 수 있으며 재출력 시 각 컬렉션의 로컬 원점으로 되돌린다. 저장소 루트에서 다음 명령을 실행한다.
@@ -26,3 +32,9 @@ blender -b assets/models/interior-architecture/interiors.blend -P assets/models/
 node tests/smoke.mjs jwmarriott gotomall famille centralcity
 node tests/walk.mjs jwmarriott gotomall famille centralcity
 ```
+
+## 와필레 앞 갤러리의 야간 조명
+
+1층 식당 통로의 회반죽 천장 양쪽 면과 벽등 광원을 Blender 원본에 넣었다. 천창과 회반죽 아래 면에 붙인 `gallery_soffit` 속성으로 내보낸 삼각형이 게임의 천장 높이와 실내 조명 범위를 결정한다. 마지막 짧은 경간에도 같은 비율을 적용한다. 천창은 밤에 어두워지고 기둥 벽등은 계속 켜진다. [같은 식당 통로의 낮·밤 전후](famille-gallery-light.jpg)
+
+`node assets/models/interior-architecture/check-vault.mjs`로 원본의 회반죽과 유리를 메모리에서 65cm 올린 뒤 네 지점의 게임 천장도 65cm 움직이는지 확인할 수 있다. 운영사 사진에서 확인한 것은 천장의 모양과 벽등 위치다. 벽등의 밝기와 마감 두께는 게임 축척에 맞춘 값이다.

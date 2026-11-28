@@ -1,3 +1,5 @@
+import {vaultPoints, vaultTriangles} from '../../assets/models/interior-architecture/vault-contact.js';
+import {galleryShopfronts} from '../../assets/models/famille-shopfront/model.js';
 import {FA,FB,upperPoint as FP,diningSpan} from './_familleUpperPlan.js';
 import {placeCharDining} from '../../assets/models/char-dining/place.js';
 import { loadArchitecture, placeArchitecture } from '../../assets/models/interior-architecture/model.js';
@@ -99,7 +101,15 @@ function buildUpper(K){
   // No ground slab below the elevated east street: exits 2/7 and the exit-3
   // stair/canopy retain their own ground holes and headroom under +5 m.
   W(-41,21.1,-27.8,21.1,5,7.85,0xe9e3dc,{openings:[{at:6.4,w:2.5,y0:5,y1:7.5}]});
-  W(-36.2,17.9,-28.1,17.9,5,7.85,0xe9e3dc);
+  W(-36.2,17.9,-27,17.9,5,7.85,0xe9e3dc);
+  // Collision behind the entrance panel, closing the gap to the deck's west wall.
+  W(-39.95,17.0,-39.95,17.75,5,7.85,0x303333);
+  W(-39.95,17.75,-38.68,17.75,5,7.85,0x282722);
+  // The stair head is diagonal in this frame: a granite wedge fills the pit west of
+  // it, guarded up to the stair's own west rail.
+  K.slab([FP(-38.68,17.71),FP(-37.43,17.71),FP(-38.34,16.86),FP(-38.68,16.86)],5,{mat:{tex:'concrete',color:0xbebdb6},thick:.22});
+  W(-38.68,17.75,-38.68,16.86,5,6.1,0xbebdb6);
+  W(-38.68,16.86,-38.34,16.86,5,6.1,0xbebdb6);
   W(-28.1,17.9,-28.1,21.1,5,7.85,0x1c1b19,{openings:[{at:1.6,w:2.6,y0:5,y1:7.55}]});
   W(-28.1,21.1,-14,21.1,5,8.65,'famille-buff');
   W(-27,11.8,4.2,11.8,5,9.55,'famille-buff');
@@ -109,6 +119,7 @@ function buildUpper(K){
   // The dead-end directory wall stops short of the restaurant street's
   // northern opening: the photographed slight northward turn remains open.
   W(-13.8,19.9,-13.8,21.15,5,8.5,'famille-buff');
+  W(-14,21.1,-14,25.2,5,9.55,'famille-buff');
   slab(-41,17.9,-28.1,21.1,7.85,{tex:'wood',color:0x3a2a22},{under:{tex:'wood',color:0x3a2a22},walk:false});
   slab(-28.1,11.8,-14,21.1,8.65,0x171717,{under:0x141414,walk:false});
   slab(-14,11.8,8.35,25.2,9.55,0x171717,{under:0x141414,walk:false});
@@ -124,6 +135,12 @@ function buildUpper(K){
   W(8.35,13,8.35,19.3,5,5.83,'famille-buff');
   W(8.35,13,8.35,13.25,5,9.55,'famille-buff');
   W(8.35,19.05,8.35,19.3,5,9.55,'famille-buff');
+  // Parapet on the open north end over the hall, and collision for the drawn
+  // balustrades either side of the escalator heads (u 9.95..13.4 stays open).
+  W(4.2,11.8,4.2,13,5,6.05,'famille-buff');
+  W(4.2,13,8.35,13,5,6.05,'famille-buff');
+  W(8.35,19.26,9.95,19.26,5,6.03,'glass',{thick:.035});
+  W(13.4,19.26,14.4,19.26,5,6.03,'glass',{thick:.035});
   // Broad arch is a real opening/glazed view over the hall, not a painted arch.
   for(let i=0;i<24;i++){
     const a=i*Math.PI/24,b=(i+1)*Math.PI/24;
@@ -294,7 +311,7 @@ function upperDetails(K,{B,W,S,slab}){
     B(8.4,19.4,5,.1,.1,3.2,0x252825,{solid:false});B(8.4,22.4,5,.1,.1,3.2,0x252825,{solid:false});
     B(8.4,20.9,8.12,.1,3.1,.1,0x252825,{solid:false});
     // T2 directories at the two photographed locations, outside clear paths.
-    for(const [u,v,y]of [[-24,18.2,5]]){
+    for(const [u,v,y]of [[-25.4,18.2,5]]){
       B(u,v,y,.52,.32,2.15,0x272925);S(['↑ 2층 식당가 · 뷰티살롱','차알 · 무월식탁 · 매우매오','ebt PIZZA · KERVAN','BEAN BROTHERS · halff coffee'],u,v+.18,y+1.25,.8,1.2,'v',{bg:'#272925',fg:'#eee6d3'});
     }
     for(const [u,v,shirt]of [[-9,19.3,0x404841],[-2,20.5,0xb9a88a],[5.5,20.2,0x5f5852],[-18.52,19.70,0x656768]]){const[x,z]=FP(u,v);K.person(x,5,z,{shirt,pants:0x3a3937,rotY:FROT});}
@@ -317,6 +334,9 @@ function buildDeck(K) {
   K.slab(poly,0,{mat:floor,under:concrete,thick:.18});
   K.slab(poly,5,{mat:floor,under:concrete,thick:.32,holes:[R(48,3,62,5.5)]});
   K.stairs(...P(48,4.25),...P(62,4.25),{ya:0,yb:5,w:1.9,mat:'metal',rails:true});
+  // Guard the 2F stair void on its two long sides and low west end; the head at s62 stays open.
+  for(const v of [3,5.5])wall(48,v,62,v,5,6,{mat:'metal',thick:.07});
+  wall(48,3,48,5.5,5,6,{mat:'metal',thick:.07});
   // A3 white steel staircase visible in #227 climbs to the roof through this hole.
   const roofHole=R(33.7,.8,44.5,3.4);
   K.slab(poly,9,{mat:'parking',under:concrete,thick:1,holes:[roofHole]});
@@ -350,6 +370,17 @@ function buildDeck(K) {
   K.slab(R(43.7,.8,46,3.4),9,{mat:'metal',thick:.12});
   wall(33.8,.8,44.5,.8,9,10.1,{mat:'glass',thick:.05});
   wall(33.8,3.4,44.5,3.4,9,10.1,{mat:'glass',thick:.05});
+  wall(33.7,.8,33.7,3.4,9,10.1,{mat:'glass',thick:.05});
+  // 3F perimeter guard along the same edges as the lower decks; the east end joins the extension.
+  // The car ramp from the hotel court lands on this end (lane v 6.3..12.9): the guard stops at its north kerb.
+  wall(0,0,0,6.2,9,10.05,{mat:'glass',thick:.05});
+  // South of the v 11.1 guard the lane has no floor past its kerb: return the guard to the ramp side wall.
+  wall(0,11.1,0,13.05,8.85,10.05,{mat:'glass',thick:.05});
+  wall(0,11.1,6.6,11.1,9,10.05,{mat:'glass',thick:.05});
+  wall(6.6,11.1,6.6,16.8,9,10.05,{mat:'glass',thick:.05});
+  wall(6.6,16.8,104.4,16.8,9,10.05,{mat:'glass',thick:.05});
+  wall(0,.22,104.86,.22,9,10.05,{mat:'glass',thick:.05});
+  wall(104.86,.22,104.86,1,9,10.05,{mat:'glass',thick:.05});
   // Sunken planting follows the north edge, not an axis-aligned rectangle.
   // No full underground foundation is added near station passages.
   const trench=R(4.5,-6,43,-.2);K.groundHole(trench);
@@ -364,6 +395,7 @@ function buildDeck(K) {
   K.slab(poly,garden,{mat:'sidewalk',under:concrete,thick:.24,holes:[R(61,3,72.5,5.5)]});
   K.stairs(...P(61,4.25),...P(72.5,4.25),{ya:9,yb:garden,w:1.9,mat:'metal',rails:true});
   for (const v of [3,5.5]) wall(61,v,72.5,v,garden,garden+1.0,{mat:'metal',thick:.07});
+  wall(61,3,61,5.5,garden,garden+1.0,{mat:'metal',thick:.07});
   // Rail the open roof edge, leaving the west bridge and east path free at their ends.
   for(let i=0;i<poly.length;i++){
     const a=poly[i], b=poly[(i+1)%poly.length];
@@ -411,7 +443,7 @@ function buildDeck(K) {
   K.withTerrainSurface(roofDatum,()=>{
     for(const edge of [[196,41,156,17],[156,17,104,17]]) wall(...edge,-.1,garden-.24,{mat:concrete,thick:.2});
   });
-  wall(6.6,16.8,104.4,16.8,0,9,{mat:concrete,thick:.18});
+  wall(6.6,16.8,104.4,16.8,0,garden-.24,{mat:concrete,thick:.18});
   for(let s=111;s<156;s+=4) for(const level of [0,5,9]){
     box(s,3.6,level+.01,.1,.025,4.3,0xe5dcb6);
     box(s,14.3,level+.01,.1,.025,4.3,0xe5dcb6);
@@ -450,12 +482,15 @@ function buildDeck(K) {
     for(let s=24;s<104;s+=13){const [x,z]=P(s,11.2);K.floorText('↑',{x,z,y:5.035,w:1.45,h:3.2,rotY:faceEast-PI,fg:'#ffffff'});}
     // North parking bays and photographed western accessible bays.
     for(let s=25;s<102;s+=2.8){
-      box(s,4.2,5.025,.1,.01,6.8,0xe9b51f);
-      box(s+1.2,1.65,5.04,1.55,.13,.25,0x363b3b);
+      // No bays over the 1F stair void (s48..62) or on its upper landing (to s67).
+      if(s<48||s>62){
+        box(s,4.2,5.025,.1,.01,6.8,0xe9b51f);
+        box(s+1.2,1.65,5.04,1.55,.13,.25,0x363b3b);
+      }
       if(s<36){
         box(s+1.25,6.3,5.04,1.4,.012,1.4,0x337bb4);
         const [x,z]=P(s+1.25,6.3);K.floorText('♿',{x,z,y:5.06,w:1.15,h:1.15,rotY:faceSouth,fg:'#ffffff'});
-      }else if(s>=46&&(Math.round(s*10)%4)!==0){
+      }else if(s>=46&&(s+1.25<46.5||s+1.25>67)){
         const [x,z]=P(s+1.25,3.6);K.vehicle({x,z,y:5,rotY:faceSouth,kind:'car',color:[0xe5e7e4,0x26292c,0x777b7e,0xeae5dc][Math.round(s)%4]});
       }
     }
@@ -505,7 +540,7 @@ function buildHall(K) {
   const H=Math.hypot(62,24), C=62/H,S=24/H, R=Math.atan2(S,C), PI=Math.PI;
   const P=(u,v)=>[29-C*u+S*v,144+S*u+C*v];
   const rect=(u0,v0,u1,v1)=>[P(u0,v0),P(u1,v0),P(u1,v1),P(u0,v1)];
-  const B=(u,v,y,w,d,h,mat,solid=false)=>{const[x,z]=P(u,v);K.box({x,z,y,w,d,h,rotY:R,mat,solid});};
+  const B=(u,v,y,w,d,h,mat,solid=false)=>{const[x,z]=P(u,v);return K.box({x,z,y,w,d,h,rotY:R,mat,solid});};
   const wall=(a,b,c,d,y0,y1,opts={})=>K.wall(...P(a,b),...P(c,d),y0,y1,{mat:'famille-buff',thick:.24,...opts});
   const sign=(text,u,v,y,w,h,face='v',opts={})=>{const[x,z]=P(u,v);K.sign(text,{x,z,y,w,h,rotY:face==='u'?R-PI/2:face==='-v'?R+PI:R,bg:null,fg:'#f6f1e5',...opts});};
   const cyl=(u,v,y,r,h,mat)=>{const[x,z]=P(u,v);K.cyl({x,z,y,r,h,mat,seg:12});};
@@ -560,44 +595,51 @@ function buildHall(K) {
     if(u>58) B(u,11.62,0,5.25,.10,4.1,0x302c26);
   }
   for(const u of [38.2,44.7,51.2,57.7]){
-    K.slab(rect(u-2.7,11.4,u+2.7,14.6),0,{mat:tile,thick:.16});
+    const diningBay=rect(u-2.7,11.4,u+2.7,14.6);
+    K.slab(diningBay,0,{mat:tile,thick:.16});
     wall(u-2.7,14.6,u+2.7,14.6,0,4.1,{mat:0x856650});
     wall(u-2.7,11.5,u-2.7,14.6,0,4.1);
-    K.slab(rect(u-2.7,11.4,u+2.7,14.6),4.1,{mat:cream,thick:.14});
+    K.slab(diningBay,4.1,{mat:cream,thick:.14});
+    K.coveredLightWell(diningBay,0,4.1);
   }
   B(31.7,-.13,0,5.3,.12,4.1,0x302c26,true);
+  // The operator photograph shows rectangular casements across from the fanlights.
+  // IDBR's gallery photograph places the Wafille sign on the arched side.
+  const diningBays=[38.2,44.7,51.2,57.7];
+  const diningPiers=[35.3,41.8,48.3,54.8,61.3];
+  galleryShopfronts(K,P,R,diningBays,diningPiers);
   // Continuous cream cornices, matching the retained gallery's brick-pier / fanlight grammar.
-  for(const v of [0,11.5])for(const[y,h,d]of [[4.45,.18,.44],[4.66,.14,.6],[7.8,.2,.46]])B(46.28,v,y,48.56,d,h,cream);
+  for(const v of [0,11.5])for(const[y,h,d]of [[4.45,.18,.44],[4.66,.14,.6],[7.8,.2,.46]]){
+    const strips=v===11.5&&y<7?[[22,35.3],[61.3,70.56]]:[[22,70.56]];
+    for(const [a,b] of strips)B((a+b)/2,v,y,b-a,d,h,cream);
+  }
   for(const v of [0,20])for(const[y,h,d]of [[4.7,.16,.48],[4.88,.13,.62],[9.2,.18,.5]])B(13,v,y,18,d,h,cream);
   for(const[y,h,w]of [[4.7,.16,.48],[4.88,.13,.62],[9.2,.18,.5]])B(4,10,y,w,20,h,cream);
   // The gallery is a full-width white barrel vault, with glazing only in the central crown strip.
   const roof=(u0,u1)=>{
-    for(let i=0;i<32;i++){
-      const a=i*PI/32,b=(i+1)*PI/32,v0=5.75-5.75*Math.cos(a),v1=5.75-5.75*Math.cos(b),y0=8+3*Math.sin(a),y1=8+3*Math.sin(b);
-      const mat=v0>=3.2&&v1<=8.3?'glass':0xf1eee5;
-      K.quad(mat,[xyz([u0,v0,y0]),xyz([u1,v0,y0]),xyz([u1,v1,y1]),xyz([u0,v1,y1])],[0,-1,0]);
-      if(mat!=='glass')K.quad(0xe3e0d6,[xyz([u0,v0,y0+.1]),xyz([u1,v0,y0+.1]),xyz([u1,v1,y1+.1]),xyz([u0,v1,y1+.1])],[0,1,0]);
-    }
     const spans=[];
     for(let u=u0;u<=u1+.01;u+=6.5) {
-      const [x,z]=P(u,5.75); spans.push([x,8,z,R]);
+      const scale=Math.min(1,(u1-u)/6.5);
+      const [x,z]=P(u,5.75); spans.push([x,8,z,R,scale]);
+      const points=vaultPoints.map(([east,north,up])=>[...P(u-scale*east,5.75-north),8+up]);
+      for(const face of vaultTriangles){
+        const triangle=face.map(index=>points[index]);
+        K.phys.addCeiling(triangle.map(([x,z])=>[x,z]),triangle[0][2],{
+          heights:triangle.map(point=>point[2])});
+      }
     }
-    placeArchitecture(K,galleryRib,'파미에 갤러리 아치와 벽등',spans);
-    for(const v of [3.2,5.75,8.3]){const y=8+3*Math.sqrt(1-((v-5.75)/5.75)**2);beam([u0,v,y],[u1,v,y],.075,0xc7c7be);}
-    // IDBR's gallery photograph shows several narrow glazed lights between
-    // the large structural arches. The framing follows the existing crown.
-    const crownY=v=>8+3*Math.sqrt(1-((v-5.75)/5.75)**2);
-    for(let u=u0+1.625;u<u1;u+=1.625){
-      for(const [a,b] of [[3.2,5.75],[5.75,8.3]])
-        beam([u,a,crownY(a)+.024],[u,b,crownY(b)+.024],.049,0x999c9a);
-    }
-    beam([u0,5.75,11.045],[u1,5.75,11.045],.09,0xafb0a9);
+    placeArchitecture(K,galleryRib,'파미에 갤러리 아치와 벽등',spans,{skylight:true});
   };roof(22,70.56);
   // Hall north shares the white vault; the escalator bay has the photographed luminous black-grid ceiling.
-  for(let v=0;v<8;v+=.5){const y=9.8+.55*Math.sin(v*PI/8);B(13,v+.25,y,18,.53,.12,0xeeeae0);}
-  for(let u=4;u<22;u+=3)for(let v=8;v<20;v+=2){B(u+1.5,v+1,9.85,2.92,1.92,.1,{tex:'emit',color:0xf2eddf});}
-  for(let u=4;u<=22;u+=3)B(u,14,9.7,.13,12,.25,iron);
-  for(let v=8;v<=20;v+=2)B(13,v,9.7,18,.13,.25,iron);
+  // The electric-light volume follows these undersides through the double-height hall.
+  const ceilingPanel=(u,v,y,w,d,h,mat)=>{
+    const outline=B(u,v,y,w,d,h,mat);
+    K.phys.addCeiling(outline,y);
+  };
+  for(let v=0;v<8;v+=.5){const y=9.8+.55*Math.sin(v*PI/8);ceilingPanel(13,v+.25,y,18,.53,.12,0xeeeae0);}
+  for(let u=4;u<22;u+=3)for(let v=8;v<20;v+=2){ceilingPanel(u+1.5,v+1,9.85,2.92,1.92,.1,{tex:'emit',color:0xf2eddf});}
+  for(let u=4;u<=22;u+=3)ceilingPanel(u,14,9.7,.13,12,.25,iron);
+  for(let v=8;v<=20;v+=2)ceilingPanel(13,v,9.7,18,.13,.25,iron);
   // Architectural columns are solid in the permanent build and clear of every passage.
   for(const[u,v]of [[4,0],[4,3.7],[4,10.7],[4,17.7],[22,0],[22,11.5],[22,20],[4,20]]){
     const corner=u===4&&v===20;
@@ -605,9 +647,14 @@ function buildHall(K) {
     if(corner)B(u,v+.85,5,1.05,1.05,4.3,brick,true);
     B(u,v+(corner?.85:0),9.1,1.3,1.3,.22,cream);
   }
-  for(let u=28.8;u<70;u+=6.5)for(const v of [0,11.5]){B(u,v,0,.8,.65,8,brick,true);B(u,v,0,1,.85,.23,cream);B(u,v,4.45,1.1,.9,.42,cream);}
+  for(const u of [28.8,...diningPiers,67.8])for(const v of [0,11.5]){
+    B(u,v,0,.8,.65,8,brick,true);
+    if(v===11.5&&diningPiers.includes(u))continue;
+    B(u,v,0,1,.85,.23,cream);
+    B(u,v,4.45,1.1,.9,.42,cream);
+  }
   K.zone({name:'파미에스테이션',floor:'1F',sub:'벽돌 홀 · 하우스 오브 신세계 · JAJU · 아그라',poly:hall,y0:0,y1:4.8,priority:18});
-  K.zone({name:'파미에스테이션',floor:'1F',sub:'유리 천창 갤러리 · 와필레',poly:gallery,y0:0,y1:8,priority:18});
+  K.zone({name:'파미에스테이션',floor:'1F',sub:'유리 천창 갤러리 · 와필레',poly:gallery,y0:0,y1:8,priority:18,streetAccess:false});
   {const[x,z]=P(15,4);K.spawn({name:'파미에 1층 벽돌 홀',x,z,y:0,yaw:20*PI/180,group:'파미에스테이션'});}
   // Semicircular glass fanlight with three cream moulding courses, black fan muntins and plinth.
   const fan=(u,v,width,face='v')=>{
@@ -627,13 +674,20 @@ function buildHall(K) {
   for (let bay=0; bay<7; bay+=2) {
     const first=25.2+bay*6.5, last=25.2+Math.min(bay+1,6)*6.5;
     K.detail({name:'파미에 갤러리 반원창',floor:'1F',y0:0,y1:10,poly:rect(first-3,0,last+3,11.5)},()=>{
-      for(let u=first;u<=last+.01;u+=6.5){fan(u,.18,5.25);fan(u,11.32,5.25);}
+      for(let u=first;u<=last+.01;u+=6.5){
+        fan(u,.18,5.25);
+        if(!diningBays.includes(u))fan(u,11.32,5.25);
+      }
     });
   }
   K.detail({name:'파미에 벽돌 홀 · 유리 천창 갤러리',floor:'1F',y0:0,y1:11,poly:[P(4,0),P(70.56,0),P(70.56,11.5),P(22,11.5),P(22,20),P(4,20)]},()=>{
     fan(4.2,7.2,5.5,'u');fan(4.2,14.2,5.5,'u');
     // Lower fascia and transom follow the brick bays; unnamed units receive no invented brand.
-    for(let u=25.2;u<69;u+=6.5)for(const v of [.12,11.38]){B(u,v,3.3,5.5,.17,.65,0x151514);B(u,v,4.02,5.5,.13,.35,'glass');}
+    for(let u=25.2;u<69;u+=6.5)for(const v of [.12,11.38]){
+      if(v===11.38&&diningBays.includes(u))continue;
+      B(u,v,3.3,5.5,.17,.65,0x151514);
+      B(u,v,4.02,5.5,.13,.35,'glass');
+    }
     for(const v of [7.2,14.2]){B(4.15,v,3.35,.20,5.8,.7,0x101217);B(4.15,v,4.1,.18,5.8,.42,'glass');}
     sign('JAJU',4.32,7.2,3.67,3.2,.48,'u',{fg:'#f7ffff'});sign('Agra',4.32,14.2,3.67,3.0,.48,'u',{fg:'#acdcff'});
     sign('Wafille',25.2,.27,3.62,3.0,.43,'v',{fg:'#b4e1ff'});
