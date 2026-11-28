@@ -101,7 +101,15 @@ function buildUpper(K){
   // No ground slab below the elevated east street: exits 2/7 and the exit-3
   // stair/canopy retain their own ground holes and headroom under +5 m.
   W(-41,21.1,-27.8,21.1,5,7.85,0xe9e3dc,{openings:[{at:6.4,w:2.5,y0:5,y1:7.5}]});
-  W(-36.2,17.9,-28.1,17.9,5,7.85,0xe9e3dc);
+  W(-36.2,17.9,-27,17.9,5,7.85,0xe9e3dc);
+  // Collision behind the entrance panel, closing the gap to the deck's west wall.
+  W(-39.95,17.0,-39.95,17.75,5,7.85,0x303333);
+  W(-39.95,17.75,-38.68,17.75,5,7.85,0x282722);
+  // The stair head is diagonal in this frame: a granite wedge fills the pit west of
+  // it, guarded up to the stair's own west rail.
+  K.slab([FP(-38.68,17.71),FP(-37.43,17.71),FP(-38.34,16.86),FP(-38.68,16.86)],5,{mat:{tex:'concrete',color:0xbebdb6},thick:.22});
+  W(-38.68,17.75,-38.68,16.86,5,6.1,0xbebdb6);
+  W(-38.68,16.86,-38.34,16.86,5,6.1,0xbebdb6);
   W(-28.1,17.9,-28.1,21.1,5,7.85,0x1c1b19,{openings:[{at:1.6,w:2.6,y0:5,y1:7.55}]});
   W(-28.1,21.1,-14,21.1,5,8.65,'famille-buff');
   W(-27,11.8,4.2,11.8,5,9.55,'famille-buff');
@@ -111,6 +119,7 @@ function buildUpper(K){
   // The dead-end directory wall stops short of the restaurant street's
   // northern opening: the photographed slight northward turn remains open.
   W(-13.8,19.9,-13.8,21.15,5,8.5,'famille-buff');
+  W(-14,21.1,-14,25.2,5,9.55,'famille-buff');
   slab(-41,17.9,-28.1,21.1,7.85,{tex:'wood',color:0x3a2a22},{under:{tex:'wood',color:0x3a2a22},walk:false});
   slab(-28.1,11.8,-14,21.1,8.65,0x171717,{under:0x141414,walk:false});
   slab(-14,11.8,8.35,25.2,9.55,0x171717,{under:0x141414,walk:false});
@@ -126,6 +135,12 @@ function buildUpper(K){
   W(8.35,13,8.35,19.3,5,5.83,'famille-buff');
   W(8.35,13,8.35,13.25,5,9.55,'famille-buff');
   W(8.35,19.05,8.35,19.3,5,9.55,'famille-buff');
+  // Parapet on the open north end over the hall, and collision for the drawn
+  // balustrades either side of the escalator heads (u 9.95..13.4 stays open).
+  W(4.2,11.8,4.2,13,5,6.05,'famille-buff');
+  W(4.2,13,8.35,13,5,6.05,'famille-buff');
+  W(8.35,19.26,9.95,19.26,5,6.03,'glass',{thick:.035});
+  W(13.4,19.26,14.4,19.26,5,6.03,'glass',{thick:.035});
   // Broad arch is a real opening/glazed view over the hall, not a painted arch.
   for(let i=0;i<24;i++){
     const a=i*Math.PI/24,b=(i+1)*Math.PI/24;
@@ -296,7 +311,7 @@ function upperDetails(K,{B,W,S,slab}){
     B(8.4,19.4,5,.1,.1,3.2,0x252825,{solid:false});B(8.4,22.4,5,.1,.1,3.2,0x252825,{solid:false});
     B(8.4,20.9,8.12,.1,3.1,.1,0x252825,{solid:false});
     // T2 directories at the two photographed locations, outside clear paths.
-    for(const [u,v,y]of [[-24,18.2,5]]){
+    for(const [u,v,y]of [[-25.4,18.2,5]]){
       B(u,v,y,.52,.32,2.15,0x272925);S(['↑ 2층 식당가 · 뷰티살롱','차알 · 무월식탁 · 매우매오','ebt PIZZA · KERVAN','BEAN BROTHERS · halff coffee'],u,v+.18,y+1.25,.8,1.2,'v',{bg:'#272925',fg:'#eee6d3'});
     }
     for(const [u,v,shirt]of [[-9,19.3,0x404841],[-2,20.5,0xb9a88a],[5.5,20.2,0x5f5852],[-18.52,19.70,0x656768]]){const[x,z]=FP(u,v);K.person(x,5,z,{shirt,pants:0x3a3937,rotY:FROT});}
@@ -319,6 +334,9 @@ function buildDeck(K) {
   K.slab(poly,0,{mat:floor,under:concrete,thick:.18});
   K.slab(poly,5,{mat:floor,under:concrete,thick:.32,holes:[R(48,3,62,5.5)]});
   K.stairs(...P(48,4.25),...P(62,4.25),{ya:0,yb:5,w:1.9,mat:'metal',rails:true});
+  // Guard the 2F stair void on its two long sides and low west end; the head at s62 stays open.
+  for(const v of [3,5.5])wall(48,v,62,v,5,6,{mat:'metal',thick:.07});
+  wall(48,3,48,5.5,5,6,{mat:'metal',thick:.07});
   // A3 white steel staircase visible in #227 climbs to the roof through this hole.
   const roofHole=R(33.7,.8,44.5,3.4);
   K.slab(poly,9,{mat:'parking',under:concrete,thick:1,holes:[roofHole]});
@@ -352,6 +370,17 @@ function buildDeck(K) {
   K.slab(R(43.7,.8,46,3.4),9,{mat:'metal',thick:.12});
   wall(33.8,.8,44.5,.8,9,10.1,{mat:'glass',thick:.05});
   wall(33.8,3.4,44.5,3.4,9,10.1,{mat:'glass',thick:.05});
+  wall(33.7,.8,33.7,3.4,9,10.1,{mat:'glass',thick:.05});
+  // 3F perimeter guard along the same edges as the lower decks; the east end joins the extension.
+  // The car ramp from the hotel court lands on this end (lane v 6.3..12.9): the guard stops at its north kerb.
+  wall(0,0,0,6.2,9,10.05,{mat:'glass',thick:.05});
+  // South of the v 11.1 guard the lane has no floor past its kerb: return the guard to the ramp side wall.
+  wall(0,11.1,0,13.05,8.85,10.05,{mat:'glass',thick:.05});
+  wall(0,11.1,6.6,11.1,9,10.05,{mat:'glass',thick:.05});
+  wall(6.6,11.1,6.6,16.8,9,10.05,{mat:'glass',thick:.05});
+  wall(6.6,16.8,104.4,16.8,9,10.05,{mat:'glass',thick:.05});
+  wall(0,.22,104.86,.22,9,10.05,{mat:'glass',thick:.05});
+  wall(104.86,.22,104.86,1,9,10.05,{mat:'glass',thick:.05});
   // Sunken planting follows the north edge, not an axis-aligned rectangle.
   // No full underground foundation is added near station passages.
   const trench=R(4.5,-6,43,-.2);K.groundHole(trench);
@@ -366,6 +395,7 @@ function buildDeck(K) {
   K.slab(poly,garden,{mat:'sidewalk',under:concrete,thick:.24,holes:[R(61,3,72.5,5.5)]});
   K.stairs(...P(61,4.25),...P(72.5,4.25),{ya:9,yb:garden,w:1.9,mat:'metal',rails:true});
   for (const v of [3,5.5]) wall(61,v,72.5,v,garden,garden+1.0,{mat:'metal',thick:.07});
+  wall(61,3,61,5.5,garden,garden+1.0,{mat:'metal',thick:.07});
   // Rail the open roof edge, leaving the west bridge and east path free at their ends.
   for(let i=0;i<poly.length;i++){
     const a=poly[i], b=poly[(i+1)%poly.length];
@@ -413,7 +443,7 @@ function buildDeck(K) {
   K.withTerrainSurface(roofDatum,()=>{
     for(const edge of [[196,41,156,17],[156,17,104,17]]) wall(...edge,-.1,garden-.24,{mat:concrete,thick:.2});
   });
-  wall(6.6,16.8,104.4,16.8,0,9,{mat:concrete,thick:.18});
+  wall(6.6,16.8,104.4,16.8,0,garden-.24,{mat:concrete,thick:.18});
   for(let s=111;s<156;s+=4) for(const level of [0,5,9]){
     box(s,3.6,level+.01,.1,.025,4.3,0xe5dcb6);
     box(s,14.3,level+.01,.1,.025,4.3,0xe5dcb6);
@@ -452,12 +482,15 @@ function buildDeck(K) {
     for(let s=24;s<104;s+=13){const [x,z]=P(s,11.2);K.floorText('↑',{x,z,y:5.035,w:1.45,h:3.2,rotY:faceEast-PI,fg:'#ffffff'});}
     // North parking bays and photographed western accessible bays.
     for(let s=25;s<102;s+=2.8){
-      box(s,4.2,5.025,.1,.01,6.8,0xe9b51f);
-      box(s+1.2,1.65,5.04,1.55,.13,.25,0x363b3b);
+      // No bays over the 1F stair void (s48..62) or on its upper landing (to s67).
+      if(s<48||s>62){
+        box(s,4.2,5.025,.1,.01,6.8,0xe9b51f);
+        box(s+1.2,1.65,5.04,1.55,.13,.25,0x363b3b);
+      }
       if(s<36){
         box(s+1.25,6.3,5.04,1.4,.012,1.4,0x337bb4);
         const [x,z]=P(s+1.25,6.3);K.floorText('♿',{x,z,y:5.06,w:1.15,h:1.15,rotY:faceSouth,fg:'#ffffff'});
-      }else if(s>=46&&(Math.round(s*10)%4)!==0){
+      }else if(s>=46&&(s+1.25<46.5||s+1.25>67)){
         const [x,z]=P(s+1.25,3.6);K.vehicle({x,z,y:5,rotY:faceSouth,kind:'car',color:[0xe5e7e4,0x26292c,0x777b7e,0xeae5dc][Math.round(s)%4]});
       }
     }
