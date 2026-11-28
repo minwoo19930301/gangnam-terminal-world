@@ -114,6 +114,9 @@ export function build(K) {
       const mid=(f.y+top)/2;
       stairs(37.1,25,37.1,33.5,f.y,mid,2.5);
       slab(35.4,33.5,43.8,35.7,mid,{mat:'tile',thick:.18});
+      // Half-landing guard: every edge except the two 2.5 m stair mouths (u 35.85..38.35, 40.85..43.35).
+      for(const [a,b,c,d] of [[35.4,33.5,35.85,33.5],[38.35,33.5,40.85,33.5],[43.35,33.5,43.8,33.5],[35.4,33.5,35.4,35.7],[35.4,35.7,43.8,35.7],[43.8,33.5,43.8,35.7]])
+        wall(a,b,c,d,mid,mid+1.05,{mat:0x5e6260,thick:.055});
       stairs(42.1,33.5,42.1,25,mid,top,2.5);
     }
   }

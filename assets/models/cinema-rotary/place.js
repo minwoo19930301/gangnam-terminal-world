@@ -64,6 +64,7 @@ export function publicRotary(K,y){
 
   edge([...arc(223,227,2),[623,950],[634,946],[646,944],[659,945],[669,948],[678,950]].map(p=>plan(...p)),0xcac4b7);
   for(const side of westSides)edge(side,0xd8d0c1);
+  wall(westSides[0].at(-1),westSides[1][0],0,4.45,0xd8d0c1);
   for(const side of [-1,1])wall(cafePoint(3.12*side,-.08),cafePoint(3.12*side,-2.23),0,4.45,0xbcb1a0);
   wall(cafePoint(-3.16,-2.23),cafePoint(3.16,-2.23),0,4.45,0xb49b7b);
   // Low counters and seats are contained on the cafe side of the court.

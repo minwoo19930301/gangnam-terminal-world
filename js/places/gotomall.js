@@ -584,6 +584,9 @@ export function build(K) {
   // and its surveyed alignment remain in modeling.junctions_to_add.
   const eastEdge = edgesAtV(0).at(-1);
   { const [x, z] = P(eastEdge, 0); envOpen.push({ x, z, w: 6.4, y0: FL, y1: CY }); }
+  // The station's 9호선 lift lobby (B1) has its only doorway on the south envelope here (world x 33.4..34.7).
+  const LIFT9_DOOR = { u: 31.63, w: 1.3 };
+  { const [x, z] = P(LIFT9_DOOR.u, vS(LIFT9_DOOR.u)); envOpen.push({ x, z, w: LIFT9_DOOR.w, y0: FL, y1: FL + 2.3 }); }
   // toilets / special blocks in the main section (none) — food courts live in the end halls.
 
   // ---------- floor, ceiling, envelope ----------
@@ -1539,9 +1542,11 @@ export function build(K) {
     for (const Ln of lines) {
       const endFlowerShop = b.k === 79 && ['B', 'C'].includes(Ln.line);
       const ivs = rowIntervals(ua, endFlowerShop ? ub - 1.8 : ub, Ln.v0, Ln.v1);
-      for (const [a, c] of ivs) {
+      for (const [a0, c] of ivs) {
+        // The D row starts just east of the 9호선 lift doorway, so the stall's side wall does not stand in it.
+        const a = Ln.line === 'D' && Math.abs(a0 - LIFT9_DOOR.u) < LIFT9_DOOR.w / 2 + 0.2 ? LIFT9_DOOR.u + LIFT9_DOOR.w / 2 + 0.08 : a0;
         const nm = namedFor(Ln.line, a, c);
-        let n = nm && !nm.small ? 1 : Math.max(1, Math.round((c - a) / (2.7 + rnd() * 1.5)));
+        let n = nm && !nm.small ? 1 : Math.max(1, Math.round((c - a0) / (2.7 + rnd() * 1.5)));
         if (!nm && c - a > 7.5 && n < 2) n = 2;
         const w = (c - a) / n;
         // fascia over the whole run
@@ -2446,7 +2451,8 @@ export function build(K) {
     const eastFront = { pu: fu, pv: 0, au: 0, av: 1, du: 1, dv: 0 };
     // gm-L6: the east-facing return has a plain south wall. Retain its food tenants west of u388.
     stallRow(east.slice(0, 3), eastFront, -15.5, -3.7, v => uE(v) - 0.14 - fu, '동편 푸드코트');
-    stallRow(east.slice(3), { pu: 0, pv: 7.0, au: 1, av: 0, du: 0, dv: 1 }, 370.5, 386.8, u => Math.min(6.2, vS(u) - 7.14), '동편 푸드코트');
+    stallRow(east.slice(3), { pu: 0, pv: 7.0, au: 1, av: 0, du: 0, dv: 1 }, 370.5, 386.8, u => Math.min(4.0, vS(u) - 7.14), '동편 푸드코트');
+    wallU(370.5, 386.8, 11.0, FL, CY, { mat: M.wall, thick: 0.14 }); // shop backs; leaves a 2.5 m corridor to the toilet doors
     wallV(fu, 3.7, 9.5, FL, CY, { mat: 0xe1ddd4, thick: 0.14 });
     stallRow([{ name: '카페', sub: '동편 식당가', bg: '#efe6d6', fg: '#4a3324', fx: 'cafe', menu: ['커피 · 음료'] }], { pu: fu, pv: 0, au: 0, av: 1, du: 1, dv: 0 }, 10.0, 15.2, v => uE(v) - 0.14 - fu, '동편 푸드코트');
     const north = [{ name: '떡볶이 · 튀김', sub: '푸드코트', bg: '#b3261e', menu: ['떡볶이 · 튀김 · 순대'] }, { name: 'COMPOSE COFFEE', sub: '컴포즈커피', bg: '#22221f', fg: '#f4ce20', fx: 'cafe', menu: ['커피 · 음료'] }, { name: '돈가스', sub: '푸드코트', bg: '#4b3b2b', menu: ['돈가스 · 우동'] }];
@@ -2886,7 +2892,8 @@ export function build(K) {
       for (let al = CAN0; al < RAKE; al += 2.5) cbx(al - 0.04, al + 0.04, -1.75, 1.75, TOP - 0.08, 0.08, FRAME);
       for (const al of [CAN0, RAKE]) cbx(al, al + 0.08, -1.75, 1.75, TOP - 0.15, 0.15, FRAME);
       // Collision stays just inside the sloping end, without adding a visible vertical glass panel.
-      wallAcross(RAKE, -1.75, 1.75, BASE, TOP, { mat: 'gt_canopy_collision', thick: 0.02 });
+      wallAcross(CAN1, -1.85, 1.85, 0, TOP, { mat: 'gt_canopy_collision', thick: 0.02 });
+      for (const side of [-1, 1]) wallAlong(RAKE, CAN1, side * 1.75, 0, TOP, { mat: 'gt_canopy_collision', thick: 0.02 });
       const hp = ac => E(CAN0 - 0.06, ac);
       cbx(CAN0 - 0.07, CAN0 - 0.02, -1.3, 1.3, 2.18, 0.4, FRAME);
       if (metro) {
