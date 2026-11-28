@@ -19,13 +19,13 @@ import { pointInPoly, polyBBox, polyArea, distanceToPolygonSq } from './physics.
 export const LEVELS = { B1: -6, B2: -11, B3: -16, B4: -21, B5: -26, B6: -31 };
 const TILE = 320;
 
-export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, streetView = false, interiorView = false } = {}) {
+export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, streetView = false, interiorView = false, interiorOwners = null } = {}) {
   // Area loading (js/areas.js): keep(owner, x, y, z, ny) drops primitives/meshes/trees/people outside the loaded area,
   // keepDetail(group) skips lazy detail groups the area does not show. Both null = build everything.
   const deckVisibility = interiorView ? createDeckVisibility() : null;
   const staticVisibility = streetBatchView(THREE,scene,deckVisibility);
   const streetVisibility = streetView ? staticVisibility : null;
-  const clipVisitors=visitorView(THREE,scene,relief);
+  const clipStaticInstances=visitorView(THREE,scene,relief);
   const T = createTextures(THREE, { maxAniso });
   // big atlas pages mean fewer materials → fewer draw calls (the bottleneck on slow CPUs); low tier draws signs
   // at a lower pixel density (resolution only — every sign is still there)
@@ -223,10 +223,17 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   // The area predicate is immutable for this page. Drop hidden faces before
   // allocating positions, colours and UVs, using the same post-split centroid
   // as the tile builder. Collision and zone registration are independent.
+  let sharedShell = null;
+  function withSharedShell(place, build) {
+    const previous = sharedShell;
+    sharedShell = place;
+    try { return build(); }
+    finally { sharedShell = previous; }
+  }
   function outsideArea(p, ny) {
     let x = 0, y = 0, z = 0;
     for (const v of p) { x += v[0]; y += v[1]; z += v[2]; }
-    if (keep(current, x/p.length, y/p.length, z/p.length, ny)) return false;
+    if (keep(current, x/p.length, y/p.length, z/p.length, ny, sharedShell)) return false;
     stats.areaDropped = (stats.areaDropped || 0) + 1;
     return true;
   }
@@ -521,7 +528,14 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   function escalator(ax, az, bx, bz, o = {}) {
     const w = o.w ?? 1.1, ya = o.ya ?? 0, yb = o.yb ?? 5;
     const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
-    ramp(ax, az, bx, bz, {w, ya, yb, steps:true, blenderTreads:true, sideMat:o.sideMat ?? 0xc7ccd1, rails:false});
+    const sideMat = o.sideMat ?? 0xc7ccd1;
+    if (o.openTruss) {
+      // A stacked flight has open space below its inclined casing. Preserve
+      // the same support as the solid stair block while rendering the casing.
+      phys.addRamp(ax, az, bx, bz, w / 2, ya, yb, {move:null,tag:current});
+    } else {
+      ramp(ax, az, bx, bz, {w, ya, yb, steps:true, blenderTreads:true, sideMat, rails:false});
+    }
     const speed = (o.dir === 'down' ? -1 : 1) * (o.speed ?? .6);
     renderEscalatorParts(ax, az, bx, bz, w, ya, yb, speed, o.mat, true);
     const nx = -uz * (w / 2 + 0.08), nz = ux * (w / 2 + 0.08);
@@ -546,6 +560,18 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     }
     // underside truss
     const tb = spec(o.truss ?? 0xb9bec4); const dx = -uz * w / 2, dz = ux * w / 2;
+    if (o.openTruss) {
+      const caseMat=spec(sideMat);
+      for(const side of [-1,1]){
+        const ax0=ax+side*dx, az0=az+side*dz, bx0=bx+side*dx, bz0=bz+side*dz;
+        quad(caseMat,[[ax0,ya-.9,az0],[bx0,yb-.9,bz0],[bx0,yb,bz0],[ax0,ya,az0]],
+          [side*-uz,0,side*ux],[[0,0],[L,0],[L,1],[0,1]]);
+      }
+      for(const [x,z,y,sign] of [[ax,az,ya,-1],[bx,bz,yb,1]]){
+        quad(caseMat,[[x-dx,y-.9,z-dz],[x+dx,y-.9,z+dz],[x+dx,y,z+dz],[x-dx,y,z-dz]],
+          [sign*ux,0,sign*uz],[[0,0],[1,0],[1,1],[0,1]]);
+      }
+    }
     quad(tb, [[ax - dx, ya - 0.9, az - dz], [bx - dx, yb - 0.9, bz - dz], [bx + dx, yb - 0.9, bz + dz], [ax + dx, ya - 0.9, az + dz]], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
     // A caller may give the higher endpoint first. Up always increases elevation.
     const dir = (o.dir === 'down' ? -1 : 1) * (Math.sign(yb-ya) || 1);
@@ -591,8 +617,8 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     addMesh(mesh);
   }
   // dome / ellipsoid cap. o: x,y,z, rx, ry, rz, seg, rings, hemi(default true)
-  function dome(o) {
-    const { x = 0, y = 0, z = 0, rx = 5, ry = 5, rz = rx, seg = 24, rings = 10 } = o; const sp = spec(o.mat ?? 0xffffff);
+  function domeFaces(o, emit) {
+    const { x = 0, y = 0, z = 0, rx = 5, ry = 5, rz = rx, seg = 24, rings = 10 } = o;
     const hemi = o.hemi !== false; const t0 = hemi ? 0 : -Math.PI / 2;
     for (let j = 0; j < rings; j++) {
       const a0 = t0 + (Math.PI / 2 - t0) * j / rings, a1 = t0 + (Math.PI / 2 - t0) * (j + 1) / rings;
@@ -601,10 +627,54 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
         const P = (a, b) => [x + Math.cos(a) * Math.cos(b) * rx, y + Math.sin(a) * ry, z + Math.cos(a) * Math.sin(b) * rz];
         const p = [P(a0, b0), P(a0, b1), P(a1, b1), P(a1, b0)];
         const am = (a0 + a1) / 2, bm = (b0 + b1) / 2;
-        quad(sp, p, [Math.cos(am) * Math.cos(bm), Math.sin(am), Math.cos(am) * Math.sin(bm)], [[i / seg, j / rings], [(i + 1) / seg, j / rings], [(i + 1) / seg, (j + 1) / rings], [i / seg, (j + 1) / rings]]);
+        emit(p, [Math.cos(am) * Math.cos(bm), Math.sin(am), Math.cos(am) * Math.sin(bm)], [[i / seg, j / rings], [(i + 1) / seg, j / rings], [(i + 1) / seg, (j + 1) / rings], [i / seg, (j + 1) / rings]]);
       }
     }
+  }
+  function dome(o) {
+    const {x=0,y=0,z=0,rx=5,ry=5,rz=rx} = o;
+    const sp = spec(o.mat ?? 0xffffff);
+    domeFaces(o,(points,normal,uv)=>quad(sp,points,normal,uv));
     if (o.solid) { const pts = []; for (let i = 0; i < 16; i++) { const b = i / 16 * Math.PI * 2; pts.push([x + Math.cos(b) * rx, z + Math.sin(b) * rz]); } phys.addPolyWalls(pts, y, y + ry * 0.8, 0.05, current); }
+  }
+  // Each rack shares one faceted fruit shape. Bake its aspect ratio into the
+  // vertices so translation-only instances retain the original dome normals.
+  const stockShapes = new Map();
+  function stockEllipsoids(name, shape, parts) {
+    if (keep) parts = parts.filter(([x,y,z])=>keep(current,x,y,z,1,sharedShell));
+    if (!parts.length) return;
+    const key = [shape.rx,shape.ry,shape.rz,shape.seg,shape.rings].join('/');
+    let geometry = stockShapes.get(key);
+    if (!geometry) {
+      const positions=[], normals=[], indices=[];
+      domeFaces({...shape,hemi:false},(points,normal)=>{
+        const base=positions.length/3;
+        for(const point of points){ positions.push(...point); normals.push(...normal); }
+        // One triangle collapses to the pole on the first and last latitude bands.
+        const band = Math.floor(base / (4 * shape.seg));
+        if (band > 0) indices.push(base,base+2,base+1);
+        if (band < shape.rings-1) indices.push(base,base+3,base+2);
+      });
+      geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+      geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(positions.length).fill(1),3));
+      geometry.setIndex(indices);
+      stockShapes.set(key,geometry);
+    }
+    const material=matFor('vc');
+    material.defines ||= {};
+    material.defines.BANPO_RIGID=1;
+    const mesh=new THREE.InstancedMesh(geometry,material,parts.length);
+    const matrix=new THREE.Matrix4(), color=new THREE.Color();
+    parts.forEach(([x,y,z,paint],i)=>{
+      mesh.setMatrixAt(i,matrix.makeTranslation(x,y+terrainAt(anchorHeight,x,z),z));
+      mesh.setColorAt(i,color.setHex(paint));
+    });
+    mesh.name=name;
+    mesh.userData.split=true;
+    mesh.computeBoundingSphere();
+    addMesh(mesh);
   }
   // text sign: vertical plane. rotY=0 faces +z (south). twoSided draws mirrored-correct back.
   function sign(text, o = {}) {
@@ -652,9 +722,11 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     const [w, h, d] = vehicleSize(kind), [halfTrack, halfAxle] = vehicleContacts(kind);
     const c = Math.cos(rotY), s = Math.sin(rotY);
     const color = o.color ?? ({ taxi: 0xf2a33a, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? [0xf2f2f2, 0x1c1c1c, 0x8a9096, 0x24324a, 0x9b1b1b, 0xd9d9d9][Math.abs(Math.round(x * 3 + z * 7)) % 6]);
-    withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
+    return withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
+      let pose;
       if (!keep || keep(current, x, y + h / 2, z, 0)) {
-        parked.push({ x, y, z, rotY, kind, color, wheels, tilt, place: current });
+        pose = { x, y, z, rotY, kind, color, wheels, tilt, place: current };
+        parked.push(pose);
       }
       if (o.label && (kind === 'bus' || kind === 'cityBus')) {
         sign(o.label, { x: x + (d / 2 + .09) * s, y: y + h - .30, z: z + (d / 2 + .09) * c, w: 1.9, h: .27, rotY, bg: '#111', fg: '#ffb000' });
@@ -665,12 +737,18 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
         phys.addPolyWalls(poly, y, y+h, .02, current);
         phys.addSurface(poly, y+h, {});
       }
+      return pose;
     });
   }
   // ---------- gameplay registrations ----------
+  const coveredWells = [];
+  function coveredLightWell(poly, floor, roof) {
+    coveredWells.push({place:current, poly, bb:polyBBox(poly), y0:floor, y1:roof, roofLimit:roof});
+  }
   function zone(o) {
     let poly = o.poly; if (!poly && o.rect) { const [x0, z0, x1, z1] = o.rect; poly = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; }
     const z = { name: o.name, sub: o.sub || '', floor: o.floor || '', poly, y0: o.y0 ?? -1, y1: o.y1 ?? 4, priority: o.priority || 0, place: o.place || current, color: o.color };
+    if (o.mapArrival) z.mapArrival = o.mapArrival;
     if (o.streetAccess === false) z.streetAccess = false;
     phys.addZone(z); zonesList.push(z); return z;
   }
@@ -964,13 +1042,31 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   }
   const aLayers = new Map();
   function finalize() { for (const p of atlas.pages) p.t.needsUpdate = true; return flush(); }
+  async function finalizeStreet() {
+    for (const p of atlas.pages) p.t.needsUpdate = true;
+    const batches=flushSteps(true);
+    let deadline=performance.now()+24;
+    let step;
+    while (!(step=batches.next()).done) {
+      if (performance.now()<deadline) continue;
+      // The same counts, buffers and draw order are retained across turns.
+      if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+      else await new Promise(resolve=>setTimeout(resolve,0));
+      deadline=performance.now()+24;
+    }
+    return step.value;
+  }
   // merge everything emitted since the last flush into meshes (the initial build, then each lazy detail group)
   function flush() {
+    return flushSteps(false).next().value;
+  }
+  function* flushSteps(cooperative) {
     const usedKeys = new Set(); for (const [, b] of buckets) if (!aLayers.has(b.key)) usedKeys.add(b.key);
     for (const [k, v] of buildTexArrays(usedKeys)) aLayers.set(k, v);
     // two passes: classify every primitive and count, then fill typed arrays directly (no big JS arrays)
     const subs = new Map(), plan = [];
     for (const [, b] of buckets) {
+      if (cooperative) yield;
       if (!b.prim.length) continue;
       const P = b.pos, ar = aLayers.get(b.key) || null, which = new Array(b.prim.length);
       const materialKey = ar ? 'arr:' + ar.arr : b.key;
@@ -1000,11 +1096,13 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       plan.push({ b, ar, which });
     }
     for (const [, s] of subs) {
+      if (cooperative) yield;
       s.pos = new Float32Array(s.nv * 3); s.nor = new Float32Array(s.nv * 3); s.uv = new Float32Array(s.nv * 2); s.col = new Float32Array(s.nv * 3);
       s.idx = s.nv > 65535 ? new Uint32Array(s.ni) : new Uint16Array(s.ni); if (s.rect) s.rect = new Float32Array(s.nv);
       s.v = 0; s.i = 0;
     }
     for (const { b, ar, which } of plan) {
+      if (cooperative) yield;
       const P = b.pos, N = b.nor, U = b.uv, C = b.col;
       let vo = 0, pi = 0;
       for (const signedCount of b.prim) {
@@ -1051,6 +1149,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     buckets.clear();
     const out = [];
     for (const [, s] of subs) {
+      if (cooperative) yield;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3));
       g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 3));
@@ -1208,6 +1307,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
         for (const mesh of treeInstances(THREE, group.idx.map(i => trees[first + i]))) {
           scene.add(mesh);
           track(mesh, group.cell);
+          clipStaticInstances(mesh);
           lodList.push(mesh);
         }
       }
@@ -1221,7 +1321,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
         for (const mesh of visitorInstances(THREE,people,group.idx.map(i => start+i))) {
           scene.add(mesh);
           track(mesh,group.cell);
-          clipVisitors(mesh);
+          clipStaticInstances(mesh);
           lodList.push(mesh);
         }
       }
@@ -1233,6 +1333,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   // people) for one floor area and runs only when the camera comes near — floors stay light until visited.
   // Structure that must exist before you arrive (slabs, walls, stairs, escalators, elevators, zones, spawns,
   // junctions) belongs in the normal build, not in a detail group. An optional
+  // sharedWith opts a boundary fixture into the adjoining interior page as well.
   // visibleFrom(x,y,z) tests a solid room partition in the same terrain-relative frame as y0/y1.
   const details = []; const detailErrors = [];
   function detail(o, fn) {
@@ -1244,7 +1345,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       fn = kit => withTerrainSurface(datum,() => draw(kit));
     }
     const rectangular=poly?.length===4 && poly.every(([x,z])=>(x===bb[0]||x===bb[2]) && (z===bb[1]||z===bb[3]));
-    details.push({ poly, exactDistance:!!poly&&!rectangular, owner: current, meta: perPlace[current], floor: o.floor || '', y0: o.y0 ?? -1e9, y1: o.y1 ?? 1e9, bb, fn, resource:o.resource, built: false, name: o.name || '', visibleFrom: o.visibleFrom });
+    details.push({ poly, exactDistance:!!poly&&!rectangular, owner: current, meta: perPlace[current], floor: o.floor || '', y0: o.y0 ?? -1e9, y1: o.y1 ?? 1e9, bb, fn, resource:o.resource, sharedWith:o.sharedWith, visualOnly:o.visualOnly, silhouetteDistance:o.silhouetteDistance, built: false, name: o.name || '', visibleFrom: o.visibleFrom });
   }
   // Pure visual batches can share a download. Complete it before entering the
   // synchronous kit build so the original place, terrain and material batches apply.
@@ -1302,7 +1403,11 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     const shift = camera.position.y - y;
     // A little space around the view preloads a storefront as it turns into
     // frame. Always prepare furniture directly beside the player for collision.
-    if (distance > 8*8 || vertical > 0) {
+    if (d.visualOnly) {
+      // Purely decorative meshes can wait for their exact native bounds to enter view.
+      viewBox.min.set(x0,d.y0+shift,z0);viewBox.max.set(x1,d.y1+shift,z1);
+      if (!viewFrustum.intersectsBox(viewBox)) return false;
+    } else if (distance > 8*8 || vertical > 0) {
       viewBox.min.set(x0-3, d.y0+shift-2, z0-3);
       viewBox.max.set(x1+3, d.y1+shift+2, z1+3);
       if (!viewFrustum.intersectsBox(viewBox)) return false;
@@ -1336,10 +1441,12 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
         const dx = Math.max(0, d.bb[0]-x, x-d.bb[2]), dz = Math.max(0, d.bb[1]-z, z-d.bb[3]);
         const vertical = Math.max(0, d.y0-y, y-d.y1);
         let distance = dx*dx+dz*dz;
-        if (distance > reach*reach || vertical > 8) continue;
+        // A street silhouette can remain recognizable beyond the ordinary furnishing range.
+        const radius=camera && d.visualOnly && d.silhouetteDistance ? Math.max(reach,d.silhouetteDistance) : reach;
+        if (distance > radius*radius || vertical > 8) continue;
         if (camera && d.exactDistance) {
           distance=distanceToPolygonSq(x,z,d.poly);
-          if(distance>reach*reach)continue;
+          if(distance>radius*radius)continue;
         }
         if (camera && ((d.visibleFrom && !d.visibleFrom(x,y,z)) || !visibleDetail(d,x,y,z,camera,distance,vertical))) continue;
         waiting.push({d,vertical,distance});
@@ -1369,16 +1476,25 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   }
 
   const K = {
-    THREE, scene, phys, osm, LEVELS, T, withTerrainAnchor, withTerrainSurface, withParkedVehicle,
-    box, prism, slab, wall, polyWalls, ramp, stairs: (ax, az, bx, bz, o = {}) => ramp(ax, az, bx, bz, { ...o, steps: true }), escalator, escalatorTreads, cyl, stockCylinders, dome, sign, floorText,
+    THREE, scene, phys, osm, LEVELS, T, withTerrainAnchor, withTerrainSurface, withParkedVehicle, withSharedShell,
+    box, prism, slab, wall, polyWalls, ramp, stairs: (ax, az, bx, bz, o = {}) => ramp(ax, az, bx, bz, { ...o, steps: true }), escalator, escalatorTreads, cyl, stockCylinders, stockEllipsoids, dome, sign, floorText,
     tree, person, crowd, vehicle, zone, spawn, interact, portal, elevator, groundHole, onFrame, addMesh, texture, material, mapMark, detail,
-    osmBuilding, osmFind, claim, rand, quad: (mat, p, n, uvs) => quad(spec(mat), p, n, uvs || [[0, 0], [1, 0], [1, 1], [0, 1]]), hpoly: (mat, poly, y, up = true, holes) => hpoly(spec(mat), poly, y, up, holes),
+    osmBuilding, osmFind, claim, rand, quad: (mat, p, n, uvs) => quad(spec(mat), p, n, uvs || [[0, 0], [1, 0], [1, 1], [0, 1]]), hpoly: (mat, poly, y, up = true, holes, rotUV = 0) => hpoly(spec(mat), poly, y, up, holes, rotUV),
     triangle: (mat, points, normal, uv) => tri(spec(mat), points, normal, uv),
     pointInPoly, polyBBox, polyArea, orient,
-    occludingSlab: options => deckVisibility?.register(options),
-    occludingWall: options => deckVisibility?.registerWall(options),
+    occludingSlab(options) {
+      // A neighbouring building can keep only a few triangles near a doorway.
+      // Its complete floor outline would mask geometry outside that preview.
+      if (options.wholePlaceOnly && keep && !interiorOwners?.has(current)) return;
+      deckVisibility?.register(options);
+    },
+    occludingWall(options) {
+      if (options.wholePlaceOnly && keep && !interiorOwners?.has(current)) return;
+      deckVisibility?.registerWall(options);
+    },
+    coveredLightWell,
     // internals for engine
-    _: { bounce, cull, cullList, deckVisibility, finalize, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
+    _: { bounce, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
   };
   return K;
 }

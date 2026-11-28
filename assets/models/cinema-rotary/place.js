@@ -1,6 +1,9 @@
 import {boxSilhouette} from '../interior-architecture/box-silhouette.js';
 import {placeSingleDetail} from '../interior-architecture/single-detail.js';
-import {arc,bookEdge,bookFloor,outward,cafeFloor,cafeFront,cafePoint,centre,court,plan,rotation,shoeFront,shoeRear,shoeThreshold,westApron} from './layout.js';
+import {arc,bookEdge,bookFloor,bookOrigin,bookAngle,bookPoint,bookRear,cafeFloor,cafeFront,cafePoint,centre,court,plan,rotation,shoeFront,shoeRear,shoeThreshold,westApron,westSides} from './layout.js';
+
+import {bookReadingBay} from '../ypbooks-rotary/reading.js';
+import {sportsShoeEntry} from '../sports-shoe-rotary/model.js';
 
 export function publicRotary(K,y){
   const top=y+4.45;
@@ -10,9 +13,15 @@ export function publicRotary(K,y){
     K.phys.addSurface(poly,y);
     K.hpoly(ceiling,poly,top+.005,false);
     K.phys.addCeiling(poly,top+.005,{});
+    K.occludingSlab({poly,y:top+.005,eyeMin:y+.08,eyeMax:top-.08,eyeMargin:28,wholePlaceOnly:true});
+    K.occludingSlab({poly,y:y+.008,eyeMin:y+.08,eyeMax:top-.08,eyeMargin:28,wholePlaceOnly:true});
   }
   K.zone({name:'메가박스 앞 원형 광장',sub:'카멜커피 · 영풍문고 앞',floor:'B1',poly:court,y0:y-.25,y1:top,priority:7});
-  K.zone({name:'원형 광장 옆 통로',sub:'신세계백화점 강남점 · 행사장 앞',floor:'B1',poly:westApron,y0:y-.25,y1:top,priority:4});
+  // The concave arcade's automatic map point lies by the far outlet.
+  // Arrive within the arcade looking towards the already modelled rotary shops.
+  const [arrivalX,arrivalZ]=plan(570,1028);
+  const mapArrival={x:arrivalX,z:arrivalZ,y,yaw:Math.atan2(arrivalX-cafeFront[0],arrivalZ-cafeFront[1])};
+  K.zone({mapArrival,name:'원형 광장 옆 통로',sub:'신세계백화점 강남점 · 행사장 앞',floor:'B1',poly:westApron,y0:y-.25,y1:top,priority:4});
   K.zone({name:'카멜커피',sub:'신세계백화점 강남점',floor:'B1',poly:cafeFloor,y0:y-.25,y1:top,priority:8});
   const wall=(a,b,lo,hi,mat,solid=true)=>K.wall(...a,...b,y+lo,y+hi,{mat,thick:.1,solid});
   function edge(points,mat){
@@ -25,22 +34,21 @@ export function publicRotary(K,y){
   // The 2024 branch photograph shows gray masonry and bands of warm ceiling light.
   K.zone({name:'스포츠 슈 전문관',sub:'신세계 강남점 · 원형 광장 옆',floor:'B1',poly:shoeThreshold,y0:y-.25,y1:top,priority:6});
   edge([shoeFront[0],...shoeRear,shoeFront.at(-1)],0xa39d94);
-  for(const h of [2.95,3.55])wall(shoeRear[0],shoeRear[1],h,h+.05,{tex:'emit',color:0xffeed6},false);
+  sportsShoeEntry(K,y);
   const bookArc=arc(61,130,11).map(p=>plan(...p));
   edge([plan(686,1063),...bookArc.slice(0,3)],0xc0b4a4);
   edge(bookArc.slice(7,11),0xc0b4a4);
-  // Only the court-facing threshold and shelf face are modelled. The public
-  // photograph shows an open doorway under a dark illuminated store sign.
-  const rear=bookEdge.map(p=>outward(p,1.65));
-  edge([bookEdge[0],...rear,bookEdge.at(-1)],0x9f8f74);
-  const mid=outward([(bookEdge[2][0]+bookEdge[3][0])/2,(bookEdge[2][1]+bookEdge[3][1])/2],.02);
-  const bookAngle=Math.atan2(centre[0]-mid[0],centre[1]-mid[1]);
-  const point=(x,depth)=>[mid[0]+x*Math.cos(bookAngle)-depth*Math.sin(bookAngle),
-    mid[1]-x*Math.sin(bookAngle)-depth*Math.cos(bookAngle)];
-  for(const [left,right,depth,thick,high] of [[-.69,.69,.67,.59,.80],[-2.34,-1.56,.87,.67,1.72]]){
-    K.phys.addWall(...point(left,depth),...point(right,depth),y,y+high,thick);
+  edge([bookEdge[0],...bookRear,bookEdge.at(-1)],0x9f8f74);
+  const mid=bookOrigin,point=bookPoint;
+  bookReadingBay(K,y);
+  // Match the square fixture corners. Capsule-shaped hulls on the two
+  // display ends projected into the passage between the shelves.
+  for(const [l,r,front,back,h] of [[-.69,.69,.36,.99,.8],[-2.47,-1.71,.30,1.01,1.28]]){
+    const footprint=[[l,front],[r,front],[r,back],[l,back]].map(p=>point(...p));
+    K.phys.addPolyWalls(footprint,y,y+h,.012);
   }
-  K.zone({name:'영풍문고 강남신세계점',sub:'원형 광장 쪽 매장 입구',floor:'B1',poly:bookFloor,y0:y-.25,y1:top,priority:8});
+  const [bookX,bookZ]=point(-1.06,-.50);
+  K.zone({name:'영풍문고 강남신세계점',sub:'원형 광장 쪽 매장 입구',mapArrival:{x:bookX,z:bookZ,y,yaw:bookAngle},floor:'B1',poly:bookFloor,y0:y-.25,y1:top,priority:8});
   const bookMaterial=new K.THREE.MeshLambertMaterial({vertexColors:true,side:K.THREE.DoubleSide});
   bookMaterial.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
@@ -55,11 +63,8 @@ export function publicRotary(K,y){
     viewBounds:[new K.THREE.Box3(new K.THREE.Vector3(-2.57,0,-1.66),new K.THREE.Vector3(2.57,4.45,.34))]});
 
   edge([...arc(223,227,2),[623,950],[634,946],[646,944],[659,945],[669,948],[678,950]].map(p=>plan(...p)),0xcac4b7);
-  for(const side of [
-    [[406,1030],[434,1057],[593,1057]],
-    [[570,998],[548,984],[519,963],[496,943],[480,922],[470,896],[467,872],[467,727]],
-    [[498,727],[498,872],[502,894],[513,915],[530,932],[552,947],[575,958],[594,961]]
-  ])edge(side.map(p=>plan(...p)),0xd8d0c1);
+  for(const side of westSides)edge(side,0xd8d0c1);
+  wall(westSides[0].at(-1),westSides[1][0],0,4.45,0xd8d0c1);
   for(const side of [-1,1])wall(cafePoint(3.12*side,-.08),cafePoint(3.12*side,-2.23),0,4.45,0xbcb1a0);
   wall(cafePoint(-3.16,-2.23),cafePoint(3.16,-2.23),0,4.45,0xb49b7b);
   // Low counters and seats are contained on the cafe side of the court.

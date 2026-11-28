@@ -26,6 +26,13 @@ for image in bpy.data.images:
         assert image.packed_file and image.filepath.startswith("//textures/")
 # Refresh must preserve existing placements and must not duplicate shelves.
 collections = [o.instance_collection for o in gallery.objects if o.instance_collection]
+bridge = next(c for c in city.collection.children if c.name.startswith("반포천1교 · 신반포로16길"))
+bays = [o for o in bridge.objects if o.instance_collection]
+assert len(bays) == 36 and all(o.instance_collection.name == "BanpoStreamRail" for o in bays)
+assert all(o.instance_collection in collections for o in bays)
+creek = next(o for o in city.objects if o.get("terrain_grid") == "creek")
+assert list(creek["grid_shape"])[:3] == [41, 41, 2.5]
+assert any(c.name == "Exit8_Sidewalk_Lamp" for c in collections)
 assert any(c.get("export_model") == "peacock" for c in collections)
 assert any(c.get("display_key") == "putterRail" for c in collections)
 placements = {o.name: o.matrix_basis.copy() for o in gallery.objects}
@@ -48,6 +55,12 @@ for shelf in gallery.collection.children:
 rows.sort()
 assert all(b[0] - a[1] > 5.9 for a, b in zip(rows, rows[1:]))
 bpy.context.window.scene = city
+runpy.run_path(str(here.parent / 'shinsegae-gate-canopy' / 'check-native.py'))['check_north_entrance'](city)
+# The dedicated intersection pole and its landing must survive opening the shipped scene.
+corner = city.collection.children["지형 · 수면 · 공개 도로"].objects
+assert corner["계성초교입구 · 북쪽 보도 점자블록"].data.polygons[0].normal.z > .99
+assert corner["계성초교입구 · 렌즈"].data.materials[0].name == "서울 가로등 · 하향 발광"
+assert any(o.instance_collection and o.instance_collection.name == "BanpoCentralXiStreetPortal" for o in city.objects)
 assert len(city.timeline_markers) == 4
 sun = city.objects["서울 태양"]
 city.frame_set(750)
