@@ -14,13 +14,13 @@ export function captureShell() {
   const ignore=()=>{};
   // The structural mesh uses the rendered face elevation; walkable support sits
   // millimetres lower. Furniture, text and the separate shopfront libraries stay separate.
-  const K={THREE,texture:ignore,box:ignore,quad:ignore,sign:ignore,spawn:ignore,addMesh:ignore,
+  const K={THREE,texture:ignore,box:ignore,quad:ignore,sign:ignore,spawn:ignore,addMesh:ignore,occludingSlab:ignore,occludingWall:ignore,
     zone:zone=>zones.push(zone),
     hpoly:(mat,poly,y,up)=>planes.push({mat,poly,y,up}),
     wall:(ax,az,bx,bz,bottom,top,options)=>{
       if(options.solid!==false)walls.push({a:[ax,az],b:[bx,bz],bottom,top,width:options.thick??.2,mat:options.mat});
     },
-    phys:{addSurface:(poly,y)=>supports.push({poly,y}),addCeiling:ignore,addWall:ignore}
+    phys:{addSurface:(poly,y)=>supports.push({poly,y}),addCeiling:ignore,addWall:ignore,addPolyWalls:ignore}
   };
   boutiqueLobby(K,-6);
   const key=poly=>JSON.stringify(poly);
