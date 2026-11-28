@@ -47,7 +47,7 @@ function fitTerrainBounds(THREE, root, levels) {
   });
 }
 
-function footprintLevel(poly) {
+export function footprintLevel(poly) {
   const [x0,z0,x1,z1] = polyBBox(poly);
   return relief((x0+x1)/2, (z0+z1)/2);
 }
@@ -55,7 +55,7 @@ function footprintLevel(poly) {
 // Some apartment GLBs merge several freestanding towers into one mesh.
 // Attach facade vertices to the nearest mapped footprint, including balconies
 // just outside the outline. Nearby vertices normally share the same metre cell.
-function estateLevels(sites) {
+export function estateLevels(sites) {
   const cache = new Map();
   return (x,z) => {
     x = Math.floor(x) + .5;
@@ -307,7 +307,9 @@ function visibilityProbes(THREE, renderer, scene) {
         if (!gl.getQueryParameter(slot.query,gl.QUERY_RESULT_AVAILABLE)) continue;
         const r = slot.record;
         const sameView = slot.eye.distanceToSquared(camera.position)<100 && slot.rotation.angleTo(camera.quaternion)<.25;
-        r.seen = sameView && !!gl.getQueryParameter(slot.query,gl.QUERY_RESULT);
+        // A result from an old view cannot establish occlusion in the new one.
+        // Keep an already shown facade until a fresh probe or the frustum rules it out.
+        r.seen = sameView ? !!gl.getQueryParameter(slot.query,gl.QUERY_RESULT) : !!r.root?.visible;
         r.checkAgain = sameView ? now + (r.seen ? 3000 : 1100) : 0;
         r.testing = false;
         slot.record = null;

@@ -1,6 +1,6 @@
 """Construct the editable public-interior architectural motifs in Blender."""
 from pathlib import Path
-from math import cos, sin, pi
+from math import acos, cos, sin, pi
 import bpy
 from mathutils import Matrix, Vector
 
@@ -139,7 +139,87 @@ for side in (-1,1):
     for a,b in zip(points,points[1:]): rod('철제 굽은 벽등 팔',a,b,.023,'343635')
     org=(0,oy-side*.44,-1.56)
     annulus('흑철 벽등 갓',[(0,.16),(.015,.165),(.04,.11),(.10,.073),(.11,.035)],'353735',origin=org)
-    annulus('유백색 전등',[(-.032,.011),(-.026,.059),(.005,.095)],'fff4d9',origin=org,lit=True)
+    bulb = annulus('유백색 전등',[(-.032,.011),(-.026,.059),(.005,.095)],'fff4d9',origin=org,lit=True)
+    material = bulb.data.materials[0]
+    material.use_nodes = True
+    surface = material.node_tree.nodes.get('Principled BSDF')
+    surface.inputs['Base Color'].default_value = material.diffuse_color
+    surface.inputs['Emission Color'].default_value = material.diffuse_color
+    surface.inputs['Emission Strength'].default_value = 3
+
+# One bay runs from its arch towards the next. The last bay is shortened on site.
+# The operator's photograph shows a pitched opal rooflight with dark glazing
+# rebates, distinctly separate from the softer plaster barrel on each shoulder.
+def strip(name, a, b, profile, color, skylight=False):
+    verts = [(x, y, z) for x in (a, b) for y,z in profile]
+    n = len(profile)
+    panel = mesh(name, verts, [(i, i+1, n+i+1, n+i) for i in range(n-1)], color, skylight)
+    if skylight:
+        panel['gallery_soffit'] = True
+        material = panel.data.materials[0]
+        material['skylight'] = True
+        material.use_nodes = True
+        nodes = material.node_tree.nodes
+        transmission = nodes.get('Opal rooflight') or nodes.new('ShaderNodeBsdfTranslucent')
+        transmission.name = 'Opal rooflight'
+        transmission.inputs['Color'].default_value = material.diffuse_color
+        material.node_tree.links.new(transmission.outputs[0], nodes.get('Material Output').inputs['Surface'])
+    return panel
+
+# Each bay includes the plaster shoulder up to the edge of the pitched glass.
+# The plaster has separate inside and weather faces so it can be seen from above.
+for side in (-1, 1):
+    spring_to_glass = acos(2.55 / 5.75)
+    profile = [(side * 5.75 * cos(spring_to_glass * i / 14),
+                3 * sin(spring_to_glass * i / 14)) for i in range(15)]
+    if side < 0:
+        profile.reverse()
+    inside = strip('아치 회반죽 · 천장 안쪽', 0, -6.5, profile, 'f1eee5')
+    inside['gallery_soffit'] = True
+    strip('아치 회반죽 · 상부 마감', 0, -6.5,
+          [(y, z + .1) for y, z in reversed(profile)], 'e3e0d6')
+    # The photographed wall lamp sits below the spring of the vault.
+    source = bpy.data.lights.new('갤러리 벽등', 'POINT')
+    source.energy = 95
+    source.color = (1, .84, .64)
+    source.shadow_soft_size = .11
+    light = bpy.data.objects.new('갤러리 벽등 · 식당 통로', source)
+    section.objects.link(light)
+    light.location = (0, side * 4.94, -1.63)
+
+ridge = 2.99
+def crown(y):
+    return ridge - abs(y)*.112
+
+for side in (-1,1):
+    for i, tint in enumerate(['e7e8e2','eef0eb','e9eae4','e9ebe6']):
+        a,b = -1.625*i,-1.625*(i+1)
+        strip('유백 천창 · 경사 채광판',a,b,
+              [(0,crown(0)),(side*2.55,crown(2.55))],tint,skylight=True)
+        # Four shallow frame sections per structural bay. Their sides and caps
+        # remain readable against the bright glass from ordinary eye height.
+        y = side*2.54
+        verts = [(a+dx, yy, crown(yy)+dz) for yy in (0,y)
+                 for dx,dz in [(0,-.034),(-.056,-.034),(-.056,.018),(0,.018)]]
+        mesh('천창 가로살 · 접힌 덮개',verts,
+             [(j,(j+1)%4,4+(j+1)%4,4+j) for j in range(4)],'454841')
+    edge = 2.55
+    strip('천창 검은 창틀과 턱',0,-6.5,
+          [(side*(edge-.043),crown(edge)-.043),(side*(edge+.035),crown(edge)-.043),
+           (side*(edge+.035),crown(edge)+.036)],'3b3d39')
+    strip('창틀 옆 흰 반턱',0,-6.5,
+          [(side*(edge+.038),crown(edge)-.044),(side*(edge+.11),crown(edge)-.044),
+           (side*(edge+.15),crown(edge)-.012)],'dedfd6')
+    # Long, shallow panel joints in the side vault, with a light folded edge.
+    for y in (4.24,5.55):
+        h = 3*(1-(y/5.75)**2)**.5
+        slope = -3*y/(5.75**2*(1-(y/5.75)**2)**.5)
+        strip('회반죽 패널 줄눈',0,-6.5,
+              [(side*(y+d),h+d*slope-.037) for d in (-.018,.018)],'bbbcb4')
+        strip('회반죽 패널 단차',0,-6.5,
+              [(side*(y+d),h+d*slope-.043) for d in (.018,.050)],'f5f2e8')
+strip('천창 마룻대 하부',0,-6.5,
+      [(-.036,ridge+.01),(-.036,ridge-.049),(.036,ridge-.049),(.036,ridge+.01)],'363933')
 
 # Match the concave, 20 m wide existing screen. The abstract artwork is original.
 section=group('terminal-led')
@@ -178,6 +258,9 @@ for name,offset in layout.items():
     coll=bpy.data.collections[name]
     coll['preview_origin']=offset
     for obj in coll.all_objects:
+        if obj.type == 'LIGHT':
+            obj.location += Vector(offset)
+            continue
         centre=sum((Vector(corner) for corner in obj.bound_box),Vector())/8
         obj.data.transform(Matrix.Translation(-centre))
         obj.location=centre+Vector(offset)

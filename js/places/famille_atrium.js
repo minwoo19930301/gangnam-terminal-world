@@ -146,6 +146,12 @@ export function buildFamilleAtrium(K,{round,P,mouthWest,mouthEast,wallB1,ceiling
     const a=round[i],b=round[(i+1)%round.length],mz=(a[1]+b[1])/2;
     const ix=-ns[i][0]*.15,iz=-ns[i][1]*.15;
     K.wall(a[0]+ix,a[1]+iz,b[0]+ix,b[1]+iz,mz<202.5?basement+3.4:basement,-.3,{mat:wallB1,thick:.3});
+    if(mz<202.5){
+      // Only the station passage (x -49..-41) has a floor beyond the rim: close the rest below the lintel.
+      const cut=x=>{const t=Math.min(1,Math.max(0,(x-a[0])/(b[0]-a[0])));return [a[0]+(b[0]-a[0])*t+ix,a[1]+(b[1]-a[1])*t+iz];};
+      if(a[0]>-41) K.wall(a[0]+ix,a[1]+iz,...cut(-41),basement,basement+3.4,{mat:wallB1,thick:.3});
+      if(b[0]<-49) K.wall(...cut(-49),b[0]+ix,b[1]+iz,basement,basement+3.4,{mat:wallB1,thick:.3});
+    }
     const wall=(lo,hi,mat,options={})=>K.wall(...a,...b,lo,hi,{mat,thick:.075,...options});
     const upperBridge=i===7, arcade=i>=6&&i<=9, street=i===0;
     const glass={tex:'glass',color:0xc4d8d2};
@@ -195,7 +201,13 @@ export function buildFamilleAtrium(K,{round,P,mouthWest,mouthEast,wallB1,ceiling
     ['포비 · 파미에 중앙광장','1F','FOURB',-.1,y2-.3,11],
     ['파미에스테이션 중앙광장','2F','식당가 · 외부 테라스',y2-.3,y3-.3,11],
     ['스타벅스 파미에파크R','3F','파미에스테이션',y3-.3,roofY,12]
-  ]) K.zone({place:'famille',name,floor,sub,poly:round,y0,y1,priority});
+  ]) {
+    // Arrive on the fixed balcony facing the clock and both flights.
+    const balconyX=left-2.7,balconyZ=landingZ+.9;
+    const mapArrival=floor==='2F' ? {x:balconyX,z:balconyZ,y:y2,
+      yaw:Math.atan2(balconyX-(courtX+1.6),balconyZ-(landingZ-1.8))} : undefined;
+    K.zone({place:'famille',name,floor,sub,poly:round,y0,y1,priority,mapArrival});
+  }
   K.sign(['지하철 7호선 연결','파미에스테이션 1층 ↑'],{x:-45,z:200.2,y:basement+3,w:6,h:.9,bg:'#282923',fg:'#f0e6c8'});
   K.spawn({place:'famille',group:'파미에스테이션',name:'포비 · 중앙광장',x:courtX+.4,z:195.8,y:0,yaw:Math.PI});
   K.spawn({place:'famille',group:'파미에스테이션',name:'스타벅스 파미에파크R · 3층',x:cx,z:cz+7.7,y:y3,yaw:0});
