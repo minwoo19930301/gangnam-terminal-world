@@ -20,7 +20,9 @@ export function buildRearParking(K) {
   for(let i=1;i<stations.length;i++){
     const [s,v]=stations[i-1], [t,w]=stations[i];
     const inner=s<43?-6.3:-2;
-    K.slab([P(s,v-3.65),P(t,w-3.65),P(t,inner),P(s,inner)],.025,
+    // Stay 0.2 m outside the south wall of the terminal annex (stations 104..157).
+    const north=x=>x>88&&x<113?1.7:x>130&&x<140?2.1:x>150&&x<160?3.35:3.65;
+    K.slab([P(s,v-north(s)),P(t,w-north(t)),P(t,inner),P(s,inner)],.025,
       {mat:'asphalt',thick:.045,ceil:false});
     // Along the eastern bus fence the route has a single yellow edge stripe.
     if(s>=188){
@@ -94,7 +96,15 @@ export function buildRearParking(K) {
     for(const level of [mid,hi])box(221.1,-4.8,level-.12,4.36,.14,.13,0x758395);
   }
   box(221.1,-3.15,15,4.36,3.42,.13,0x758395);
+  // Guard the open well at the top: the landing's east edge and the garden
+  // edge beside the top flight. The landing mouth (219..219.82) stays open.
+  for(const h of [.28,.62,.98]){
+    box(219.82,-3.725,stairRoof+h,.06,2.15,.048,0x565f61);
+    box(221.51,-1.5,11.7+h,3.38,.06,.048,0x565f61);
+  }
+  K.phys.addWall(...P(219.82,-4.8),...P(219.82,-2.65),stairRoof,stairRoof+1.05,.04,'streets');
+  K.phys.addWall(...P(219.82,-1.5),...P(223.2,-1.5),11.4,12.75,.04,'streets');
   for(const s of [219,223.2])box(s,-3.15,0,.045,3.3,15,'glass',true);
   K.wall(...P(219,-4.8),...P(223.2,-4.8),0,15,{mat:'glass',thick:.045,
-    openings:[{at:2.1,w:1.55,y0:0,y1:2.2}]});
+    openings:[{at:.8,w:1.3,y0:0,y1:2.2}]});
 }

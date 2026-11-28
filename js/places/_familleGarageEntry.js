@@ -67,7 +67,7 @@ export function buildFamilleGarageEntry(K) {
   K.withTerrainSurface(datum,()=>{
     lane(approach,4.6,start,axis(mouth),half);
     lane(start,axis(mouth),mouth,axis(mouth),half);
-    for(let s=mouth;s<7;s+=1.5){const end=Math.min(7,s+1.5);lane(s,axis(s),end,axis(end),half);}
+    for(let s=mouth;s<0;s+=1.5){const end=Math.min(0,s+1.5);lane(s,axis(s),end,axis(end),half);}
     // The foot of the ramp opens straight onto the third-floor parking aisle.
     K.zone({name:'파미에 주차장',floor:'3F',sub:'차량 진입로',poly:[P(roof,axis(roof)-half),P(7,axis(7)-half),P(7,axis(7)+half),P(roof,axis(roof)+half)],y0:-.1,y1:2.05,priority:12});
     // Naver shows white sidewalls, two lanes, a black/yellow island and
@@ -90,6 +90,18 @@ export function buildFamilleGarageEntry(K) {
     }
     for(let s=mouth+1.6;s<roof-1;s+=1.45){
       for(const side of [-1,1])paving(s,axis(s)+side*.31,s+.23,axis(s)+side*(half-.19),.018,0x8c8d88);
+    }
+    // Visitor guidance in the game. Each arrow follows its own side of the
+    // photographed median; its position is illustrative rather than surveyed.
+    for(const station of [mouth+4,roof-4]){
+      for(const direction of [-1,1]){
+        const paint=(outline)=>K.hpoly(0xe7e5dc,outline.map(([along,across])=>{
+          const s=station+direction*along;
+          return P(s,axis(s)+direction*(half/2+across));
+        }),.033);
+        paint([[-1.6,-.12],[.45,-.12],[.45,.12],[-1.6,.12]]);
+        paint([[.45,-.53],[1.6,0],[.45,.53]]);
+      }
     }
     paving(mouth-.65,axis(mouth)-half,mouth-.45,axis(mouth)+half,.016,black);
     box(mouth,axis(mouth),2.02,.27,2*half+.43,.43,black);
