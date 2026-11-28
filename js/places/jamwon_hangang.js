@@ -72,10 +72,11 @@ export function build(K){
     const L=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,nx=-uz,nz=ux,base=a[2]??-4,end=b[2]??base;
     const P=(s,t,h)=>[a[0]+ux*s+nx*t,base+(end-base)*s/L+h,a[1]+uz*s+nz*t],yaw=Math.atan2(-ux,-uz),silver={tex:'jamwon_silver_panels',gloss:.5};
     // Collision walls stay behind the wavy facing and glazed openings.
-    for(const side of[-1,1]){const p=P(0,side*(w/2+.08),0),q=P(L,side*(w/2+.08),0);K.wall(p[0],p[2],q[0],q[2],Math.min(base,end)-.1,Math.max(base,end)+2.6,{mat:side<0?'glass':silver,thick:.12});}
+    // Each straight run overlaps its neighbour by 0.3 m so the bends show no wedge of sky; the left wall is opaque stone behind the glazing.
+    for(const side of[-1,1]){const p=P(-.3,side*(w/2+.08),0),q=P(L+.3,side*(w/2+.08),0);K.wall(p[0],p[2],q[0],q[2],Math.min(base,end)-.1,Math.max(base,end)+2.6,{mat:side<0?{tex:'darkstone',color:0xb6afa0}:silver,thick:.12});}
     const segments=Math.ceil(L/3.2);
     for(let i=0;i<segments;i++){
-      const s0=L*i/segments,s1=L*(i+1)/segments;
+      const s0=i?L*i/segments:-.3,s1=i<segments-1?L*(i+1)/segments:L+.3;
       for(let k=0;k<16;k++){const t=k*Math.PI/16,u=(k+1)*Math.PI/16,tm=(t+u)/2;
         K.quad(silver,[P(s0,Math.cos(t)*w/2,2.35+Math.sin(t)*1.32),P(s1,Math.cos(t)*w/2,2.35+Math.sin(t)*1.32),P(s1,Math.cos(u)*w/2,2.35+Math.sin(u)*1.32),P(s0,Math.cos(u)*w/2,2.35+Math.sin(u)*1.32)],[-nx*Math.cos(tm),-Math.sin(tm),-nz*Math.cos(tm)]);
       }
@@ -148,17 +149,33 @@ export function build(K){
     const fade=t=>Math.max(0,Math.min(1,(105-Math.abs(t))/55)),crest=5.85;
     // Broad, tapered earthwork follows the landward edge; holes remain below it.
     const ts=[-105,-75,-50,-16,-w/2,w/2,16,50,75,105];
-    for(let i=1;i<ts.length;i++)for(const [s0,s1]of[[0,20],[20,length-18],[length-18,length]]){
-      const t0=ts[i-1],t1=ts[i],h=(s,t)=>crest*fade(t)*(s===0||s===length?.84:1);
+    // Sinjamwon: park road 799014359 (7 m) runs along the park face line, so the bank on that side
+    // stands back sb metres behind a 1 m portal pier (tR) and leaves the carriageway clear.
+    const sb=name==='신잠원나들목'?4.6:0,tR=w/2+1.18;
+    if(sb)K.quad({tex:'grass',color:0x9da47c},[P(0,-tR,crest*.84),P(sb,-tR,crest*.84),P(sb,-w/2,crest*.84),P(0,-w/2,crest*.84)],[0,1,0]);
+    for(let i=1;i<ts.length;i++)for(const [sA,s1]of[[0,20],[20,length-18],[length-18,length]]){
+      const t0=ts[i-1],t1=ts[i],s0=sA===0&&t1<=-w/2?sb:sA,h=(s,t)=>crest*fade(t)*(s<=sb||s===length?.84:1);
       K.quad({tex:'grass',color:0x9da47c},[P(s0,t0,h(s0,t0)),P(s1,t0,h(s1,t0)),P(s1,t1,h(s1,t1)),P(s0,t1,h(s0,t1))],[0,1,0],[[t0/5,s0/5],[t0/5,s1/5],[t1/5,s1/5],[t1/5,s0/5]]);
     }
+    // The earthwork is only drawn sheets over level ground. Invisible collision seals its footprint
+    // (both faces, both tapered ends, the carriageway edges) so nobody walks in under the grass.
+    const seal=(a,b,top=crest+2,y0=-.5)=>K.phys.addWall(a[0],a[1],b[0],b[1],y0,top,.1,'jamwon_hangang'),decks=[];
+    // Sinjamwon's park portal is 10 m deep in front of the car bore: close its two flanks as well.
+    if(name==='신잠원나들목'){seal(plan(0,7.4),plan(10.4,9.4),3.7);seal(plan(10.4,1.9),plan(10.4,4.4),3.7);}
     for(const s of[0,length]){
       const normal=s===0?[-ux,0,-uz]:[ux,0,uz],half=w/2+.18;
+      for(const side of[-1,1]){
+        const back=s===0&&side===-1?sb:0;
+        if(back){seal(plan(0,-half),plan(0,-tR));seal(plan(0,-tR),plan(back,-tR));
+          K.quad('jamwon_hex_revetment',[P(0,-half,0),P(0,-tR,0),P(0,-tR,crest*.84),P(0,-half,crest*.84)],normal,[[-half/3.2,0],[-tR/3.2,0],[-tR/3.2,crest*.84/3.2],[-half/3.2,crest*.84/3.2]]);
+          K.quad('jamwon_hex_revetment',[P(0,-tR,0),P(back,-tR,0),P(back,-tR,crest*.84),P(0,-tR,crest*.84)],[-nx,0,-nz],[[0,0],[back/3.2,0],[back/3.2,crest*.84/3.2],[0,crest*.84/3.2]]);}
+        seal(plan(s+back,side*(name==='신잠원나들목'&&side===1?7.4:back?tR:half)),plan(s+back,side*100));
+      }
       for(const side of[-1,1])for(let i=0;i<8;i++){
-        const start=name==='신잠원나들목'&&side===1?7.4:half;
+        const back=s===0&&side===-1?sb:0,start=name==='신잠원나들목'&&side===1?7.4:back?tR:half;
         const t0=side*(start+(105-start)*i/8),t1=side*(start+(105-start)*(i+1)/8);
         const h0=crest*fade(t0)*.84,h1=crest*fade(t1)*.84;
-        K.quad(name==='신잠원나들목'&&s===length?0xbdbfbe:'jamwon_hex_revetment',[P(s,t0,0),P(s,t1,0),P(s,t1,h1),P(s,t0,h0)],normal,[[t0/3.2,0],[t1/3.2,0],[t1/3.2,h1/3.2],[t0/3.2,h0/3.2]]);
+        K.quad(name==='신잠원나들목'&&s===length?0xbdbfbe:'jamwon_hex_revetment',[P(s+back,t0,0),P(s+back,t1,0),P(s+back,t1,h1),P(s+back,t0,h0)],normal,[[t0/3.2,0],[t1/3.2,0],[t1/3.2,h1/3.2],[t0/3.2,h0/3.2]]);
       }
       // Sinjamwon has a square lintel; retain the separate Jamwon metal arch.
       if(name==='신잠원나들목'){
@@ -172,9 +189,9 @@ export function build(K){
         beam(P(s+out,t0,h0),P(s+out,t1,h1),.045,C.dark);
       }
       for(const side of[-1,1]){
-        const inner=name==='신잠원나들목'&&side===1?7.4:side*(w/2+.3),outer=name==='신잠원나들목'&&side===1?20:side*12;
-        K.quad(name==='신잠원나들목'&&s===length?0xbdbfbe:'jamwon_hex_revetment',[P(s-.18,inner,0),P(s-.18,outer,0),P(s-.18,outer,1.0),P(s-.18,inner,4.75)],normal,[[0,0],[3,0],[3,.32],[0,1.48]]);
-        beam(P(s-.23,inner,4.75),P(s-.23,outer,1),.09,0xcbd0c6);
+        const back=s===0&&side===-1?sb:0,inner=name==='신잠원나들목'&&side===1?7.4:back?-tR:side*(w/2+.3),outer=name==='신잠원나들목'&&side===1?20:side*12;
+        K.quad(name==='신잠원나들목'&&s===length?0xbdbfbe:'jamwon_hex_revetment',[P(s+back-.18,inner,0),P(s+back-.18,outer,0),P(s+back-.18,outer,1.0),P(s+back-.18,inner,4.75)],normal,[[0,0],[3,0],[3,.32],[0,1.48]]);
+        beam(P(s+back-.23,inner,4.75),P(s+back-.23,outer,1),.09,0xcbd0c6);
       }
       const out=s===0?-1:1;slab([plan(s+out*1,-12),plan(s+out*7,-12),plan(s+out*7,12),plan(s+out*1,12)],0,{tex:'concrete',color:0xc0c0b6});
       // Five posts frame a clear 1.4m walking gap; no centre bollard blocks route.
@@ -183,18 +200,24 @@ export function build(K){
       for(const[t,label]of(name==='신잠원나들목'&&s===length?[]:[[-w/2-.65,'20'],[w/2+.65,'진입금지']])){const p=P(s+out*.4,t,2.15);K.sign(label,{x:p[0],y:p[1],z:p[2],w:label==='20'?.48:.65,h:.5,rotY:yaw,bg:'#f4eee2',fg:'#b42d2d',twoSided:true});}
       if(name!=='신잠원나들목'||s!==length){const p=P(s+out*.42,0,4.25);sign(name,p[0],p[1],p[2],w,.4,yaw,'#4c605a');}
       // Transparent noise screen sits on the crest, above the tunnel opening.
-      for(let t=-58;t<58;t+=2.9){const a=P(s,t,crest*fade(t)*.84),b=P(s,t+2.9,crest*fade(t+2.9)*.84);K.quad({tex:'glass',color:0xaabdbb},[a,b,[b[0],b[1]+1.85,b[2]],[a[0],a[1]+1.85,a[2]]],normal);beam(a,[a[0],a[1]+1.95,a[2]],.045,C.steel);beam([a[0],a[1]+1.85,a[2]],[b[0],b[1]+1.85,b[2]],.03,C.steel);}
+      for(let t=-58;t<58;t+=2.9){const ss=s===0&&t<-3?sb:s,a=P(ss,t,crest*fade(t)*.84),b=P(ss,t+2.9,crest*fade(t+2.9)*.84);K.quad({tex:'glass',color:0xaabdbb},[a,b,[b[0],b[1]+1.85,b[2]],[a[0],a[1]+1.85,a[2]]],normal);beam(a,[a[0],a[1]+1.95,a[2]],.045,C.steel);beam([a[0],a[1]+1.85,a[2]],[b[0],b[1]+1.85,b[2]],.03,C.steel);}
     }
     // Decks retain the OSM carriageway centre lines and 17.5m width. Their
     // reconstructed height feathers back into the city's y=.03 ribbons.
     for(const id of[46676451,46709879])for(const r of road(id))for(let i=1;i<r.pts.length;i++){
       const a=r.pts[i-1],b=r.pts[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(len/5);
       for(let j=0;j<n;j++){const c=mix(a,b,j/n),d=mix(a,b,(j+1)/n),local=p=>[(p[0]-mouth[0])*ux+(p[1]-mouth[1])*uz,(p[0]-mouth[0])*nx+(p[1]-mouth[1])*nz],cc=local(c),dd=local(d);
+        if(Math.abs((cc[1]+dd[1])/2)<=107){decks.push([c,d,r.width]);const e=band(c,d,r.width),top=crest*Math.max(fade(cc[1]),fade(dd[1]))+1.4,low=crest*Math.min(fade(cc[1]),fade(dd[1]))-.5;seal(e[0],e[3],top,low);seal(e[1],e[2],top,low);}
         if(Math.abs((cc[1]+dd[1])/2)>105||cc[0]<12||cc[0]>length-10)continue;
         const ya=.04+crest*fade(cc[1]),yb=.04+crest*fade(dd[1]);strip(c,d,r.width,ya,{tex:'asphalt',color:0xb5b5ad},yb);
         const bd=band(c,d,r.width);for(const[a,b]of[[bd[0],bd[3]],[bd[1],bd[2]]])beam([a[0],ya+.5,a[1]],[b[0],yb+.5,b[1]],.12,0xc9c9bf);
       }
     }
+    // End caps where the bank is still knee-high, left open only across the two carriageways.
+    for(const t of[-100,100]){let from=null;for(let s=t<0?sb:0;s<=length+.5;s+=.5){
+      const p=plan(Math.min(s,length),t),shut=s<=length&&decks.every(([c,d,rw])=>dist(p[0],p[1],c,d)>rw/2-.6);
+      if(shut&&from===null)from=p;if(from&&(!shut||s>=length)){seal(from,shut||s>length?p:plan(s-.5,t),2.4);from=null;}
+    }}
   }
   // Cover the old open ramps while leaving every existing floor endpoint intact.
   tunnel(access[0],access[1],3.25,'신잠원나들목',true);tunnel(access[2],access[3],3.25,'신잠원나들목',true);levee(access,3.25,'신잠원나들목');
@@ -291,7 +314,7 @@ export function build(K){
       for(let j=0;j<Math.ceil(L/9);j++){
         const q=mix(a,b,Math.min(.96,(4+j*9+(j%3)*1.3)/L)),off=-(7.5+(j%3)*2),[x,z]=vergePoint(q[0]+nx*off,q[1]+nz*off);
         broadleaf(x,z,6+(i*3+j*7)%7,2.2+(j%3)*.28,i+j);
-        if(j%2===0){const[x1,z1]=vergePoint(q[0]+nx*11,q[1]+nz*11);shadeTree(x1,z1,7.5+(j%3));}
+        if(j%2===0&&!(i===1&&j===0)){const[x1,z1]=vergePoint(q[0]+nx*11,q[1]+nz*11);shadeTree(x1,z1,7.5+(j%3));}
       }
     }
     // A close, elongated shrub mass at the right edge; left tree clumps close
@@ -325,7 +348,7 @@ export function build(K){
     for(const[x,z,a]of[[250,-1419,0],[250.6,-1420,3.1],[244,-1440,.2],[272,-1359,3.5],[273,-1360,3.2]])K.person(x,.065,z,{rotY:a,shirt:0x7f8b7c,pants:0x3e4745});
   });
   // Complete ways above preserve the three western paths across the Banpo edge.
-  strip([226.35,-1384.83],[238.65,-1389.18],3,.065,{tex:'asphalt',color:C.red});strip([222.75,-1391.13],[238.65,-1389.18],2,.065,{tex:'asphalt',color:C.red});
+  strip([226.35,-1384.83],[238.65,-1389.18],3,.065,{tex:'jamwon_orange',gloss:.3});strip([222.75,-1391.13],[238.65,-1389.18],2,.066,{tex:'jamwon_orange',gloss:.3});
   // JW-L6: source GPS is unknown. Match the view downstream of the actual
   // pool, retaining all its canopies at their research pin behind the camera.
   const popView=[307,-1547],popYaw=152.2*Math.PI/180,popF=[-Math.sin(popYaw),-Math.cos(popYaw)],popLeft=[-Math.cos(popYaw),Math.sin(popYaw)];
@@ -345,8 +368,38 @@ export function build(K){
       const bank=band(a,b,22,-13);cutouts.push(bank);K.groundHole(bank);
       const near=band(a,b,4),far=band(a,b,48);
       K.quad('jamwon_lawn',[[near[0][0],ya-.02,near[0][1]],[far[0][0],-1.39,far[0][1]],[far[3][0],-1.39,far[3][1]],[near[3][0],yb-.02,near[3][1]]],[0,1,0]);
+      // The drawn river lawn is walkable: thin cross-slope strips follow its twist where the path climbs.
+      const top=band(a,b,2.8),nb=Math.max(1,Math.ceil(Math.abs(yb-ya)/.12)),up=1+.6/22;
+      for(let k=0;k<nb;k++){const t=(k+.5)/nb,n=mix(top[0],top[3],t),f=mix(far[0],far[3],t),yt=ya+(yb-ya)*t-.02;K.phys.addRamp(...f,...n,Math.hypot(b[0]-a[0],b[1]-a[1])/nb/2,-1.39,-1.39+(yt+1.39)*up,{tag:'jamwon_hangang'});
+        // Level ground continues below the raised lawn, as it does below the raised path beside it.
+        if(yt>.45){const r=yt/(yt+1.39)+.02,c=mix(near[0],near[3],k/nb),d=mix(near[0],near[3],(k+1)/nb),e=mix(far[0],far[3],k/nb),g=mix(far[0],far[3],(k+1)/nb);K.phys.addSurface([c,mix(c,e,r),mix(d,g,r),d],0,{tag:'jamwon_hangang'});}}
+      // The foot of the lawn is closed (level ground or open water lies beyond) and river-side gaps at bends are filled.
+      const isPop=(p,q)=>!!p&&!!q&&p[0]>=289&&q[0]<=447&&p[1]<=-1500&&q[1]>=-1699,unit=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]);return[(q[0]-p[0])/l,(q[1]-p[1])/l];};
+      const joint=(p,q,r)=>{const u=unit(p,q),v=unit(q,r),k=24/(1+u[0]*v[0]+u[1]*v[1]);return{open:u[0]*v[1]-u[1]*v[0]>1e-6,m:[q[0]+(u[1]+v[1])*k,q[1]-(u[0]+v[0])*k]};};
+      const foot=(p,q)=>{if(Math.hypot(q[0]-p[0],q[1]-p[1])>.05)K.wall(...p,...q,-1.5,.02,{thick:.12,mat:'jamwon_lawn'});};
+      const next=pts[i+1],pj=isPop(pts[i-2],a)?joint(pts[i-2],a,b):null,nj=isPop(b,next)?joint(a,b,next):null;
+      foot(pj&&!pj.open?pj.m:far[0],nj&&!nj.open?nj.m:far[3]);if(!pj)foot(far[0],near[0]);if(!nj)foot(far[3],near[3]);
+      if(nj&&nj.open){
+        const p=far[3],q=band(b,next,48)[0],n2=band(b,next,4)[0],wedge=[near[3],p,q,n2],m=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/1.2);
+        cutouts.push(wedge);K.groundHole(wedge);foot(p,q);
+        K.quad('jamwon_lawn',[[near[3][0],yb-.02,near[3][1]],[p[0],-1.39,p[1]],[q[0],-1.39,q[1]],[n2[0],yb-.02,n2[1]]],[0,1,0]);
+        for(let k=0;k<m;k++){const f=mix(p,q,(k+.5)/m),D=Math.hypot(f[0]-b[0],f[1]-b[1]),u=unit(b,f),h=d=>yb-.02-(yb+1.37)*(d-2)/(D-2);
+          K.phys.addRamp(b[0]+u[0]*(D+.6),b[1]+u[1]*(D+.6),b[0]+u[0]*1.4,b[1]+u[1]*1.4,Math.hypot(q[0]-p[0],q[1]-p[1])/m/2+.15,h(D+.6),h(1.4),{tag:'jamwon_hangang'});}
+        if(yb>.47){const r=(yb-.02)/(yb+1.37)+.02;K.phys.addSurface([near[3],mix(near[3],p,r),mix(n2,q,r),n2],0,{tag:'jamwon_hangang'});}
+        K.phys.addSurface([b.slice(0,2),n2,near[3]],yb,{tag:'jamwon_hangang'});K.hpoly(0x989a96,[b.slice(0,2),n2,near[3]],yb);
+      }
       const land=band(a,b,20);
       K.quad('jamwon_lawn',[[near[1][0],ya-.02,near[1][1]],[near[2][0],yb-.02,near[2][1]],[land[2][0],.02,land[2][1]],[land[1][0],.02,land[1][1]]],[0,1,0]);
+      // The landward lawn is walkable too, so nobody drops off the raised path and ends up beneath it.
+      for(let k=0;k<nb;k++){const t=(k+.5)/nb,n=mix(top[1],top[2],t),f=mix(land[1],land[2],t),yt=ya+(yb-ya)*t-.02;K.phys.addRamp(...f,...n,Math.hypot(b[0]-a[0],b[1]-a[1])/nb/2,.02,.02+(yt-.02)*8.6/8,{tag:'jamwon_hangang'});}
+      if(nj&&!nj.open&&yb>.3){
+        const p=land[2],q=band(b,next,20)[1],n2=band(b,next,4)[1],m=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/1.2);
+        K.quad('jamwon_lawn',[[near[2][0],yb-.02,near[2][1]],[n2[0],yb-.02,n2[1]],[q[0],.02,q[1]],[p[0],.02,p[1]]],[0,1,0]);
+        // The two straight path pieces leave a corner notch on the outside of the turn: pave it.
+        K.phys.addSurface([b.slice(0,2),near[2],n2],yb,{tag:'jamwon_hangang'});K.hpoly(0x989a96,[b.slice(0,2),band(a,b,3)[2],band(b,next,3)[1]],yb);
+        for(let k=0;k<m;k++){const f=mix(p,q,(k+.5)/m),D=Math.hypot(f[0]-b[0],f[1]-b[1]),u=unit(b,f),h=d=>yb-.02-(yb-.04)*(d-2)/(D-2);
+          K.phys.addRamp(b[0]+u[0]*(D+.3),b[1]+u[1]*(D+.3),b[0]+u[0]*1.4,b[1]+u[1]*1.4,Math.hypot(q[0]-p[0],q[1]-p[1])/m/2+.15,h(D+.3),h(1.4),{tag:'jamwon_hangang'});}
+      }
     }
     const L=Math.hypot(b[0]-a[0],b[1]-a[1]);
     for(let s=2;s<L-2;s+=poplar?5:7){const c=mix(a,b,s/L),d=mix(a,b,Math.min(L,s+2)/L),q=band(c,d,.1);K.quad(poplar?0xf3f2e5:C.yellow,q.map((p,j)=>[p[0],ya+(yb-ya)*(j<2?s:Math.min(L,s+2))/L+.015,p[1]]),[0,1,0]);}
@@ -365,6 +418,9 @@ export function build(K){
       for(const t of[.2,.75]){const q=mix(a,b,t),dx=(b[0]-a[0])/Math.hypot(b[0]-a[0],b[1]-a[1]),dz=(b[1]-a[1])/Math.hypot(b[0]-a[0],b[1]-a[1]);for(let j=0;j<20;j++){const u=j*Math.PI/10,v=(j+1)*Math.PI/10;beam([q[0]+dx*.3*Math.cos(u),.77+.3*Math.sin(u),q[1]+dz*.3*Math.cos(u)],[q[0]+dx*.3*Math.cos(v),.77+.3*Math.sin(v),q[1]+dz*.3*Math.cos(v)],.065,j%5?0xdf713c:0xf1e9d5);}}
     }
   }
+  // The marina gangway lands on the lawn bank; a railed boardwalk carries it up to the poplar path.
+  const gangA=[283.48,-1546.43],gangB=[298.2,-1532.7],gangM=mix(gangA,gangB,.8);strip(gangA,gangM,3.2,.12,'wood',1.085);strip(gangM,gangB,3.2,1.085,'wood',1.085);paths.push([gangA,gangB,5]);
+  for(let k=0;k<4;k++){const q=band(mix(gangA,gangB,k*.2),mix(gangA,gangB,(k+1)*.2),3.2),y=.02+.965/.8*(k+.5)*.2;rail(q[0],q[3],y);rail(q[1],q[2],y);}
   // OSM promenade node to OSM Wave shore bridge: pave the 5.6m joining apron.
   strip([238.4,-1472.59],[234.12,-1476.21],4.4,.065,'sidewalk',.12);
   paths.push([[238.4,-1472.59],[234.12,-1476.21],5]);
@@ -471,7 +527,9 @@ export function build(K){
       for(let j=0;j<5;j++){const yy=p[2]+4.5+j*1.45,dx=Math.sin(i*2+j)*.25,dz=Math.cos(i+j*2)*.25;K.dome({x:p[0]+dx,z:p[1]+dz,y:yy,rx:1.05+(j===1?.2:0),ry:2.1-(j===4?.4:0),rz:1.15,seg:10,rings:6,hemi:false,mat:[0x6a884a,0x78974e,0x829c51][(i+j)%3]});}
       // The source also has landward trees, set back from the narrow poplar row.
       if(i%2===0){const q=popP(i*6,84+(i%5)*2);if(K.pointInPoly(q[0],q[1],park)&&!reserved.some(r=>K.pointInPoly(q[0],q[1],r))){broadleaf(q[0],q[1],7+(i%6),2.6+(i%3)*.3,i);}}
-      const riverPost=popP(i*6,-3.05),riverNext=popP((i+1)*6,-3.05);box(riverPost[0],riverPost[2]-.08,riverPost[1],.06,.54,.06,0xbcbba2);beam([riverPost[0],riverPost[2]+.4,riverPost[1]],[riverNext[0],riverNext[2]+.4,riverNext[1]],.012,0xe1dfcb);
+      const riverPost=popP(i*6,-3.05),riverNext=popP((i+1)*6,-3.05);box(riverPost[0],riverPost[2]-.08,riverPost[1],.06,.54,.06,0xbcbba2);const gangSide=p=>(p[0]-gangA[0])*(gangB[1]-gangA[1])-(p[1]-gangA[1])*(gangB[0]-gangA[0]);
+      // The rope leaves the boardwalk mouth open.
+      if(!(gangSide(riverPost)*gangSide(riverNext)<0&&Math.hypot(riverPost[0]-gangB[0],riverPost[1]-gangB[1])<8))beam([riverPost[0],riverPost[2]+.4,riverPost[1]],[riverNext[0],riverNext[2]+.4,riverNext[1]],.012,0xe1dfcb);
     }
     for(const[s,o,rx,rz]of[[32,10,3.3,2.2],[45,16,5,3],[58,12,2.6,1.9]]){
       const p=popP(s,o),patch=Array.from({length:16},(_,i)=>{const a=i*Math.PI/8,r=1+.16*Math.sin(i*2.3);return[p[0]+Math.cos(a)*rx*r,p[1]+Math.sin(a)*rz*r];});
@@ -539,7 +597,7 @@ export function build(K){
     // promenade, store entrance and rooftop staircase stay unobstructed.
     box(1121,0,-2364,6,2.8,3.8,0x9ca99d,true);sign('자전거 대여소',1121,2.3,-2361.9,5,.65);
     K.detail({name:'잠원 자전거 대여소',floor:'1F',rect:[1090,-2374,1145,-2324],y0:0,y1:5},()=>{for(let row=0;row<2;row++)for(let i=0;i<15;i++)bicycle(1129+i*.7,-2366+row*3,Math.PI/2,.02,[0x9ba66c,0x5b8191,0xc78359][i%3]);});
-    for(let i=0;i<11;i++){const x=918+i*18,z=-2180-i*17;K.tree(x,z,{h:7+(i%3),kind:i%2?'ginkgo':'zelkova'});if(i%3===0){bench(x+3,z-2);lamp(x+4,z,true);}}
+    for(let i=0;i<11;i++){const x=918+i*18,z=-2180-i*17;if(i!==1&&i!==2)K.tree(x,z,{h:7+(i%3),kind:i%2?'ginkgo':'zelkova'});if(i%3===0){bench(x+3,z-2);lamp(x+4,z,true);}}
     spawn('한남대교 · 분리 자전거길',927,.065,-2225,315);
     spawn('제4주차장 · 한남대교 계단',985,0,-2151,0);
     spawn('세븐일레븐 잠원1호 · 선상 데크',1383.5,.12,-2561,0);
@@ -704,8 +762,9 @@ export function build(K){
         // and return to the existing stair core are reconstructed, not a 2F cafe.
         K.stairs(157.8,-1523,157.8,-1533.4,{w:2.6,ya:y,yb:3.92,mat:'concrete',rails:true});
         K.slab(rect(156.2,-1535.8,166.3,-1533.4),3.92,{mat:'tile',thick:.16});
+        rail([156.2,-1535.8],[156.2,-1533.4],3.92);rail([159.1,-1533.4],[161,-1533.4],3.92);rail([159.1,-1535.8],[161,-1535.8],3.92);
         K.stairs(157.8,-1535.8,157.8,-1545,{w:2.6,ya:3.92,yb:top,mat:'concrete',rails:true});
-      }else K.stairs(157.8,-1523,157.8,-1545,{w:2.6,ya:y,yb:top,mat:{tex:'concrete',color:0xc7c8bb},rails:true});
+      }else{K.stairs(157.8,-1523,157.8,-1545,{w:2.6,ya:y,yb:top,mat:{tex:'concrete',color:0xc7c8bb},rails:true});rail([159.4,-1545],[159.4,-1522.6],y);rail([156.2,-1545],[156.2,-1522.6],y);}
       K.slab(rect(156.2,-1523,160,-1520),y,{mat:marble,thick:.16});
       K.slab(rect(156.2,-1547,161,-1545),top,{mat:marble,thick:.16});
       K.wall(161,-1546,161,-1525,y,top-.2,{mat:0xd6d6cb,thick:.12,openings:f?[]:[{at:11.4,w:2.4,y0:3.92,y1:6.72}]});
@@ -751,11 +810,14 @@ export function build(K){
     K.slab(gallery,3.92,{mat:terrazzo,under:0xe5e7e2,thick:.16});
     rail([173,-1537],[191,-1537],3.92);rail([173,-1537],[173,-1526.2],3.92);
     rail([173,-1526.2],[166,-1526.2],3.92);rail([166,-1526.2],[166,-1523],3.92);
+    rail([166,-1523],[166,-1519.35],3.92);rail([166,-1519.35],[161.2,-1519.35],3.92);rail([161.2,-1519.35],[161.2,-1525],3.92);
+    rail([161.2,-1546],[161.2,-1548],3.92);rail([161.2,-1548],[191,-1548],3.92);rail([191,-1548],[191,-1537],3.92);
     for(const [a,b]of[[[173,-1537],[173,-1526.2]],[[173,-1526.2],[166,-1526.2]]])K.wall(...a,...b,4.02,4.94,{mat:'glass',thick:.025,solid:false});
     K.zone({name:'스타벅스 서울웨이브아트센터점',floor:'1M',sub:'카페 중층 좌석',poly:gallery,y0:3.92,y1:6.74,priority:10});
     for(let i=0;i<inner.length;i++)rail(inner[i],inner[(i+1)%4],ys[3]);
     // The terrace is around, rather than across, Luce's shallow glazed roof.
     for(let i=0;i<roofLight.length;i++)rail(roofLight[i],roofLight[(i+1)%4],ys[3]);
+    rail([156.2,-1545],[156.2,-1522.6],ys[3]);rail([156.2,-1522.6],[159.4,-1522.6],ys[3]);rail([159.4,-1522.6],[159.4,-1545],ys[3]);
     for(let iz=0;iz<6;iz++)for(const side of[-1,1]){
       const z0=-1548+iz*4,z1=z0+4,x0=178.5,x1=178.5+side*12.4;
       K.quad({tex:'glass',color:0xb9cfc8},[[x0,ys[3]-.24,z0],[x1,ys[3]-.96,z0],[x1,ys[3]-.96,z1],[x0,ys[3]-.24,z1]],[0,1,0]);
@@ -962,15 +1024,15 @@ export function build(K){
   function floatingHouse(o){
     const {x,z,w,d,levels,style,name,tenant,door}=o,y0=.12,floorH=3.8;
     const hull=[[x-w/2,z+d/2],[x+w/2,z+d/2],[x+w/2+3,z],[x+w/2,z-d/2],[x-w/2,z-d/2],[x-w/2-3,z]];
-    K.prism(hull,-1.1,y0,{mat:style==='wave'?0xe0e8e5:C.white,side:style==='seven'?0x252c2a:style==='marina'?0x28484b:0x7b8b88,solid:false});
-    slab(hull,y0,'wood');reserved.push(rect(x-w/2-5,z-d/2-5,x+w/2+5,z+d/2+5));
+    K.prism(hull,-1.1,y0,{mat:style==='wave'?0xe0e8e5:C.white,side:style==='seven'?0x252c2a:style==='marina'?0x28484b:0x7b8b88,top:false,solid:false});
     const inner=rect(x-w/2+2,z-d/2+2,x+w/2-2,z+d/2-3),roofY=y0+levels*floorH;
+    slab(hull,y0,'wood',[inner]);reserved.push(rect(x-w/2-5,z-d/2-5,x+w/2+5,z+d/2+5));
     // A long clear staircase is inside the envelope along the west wall.
     const sx=x-w/2+4,sz=z-d/2+4,ez=sz+10,stairsHole=rect(sx-1.5,sz+.15,sx+1.5,ez+.3);
     for(let f=0;f<levels;f++){
       const y=y0+f*floorH,holes=f?[stairsHole]:[];
       K.slab(inner,y,{mat:f?'wood':'tile',holes,thick:.18});
-      K.polyWalls(inner,y,y+floorH,{mat:'glass',inner:'glass',thick:.18,openings:[{x:x+w/2-2,z:z+3,w:3,y0:y,y1:y+2.9},{x:x+4,z:z+d/2-3,w:4,y0:y,y1:y+2.9}]});
+      K.polyWalls(inner,y,y+floorH,{mat:'glass',inner:'glass',thick:.18,openings:[...(f===0||style==='seven'?[{x:x+w/2-2,z:z+3,w:3,y0:y,y1:y+2.9}]:[]),...(f===0?[{x:x+4,z:z+d/2-3,w:4,y0:y,y1:y+2.9}]:[])]});
       // Repeated white vertical frames and upper ribbon windows.
       for(let u=-w/2+3;u<w/2-1;u+=4){box(x+u,y,z-d/2+2,.13,floorH,.18,C.white);if(f>0){box(x+u+1.2,y+.8,z+d/2-2.9,2.2,2,.05,'glass');box(x+u,y,z+d/2-3,.14,floorH,.19,C.white);}}
       for(const v of[-d/2+2,d/2-3])box(x,y+floorH-.25,z+v,w-4,.25,.24,style==='marina'?0x447f83:C.white);
@@ -1019,6 +1081,7 @@ export function build(K){
     K.elevator({name:name+' 승강기',x:elx,z:elz,w:2.1,d:2.1,rotY:-Math.PI/2,floors:Array.from({length:style==='seven'?levels:levels+1},(_,i)=>({label:(i+1)+'F',y:y0+i*floorH,name:i===levels?'옥상 테라스':i===0?'카페 · 매장':'강변 휴게공간'}))});
     if(style!=='seven'){
       for(let i=0;i<inner.length;i++)rail(inner[i],inner[(i+1)%inner.length],roofY);
+      rail([sx-1.5,sz+.15],[sx-1.5,ez+.3],roofY);rail([sx-1.5,ez+.3],[sx+1.5,ez+.3],roofY);rail([sx+1.5,ez+.3],[sx+1.5,sz+.15],roofY);
       zone(name,inner,roofY,(levels+1)+'F','옥상 테라스 · 한강 전망',4);
       K.detail({name:name+' 옥상',floor:(levels+1)+'F',poly:inner,y0:roofY,y1:roofY+4},()=>{
         for(let u=x-w/2+10;u<x+w/2-6;u+=4)for(let v=z-d/2+5;v<z+d/2-4;v+=4){table(u,roofY,v);chair(u-.9,roofY,v,Math.PI/2);chair(u+.9,roofY,v,-Math.PI/2);}
@@ -1058,6 +1121,10 @@ export function build(K){
       slab(rect(x+w/2-2,z-4,x+w/2+1.6,z-2),y0+floorH,'concrete');
       slab(rect(x+w/2-2,z-4,x+w/2-.25,z+4.5),y0+floorH,'concrete');
       rail([x+w/2-.25,z-1.8],[x+w/2-.25,z+4.5],y0+floorH);
+      // The outside landing and the balcony end are 3.8 m above the deck; the stair mouth on the landing's south edge stays open.
+      rail([x+w/2-2,z-4],[x+w/2+1.6,z-4],y0+floorH);rail([x+w/2+1.6,z-4],[x+w/2+1.6,z-2],y0+floorH);rail([x+w/2-2,z+4.5],[x+w/2-.25,z+4.5],y0+floorH);
+      // 2F stair well: guard its long open side up to the south wall, leaving the arrival at the north end open.
+      rail([sx+1.5,sz+.15],[sx+1.5,z+d/2-3],y0+floorH);
     }
     if(style==='marina'){
       // The original sign reads 3F MONARCH BISTRO, so all three levels stay.
@@ -1083,15 +1150,20 @@ export function build(K){
     for(const p of[basin,children])for(let i=0;i<p.length;i++)paint(p[i],p[(i+1)%p.length],.8,.065,0xcba2c0);
     for(let i=-3;i<=3;i++){const a=P(-23,i*3),b=P(23,i*3);paint(a,b,.16,-1.23,0x27699b);for(const u of[-23,23]){const a=P(u,i*3-1),b=P(u,i*3+1);paint(a,b,.16,-1.23,0x27699b);}}
     const stairA=P(22,12.3),stairB=P(22,6.4);K.stairs(...stairA,...stairB,{ya:.035,yb:-1.25,w:2,rails:true,mat:0xb2d8dd});
+    // The children's pool gets the same walk-out steps, descending east from its west wall
+    // (the east corner lies under the diagonal entry path; v 27..29 clears the canopy posts).
+    K.stairs(...P(-28.8,28),...P(-22.9,28),{ya:.035,yb:-1.25,w:2,rails:true,mat:0xb2d8dd});
     // 2026 official notice: closed for rebuilding, not a publicly open dry pool.
     // Keep the earlier basin/canopy detail behind the temporary perimeter.
-    for(let i=0;i<deck.length;i++){const a=deck[i],b=deck[(i+1)%deck.length];if(i===2){const m=mix(a,b,.5),u=mix(a,b,.44),v=mix(a,b,.56);rail(a,u);rail(v,b);strip(m,[360,-1565],4,.035,'sidewalk');paths.push([m,[360,-1565],5]);}else rail(a,b);}
+    // The walkable bank beside the poplar path rises to within a step of the top bar: keep the perimeter closed there too.
+    const shut=(p,q)=>K.phys.addWall(p[0],p[1],q[0],q[1],.16,1.75,.03,'jamwon_hangang');
+    for(let i=0;i<deck.length;i++){const a=deck[i],b=deck[(i+1)%deck.length];if(i===2){const m=mix(a,b,.5),u=mix(a,b,.44),v=mix(a,b,.56);rail(a,u);rail(v,b);shut(a,u);shut(v,b);strip(m,P(0,44),4,.035,'sidewalk');paths.push([m,[360,-1565],5]);}else{rail(a,b);shut(a,b);}}
     // The 2025 walking frame predates the solid 2026 construction hoarding.
     const entry=P(0,38);sign(['잠원수영장','리모델링 공사 중 · 출입금지'],entry[0],2.8,entry[1],7,1.15,.74);
     zone('잠원수영장',deck,0,'1F','리모델링 공사 중 · 미개장',5);zone('잠원수영장 수조',basin,-1.25,'1F','공사 구역',1.4);
     for(const side of[-1,1])for(let i=0;i<7;i++){
       const cx=-32+i*10,cz=side*28;
-      for(const u of[-4,4])for(const v of[-3,3]){const p=P(cx+u,cz+v);K.cyl({x:p[0],z:p[1],y:.035,r:.085,h:2.5,mat:C.white,seg:6});}
+      for(const u of[-4,4])for(const v of[-3,3]){const p=P(cx+u,cz+v),k=cx+u>-29&&cx+u<-7&&cz+v>20&&cz+v<31;K.cyl({x:p[0],z:p[1],y:k?-1.25:.035,r:.085,h:k?3.785:2.5,mat:C.white,seg:6});}
       for(let j=0;j<10;j++){const a=j*Math.PI/10,b=(j+1)*Math.PI/10,A=P(cx-4,cz+Math.cos(a)*3.3),B=P(cx+4,cz+Math.cos(a)*3.3),D=P(cx-4,cz+Math.cos(b)*3.3),E=P(cx+4,cz+Math.cos(b)*3.3);const q=[[A[0],2.5+Math.sin(a)*1.45,A[1]],[B[0],2.5+Math.sin(a)*1.45,B[1]],[E[0],2.5+Math.sin(b)*1.45,E[1]],[D[0],2.5+Math.sin(b)*1.45,D[1]]];K.quad(side<0&&i%2===0?0x5f99b0:C.white,q,[0,1,0]);K.quad(0xe0e0d4,q,[0,-1,0]);}
     }
     // White tensile masts and perimeter spars sit above the landward canopy.
@@ -1113,7 +1185,7 @@ export function build(K){
         for(const dv of[-.65,.5]){const p=P(u,v+dv*side);box(p[0],.045,p[1],.56,.13,.23,C.white,false,.74);}}
       for(const side of[-1,1])for(let i=0;i<12;i++)lounger(-23+i*4.15,side*17,side);
       for(const side of[-1,1])for(let i=0;i<5;i++){
-        const u=-20+i*10,v=side*20.5,p=P(u,v);K.cyl({x:p[0],z:p[1],y:.035,r:.045,h:2.55,mat:C.white,seg:8});
+        const u=-20+i*10,v=side*20.5,p=P(u,v);if(side>0&&u<-7)continue;K.cyl({x:p[0],z:p[1],y:.035,r:.045,h:2.55,mat:C.white,seg:8});
         box(p[0],.04,p[1],.6,.08,.6,0xdedfd5,false,.74);
         for(let j=0;j<16;j++){const aa=j*Math.PI/8,bb=(j+1)*Math.PI/8,q=P(u+1.65*Math.cos(aa),v+1.65*Math.sin(aa)),r=P(u+1.65*Math.cos(bb),v+1.65*Math.sin(bb));K.quad(j%2?0xeeeede:C.white,[[p[0],2.77,p[1]],[q[0],2.34,q[1]],[r[0],2.34,r[1]],[p[0],2.77,p[1]]],[0,1,0]);K.quad(0xe1e4d8,[[p[0],2.76,p[1]],[q[0],2.33,q[1]],[r[0],2.33,r[1]],[p[0],2.76,p[1]]],[0,-1,0]);beam([p[0],2.73,p[1]],[q[0],2.31,q[1]],.013,0xd7d7c8);}
         K.dome({x:p[0],z:p[1],y:2.77,rx:.1,ry:.055,rz:.1,mat:C.white,seg:8,rings:3});
@@ -1148,6 +1220,11 @@ export function build(K){
     const concrete='jamwon_bridge_concrete',stairVoid=rect(958.7,-2160.1,962.1,-2145.95);
     for(const piece of subtract(q,stairVoid))K.slab(piece,8.4,{mat:'jamwon_lot',under:concrete,thick:1.1});
     rail(q[0],mix(q[0],q[3],38/L),8.4);rail(mix(q[0],q[3],58/L),q[3],8.4);rail(q[1],q[2],8.4);
+    // The modelled deck section ends in mid-air at both ends: close them like the long sides.
+    rail(q[0],q[1],8.4);rail(q[3],q[2],8.4);
+    // Deck-level guard on the three closed sides of the stair hole (the mouth at z -2145.95 stays open)
+    // and along the open west deck edge between the stair forecourt and the resumed bridge railing.
+    rail([962.1,-2145.95],[962.1,-2160.1],8.4);rail([962.1,-2160.1],[958.7,-2160.1],8.4);rail([958.7,-2160.1],[958.7,-2145.95],8.4);rail([958.66,-2145.9],mix(q[0],q[3],58/L),8.4);
     // Deep, light box girders, dark ribs, utility pipes and transverse bents.
     // All deep girders leave the stair and middle-landing headroom clear.
     for(const off of[-13,-7,0,7,13])for(const[s0,s1]of [[0,35],[70,L]]){const c=P(s0,off),d=P(s1,off);K.wall(...c,...d,5.45,7.4,{thick:2.05,mat:concrete,solid:false});for(const edge of[-1.04,1.04]){const e=P(s0,off+edge),f=P(s1,off+edge);beam([e[0],5.43,e[1]],[f[0],5.43,f[1]],.055,0x515f60);}for(let s=s0+3;s<s1;s+=5){const e=P(s,off-1.06),f=P(s,off+1.06);beam([e[0],5.5,e[1]],[f[0],5.5,f[1]],.06,0x4d5858);}}
@@ -1183,6 +1260,9 @@ export function build(K){
     // Official bridge stair pin and verified stair/elevator route are retained.
     const stairs=[[960.36,-2145.90],[960.36,-2159],[980,-2159],[980,-2145.9]];
     slab(rect(956,-2145.9,963.1,-2140),8.4,{tex:'concrete',color:0xd0cec3});K.stairs(...stairs[0],...stairs[1],{ya:8.4,yb:4.2,w:2.7,rails:true,mat:'concrete'});slab(rect(958.6,-2161,981.5,-2159),4.2,'sidewalk');K.stairs(...stairs[2],...stairs[3],{ya:4.2,yb:.025,w:2.7,rails:true,mat:'concrete'});strip(stairs[3],[985,-2145.9],3,.025,'sidewalk');
+    // Forecourt outer edges (it projects west of the deck) and the middle landing: guarded everywhere except the stair mouths.
+    rail(mix(q[0],q[3],38/L),[961.26,-2140],8.4);rail([961.26,-2140],[956,-2140],8.4);rail([956,-2140],[956,-2145.9],8.4);rail([956,-2145.9],[958.66,-2145.9],8.4);
+    rail([958.6,-2161],[981.5,-2161],4.2);rail([958.6,-2161],[958.6,-2159],4.2);rail([981.5,-2161],[981.5,-2159],4.2);rail([961.75,-2159],[978.6,-2159],4.2);
     K.elevator({name:'한남대교 공원 승강기',x:966,z:-2147,w:2.2,d:2.2,rotY:Math.PI/2,floors:[{label:'1F',y:.025,name:'제4주차장'},{label:'2F',y:8.4,name:'한남대교 보도'}]});slab(rect(962.5,-2150,972,-2144),8.4,'sidewalk');slab(rect(962.5,-2150,978,-2144),.025,'sidewalk');
     zone('한남대교 보도',rect(955,-2151,973,-2140),8.4,'2F','공원 내려가는 계단',4);
     // Upper-mouth walls follow the descent: they never cap the stair opening.
