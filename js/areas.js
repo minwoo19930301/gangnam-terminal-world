@@ -112,7 +112,7 @@ export function planArea(id, META, JUNCTIONS = []) {
     return false;
   };
   return {
-    id, name: own.map(m => META[m]?.name || m).join(' · '), modules, box: B, lodSolid: false,
+    id, name: own.map(m => META[m]?.name || m).join(' · '), modules, box: B, lodSolid: false, interiorOwners: ownSet,
     keep(owner, x, y, z, ny, sharedShell) {
       if (ownSet.has(owner) || owner === 'ground' || owner === 'lod' || (sharedShell && ownSet.has(sharedShell))) return true;
       if (owner === 'city' || owner === 'main') return inBox(B, x, z, 40) || ((Math.abs(ny) < 0.5 || y > 2.5) && inBox(B, x, z, 900)); // walls/roofs: what you see out of the windows
@@ -121,7 +121,7 @@ export function planArea(id, META, JUNCTIONS = []) {
       return nearMouth(x, y, z);
     },
     keepDetail(g) {
-      if(ownSet.has(g.owner))return true;
+      if(ownSet.has(g.owner)||ownSet.has(g.sharedWith))return true;
       if(!cafeJunction || g.owner!=='centralcity' || g.floor!=='B1')return false;
       const [x0,z0,x1,z1]=g.bb;
       // Large whole-building groups remain on their own page. Local cells

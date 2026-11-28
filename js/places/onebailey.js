@@ -1,3 +1,4 @@
+import { passageSections } from '../../assets/models/onebailey/passage.js';
 import {buildSebitInformation} from '../../assets/models/sebit-information/room.js';
 import {buildSebitGallery} from '../../assets/models/sebit-gallery/gallery.js';
 import {buildSebitLounge} from '../../assets/models/sebit-lounge/lounge.js';
@@ -8,7 +9,7 @@ import { buildRetailSquare } from '../../assets/models/onebailey/square.js';
 // way 1481658416. The east Banpo tunnel 560449165 remains owned by hangang.
 // The shared G2 and park endpoints are registered in _junctions.js; keep both open.
 export const meta = {
-  id:'onebailey', name:'원베일리 공공보행통로', claims:[], claimRoads:[1481658416],
+  id:'onebailey', name:'원베일리 공공보행통로', claims:[], claimRoads:[1481658416,1461455317,1461455840],
   sources:['https://mediahub.seoul.go.kr/archives/2011689','https://mediahub.seoul.go.kr/archives/2011692',
     'https://www.tfmedia.co.kr/news/article.html?no=170057','https://www.segye.com/newsView/20260427513557',
     'https://www.heraldk.com/article/2026042313575353478',
@@ -89,14 +90,16 @@ export function build(K){
   wall(24,7,24,29,F,C,{tex:'ob-granite',color:0xaaa6a0});
   wall(48,7,48,16,F,C,{tex:'ob-granite',color:0xaaa6a0});
   wall(110,7,110,29,F,F+5,0xe8e8e6);
+  // Header above the corridor wall closes the taller lounge up to its own ceiling.
+  wall(80,7,110,7,C,F+5,0xe8e8e6);
   wall(80,7,80,29,F,F+5,{tex:'ob-granite',color:0x5e5d59},{openings:[{at:5,w:2.2,y0:F,y1:F+2.9}]});
   wall(80,10.9,80,13.1,F,F+2.9,'glass',{thick:.04});
   wall(24,29,48,29,F,C,{tex:'ob-granite',color:0x9a9690});wall(80,29,110,29,F,F+5,0x9e8572);
   wall(48,39,48,40,F,1.15,'ob-court-stone');wall(80,29,80,40,F,1.15,'concrete');
   K.groundHole(R(48,7.2,80,40));
   // Broad stone seating and a separate walking stair both reach the open-air upper landing.
-  for(let i=0;i<15;i++)box(63,17+(i+.5)*1.4,F,1.4,(i+1)*.4,22,floor,true);
-  K.stairs(...P(77,17),...P(77,38),{w:3,ya:F,yb:0,mat:floor,rails:true});
+  for(let i=0;i<15;i++)box(61.75,17+(i+.5)*1.4,F,1.4,(i+1)*.4,27.5,floor,true);
+  K.stairs(...P(77.75,17),...P(77.75,38),{w:4.5,ya:F,yb:0,mat:floor,rails:true});
   K.slab(R(48,38,80,42),0,{mat:floor});
   // Covered side of the asymmetric court: _35 has a dark overhang at camera-right.
   K.slab(R(73,7,80,15),C+.25,{mat:'concrete',under:'ob-ceiling',thick:.25,walk:false});
@@ -112,8 +115,8 @@ export function build(K){
   K.zone({name:'원베일리 야외무대 상부',floor:'1F',sub:'공공개방시설 · 지하보행로 계단',poly:R(48,38,80,42),y0:0,y1:3,priority:5});
 
   // Open-ended connectors. Cut their sidewalls back at turns so elbow landings stay traversable.
-  const corridor=(a,b,w,name,trim=true)=>{
-    const poly=strip(a,b,w),l=Math.hypot(b[0]-a[0],b[1]-a[1]),d=[(b[0]-a[0])/l,(b[1]-a[1])/l],cut=Math.min(w*.65,l*.24);
+  const corridor=(a,b,w,name,trim=true,outline=null)=>{
+    const poly=outline??strip(a,b,w),l=Math.hypot(b[0]-a[0],b[1]-a[1]),d=[(b[0]-a[0])/l,(b[1]-a[1])/l],cut=Math.min(w*.65,l*.24);
     K.slab(poly,F,{mat:floor});K.slab(poly,C+.25,{mat:'concrete',under:'ob-ceiling',thick:.25,walk:false});
     const sides=trim?strip([a[0]+d[0]*cut,a[1]+d[1]*cut],[b[0]-d[0]*cut,b[1]-d[1]*cut],w):poly;
     for(const [i,j] of [[0,1],[3,2]])K.wall(...sides[i],...sides[j],F,C,{mat:{tex:'tile',color:0xc6cbc3},thick:.18});
@@ -149,14 +152,20 @@ export function build(K){
   K.groundHole(strip(stairBot,stairTop,9));
   K.stairs(...stairBot,...stairTop,{w:7.6,ya:F,yb:0,mat:floor,rails:true});
   K.slab([courtPoint(stairLength,-4.5),courtPoint(stairLength,5),courtPoint(stairLength+4,5),courtPoint(stairLength+4,-4.5)],0,{mat:floor});
-  K.slab(strip(courtPoint(stairLength+2,3),[-310,-36],4.5),0,{mat:floor});
+  // Both street strips stop short of gotomall's G4 stair canopy so its flight stays open.
+  K.slab(strip(courtPoint(stairLength+2,3),[-312.5,-37.3],4.5),0,{mat:floor});
   // Keep a street-side approach west of the shopping-town footprint; its B1 walls cross the older G2 elbow.
   K.slab(strip(courtPoint(stairLength+2,-3),courtPoint(stairLength+2,-15),3.5),0,{mat:floor});
-  K.slab(strip([-310,-36],[-304.2464,-29.1309],4),0,{mat:floor});
   const skylight=[];for(let i=0;i<48;i++){const a=i*PI/24;skylight.push(courtPoint(stairLength/2+9.5*Math.cos(a),-1.8+9*Math.sin(a)));}
   K.groundHole(skylight);
-  K.slab([[-357,-78],[-300,-78],[-300,-23],[-357,-23]],C+.25,{mat:'concrete',under:'ob-ceiling',thick:.25,holes:[skylight],walk:false});
-  for(let i=0;i<skylight.length;i++){const a=skylight[i],b=skylight[(i+1)%skylight.length];K.wall(...a,...b,C-.08,C+.27,{mat:0xe6e6e2,thick:.30,solid:false});}
+  // The notch on the east edge leaves gotomall's G4 stair passage to its own ceiling.
+  K.slab([[-357,-78],[-300,-78],[-300,-39.85],[-313.05,-34.96],[-311.70,-31.30],[-300,-35.68],[-300,-23],[-357,-23]],C+.25,{mat:'concrete',under:'ob-ceiling',thick:.25,holes:[skylight],walk:false});
+  for(let i=0;i<skylight.length;i++){const a=skylight[i],b=skylight[(i+1)%skylight.length];K.wall(...a,...b,C-.08,0,{mat:0xe6e6e2,thick:.30,solid:false});
+    // Glass parapet on the open rim; the stair head and its street approaches (s > 9.5) stay clear.
+    if(i>=8&&i<40)K.wall(...a,...b,0,1.1,{mat:'glass',thick:.06});}
+  for(const [i,v] of [[8,3.8],[40,-3.8]])K.wall(...skylight[i],...courtPoint(stairLength,v),0,1.1,{mat:'glass',thick:.06});
+  // The tree bed behind the retaining wall covers the last sliver of the oval opening.
+  K.slab([courtPoint(stairLength+3.75,-7.5),courtPoint(stairLength+3.75,4),courtPoint(stairLength+4.9,4),courtPoint(stairLength+4.9,-7.5)],0,{mat:floor});
   // Retaining wall lies beyond the stair head; no solid flank masks the daylight opening.
   K.wall(...courtPoint(stairLength+4,-9),...courtPoint(stairLength+4,8),-.2,1.1,{mat:0xc8c8c4,thick:.28});
   const blackCol=courtPoint(-1,5);K.box({x:blackCol[0],z:blackCol[1],y:F,w:.8,h:3.8,d:.8,mat:0x23262b});
@@ -174,7 +183,9 @@ export function build(K){
   K.spawn({name:'원베일리 공공보행통로 광장',x:-332,z:-66,y:F,yaw:PI/2});
   K.sign(['원베일리 공공보행통로','고터·세빛 관광안내센터 · 한강공원'],{x:-316,y:2.6,z:-32.2,w:8,h:.8,bg:'#eef0e4',fg:'#263d4d'});
   // Exact B1 landing of J_ONEBAILEY_G2, already opened by gotomall.
-  corridor([-289.8764,-36.3812],[-294,-47],2.8,'고투몰 · 공공보행통로 연결부');corridor([-294,-47],[-310,-58],4.5,'고투몰 · 공공보행통로 연결부');
+  const passage=[[-289.8764,-36.3812],[-294,-47],[-310,-58]];
+  passageSections(passage,[2.8,2.8,4.5]).forEach((outline,i)=>
+    corridor(passage[i],passage[i+1],i?4.5:2.8,'고투몰 · 공공보행통로 연결부',false,outline));
   K.slab(strip([-310,-58],[-326,-61],5),F,{mat:floor});
   K.detail({name:'G2 공개공지',floor:'B1',poly:plaza,y0:F,y1:C},()=>{
     K.sign(['고터·세빛 관광안내센터 및 피카소 벽화 가는 길','반포한강공원 →'],{x:-344,y:F+2.8,z:-58,w:8.3,h:.8,rotY:PI/2,bg:'#ead9d5',fg:'#1e2d39'});
@@ -624,9 +635,15 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
   // The last white tiled passage is narrower than the gallery and opens back out
   // onto the existing accessible ramp; neither shared endpoint changes.
   for(const side of [-1,1]){
-    for(const [a,b] of [[[60,side*3.45],[64,side*2.1]],[[64,side*2.1],[len-40,side*2.1]],[[len-40,side*2.1],[len-36,side*3.45]]])
+    // The west panel returns square at s=len-40 so the stair foot stays open to the passage.
+    for(const [a,b] of [[[60,side*3.45],[64,side*2.1]],[[64,side*2.1],[len-40,side*2.1]],side<0?[[len-40,-2.1],[len-40,-3.55]]:[[len-40,2.1],[len-36,3.45]]])
       K.wall(...p(...a),...p(...b),F,F+2.35,{mat:{tex:'ob-white-panel',gloss:.5},thick:.12});
   }
+  // Retaining walls around the stair foot and along both open-cut flanks of the ramp and stair.
+  K.wall(...p(len-40,-3.55),...p(len-40,-6.7),F,0,{mat:'ob-white-tile',thick:.18});
+  K.wall(...p(len-40,-6.7),...p(len+3,-6.7),F,0,{mat:'ob-white-tile',thick:.18});
+  K.wall(...p(len-36,3.62),...p(len+3,3.62),F,0,{mat:'ob-white-tile',thick:.18});
+  K.slab([p(len-40,-6.7),p(len-38,-6.7),p(len-38,-3.75),p(len-40,-3.75)],F+3.7,{mat:'concrete',under:'ob-white-tile',thick:.25,walk:false});
   K.zone({name:'한강공원 나들목',floor:'B1',sub:'원베일리 · 한강공원 연결',poly:strip(a,p(len-36),7.5),y0:F,y1:F+3.7,priority:4});
   K.zone({name:'한강공원 연결 경사로',floor:'B1',sub:'공원 출입구',poly:strip(p(len-36),b,7.5),y0:F,y1:2.5,priority:4});
   K.zone({name:'원베일리 · 한강공원 입구',floor:'1F',sub:'지하 보행로',poly:strip(b,p(len+8),7),y0:0,y1:3.5,priority:3});  // map audit: J_ONEBAILEY_PARK pa / exit spawn is p(len+8), was 3 m outside this zone
