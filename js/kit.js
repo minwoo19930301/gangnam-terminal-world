@@ -722,9 +722,11 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     const [w, h, d] = vehicleSize(kind), [halfTrack, halfAxle] = vehicleContacts(kind);
     const c = Math.cos(rotY), s = Math.sin(rotY);
     const color = o.color ?? ({ taxi: 0xf2a33a, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? [0xf2f2f2, 0x1c1c1c, 0x8a9096, 0x24324a, 0x9b1b1b, 0xd9d9d9][Math.abs(Math.round(x * 3 + z * 7)) % 6]);
-    withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
+    return withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
+      let pose;
       if (!keep || keep(current, x, y + h / 2, z, 0)) {
-        parked.push({ x, y, z, rotY, kind, color, wheels, tilt, place: current });
+        pose = { x, y, z, rotY, kind, color, wheels, tilt, place: current };
+        parked.push(pose);
       }
       if (o.label && (kind === 'bus' || kind === 'cityBus')) {
         sign(o.label, { x: x + (d / 2 + .09) * s, y: y + h - .30, z: z + (d / 2 + .09) * c, w: 1.9, h: .27, rotY, bg: '#111', fg: '#ffb000' });
@@ -735,6 +737,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
         phys.addPolyWalls(poly, y, y+h, .02, current);
         phys.addSurface(poly, y+h, {});
       }
+      return pose;
     });
   }
   // ---------- gameplay registrations ----------
@@ -1330,6 +1333,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   // people) for one floor area and runs only when the camera comes near — floors stay light until visited.
   // Structure that must exist before you arrive (slabs, walls, stairs, escalators, elevators, zones, spawns,
   // junctions) belongs in the normal build, not in a detail group. An optional
+  // sharedWith opts a boundary fixture into the adjoining interior page as well.
   // visibleFrom(x,y,z) tests a solid room partition in the same terrain-relative frame as y0/y1.
   const details = []; const detailErrors = [];
   function detail(o, fn) {
@@ -1341,7 +1345,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       fn = kit => withTerrainSurface(datum,() => draw(kit));
     }
     const rectangular=poly?.length===4 && poly.every(([x,z])=>(x===bb[0]||x===bb[2]) && (z===bb[1]||z===bb[3]));
-    details.push({ poly, exactDistance:!!poly&&!rectangular, owner: current, meta: perPlace[current], floor: o.floor || '', y0: o.y0 ?? -1e9, y1: o.y1 ?? 1e9, bb, fn, resource:o.resource, visualOnly:o.visualOnly, silhouetteDistance:o.silhouetteDistance, built: false, name: o.name || '', visibleFrom: o.visibleFrom });
+    details.push({ poly, exactDistance:!!poly&&!rectangular, owner: current, meta: perPlace[current], floor: o.floor || '', y0: o.y0 ?? -1e9, y1: o.y1 ?? 1e9, bb, fn, resource:o.resource, sharedWith:o.sharedWith, visualOnly:o.visualOnly, silhouetteDistance:o.silhouetteDistance, built: false, name: o.name || '', visibleFrom: o.visibleFrom });
   }
   // Pure visual batches can share a download. Complete it before entering the
   // synchronous kit build so the original place, terrain and material batches apply.
@@ -1484,7 +1488,10 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       if (options.wholePlaceOnly && keep && !interiorOwners?.has(current)) return;
       deckVisibility?.register(options);
     },
-    occludingWall: options => deckVisibility?.registerWall(options),
+    occludingWall(options) {
+      if (options.wholePlaceOnly && keep && !interiorOwners?.has(current)) return;
+      deckVisibility?.registerWall(options);
+    },
     coveredLightWell,
     // internals for engine
     _: { bounce, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
