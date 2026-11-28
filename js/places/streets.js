@@ -1,3 +1,8 @@
+import {placeXiPortal} from '../../assets/models/banpo-xi-portal/model.js';
+import {crossingWay as gyeseongCrossing,northLanding as gyeseongNorthLanding} from '../../assets/models/gyeseong-crossing/layout.js';
+import {placePedestrianHead} from '../../assets/models/sinbanpo-crossing/model.js';
+import {crossingWay as flyoverCrossingWay,carriageways as flyoverRoads,markingWidth as flyoverWidth,markingFaces as flyoverMarkings,landings as flyoverLandings} from '../../assets/models/sinbanpo-crossing/layout.js';
+import {placeSingleDetail} from '../../assets/models/interior-architecture/single-detail.js';
 import {crossingWay as banpoStopWay, markingFaces as banpoStopMarkings, markingColor as banpoStopPaint} from '../../assets/models/banpo-stop-crossing/layout.js';
 import {diningWallOpening} from './_familleUpperPlan.js';
 import {placeExit8Lamp} from '../../assets/models/exit8-sidewalk-lamp/model.js';
@@ -70,6 +75,17 @@ export const meta = {
     'https://topis.seoul.go.kr/map/openPopBusRoute.do?routId=104000012',
     'https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=136724&menuNo=200010'],
 };
+
+// Geometry of the 7.5 m roadside fixture placed by the detailed streets module.
+export function roadsideLampShape(x,y,z,yaw){
+  const dx=Math.sin(yaw),dz=Math.cos(yaw),headX=x+dx*1.8,headZ=z+dz*1.8;
+  return {
+    mast:{x,z,y,r:.11,h:7.5,seg:8},
+    arm:[[x,y+7.3,z],[x+dx*1.7,y+7.5,z+dz*1.7],.07],
+    hood:{x:headX,z:headZ,y:y+7.42,w:.5,h:.15,d:1.1,rotY:yaw},
+    lens:{x:headX,z:headZ,y:y+7.4,w:.4,h:.025,d:.9,rotY:yaw},
+  };
+}
 
 export function build(K) {
   const PI = Math.PI, ROAD = 0.04, WALK = 0.15;
@@ -225,7 +241,24 @@ export function build(K) {
   // The police-front mouth is line 3's numbered exit 1, built by gotomall.
   // Do not cap its descending stairs with a road or island slab.
   const exitOneHole=[[49.686,-104.971],[53.151,-106.269],[49.960,-114.791],[46.495,-113.493]];
-  const cuts=[...cutPaths.map(([a,b])=>stripPoly(a,b,18)),exitOneHole,...G13_WELLS];
+  // The same holds for every other street stair of gotomall and the station
+  // (their K.groundHole quads; keep in step with gotomall EXITS / station exit()).
+  const stairHoles=[
+    [[-53.94,-86.72],[-45.42,-89.91],[-44.12,-86.44],[-52.65,-83.25]], // 8
+    [[-347.22,36.19],[-343.75,34.9],[-340.56,43.42],[-344.02,44.72]], // G1
+    [[-377.9,-14.52],[-369.38,-17.71],[-368.08,-14.24],[-376.6,-11.05]], // G2
+    [[-305.95,12.94],[-302.48,11.65],[-299.29,20.17],[-302.76,21.47]], // G3
+    [[-312.92,-34.9],[-304.4,-38.09],[-303.1,-34.63],[-311.62,-31.43]], // G4
+    [[-226.79,-24.46],[-218.27,-27.65],[-216.97,-24.18],[-225.49,-20.99]], // G5
+    [[50.39,-162.53],[58.92,-165.72],[60.21,-162.26],[51.69,-159.06]], // G10
+    [[223.61,-227.51],[232.13,-230.7],[233.43,-227.24],[224.9,-224.05]], // G12
+    [[309.64,-260.1],[318.17,-263.29],[319.46,-259.82],[310.94,-256.63]], // G14
+    [[325.54,-266.12],[334.06,-269.31],[335.36,-265.84],[326.84,-262.65]], // G16
+    [[49.2,164],[55.02,164],[55.02,179.15],[49.2,179.15]], // station exit 3
+    [[-187,274.44],[-173.56,267.57],[-171.02,272.56],[-184.45,279.43]], // station exit 5, 사평대로 south side
+    [[-196.62,259.07],[-183.18,252.2],[-180.64,257.19],[-194.07,264.06]], // station exit 6
+  ];
+  const cuts=[...cutPaths.map(([a,b])=>stripPoly(a,b,18)),exitOneHole,...stairHoles,...G13_WELLS];
   const inCut=(x,z)=>cuts.some(q=>K.pointInPoly(x,z,q));
   function half(poly,a,b,inside) {
     const cross=p=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
@@ -247,6 +280,9 @@ export function build(K) {
   const laneCount=r=>r.lanes||Math.max(r.oneway?1:2,Math.min(r.oneway?4:6,Math.round(r.width/3.4/(!r.oneway?2:1))*(!r.oneway?2:1)));
   const roadNetwork=K.osm.roads.filter(r=>['primary','secondary','tertiary','residential','unclassified','service','busway'].includes(r.hw)&&!r.bridge&&!r.tunnel&&r.layer<=0&&!flyIds.has(r.id)&&!tunnelIds.has(r.id));
   const owned=new Set(meta.claimRoads),crossings=roads.filter(r=>r.footway==='crossing');
+  const flyoverCrossing=byId.get(flyoverCrossingWay);
+  const flyoverEnds=flyoverCrossing&&[flyoverCrossing.pts[0],flyoverCrossing.pts.at(-1)];
+  const flyoverLandingPads=flyoverEnds?flyoverLandings(...flyoverEnds):[];
   const surveyedCrossings=K.osm.roads.filter(r=>r.footway==='crossing');
   const junctions=[],approaches=[],crosswalks=[],paintMasks=[];
   // OSM splits a junction into several ways and several signal nodes. Treat
@@ -306,7 +342,9 @@ export function build(K) {
         // form one exclusion for every kind of longitudinal paint.
         const end=[arm.x+arm.u*5.45,arm.z+arm.v*5.45],start=[arm.x-arm.u*2.5,arm.z-arm.v*2.5];
         paintMasks.push(stripPoly(start,end,r.width+.3));
-        crosswalks.push({a:[arm.x+walkX*span/2,arm.z+walkZ*span/2],b:[arm.x-walkX*span/2,arm.z-walkZ*span/2],w:5,arm});
+        // The two carriageways share one continuous, marked public crossing.
+        const sharesFlyoverCrossing=flyoverCrossing&&flyoverRoads.includes(r.id)&&nearest(arm.x,arm.z,[flyoverCrossing]).d<10;
+        if(!sharesFlyoverCrossing)crosswalks.push({a:[arm.x+walkX*span/2,arm.z+walkZ*span/2],b:[arm.x-walkX*span/2,arm.z-walkZ*span/2],w:5,arm});
         if(arm.incoming)approaches.push(arm);
       }
     }
@@ -325,7 +363,8 @@ export function build(K) {
     // A module-owned zebra may cross a city-owned approach (Samho south).
     // The city reuses this claimed way, so this module must still paint it.
     const shared=junctions.some(j=>j.arms.some(a=>!a.owned&&Math.hypot(a.x-x,a.z-z)<14));
-    addCrossing(r.pts,r.width,shared,r.id);
+    const flyover=r.id===flyoverCrossingWay;
+    addCrossing(r.pts,flyover?flyoverWidth:r.width,shared||flyover,r.id);
   }
   for(const n of K.osm.nodes.filter(n=>n.k==='crossing')){
     const q=nearest(n.x,n.z);if(!q.r||q.d>q.r.width/2||!major(q.r))continue;
@@ -374,10 +413,16 @@ export function build(K) {
     return along>-38&&along<2&&across>.2&&across<6.3;
   };
   function inBuilding(x,z,ignoreUnderground=false) {return bboxes.some(({b,bb})=>(!ignoreUnderground||Number(b.layer||0)>=0)&&x>bb[0]-1&&x<bb[2]+1&&z>bb[1]-1&&z<bb[3]+1&&K.pointInPoly(x,z,b.poly));}
-  function clearFurniture(x,z) {return !inG13(x,z)&&!inCut(x,z)&&!inBuilding(x,z)&&!inWestCanopy(x,z)&&!inTaxiStand(x,z)&&!indexedMasks.some(m=>K.pointInPoly(x,z,m.poly))&&!stops.some(p=>Math.hypot(p.x-x,p.z-z)<10)&&!exits.some(p=>Math.hypot(p.x-x,p.z-z)<5)&&!crossings.some(r=>nearest(x,z,[r]).d<4);}
+  const flyRoads=[...flyIds].map(id=>byId.get(id)).filter(Boolean);
+  function clearFurniture(x,z) {return nearest(x,z,flyRoads).d>10&&!inG13(x,z)&&!inCut(x,z)&&!inBuilding(x,z)&&!inWestCanopy(x,z)&&!inTaxiStand(x,z)&&!indexedMasks.some(m=>K.pointInPoly(x,z,m.poly))&&!stops.some(p=>Math.hypot(p.x-x,p.z-z)<10)&&!exits.some(p=>Math.hypot(p.x-x,p.z-z)<5)&&!crossings.some(r=>nearest(x,z,[r]).d<4);}
   const furniture=[];
-  function lamp(x,z,rot,y=WALK) {
+  const gyeseongLanding=gyeseongNorthLanding(byId.get(gyeseongCrossing));
+  function lamp(x,z,rot,y=WALK,surveyed=false) {
     if(y===WALK&&(inG13(x,z)||onTerminalMedian(x,z)||inWestCanopy(x,z)||inTaxiStand(x,z)))return;
+    if(y===WALK && gyeseongLanding && !surveyed){
+      const {corner,lamp:site}=gyeseongLanding;
+      if(Math.hypot(x-corner[0],z-corner[1])<.65 || Math.hypot(x-site[0],z-site[1])<1.25)return;
+    }
     const dx=Math.sin(rot),dz=Math.cos(rot);
     K.streetLight?.(x+dx*1.8,y+7.4,z+dz*1.8);
     if(y===WALK && exit8 && Math.hypot(x-exit8.x,z-exit8.z)<5){
@@ -385,10 +430,18 @@ export function build(K) {
       K.streetLight?.(x-dx*1.05,y+4.1-.08,z-dz*1.05,.23);
       return;
     }
-    K.cyl({x,z,y,r:.11,h:7.5,seg:8,mat:C.steel});
-    beam([x,y+7.3,z],[x+dx*1.7,y+7.5,z+dz*1.7],.07);
-    K.box({x:x+dx*1.8,z:z+dz*1.8,y:y+7.42,w:.5,h:.15,d:1.1,rotY:rot,mat:C.steel,solid:false});
-    K.box({x:x+dx*1.8,z:z+dz*1.8,y:y+7.4,w:.4,h:.025,d:.9,rotY:rot,mat:emit(0xffedc2),solid:false});
+    const {mast,arm,hood,lens}=roadsideLampShape(x,y,z,rot);
+    K.cyl({...mast,mat:C.steel});
+    beam(...arm);
+    K.box({...hood,mat:C.steel,solid:false});
+    K.box({...lens,mat:emit(0xffedc2),solid:false});
+  }
+  // The short row of stone planters follows the curb in front of the department store.
+  const plazaX=-105.95,plazaZ=-65.42,plazaAngle=.3631;
+  const plazaCos=Math.cos(plazaAngle),plazaSin=Math.sin(plazaAngle);
+  function replacesPlazaTree(x,z){
+    const dx=x-plazaX,dz=z-plazaZ;
+    return Math.abs(dx*plazaCos-dz*plazaSin)<8.8 && Math.abs(dx*plazaSin+dz*plazaCos)<1.25;
   }
   function treePit(x,z,y=WALK) {
     if(inG13(x,z)||onTerminalMedian(x,z)||inWestCanopy(x,z)||inTaxiStand(x,z))return;
@@ -401,9 +454,46 @@ export function build(K) {
     const northOff=-(x-north.x)*north.v+(z-north.z)*north.u;
     if(x>=-40&&x<=60&&northOff>7.5&&northOff<10.5)return; // replaced by the photographed 7.5 m row below
     const mature=Math.hypot(x-358,z+261)<100||(x>-95&&x<50&&z<-110);
-    K.box({x,z,y:y+.005,w:1.55,h:.08,d:1.55,mat:0x666d64,top:'streets-grate',solid:false});K.tree(x,z,{y:y+.07,h:(mature?10.5:6.5)+rnd()*2,kind:mature?'zelkova':rnd()<.55?'ginkgo':'zelkova'});
+    const h=(mature?10.5:6.5)+rnd()*2,kind=mature?'zelkova':rnd()<.55?'ginkgo':'zelkova';
+    if(replacesPlazaTree(x,z))return;
+    K.box({x,z,y:y+.005,w:1.55,h:.08,d:1.55,mat:0x666d64,top:'streets-grate',solid:false});
+    K.tree(x,z,{y:y+.07,h,kind});
     for(const dx of [-.58,.58])for(const dz of [-.58,.58])K.box({x:x+dx,z:z+dz,y:y+.1,w:.045,h:.8,d:.045,mat:C.steel,solid:false});
   }
+  const planterName='신반포로 · 석재 화분의 전정 수목';
+  const planterOffsets=[-7.8,-2.6,2.6,7.8];
+  for(const a of planterOffsets){
+    const cx=plazaX+a*plazaCos,cz=plazaZ-a*plazaSin;
+    const corners=[[-.42,-.42],[.42,-.42],[.42,.42],[-.42,.42]].map(([u,v])=>
+      [cx+u*plazaCos+v*plazaSin,cz-u*plazaSin+v*plazaCos]);
+    K.phys.addPolyWalls(corners,WALK,WALK+.68,.015,'streets');
+  }
+  K.detail({name:planterName,floor:'지상',rect:[plazaX-8.2,plazaZ-3.7,plazaX+8.2,plazaZ+3.7],
+    y0:WALK,y1:WALK+1.72,visualOnly:true,silhouetteDistance:145,
+    visibleFrom:(x,y,z)=>y>-1 && y<7 && (x-plazaX)*plazaSin+(z-plazaZ)*plazaCos<20}, kit=>{
+    const T=kit.THREE,ground=relief(plazaX,plazaZ);
+    const translations=planterOffsets.map(a=>[a,relief(plazaX+a*plazaCos,plazaZ-a*plazaSin)-ground,0]);
+    // A single painted profile is available on the first visible frame. The
+    // eight-sided crown sits above the square rim and its short stem.
+    const profile=[
+      [.40,0,0x74726f],[.42,.66,0x817e79],[.36,.68,0x545044],[.074,.68,0x4e4337],
+      [.052,1.05,0x534a3b],[.35,1.18,0x384d30],[.69,1.31,0x465d38],
+      [.61,1.46,0x536e3e],[.32,1.57,0x607746],[0,1.59,0x617747]];
+    const far=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),8);
+    const pos=far.attributes.position,col=new Float32Array(pos.count*3),paint=new T.Color();
+    for(let i=0;i<pos.count;i++){
+      const j=i%profile.length,[r,,tone]=profile[j],x=pos.getX(i),z=pos.getZ(i);
+      if(j<3){const scale=r/Math.max(Math.abs(x),Math.abs(z));pos.setXYZ(i,x*scale,pos.getY(i),z*scale);}
+      paint.setHex(tone).toArray(col,3*i);
+    }
+    far.setAttribute('color',new T.BufferAttribute(col,3));far.computeVertexNormals();
+    const mat=new T.MeshLambertMaterial({vertexColors:true});mat.defines={BANPO_RIGID:1,STREET_TREE:1};
+    placeSingleDetail(kit,{name:planterName,file:'../sinbanpo-plaza-planters/planter.glb',
+      at:[plazaX,WALK,plazaZ],angle:plazaAngle,rigidGround:ground,translations,
+      fallback:far,fallbackMaterial:mat,eyeHeight:1,range:29,exitRange:34,floorTolerance:4,
+      closeVisibleFrom:eye=>(eye.x-plazaX)*plazaSin+(eye.z-plazaZ)*plazaCos<20,
+      loadSurface:async file=>(await import('../../assets/models/sinbanpo-plaza-planters/model.js')).loadPlazaPlanter(T,file)});
+  });
   const terminalRoad=byId.get(828782198);
   const onTerminalMedian=(x,z)=>{
     const q=nearest(x,z,[terminalRoad]);
@@ -452,13 +542,8 @@ export function build(K) {
       }
     }
   }
-  // Seoul's August 2026 street-tree inventory records pin oaks along this
-  // public sidewalk. The game uses its existing broadleaf crown at an
-  // approximate height; the inventory gives the trunk positions and species.
-  for(const [x,z] of [
-    [-249.64,-51.87],[-243.79,-54.39],[-238.18,-56.66],[-232.33,-59.06],[-225.84,-61.08],
-    [-216.48,-60.76],[-188.67,-70.99],[-123.25,-97.99],[-119.37,-96.52],[-114.38,-98.41],
-  ])K.tree(x,z,{y:0,h:8,kind:'zelkova'});
+  placeXiPortal(K);
+  plantSurveyedPinOaks(K);
   // sr-07 / street_01: continuous mature light-green crowns on the north
   // sidewalk. OSM chainage preserves the oblique kerb at both ends of the row.
   K.detail({name:'신반포로 북측 가로수',floor:'지상',rect:[-45,-168,65,-113],y0:0,y1:12},K=>{
@@ -552,6 +637,15 @@ export function build(K) {
   K.hpoly({tex:'grass',color:0x78944d},[[467,55],[471.8,54],[474,57],[472.5,59],[468.5,57]],.185);
   for(const [x,z] of [[469,55.5],[471.5,56],[472,58]])K.dome({x,z,y:.18,rx:.65,ry:.45,rz:.6,seg:8,rings:4,mat:0x56753e});
   flat([469.8,53],[472.5,53],.6,.19,'streets-tactile');
+  if(gyeseongLanding){
+    const {lamp:[x,z],yaw,warning}=gyeseongLanding;
+    lamp(x,z,yaw,WALK,true);
+    K.hpoly('streets-tactile',warning,WALK+.006);
+  }
+  for(const {curb,warning} of flyoverLandingPads){
+    K.slab(curb,WALK,{mat:'streets-pavers',thick:.15,ceil:false});
+    K.hpoly('streets-tactile',warning,WALK+.006);
+  }
   const pavement=(x,z)=>!(x>346&&x<487&&z>-49&&z<86&&
     forkLanes.some(r=>nearest(x,z,[r]).d<r.width/2+.3)) && (medianPlatforms.some(p=>K.pointInPoly(x,z,p))||roadNetwork.every(r=>nearest(x,z,[r]).d>r.width/2+.3));
   function curbSite(x,z,dx,dz){for(let t=0;t<=32;t+=.5){const xx=x+dx*t,zz=z+dz*t;if(pavement(xx,zz)&&!inBuilding(xx,zz)&&!inCut(xx,zz))return [xx,zz];}return null;}
@@ -612,7 +706,13 @@ export function build(K) {
     const p=path([a,b]);
     if(wayId===banpoStopWay){
       for(const face of banpoStopMarkings(a,b))K.hpoly(banpoStopPaint,face,ROAD+.034);
+    }else if(wayId===flyoverCrossingWay){
+      for(const face of flyoverMarkings(a,b))K.hpoly(C.white,face,ROAD+.034);
     }else for(let s=.24;s<p.L-.2;s+=.96){const q=at(p,s),r=at(p,Math.min(p.L-.15,s+.48));flat([q.x,q.z],[r.x,r.z],w,ROAD+.034,C.white);}
+    if(wayId===flyoverCrossingWay){
+      for(const landing of flyoverLandingPads)placePedestrianHead(K,landing,WALK);
+      return;
+    }
     const signalised = hasPedestrianSignal(a, b);
     for(const [end,sgn] of [[0,-1],[p.L,1]]){
       const q=at(p,end),x=q.x+q.u*sgn*.6,z=q.z+q.v*sgn*.6;
@@ -704,12 +804,17 @@ export function build(K) {
     }
     pts.push(end);return path(pts);
   }
-  function pathPaint(p,off,width,color,dash=0,gap=0,y=ROAD+.031){
+  function pathPaint(p,off,width,color,dash=0,gap=0,y=ROAD+.031,mask=null){
     for(let s=0;s<p.L;s+=dash?dash+gap:p.L){
       const end=Math.min(p.L,s+(dash||p.L));
       for(let t=s;t<end-.001;){
         const next=p.cum.find(v=>v>t+.001),e=Math.min(end,next??end),a=at(p,t,off),b=at(p,e,off);
-        flat([a.x,a.z],[b.x,b.z],width,y,color);t=e;
+        if(mask && Math.max(a.x,b.x)+width>=mask.bb[0] && Math.max(a.z,b.z)+width>=mask.bb[1] &&
+           Math.min(a.x,b.x)-width<=mask.bb[2] && Math.min(a.z,b.z)-width<=mask.bb[3]){
+          const poly=stripPoly([a.x,a.z],[b.x,b.z],width);
+          for(const piece of clipped(poly,[mask.poly]))K.hpoly(color,piece,y);
+        }else flat([a.x,a.z],[b.x,b.z],width,y,color);
+        t=e;
       }
     }
   }
@@ -724,9 +829,12 @@ export function build(K) {
       pathPaint(path(approach),.65,.34,0xcf829e,0,0,ROAD+.034);
     }
   }
+  const flyoverStrip=flyoverEnds&&stripPoly(...flyoverEnds,flyoverWidth+.12);
+  const flyoverPaintMask=flyoverStrip&&{poly:flyoverStrip,bb:K.polyBBox(flyoverStrip)};
   function guideCurve(a,b,color,left=false){
     const p=movementPath(a,b,left),paired=a.j.name==='고속터미널교차로';
-    for(const off of paired?[-.8,.8]:[0])pathPaint(p,off,.45,color);
+    const mask=a.j.arms.some(arm=>flyoverRoads.includes(arm.r.id))?flyoverPaintMask:null;
+    for(const off of paired?[-.8,.8]:[0])pathPaint(p,off,.45,color,0,0,ROAD+.031,mask);
   }
   for(const j of junctions.filter(j=>j.arms.length>=4&&j.hu+j.hv>31)){
     const incoming=j.arms.filter(a=>a.owned&&a.incoming),paired=incoming.filter(a=>a.r.oneway);
@@ -1490,6 +1598,9 @@ function buildRoadviewBuildings(K) {
     localWall(0,D,L,D,0,8.05,{mat:stone,mat2:0xe0dfd4,thick:.2});
     const st0=P(1.25,D-1.35),st1=P(L-1.5,D-1.35);
     K.stairs(...st0,...st1,{w:1.45,ya:0,yb:4.05,mat:0xc5c8c1,rails:true});
+    // 2F guard along the stair opening; the arrival end (u=L-1.3) stays open.
+    localWall(1.1,D-2.15,L-1.3,D-2.15,4.05,5.1,{mat:0x8a9096,thick:.05});
+    localWall(1.1,D-2.15,1.1,D-.55,4.05,5.1,{mat:0x8a9096,thick:.05});
     // Photo18/23 show a low suspended office ceiling and a partition in front
     // of the stair/service strip. Keep the upper floor and its stairs intact.
     K.slab(localRect(.18,.18,L-.18,D-2.35),2.78,{mat:0xdad9cf,under:'ceiling',thick:.08,walk:false});
@@ -1826,6 +1937,9 @@ function buildGsCaltex(K) {
     K.sign('222',{x:334.65,z:-213.85,y:2.6,w:.34,h:.45,rotY:ea,bg:'#e6e6dd',fg:'#4d666b'});
     for(const x of [ex-.85,ex+.85])box(x,ez+.48,.03,.04,2.65,.95,{tex:'glass',color:0x82a8a4},false,ea);
     K.stairs(333.3,-202,339.8,-202,{w:1.45,ya:0,yb:3.55,mat:0xb8bdb7,rails:true});
+    // 2F guard on three sides of the stair opening; the east arrival end stays open.
+    for(const [ax,az,bx,bz] of [[333,-202.8,340.1,-202.8],[333,-201.1,340.1,-201.1],[333,-202.8,333,-201.1]])
+      K.wall(ax,az,bx,bz,3.55,4.6,{mat:0x8a9096,thick:.05});
     K.elevator({name:'사무동 승강기',x:331.9,z:-205.1,rotY:PI/2,w:1.8,d:1.8,topH:2.45,
       floors:[{label:'1F',y:0,name:'사무동'},{label:'2F',y:3.55,name:'사무동'}],mat:0xc9ceca});
     K.zone({name:'GS칼텍스 사무동',floor:'1F',sub:'사무동',poly:p,y0:0,y1:3.55,priority:7});
@@ -2265,7 +2379,14 @@ function buildGardenTerrain(K) {
     const a=P(s,v), b=P(t,w), ya=H(s,v), yb=H(t,w);
     K.quad('concrete',[[a[0],-.08,a[1]],[b[0],-.08,b[1]],
       [b[0],yb,b[1]],[a[0],ya,a[1]]],[0,0,-1]);
-    K.phys.addWall(...a,...b,-.08,Math.min(ya,yb)-.14,.06,'streets');
+    // On a sloping end face the collision follows the drawn face in short
+    // pieces; one wall at the lowest height lets people in under the bank.
+    const pieces=Math.abs(ya-yb)>.3?Math.ceil(Math.hypot(t-s,w-v)):1;
+    for(let i=0;i<pieces;i++){
+      const f=i/pieces, g=(i+1)/pieces, mid=(p,q,u)=>p+(q-p)*u;
+      K.phys.addWall(...P(mid(s,t,f),mid(v,w,f)),...P(mid(s,t,g),mid(v,w,g)),-.08,
+        Math.min(H(mid(s,t,f),mid(v,w,f)),H(mid(s,t,g),mid(v,w,g)))-.14,.06,'streets');
+    }
   };
   // Keep the ground against the back of the parking structure. The north
   // service aisle and the P entrance at station 396, offset 2 stay at 1F.
@@ -2304,6 +2425,19 @@ function buildGardenTerrain(K) {
         if(s>=196 && !nose && j===5)mat='garden-grey-paving';
         if(nose)mat=j===1?'garden-stone-panels':j===2||j===3?{tex:'grass',color:0x7e8968}:'streets-pavers';
         const outline=[[s,v],[t,w],[t,W],[s,V]];
+        // Leave the stairwell of the glazed tower (stations 219..223.2,
+        // offsets up to -1.5) open so its top flight reaches the garden.
+        if(j===0 && begin===196 && t>219 && s<223.2){
+          for(const [l,r] of [[s,Math.min(t,219)],[Math.max(s,223.2),t]]){
+            if(r-l<.01) continue;
+            const part=[[l,v],[r,w],[r,W],[l,V]];
+            surface(part,mat); supportPatch(part);
+          }
+          const l=Math.max(s,219), r=Math.min(t,223.2);
+          const part=[[l,-1.5],[r,-1.5],[r,W],[l,V]];
+          surface(part,mat); supportPatch(part);
+          continue;
+        }
         surface(outline,mat);
         if (Math.abs(worldHeight(s,V)-worldHeight(s,v))>.12 || Math.abs(worldHeight(t,W)-worldHeight(t,w))>.12) {
           supportPatch(outline);
@@ -2314,12 +2448,30 @@ function buildGardenTerrain(K) {
       }
       // Where the garage has its own exterior walls the earthwork stops at
       // the wall. The approach between the two structures has a closed face.
-      if(begin>=196 && begin<291.6) rim(s,north,t,north);
+      // The glazed stair tower (stations 219..223.2) stands in this face.
+      if(begin>=196 && begin<291.6){
+        if(t<=219 || s>=223.2) rim(s,north,t,north);
+        else {
+          if(s<219) rim(s,north,219,north);
+          if(t>223.2) rim(223.2,north,t,north);
+        }
+      }
     }
   }
   rim(196,-3.9,196,16.76);
-  rim(291.6,-3.9,291.6,19);
+  // The deck ramps into the east wing pass between offsets -1.4 and 17.
+  rim(291.6,-3.9,291.6,-1.4);
+  rim(291.6,17,291.6,19);
   rim(396.5,19,396.5,outer(396.5));
+  // The surface climbs about 10 m in model height across the street-side
+  // band. Close the hollow beneath it with two low walls that stop people
+  // at street level and stay under the surface: a kerb at the foot of the
+  // bank and a taller one further in, which a jump does not clear.
+  for(let s=-112;s<396;s+=4){
+    if(Math.min(H(s,56.5),H(s+4,56.5))<=2) continue;
+    K.phys.addWall(...P(s,58),...P(s+4,58),-.08,1.1,.06,'streets');
+    K.phys.addWall(...P(s,56.5),...P(s+4,56.5),-.08,1.6,.06,'streets');
+  }
 
   const roads=new Map(K.osm.roads.map(r=>[r.id,r]));
   const lotTurn=roads.get(593858544);
@@ -2506,4 +2658,96 @@ function buildParkingFlyover(K) {
       }
     }
   }
+}
+
+// Retain Seoul's surveyed trunk positions. Each short row shares a draw and the
+// three rows share the same near mesh. The photographed unplanted gaps stay open.
+function plantSurveyedPinOaks(K){
+  const strips=[
+    [[-249.64,-51.87],[-243.79,-54.39],[-238.18,-56.66],[-232.33,-59.06],[-225.84,-61.08],[-216.48,-60.76]],
+    [[-188.67,-70.99]],
+    [[-123.25,-97.99],[-119.37,-96.52],[-114.38,-98.41]],
+  ];
+  const subject='반포센트럴자이 앞 신반포로 · 대왕참나무';
+  let fallback,mat,phase;
+  strips.forEach((sites,i)=>{
+    const xs=sites.map(p=>p[0]),zs=sites.map(p=>p[1]);
+    const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+    const x=(x0+x1)/2,z=(z0+z1)/2,ground=relief(x,z),name=subject+' 열 '+(i+1);
+    K.detail({name,floor:'지상',rect:[x0-3,z0-3,x1+3,z1+3],y0:0,y1:8.1,
+      visualOnly:true,silhouetteDistance:240,visibleFrom:(_x,y)=>y>-1},kit=>{
+      const T=kit.THREE;
+      if(!fallback){
+        const {calendar,parts}=publicPinOakOutline();
+        const now=new Date(Date.now()+9*3600000);
+        const monthDay=(now.getUTCMonth()+1)*100+now.getUTCDate();
+        for(const [start,row] of calendar)if(monthDay>=start)phase=row;
+        fallback=pinOakSilhouette(T,parts,phase);
+        mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+        mat.defines={BANPO_RIGID:1,STREET_TREE:1};
+      }
+      const instances=sites.map(([sx,sz])=>{
+        const matrix=new T.Matrix4().makeRotationY((sx*3+sz)%6);
+        matrix.setPosition(sx-x,relief(sx,sz)-ground,sz-z);
+        return {matrix,color:new T.Color().setScalar(.90+(Math.abs(Math.round(sx*7+sz*3))%9)*.016)};
+      });
+      placeSingleDetail(kit,{name,nativeInstanceName:subject,file:'../sinbanpo-public-oaks/pin-oak.glb',
+        at:[x,0,z],angle:0,rigidGround:ground,fallback,fallbackMaterial:mat,instances,
+        range:43,exitRange:51,eyeHeight:4.1,floorTolerance:13,
+        loadSurface:async file=>{
+          const {loadArchitecture}=await import('../../assets/models/interior-architecture/model.js');
+          const [surface]=await loadArchitecture(file),map=surface.material.map;
+          map.offset.y=-phase/8;
+          const painted=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.39});
+          painted.defines={BANPO_RIGID:1,STREET_TREE:1};surface.material=painted;
+          return [surface];
+        }});
+    });
+  });
+}
+
+function pinOakSilhouette(T,parts,phase){
+  const vertices=[],colors=[];
+  const leafTone=[0x527340,0x857447,0x926445,0x625646,0x9aa55c][phase];
+  const width=[1,.98,.80,0,.73][phase];
+  for(const [shade,cm,faces] of parts){
+    const foliage=shade>0;
+    if(foliage && !width)continue;
+    const mid=[0,0,0];
+    for(let i=0;i<cm.length;i++)mid[i%3]+=cm[i]/(cm.length/3);
+    const c=new T.Color(foliage?leafTone:0x60594c).multiplyScalar(foliage?shade:1);
+    for(let face=0;face<faces.length;face+=3){
+      if(foliage && phase===2 && (face/3)%5===1)continue;
+      for(let corner=0;corner<3;corner++){
+        const vertex=faces[face+corner]*3;
+        for(let axis=0;axis<3;axis++){
+          const v=cm[vertex+axis];
+          vertices.push((foliage?mid[axis]+(v-mid[axis])*width:v)/100);
+        }
+        colors.push(c.r,c.g,c.b);
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();return geo;
+}
+
+// Centimetres in the game's Y-up frame, exported from the editable distant tree.
+function publicPinOakOutline(){
+  // BEGIN PUBLIC PIN OAK OUTLINE
+  const pinOakCalendar=[[0,2],[301,3],[405,4],[501,0],[1001,1],[1120,2]];
+  const pinOakDistant=[
+    [0.93,[-89,304,-58,24,442,-62,-59,451,-168,-193,427,-128,-193,457,4,-59,433,44,-81,580,-53],[0,2,1,6,1,2,0,3,2,6,2,3,0,4,3,6,3,4,0,5,4,6,4,5,0,1,5,6,5,1]],
+    [0.97,[83,329,-76,200,481,-124,80,450,-193,-28,473,-108,26,467,13,167,454,3,75,601,-71],[0,2,1,6,1,2,0,3,2,6,2,3,0,4,3,6,3,4,0,5,4,6,4,5,0,1,5,6,5,1]],
+    [0.9,[64,316,106,150,446,39,18,450,19,-44,465,130,51,437,219,170,467,163,58,590,98],[0,2,1,6,1,2,0,3,2,6,2,3,0,4,3,6,3,4,0,5,4,6,4,5,0,1,5,6,5,1]],
+    [0.99,[-80,388,94,-37,503,-7,-181,532,24,-194,503,161,-58,521,215,40,521,111,-72,644,87],[0,2,1,6,1,2,0,3,2,6,2,3,0,4,3,6,3,4,0,5,4,6,4,5,0,1,5,6,5,1]],
+    [0.98,[99,453,14,107,591,-81,8,576,-16,45,572,92,166,593,93,204,563,-14,89,705,13],[0,2,1,6,1,2,0,3,2,6,2,3,0,4,3,6,3,4,0,5,4,6,4,5,0,1,5,6,5,1]],
+    [1.02,[-45,498,-72,-85,632,-163,-147,609,-71,-72,640,12,36,613,-28,28,626,-136,-40,750,-66],[0,2,1,6,1,2,0,3,2,6,2,3,0,4,3,6,3,4,0,5,4,6,4,5,0,1,5,6,5,1]],
+    [1.07,[-6,564,20,-68,667,-37,-86,691,58,6,682,104,82,673,36,36,697,-51,-5,800,19],[0,2,1,6,1,2,0,3,2,6,2,3,0,4,3,6,3,4,0,5,4,6,4,5,0,1,5,6,5,1]],
+    [0,[0,0,-16,-16,0,0,0,0,16,16,0,0,1,320,-10,-9,320,0,1,320,10,12,320,0,4,774,-5,3,774,-4,4,774,-3,5,774,-4,0,283,-6,-5,284,4,5,288,2,-124,499,-81,-124,499,-80,-123,499,-80,0,323,-5,-5,329,2,5,325,4,115,522,-106,114,522,-106,115,522,-105,0,370,-4,-5,365,4,5,362,1,89,511,147,88,510,147,90,510,147,0,410,-5,-5,403,1,5,407,4,-111,573,130,-111,573,130,-110,573,131,0,448,-6,-4,450,3,4,444,3,137,636,19,136,636,20,137,636,20,0,485,-5,-5,488,3,5,490,2,-62,681,-100,-63,681,-99,-61,681,-99,0,529,-6,-5,527,3,5,528,3,-8,739,28,-8,739,29,-7,739,29],[0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,3,4,7,4,5,9,4,9,8,5,6,10,5,10,9,6,7,11,6,11,10,7,4,8,7,8,11,12,13,16,12,16,15,13,14,17,13,17,16,14,12,15,14,15,17,18,19,22,18,22,21,19,20,23,19,23,22,20,18,21,20,21,23,24,25,28,24,28,27,25,26,29,25,29,28,26,24,27,26,27,29,30,31,34,30,34,33,31,32,35,31,35,34,32,30,33,32,33,35,36,37,40,36,40,39,37,38,41,37,41,40,38,36,39,38,39,41,42,43,46,42,46,45,43,44,47,43,47,46,44,42,45,44,45,47,48,49,52,48,52,51,49,50,53,49,53,52,50,48,51,50,51,53]],
+  ];
+  // END PUBLIC PIN OAK OUTLINE
+  return {calendar:pinOakCalendar,parts:pinOakDistant};
 }
