@@ -43,6 +43,7 @@ export function buildRetailSquare(K) {
   wall([1028,178],[1028,259]);wall([1028,282],[1028,350]);
   wall([700,282],[700,350]);wall([687,259],[687,350]);
   wall([1028,178],[1052,178]);
+  wall([858,259],[887,259]);
   for(const [x0,x1] of [[687,729],[773,1019]]) for(let x=x0+12;x<x1-7;x+=25){
     box(x,375.4,0,.055,2.45,.075,0x756f64);box(x,375.3,2.45,1.85,.06,.08,0x938e80);
   }
@@ -157,9 +158,17 @@ export function buildRetailSquare(K) {
   }
   // Retaining walls preserve the north pedestrian route and the south-eastern
   // approach. Street level is the project's local datum, not a surveyed level.
-  for(const [a,b] of [[[1081,174],[1238,174]],[[1238,174],[1238,104]],[[1292,104],[1292,215]],[[1292,215],[1338,215]],[[1338,215],[1338,328]],[[1370,410],[1081,410]]]){
+  for(const [a,b] of [[[1081,174],[1238,174]],[[1238,174],[1238,104]],[[1292,104],[1292,215]],[[1292,215],[1338,215]],[[1338,215],[1338,328]],[[1370,410],[1081,410]],[[1081,345],[1081,410]],[[1081,174],[1081,178]]]){
     wall(a,b,F,0,stone);wall(a,b,0,1.06,'glass',{thick:.05});
   }
+  // West side above the lobby roof, with street rails either side of the apron mouth.
+  wall([1081,178],[1081,345],H+.2,0,stone);
+  for(const [a,b] of [[[1081,178],[1081,300]],[[1081,326],[1081,345]],[[1338,328],[1395,385]],[[1395,385],[1370,410]],[[1238,104],[1292,104]]])
+    wall(a,b,0,1.06,'glass',{thick:.05});
+  // North-east edge up to the G2 approach, whose open flank continues to its covered section.
+  wall([1338,328],[1373,363],F,0,stone);wall([1373,363],[1395,369],F,0,stone);
+  // South-east tip between the covered approach and the south retaining wall.
+  K.wall(-381.19,-9.62,-381.33,-8.92,F,0,{mat:stone,thick:.12});
   for(const [x,y] of [[1111,202],[1111,356],[1243,305]]){
     K.cyl({x:p(x,y)[0],z:p(x,y)[1],y:F,r:.37,h:.55,mat:0xa9aba2,seg:14});
   }
