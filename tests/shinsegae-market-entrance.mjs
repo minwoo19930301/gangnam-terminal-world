@@ -36,16 +36,24 @@ try{
       w.renderer.render(w.scene,c);
       const image=new Image();image.src=w.renderer.domElement.toDataURL();await image.decode();
       const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
-      const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+      const ctx=canvas.getContext('2d');
       const project=(height,z)=>{
         const p=c.position.clone().set(.45,height,z).applyMatrix4(m.matrixWorld).project(c);
         return [(p.x+1)*image.width/2,(1-p.y)*image.height/2];
       };
-      const a=project(3.75,z0),b=project(3.54,z1);
-      const left=Math.max(0,Math.ceil(Math.min(a[0],b[0]))),right=Math.min(image.width,Math.floor(Math.max(a[0],b[0])));
-      const top=Math.ceil(Math.min(a[1],b[1])),height=Math.floor(Math.abs(a[1]-b[1]));
-      if(right<=left||height<=0)return 0;
-      const data=ctx.getImageData(left,top,right-left,height).data;
+      // While turning, opposite corners can land on the same scanline.
+      const corners=[project(3.75,z0),project(3.75,z1),project(3.54,z1),project(3.54,z0)];
+      const xs=corners.map(p=>p[0]),ys=corners.map(p=>p[1]);
+      const left=Math.max(0,Math.floor(Math.min(...xs))),right=Math.min(image.width,Math.ceil(Math.max(...xs)));
+      const top=Math.max(0,Math.floor(Math.min(...ys))),bottom=Math.min(image.height,Math.ceil(Math.max(...ys)));
+      if(right<=left||bottom<=top)return 0;
+      ctx.beginPath();
+      ctx.moveTo(...corners[0]);
+      for(const corner of corners.slice(1))ctx.lineTo(...corner);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(image,0,0);
+      const data=ctx.getImageData(left,top,right-left,bottom-top).data;
       let bright=0;
       for(let i=0;i<data.length;i+=4)if(data[i]>100&&data[i]-data[i+2]>22)bright++;
       return bright;
