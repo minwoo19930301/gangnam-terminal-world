@@ -28,6 +28,28 @@ window.__world = { ready: false, errors, timing: {} };
 const mark = (k) => { window.__world.timing[k] = Math.round(performance.now()); };
 const fail = (where, e) => { console.error(where, e); errors.push(`${where}: ${e && e.message || e}`); };
 
+async function prepareArrivalView(THREE,renderer,scene,camera) {
+  if (!renderer.extensions.has('KHR_parallel_shader_compile')) return;
+  scene.updateMatrixWorld();
+  camera.updateWorldMatrix(true,false);
+  const frustum=new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const visible=new THREE.Group(),box=new THREE.Box3();
+  // Ask Three for the same programs as the first view, with the real lights,
+  // fog, geometry and instancing flags. Keep the objects in their scene parents.
+  scene.traverseVisible(object=>{
+    const material=object.material;
+    if (!material || object.children.length || !object.layers.test(camera.layers)) return;
+    if (Array.isArray(material) ? !material.every(m=>m?.visible) : !material.visible) return;
+    if (material.defines?.BANPO_RIGID && !object.isInstancedMesh && object.geometry.boundingBox &&
+        !frustum.intersectsBox(box.copy(object.geometry.boundingBox).applyMatrix4(object.matrixWorld))) return;
+    if (!object.frustumCulled || (object.isSprite ? frustum.intersectsSprite(object) : frustum.intersectsObject(object))) {
+      visible.children.push(object);
+    }
+  });
+  await renderer.compileAsync(visible,camera,scene);
+}
+
 async function boot() {
   // Fonts are only needed when sign text is painted (after the world is up), so they load in parallel with the
   // map data and the place modules instead of blocking them.
@@ -86,7 +108,7 @@ async function boot() {
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   const phys = createPhysics();
-  const K = createKit(THREE, scene, { osm, phys, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, streetView: AREA.id.startsWith('out:'), interiorView: AREA.id.startsWith('in:') });
+  const K = createKit(THREE, scene, { osm, phys, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
   K._.atlas.start(); // sign rects are reserved during the build; text is painted once the fonts are in
   const timeControl = $('sky-mode'), timeLabel = $('sky-clock');
   let storedMode;
@@ -231,7 +253,10 @@ async function boot() {
       Math.max(...riverX,META?.jamwon_hangang?.box?.[2] ?? 1500),osm.bbox[1]]);
   }
   mark('city'); status('메시 합치는 중…'); await new Promise(r => setTimeout(r, 0));
-  K._.finalize(); mark('finalize');
+  const streetArrival=AREA.id.startsWith('out:') && !SHOT;
+  if (streetArrival) await K._.finalizeStreet();
+  else K._.finalize();
+  mark('finalize');
   const gl = renderer.getContext();
   installElectricLighting(THREE,K,phys,streetLuminaires,gl.getParameter(gl.MAX_3D_TEXTURE_SIZE));
   K._.cull(6, 1.6, -125, true);
@@ -244,7 +269,7 @@ async function boot() {
   const portals = [];
   if (META && AREA.id !== 'all') {
     const OWNP = AREA.id.startsWith('in:') ? new Set(AREA.id.slice(3).split('+')) : null;
-    const add = (x, z, y, w, nx, nz, target, label, key) => portals.push({ x, z, y, w, nx, nz, tx: -nz, tz: nx, target, label, key });
+    const add = (x, z, y, w, nx, nz, target, label, key, authoredDoor=false) => portals.push({ x, z, y, w, nx, nz, tx: -nz, tz: nx, target, label, key, authoredDoor });
     for (const [mid, v] of Object.entries(META)) {
       if (OUTDOOR.has(mid)) continue;
       const inArea = !OWNP && AREA.box && v.box && !(v.box[2] < AREA.box[0] - 150 || v.box[0] > AREA.box[2] + 150 || v.box[3] < AREA.box[1] - 150 || v.box[1] > AREA.box[3] + 150);
@@ -262,8 +287,9 @@ async function boot() {
       }
       if (OWNP && OWNP.has(mid)) for (const j of v.junctions || []) { // corridors to the next building
         if (OWNP.has(j.other) || j.nx == null) continue;
-        const width = JUNCTIONS.find(link => link.id === j.id)?.width || 7;
-        add(j.x, j.z, j.y, width, j.nx, j.nz, areaIdAt({ place: j.other }, j.x, j.y, j.z), `${META[j.other]?.name || j.other} 가기`, `${j.other}/${j.y < -1 ? 'B1' : '1F'}`);
+        const link = JUNCTIONS.find(link => link.id === j.id);
+        const width = link?.width || 7;
+        add(j.x, j.z, j.y, width, j.nx, j.nz, areaIdAt({ place: j.other }, j.x, j.y, j.z), `${META[j.other]?.name || j.other} 가기`, `${j.other}/${j.y < -1 ? 'B1' : '1F'}`,link?.authoredDoor);
       }
     }
     // the visible door: thin glowing frame, a light curtain and a sign above (one sign per 18 m cluster of doors to the same place)
@@ -272,6 +298,7 @@ async function boot() {
     const curtainMat = new THREE.MeshBasicMaterial({ color: 0x6fc3ff, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     const signed = [];
     for (const p of portals) {
+      if(p.authoredDoor)continue;
       const g = new THREE.Group(); g.position.set(p.x, p.y, p.z); g.rotation.y = Math.atan2(p.tx, p.tz) - Math.PI / 2;
       const h = 2.7, w = Math.min(p.w, 12);
       const bar = (bw, bh, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.06), frameMat); m.position.set(x, y, 0); g.add(m); };
@@ -347,7 +374,7 @@ async function boot() {
   let menuOpen = false, nearIt = null;
   // ---- leaving the area: reload at the new address with a loading screen ----
   let leaving = false, reloadTimer;
-  function reloadAt(key, x, y, z, yawDeg, why, pitchDeg) {
+  function reloadAt(key, x, y, z, yawDeg, why, pitchDeg, basementPin) {
     if (leaving || SHOT || AREA.id === 'all') return false;
     // loop guard: never bounce between areas more than 4 times in 20 s
     let hist = []; try { hist = JSON.parse(sessionStorage.getItem('areaHops') || '[]').filter(t => Date.now() - t < 20000); } catch (e) { }
@@ -355,14 +382,14 @@ async function boot() {
     hist.push(Date.now()); try { sessionStorage.setItem('areaHops', JSON.stringify(hist)); } catch (e) { }
     leaving = true;
     const enc = '#/' + key.split('/').map(encodeURIComponent).join('/');
-    const href = `${enc}?p=${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)},${Math.round(((yawDeg % 360) + 360) % 360)}${Number.isFinite(pitchDeg) ? ',' + pitchDeg : ''}`;
+    const href = `${enc}?p=${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)},${Math.round(((yawDeg % 360) + 360) % 360)}${Number.isFinite(pitchDeg) ? ',' + pitchDeg : ''}${basementPin ? '&basementPin=1' : ''}`;
     const lt = $('loading-text'); if (lt) lt.textContent = `${why} 불러오는 중…`;
     $('loading').classList.remove('hidden'); document.exitPointerLock?.();
     history.pushState(null, '', location.pathname + location.search + href);
     reloadTimer = setTimeout(() => location.reload(), 60);
     return true;
   }
-  function leaveArea(x, y, z, yaw, destination, pitchDeg) {
+  function leaveArea(x, y, z, yaw, destination, pitchDeg, basementPin) {
     if (leaving) return true;
     if (AREA.id === 'all') return false;
     // A directory result can name a shop in a district whose floors are unloaded.
@@ -370,10 +397,10 @@ async function boot() {
     const id = areaIdAt(zn, x, y ?? 0, z);
     if (id === AREA.id) return false;
     const key = zn && zn.place ? `${zn.place}/${zn.floor || '1F'}` : 'street';
-    reloadAt(key, x, y ?? 0, z, yaw != null ? yaw * 180 / Math.PI : player.yaw * 180 / Math.PI, areaName(id, META), pitchDeg);
+    reloadAt(key, x, y ?? 0, z, yaw != null ? yaw * 180 / Math.PI : player.yaw * 180 / Math.PI, areaName(id, META), pitchDeg, basementPin);
     return true; // A remote destination cannot be placed on this scene's local floor.
   }
-  const map = createMap({ THREE, K, osm, player, phys, spawns, places: placeInfo, directory: META, container: $('app'), zoneAt: () => currentZone, leaveArea, openLandmark: landmark => route.openLandmark(landmark) });
+  const map = createMap({ THREE, K, osm, player, phys, spawns, places: placeInfo, directory: META, container: $('app'), zoneAt: () => currentZone, leaveArea, notice: toast, openLandmark: landmark => route.openLandmark(landmark) });
   let currentZone = null;
   if (SHOT) document.body.classList.add('shot');
   const canvas = renderer.domElement;
@@ -403,7 +430,7 @@ async function boot() {
     if (e.code === 'KeyR') { const r = player.respawn; player.teleport(r.x, r.y, r.z, r.yaw); }
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
-  function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 1800); }
+  function toast(t, pointerHint = false) { const el = $('toast'); el.classList.toggle('pointer-hint',pointerHint); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 1800); }
   window.__toast = toast;
   // The visible left pad moves; a separate finger anywhere outside UI looks.
   const touch = { mx: 0, mz: 0, id: null, lookId: null, lx: 0, ly: 0 };
@@ -492,13 +519,21 @@ async function boot() {
     function parse(h) {
       const m = /^#\/([^?]*)(?:\?(.*))?$/.exec(h || ''); if (!m) return null;
       const key = m[1].split('/').map(decodeURIComponent).join('/'), q = new URLSearchParams(m[2] || ''), p = q.get('p');
-      return { key, destination:q.get('destination'), pos: p ? p.split(',').map(Number) : null };
+      return { key, destination:q.get('destination'), basementPin:q.get('basementPin') === '1', pos: p ? p.split(',').map(Number) : null };
     }
     function go(r) {
       if (!r) return false;
       applying = true; setTimeout(() => { applying = false; }, 800);
       if (r.pos && r.pos.length >= 3 && r.pos.every(Number.isFinite)) {
-        player.teleport(r.pos[0], r.pos[1], r.pos[2], r.pos[3] != null ? r.pos[3] * Math.PI / 180 : player.yaw);
+        let [x, y, z] = r.pos;
+        // A remotely selected OSM basement pin is checked in the scene that owns its floor.
+        if (r.basementPin) {
+          const spot = map.basementLanding(x, y, z);
+          if (!spot) { toast('이 지점 주변에 걸을 수 있는 바닥이 없어요.'); return false; }
+          ({x, y, z} = spot);
+        }
+        player.teleport(x, y, z, r.pos[3] != null ? r.pos[3] * Math.PI / 180 : player.yaw);
+        if (r.basementPin) player.y = y;
         if (r.pos.length === 5) player.pitch = Math.max(-1.5, Math.min(1.5, r.pos[4] * Math.PI / 180));
         return true;
       }
@@ -689,7 +724,15 @@ async function boot() {
   if (SHOT || start) $('start').classList.add('hidden');
   // arrived by walking into this area (reload): no intro card again, just a hint to click back in
   let hopped = false; try { const h = JSON.parse(sessionStorage.getItem('areaHops') || '[]'); hopped = h.length && Date.now() - h[h.length - 1] < 30000; } catch (e) { }
-  if (hopped) { $('start').classList.add('hidden'); setTimeout(() => toast(`${areaName(AREA.id, META)} · 화면을 클릭하면 계속 걸어요`), 300); }
+  if (hopped) {
+    $('start').classList.add('hidden');
+    // Touch movement resumes on the existing pad. Only a mouse needs to recapture the view.
+    if (!matchMedia('(hover: none) and (pointer: coarse)').matches) setTimeout(() => {
+      if (document.pointerLockElement !== canvas && !$('toast').classList.contains('show')) {
+        toast(`${areaName(AREA.id, META)} · 화면을 클릭하면 계속 걸어요`,true);
+      }
+    }, 300);
+  }
   // Noto Sans KR is served in unicode-range slices; load the slices for every character the signs use, otherwise
   // canvas text silently falls back to another font for glyphs whose slice is not loaded yet.
   const signFonts = fontsReady.then(() => { const txt = K._.atlas.chars(); return Promise.race([Promise.all(['400', '700'].map(w => document.fonts.load(`${w} 32px "Noto Sans KR"`, txt))), new Promise(r => setTimeout(r, 8000))]).catch(() => { }); }).then(() => mark('signFonts'));
@@ -698,6 +741,11 @@ async function boot() {
   // First upload and draw the visible room under the arrival screen. The next
   // presented frame is available for input without paying that upload cost.
   if (!SHOT) {
+    if (streetArrival || AREA.id.startsWith('in:')) {
+      status(streetArrival ? '거리 화면 준비 중…' : '실내 화면 준비 중…');
+      K._.cull(player.x,player.y+player.eye,player.z,true,camera);
+      await prepareArrivalView(THREE,renderer,scene,camera);
+    }
     renderer.render(scene,camera);
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
