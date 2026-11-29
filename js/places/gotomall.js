@@ -140,8 +140,9 @@ const NAMED = [
 const EXITS = [
   { id: 'G1', side: 'S', top: [-380.3,39.4], fixedTop:true, a:[0,-1], escalator:true, kind:'mall', dest:'래미안퍼스티지 중심상가 · 반포4동' },
   // The food hall's north front is at -16.8; the generic retail aisle line crossed G010's tables.
-  // G2's stair top sits 3 m west of the fitted point so its hole and canopy stay behind the 반포대로 kerb.
-  { id: 'G2', side: 'N', doorV: -16.8, top: [-396,-26], a: [1, 0], escalator:true, guideLift:true, kind:'mall', dest:'반포2동 · 신반포중학교 · 한강공원' },
+  // G2 stays at its fitted point although its hole's east end reaches about 2 m past the 반포대로 kerb:
+  // 3 m further west its street mouth ran into the railing of the 원베일리 스퀘어 sunken court.
+  { id: 'G2', side: 'N', doorV: -16.8, top: [-393,-26], a: [1, 0], escalator:true, guideLift:true, kind:'mall', dest:'반포2동 · 신반포중학교 · 한강공원' },
   { id: '원베일리 연결통로', side:'N', u:-316, a:[1,0], connectorOnly:true, kind:'mall', dest:'원베일리 · 고터세빛 관광안내센터' },
   { id: 'G3', side: 'S', top: [-333.5,32.1], fixedTop:true, a:[0,-1], guideLift:true, kind:'mall', dest:'위너스시티 · 르본시티 방면' },
   { id: 'G4', side: 'N', top:[-325,-22.3], a: [1, 0], escalator:true, kind:'mall', dest:'반포한강공원 · 반포대교' },
