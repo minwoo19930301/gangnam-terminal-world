@@ -21,6 +21,8 @@ import { jamwonRiverExtension } from './banpo_dem.js';
 import { cutSurface } from './ground.js';
 const Q = new URLSearchParams(location.search);
 const SHOT = Q.has('shot');
+// ?debug prints build statistics and checks every shader program (a synchronous GPU round trip per program)
+const DEBUG = Q.has('debug');
 const $ = id => document.getElementById(id);
 const status = t => { const el = $('loading-text'); if (el) el.textContent = t; };
 const errors = [];
@@ -102,13 +104,14 @@ async function boot() {
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.debug.checkShaderErrors = SHOT || DEBUG;
   $('app').prepend(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.08, 4000);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   const phys = createPhysics();
-  const K = createKit(THREE, scene, { osm, phys, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
+  const K = createKit(THREE, scene, { osm, phys, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, mayKeep: AREA.mayKeep, canSkip: AREA.canSkip, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
   K._.atlas.start(); // sign rects are reserved during the build; text is painted once the fonts are in
   const timeControl = $('sky-mode'), timeLabel = $('sky-clock');
   let storedMode;
@@ -147,7 +150,7 @@ async function boot() {
   for (const { m } of mods) { for (const id of m.meta?.claims || []) claimedBuildings.add(id); for (const id of m.meta?.claimRoads || []) claimedRoads.add(id); for (const id of m.meta?.claimAreas || []) claimedAreas.add(id); }
   // apartments reused from the user's real-estate map (js/remodels.js): their OSM outlines are not built as generic boxes
   const RE = await reP;
-  const reModels = SHOT && !Q.has('re') ? [] : pickReModels(RE, AREA.id === 'all' ? null : AREA.box, AREA.id.startsWith('in:') ? 200 : 350);
+  const reModels = (SHOT && !Q.has('re')) || Q.get('re') === '0' ? [] : pickReModels(RE, AREA.id === 'all' ? null : AREA.box, AREA.id.startsWith('in:') ? 200 : 350);
   for (const m of reModels) for (const id of m.claims) claimedBuildings.add(id);
   // modules of other areas are not loaded, but what they claim is still theirs (the city must not put generic boxes there)
   if (META && AREA.id !== 'all') for (const v of Object.values(META)) { for (const id of v.claims) claimedBuildings.add(id); for (const id of v.claimRoads) claimedRoads.add(id); for (const id of v.claimAreas) claimedAreas.add(id); }
@@ -173,15 +176,17 @@ async function boot() {
     try {
       const result = await coverReady;
       if (result.error) throw result.error;
-      roadsInfo = buildCityWithCover(K, osm, result.cover, { claimedBuildings, claimedRoads, claimedAreas, shellBounds, streetBounds, log: s => console.log(s) });
+      roadsInfo = buildCityWithCover(K, osm, result.cover, { claimedBuildings, claimedRoads, claimedAreas, shellBounds, streetBounds, log: DEBUG ? s => console.log(s) : () => {} });
     } catch (e) { fail('city', e); }
   }
   // far massing: buildings of place modules this area does not load stand as plain OSM blocks (skyline, walls)
   if (META && AREA.id !== 'all') {
     K._.setCurrent('lod');
+    const buildingsById = new Map();
+    for (const b of osm.buildings) { const list = buildingsById.get(b.id); if (list) list.push(b); else buildingsById.set(b.id, [b]); }
     for (const [mid, v] of Object.entries(META)) {
       if ((AREA.modules.includes(mid) && !(AREA.id.startsWith('in:') && !AREA.id.slice(3).split('+').includes(mid))) || mid === 'streets' || mid === 'hangang' || mid === 'jamwon_hangang') continue;
-      for (const bid of v.claims) for (const b of osm.buildings.filter(b => b.id === bid)) {
+      for (const bid of v.claims) for (const b of buildingsById.get(bid) || []) {
         const h = b.height || (b.levels ? b.levels * 3.6 : 12);
         // The hotel mass shares a wall with the Famille dining gallery.
         // The gallery supplies the visible interior faces at these openings.

@@ -84,6 +84,16 @@ export function planArea(id, META, JUNCTIONS = []) {
         if (OUTDOOR.has(owner)) return inBox(B, x, z, CITY_MARGIN) || y > 2.5;
         return y > -3.2 || nearHole(x, z); // above ground, plus the top of stairs and ramps and the ones right at the entrances
       },
+      // false only when keep() drops every face whose centre lies in the box x0..x1 × z0..z1 between heights y0 and y1
+      mayKeep(owner, x0, z0, x1, z1, y0, y1) {
+        if (owner === 'ground' || owner === 'lod' || owner === 'city' || owner === 'main') return true;
+        if (OUTDOOR.has(owner)) return boxesTouch(B, [x0, z0, x1, z1], CITY_MARGIN) || y1 > 2.5;
+        return y1 > -3.2 || holes.some(h => h[0] > x0 - 14 && h[0] < x1 + 14 && h[1] > z0 - 14 && h[1] < z1 + 14);
+      },
+      // may a module skip a part (collision included) that mayKeep says is not drawn? Outdoor modules may: the page
+      // reloads 25 m past the district edge, well inside CITY_MARGIN. Buildings may not: their basements stay walkable
+      // below the entrances although only the first metres are drawn.
+      canSkip: owner => OUTDOOR.has(owner),
       keepDetail(g) { return OUTDOOR.has(g.owner) ? inBox(B, (g.bb[0] + g.bb[2]) / 2, (g.bb[1] + g.bb[3]) / 2, 60) : g.y0 >= UNDER && g.y0 < 3; },
     };
   }
@@ -120,6 +130,25 @@ export function planArea(id, META, JUNCTIONS = []) {
       if (owner === 'streets') return inBox(B, x, z, 40) && (y > -3.2 || nearMouth(x, y, z));
       return nearMouth(x, y, z);
     },
+    // false only when keep() drops every face whose centre lies in the box x0..x1 × z0..z1 between heights y0 and y1
+    mayKeep(owner, x0, z0, x1, z1, y0, y1, sharedShell) {
+      if (ownSet.has(owner) || owner === 'ground' || owner === 'lod' || (sharedShell && ownSet.has(sharedShell))) return true;
+      if (owner === 'city' || owner === 'main') return boxesTouch(B, [x0, z0, x1, z1], 900);
+      if (owner === 'shinsegae' && ownSet.has('centralcity')) return true; // the cinema preview has its own shape
+      const nearMouthBox = () => {
+        for (const [mx, mz, my, also] of mouths) {
+          const dx = Math.max(x0 - mx, 0, mx - x1), dz = Math.max(z0 - mz, 0, mz - z1);
+          if (dx*dx + dz*dz >= 28*28) continue;
+          if ([my, ...also].some(floor => floor > y0 - 7 && floor < y1 + 7)) return true;
+        }
+        return false;
+      };
+      if (owner === 'streets') return boxesTouch(B, [x0, z0, x1, z1], 40) && (y1 > -3.2 || nearMouthBox());
+      return nearMouthBox();
+    },
+    // may a module skip a part (collision included) that mayKeep says is not drawn? Every module but this page's own:
+    // the visitor reloads at the corridor doors and within a few metres of leaving this building's zones.
+    canSkip: owner => !ownSet.has(owner) && owner !== 'ground' && owner !== 'lod' && owner !== 'city' && owner !== 'main',
     keepDetail(g) {
       if(ownSet.has(g.owner)||ownSet.has(g.sharedWith))return true;
       if(!cafeJunction || g.owner!=='centralcity' || g.floor!=='B1')return false;

@@ -19,9 +19,10 @@ import { pointInPoly, polyBBox, polyArea, distanceToPolygonSq } from './physics.
 export const LEVELS = { B1: -6, B2: -11, B3: -16, B4: -21, B5: -26, B6: -31 };
 const TILE = 320;
 
-export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, streetView = false, interiorView = false, interiorOwners = null } = {}) {
+export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, mayKeep = null, canSkip = null, streetView = false, interiorView = false, interiorOwners = null } = {}) {
   // Area loading (js/areas.js): keep(owner, x, y, z, ny) drops primitives/meshes/trees/people outside the loaded area,
   // keepDetail(group) skips lazy detail groups the area does not show. Both null = build everything.
+  // mayKeep(owner, x0, z0, x1, z1, y0, y1, sharedShell) is false only when keep() would drop every face in that box.
   const deckVisibility = interiorView ? createDeckVisibility() : null;
   const staticVisibility = streetBatchView(THREE,scene,deckVisibility);
   const streetVisibility = streetView ? staticVisibility : null;
@@ -1493,6 +1494,11 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       deckVisibility?.registerWall(options);
     },
     coveredLightWell,
+    // Area loading: false only when this page draws nothing of the current module in the box x0..x1, z0..z1 between
+    // heights y0 and y1 (js/areas.js mayKeep) AND the visitor cannot walk there on this page (canSkip). A module may
+    // then skip building that part, collision, zones and spawns included. It is true for every part of the page's
+    // own buildings and of the buildings drawn on a street page.
+    areaMayKeep: (x0, z0, x1, z1, y0 = -Infinity, y1 = Infinity) => !keep || !mayKeep || !canSkip?.(current) || mayKeep(current, x0, z0, x1, z1, y0, y1, sharedShell),
     // internals for engine
     _: { bounce, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
   };
