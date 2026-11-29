@@ -3896,6 +3896,8 @@ export function build(K) {
         const u=35+k*1.15;carton(u,151.85,.43,'포장용품',fy+h*.43,.85,.66);
         if(k%2)lbox(u,152.195,fy+h*.43+.05,.72,.015,.3,0x273c58,{solid:false});
       }
+      // Stacked cartons are stock, not steps: one full-height collider stops climbing into the gaps.
+      lbox(38.75,151.935,fy,9.5,.83,2.1,0,{skip:['top','bottom','n','s','e','w']});
       lbox(41.5,156.15,fy+.82,15.2,1.15,.065,{color:0xbcc6c3,gloss:.3});
       for(const v of [155.86,156.44])lbox(41.5,v,fy,15.2,.57,.82,0,{skip:['top','bottom','n','s','e','w']}); // collision for the drawn workbench
       lbox(41.5,156.7,fy+.885,15.2,.06,.36,0xd3d7d2,{solid:false});
