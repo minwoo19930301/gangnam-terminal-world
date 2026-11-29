@@ -319,15 +319,35 @@ function core(F, floors, name, roof, retailHall=0) {
     }
     if (!next) return;
     if(transfers[i]) buildTransfer(F,transfers[i],f,next,transfers[i+1]?.u!==transfers[i].u);
-    const mid = (f.y + next.y) / 2;
-    // The roof-parking stair is steeper than the retail-storey stair runs.
-    K.stairs(...P(a, v0), ...P(b, v0), { ya: f.y, yb: mid, w: 2.4, mat: 0xb5b6ae, rails: true });
-    K.slab(Q(b - 0.1, v0 - 1.25, b + 2.8, v1 + 1.25), mid, { mat: 'tile', thick: 0.18 });
-    wall(b - 0.1, v0 + 1.2, b - 0.1, v1 - 1.2, mid, mid + 1.05, { mat: C.metal, thick: 0.08 });
-    // The landing's outer end and both sides are open drops as well.
-    wall(b + 2.8, v0 - 1.25, b + 2.8, v1 + 1.25, mid, mid + 1.05, { mat: C.metal, thick: 0.08 });
-    for (const sv of [v0 - 1.25, v1 + 1.25]) wall(b - 0.1, sv, b + 2.8, sv, mid, mid + 1.05, { mat: C.metal, thick: 0.08 });
-    K.stairs(...P(b, v1), ...P(a, v1), { ya: mid, yb: next.y, w: 2.4, mat: 0xb5b6ae, rails: true });
+    // A storey-high rise climbs in two flights; the 10.8 m roof-parking rise of
+    // 3관 climbs in four (a double U) so every step stays near 0.17 m. Flights
+    // run on the v0 lane towards b and back on the v1 lane towards a.
+    const legs = next.y - f.y > 6 ? 4 : 2, h = (next.y - f.y) / legs;
+    const post = (u, v, top) => F.B(u, f.y, v, 0.2, top - f.y, 0.2, C.metal);
+    for (let k = 0; k < legs; k++) {
+      const y0 = f.y + k * h, y1 = y0 + h, out = k % 2 === 0;
+      // Middle flights stop at the west landing; the first and last use the full run.
+      const ua = legs === 4 && k > 0 && k < legs - 1 ? a + 2.5 : a;
+      if (out) K.stairs(...P(ua, v0), ...P(b, v0), { ya: y0, yb: y1, w: 2.4, mat: 0xb5b6ae, rails: true });
+      else K.stairs(...P(b, v1), ...P(ua, v1), { ya: y0, yb: y1, w: 2.4, mat: 0xb5b6ae, rails: true });
+      if (k === legs - 1) break;
+      if (out) {
+        K.slab(Q(b - 0.1, v0 - 1.25, b + 2.8, v1 + 1.25), y1, { mat: 'tile', thick: 0.18 });
+        wall(b - 0.1, v0 + 1.2, b - 0.1, v1 - 1.2, y1, y1 + 1.05, { mat: C.metal, thick: 0.08 });
+        // The landing's outer end and both sides are open drops as well.
+        wall(b + 2.8, v0 - 1.25, b + 2.8, v1 + 1.25, y1, y1 + 1.05, { mat: C.metal, thick: 0.08 });
+        for (const sv of [v0 - 1.25, v1 + 1.25]) wall(b - 0.1, sv, b + 2.8, sv, y1, y1 + 1.05, { mat: C.metal, thick: 0.08 });
+        // Posts carry the landing down to the floor at its outer corners.
+        for (const sv of [v0 - 1.35, v1 + 1.35]) post(b + 2.7, sv, y1);
+      } else {
+        // West landing of the double U, inside the well, above the first flight.
+        K.slab(Q(a - 0.1, v0 - 1.25, a + 2.5, v1 + 1.25), y1, { mat: 'tile', thick: 0.18 });
+        wall(a - 0.1, v0 - 1.25, a - 0.1, v1 + 1.25, y1, y1 + 1.05, { mat: C.metal, thick: 0.08 });
+        wall(a + 2.5, v0 + 1.2, a + 2.5, v1 - 1.2, y1, y1 + 1.05, { mat: C.metal, thick: 0.08 });
+        for (const sv of [v0 - 1.25, v1 + 1.25]) wall(a - 0.1, sv, a + 2.5, sv, y1, y1 + 1.05, { mat: C.metal, thick: 0.08 });
+        for (const u of [a, a + 2.4]) for (const sv of [v0 - 1.35, v1 + 1.35]) post(u, sv, y1);
+      }
+    }
   });
   if (floors[0].y < 0) K.groundHole(F.p);
   if (name === '뉴코아아울렛 1관') stairLanding(F, { a, b, v0, v1, hole });
@@ -1170,16 +1190,23 @@ function kimsHall(F, ci) {
       B(u, 5.1, (end + 0.25) / 2, 0.14, 0.22, end - 0.25, C.metal, { solid: false });
       for (const v of [5, 13.6, 21]) if (v <= end) cyl(u, 4.8, v, 0.12, 0.2, { tex: 'emit', color: 0xffecc8 });
     }
-    B(0, 4.95, 13.8, L - 1, 0.26, 0.45, 0x5a6060, { solid: false });
+    // Long runs along the hall start past the stair well, so nothing crosses the flights.
+    const run = (v, y, h, d, mat) => {
+      const u0 = v > ci.v0 - 1.6 && v < ci.v1 + 1.6 ? ci.b + 3.1 : -L / 2 + 0.5, u1 = L / 2 - 0.5;
+      B((u0 + u1) / 2, y, v, u1 - u0, h, d, mat, { solid: false });
+    };
+    const inWell = u => u > ci.a - 0.5 && u < ci.b + 3.2;
+    run(13.8, 4.95, 0.26, 0.45, 0x5a6060);
     // Dense wire-mesh trays and lower spot tracks distinguish the indoor arcade.
-    for (let u = -L / 2 + 2; u < L / 2 - 1; u += 0.5) B(u, 4.65, 13.1, 0.022, 0.025, 4.6, 0x424741, { solid: false });
-    for (let v = 10.9; v < 15.4; v += 0.4) B(0, 4.65, v, L - 2, 0.025, 0.025, 0x424741, { solid: false });
+    for (let u = -L / 2 + 2; u < L / 2 - 1; u += 0.5) if (!inWell(u)) B(u, 4.65, 13.1, 0.022, 0.025, 4.6, 0x424741, { solid: false });
+    for (let v = 10.9; v < 15.4; v += 0.4) run(v, 4.65, 0.025, 0.025, 0x424741);
     for (let u = -L / 2 + 3; u < L / 2 - 2; u += 2.4) {
+      if (inWell(u) && 11.8 > ci.v0 - 1.6) continue;
       B(u, 4.28, 11.8, 0.045, 0.38, 0.045, C.black, { solid: false });
       cyl(u, 4.12, 11.8, 0.12, 0.24, C.black);
       cyl(u, 4.10, 11.8, 0.095, 0.03, { tex: 'emit', color: 0xfff0d2 });
     }
-    for (const v of [8, 14.8]) B(0, 5.25, v, L - 1, 0.14, 0.14, 0x262b2a, { solid: false });
+    for (const v of [8, 14.8]) run(v, 5.25, 0.14, 0.14, 0x262b2a);
     S(['↑  2관', '여성전용 주차타워'], -8, 3.15, 13.65, 3.5, 0.5, '#dde7e5', { rotY: F.angle + Math.PI / 2, fg: '#253f4b', twoSided: true });
     // Official 3관 1F is dining. The exterior KIM'S CLUB awning is real,
     // but it does not substantiate the former invented produce islands here.
