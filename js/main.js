@@ -25,6 +25,8 @@ const SHOT = Q.has('shot');
 const DEBUG = Q.has('debug');
 const $ = id => document.getElementById(id);
 const status = t => { const el = $('loading-text'); if (el) el.textContent = t; };
+// The loading screen names the area once and fills a bar, instead of listing every building it builds.
+const progress = f => { const el = $('loading-bar')?.firstElementChild; if (el) el.style.width = Math.round(Math.min(1, Math.max(0, f)) * 100) + '%'; };
 const errors = [];
 window.__world = { ready: false, errors, timing: {} };
 const mark = (k) => { window.__world.timing[k] = Math.round(performance.now()); };
@@ -87,7 +89,8 @@ async function boot() {
     .then(cover => ({cover}), error => ({error}));
   const shellsReady = loadBuildingArea(shellBounds).then(() => null, error => error);
   installRelief(THREE, exteriorTerrain);
-  if (AREA.id !== 'all') status(`${areaName(AREA.id, META)} 불러오는 중…`);
+  const AREA_NAME = AREA.id === 'all' ? '전체 지도' : areaName(AREA.id, META);
+  status(`${AREA_NAME} 불러오는 중…`); progress(.05);
   const wantIds = Q.get('places') ? Q.get('places').split(',') : PLACES.filter(id => AREA.modules.includes(id));
   const modP = wantIds.map(id => import(`./places/${id}.js`).then(async m => {
     if (AREA.id === 'all') await m.prepareFullDetail?.();
@@ -161,8 +164,9 @@ async function boot() {
     catch (fallbackError) { console.warn('Using footprint exteriors', shellError, fallbackError); }
   }
   const placeInfo = [];
-  for (const { id, m } of mods) {
-    status(`짓는 중… ${m.meta?.name || id}`);
+  status(`${AREA_NAME} 짓는 중…`);
+  for (const [i, { id, m }] of mods.entries()) {
+    progress(.1 + .6 * i / mods.length);
     await new Promise(r => setTimeout(r, 0));
     K._.setCurrent(id, m.meta);
     const t0 = performance.now();
@@ -172,7 +176,7 @@ async function boot() {
   K._.setCurrent('city');
   let roadsInfo = null;
   if (Q.get('city') !== '0') {
-    mark('places'); status('도시(OSM) 짓는 중…'); await new Promise(r => setTimeout(r, 0));
+    mark('places'); progress(.7); await new Promise(r => setTimeout(r, 0));
     try {
       const result = await coverReady;
       if (result.error) throw result.error;
@@ -257,7 +261,7 @@ async function boot() {
     drawGround([Math.min(...riverX),Math.min(...riverZ),
       Math.max(...riverX,META?.jamwon_hangang?.box?.[2] ?? 1500),osm.bbox[1]]);
   }
-  mark('city'); status('메시 합치는 중…'); await new Promise(r => setTimeout(r, 0));
+  mark('city'); progress(.8); await new Promise(r => setTimeout(r, 0));
   const streetArrival=AREA.id.startsWith('out:') && !SHOT;
   if (streetArrival) await K._.finalizeStreet();
   else K._.finalize();
@@ -388,7 +392,7 @@ async function boot() {
     leaving = true;
     const enc = '#/' + key.split('/').map(encodeURIComponent).join('/');
     const href = `${enc}?p=${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)},${Math.round(((yawDeg % 360) + 360) % 360)}${Number.isFinite(pitchDeg) ? ',' + pitchDeg : ''}${basementPin ? '&basementPin=1' : ''}`;
-    const lt = $('loading-text'); if (lt) lt.textContent = `${why} 불러오는 중…`;
+    const lt = $('loading-text'); if (lt) lt.textContent = `${why} 불러오는 중…`; progress(0);
     $('loading').classList.remove('hidden'); document.exitPointerLock?.();
     history.pushState(null, '', location.pathname + location.search + href);
     reloadTimer = setTimeout(() => location.reload(), 60);
@@ -747,7 +751,7 @@ async function boot() {
   // presented frame is available for input without paying that upload cost.
   if (!SHOT) {
     if (streetArrival || AREA.id.startsWith('in:')) {
-      status(streetArrival ? '거리 화면 준비 중…' : '실내 화면 준비 중…');
+      progress(.92);
       K._.cull(player.x,player.y+player.eye,player.z,true,camera);
       await prepareArrivalView(THREE,renderer,scene,camera);
     }
