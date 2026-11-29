@@ -21,8 +21,12 @@ import { jamwonRiverExtension } from './banpo_dem.js';
 import { cutSurface } from './ground.js';
 const Q = new URLSearchParams(location.search);
 const SHOT = Q.has('shot');
+// ?debug prints build statistics and checks every shader program (a synchronous GPU round trip per program)
+const DEBUG = Q.has('debug');
 const $ = id => document.getElementById(id);
 const status = t => { const el = $('loading-text'); if (el) el.textContent = t; };
+// The loading screen names the area once and fills a bar, instead of listing every building it builds.
+const progress = f => { const el = $('loading-bar')?.firstElementChild; if (el) el.style.width = Math.round(Math.min(1, Math.max(0, f)) * 100) + '%'; };
 const errors = [];
 window.__world = { ready: false, errors, timing: {} };
 const mark = (k) => { window.__world.timing[k] = Math.round(performance.now()); };
@@ -85,7 +89,8 @@ async function boot() {
     .then(cover => ({cover}), error => ({error}));
   const shellsReady = loadBuildingArea(shellBounds).then(() => null, error => error);
   installRelief(THREE, exteriorTerrain);
-  if (AREA.id !== 'all') status(`${areaName(AREA.id, META)} 불러오는 중…`);
+  const AREA_NAME = AREA.id === 'all' ? '전체 지도' : areaName(AREA.id, META);
+  status(`${AREA_NAME} 불러오는 중…`); progress(.05);
   const wantIds = Q.get('places') ? Q.get('places').split(',') : PLACES.filter(id => AREA.modules.includes(id));
   const modP = wantIds.map(id => import(`./places/${id}.js`).then(async m => {
     if (AREA.id === 'all') await m.prepareFullDetail?.();
@@ -102,13 +107,14 @@ async function boot() {
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.debug.checkShaderErrors = SHOT || DEBUG;
   $('app').prepend(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.08, 4000);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   const phys = createPhysics();
-  const K = createKit(THREE, scene, { osm, phys, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
+  const K = createKit(THREE, scene, { osm, phys, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, mayKeep: AREA.mayKeep, canSkip: AREA.canSkip, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
   K._.atlas.start(); // sign rects are reserved during the build; text is painted once the fonts are in
   const timeControl = $('sky-mode'), timeLabel = $('sky-clock');
   let storedMode;
@@ -147,7 +153,7 @@ async function boot() {
   for (const { m } of mods) { for (const id of m.meta?.claims || []) claimedBuildings.add(id); for (const id of m.meta?.claimRoads || []) claimedRoads.add(id); for (const id of m.meta?.claimAreas || []) claimedAreas.add(id); }
   // apartments reused from the user's real-estate map (js/remodels.js): their OSM outlines are not built as generic boxes
   const RE = await reP;
-  const reModels = SHOT && !Q.has('re') ? [] : pickReModels(RE, AREA.id === 'all' ? null : AREA.box, AREA.id.startsWith('in:') ? 200 : 350);
+  const reModels = (SHOT && !Q.has('re')) || Q.get('re') === '0' ? [] : pickReModels(RE, AREA.id === 'all' ? null : AREA.box, AREA.id.startsWith('in:') ? 200 : 350);
   for (const m of reModels) for (const id of m.claims) claimedBuildings.add(id);
   // modules of other areas are not loaded, but what they claim is still theirs (the city must not put generic boxes there)
   if (META && AREA.id !== 'all') for (const v of Object.values(META)) { for (const id of v.claims) claimedBuildings.add(id); for (const id of v.claimRoads) claimedRoads.add(id); for (const id of v.claimAreas) claimedAreas.add(id); }
@@ -158,8 +164,9 @@ async function boot() {
     catch (fallbackError) { console.warn('Using footprint exteriors', shellError, fallbackError); }
   }
   const placeInfo = [];
-  for (const { id, m } of mods) {
-    status(`짓는 중… ${m.meta?.name || id}`);
+  status(`${AREA_NAME} 짓는 중…`);
+  for (const [i, { id, m }] of mods.entries()) {
+    progress(.1 + .6 * i / mods.length);
     await new Promise(r => setTimeout(r, 0));
     K._.setCurrent(id, m.meta);
     const t0 = performance.now();
@@ -169,19 +176,21 @@ async function boot() {
   K._.setCurrent('city');
   let roadsInfo = null;
   if (Q.get('city') !== '0') {
-    mark('places'); status('도시(OSM) 짓는 중…'); await new Promise(r => setTimeout(r, 0));
+    mark('places'); progress(.7); await new Promise(r => setTimeout(r, 0));
     try {
       const result = await coverReady;
       if (result.error) throw result.error;
-      roadsInfo = buildCityWithCover(K, osm, result.cover, { claimedBuildings, claimedRoads, claimedAreas, shellBounds, streetBounds, log: s => console.log(s) });
+      roadsInfo = buildCityWithCover(K, osm, result.cover, { claimedBuildings, claimedRoads, claimedAreas, shellBounds, streetBounds, log: DEBUG ? s => console.log(s) : () => {} });
     } catch (e) { fail('city', e); }
   }
   // far massing: buildings of place modules this area does not load stand as plain OSM blocks (skyline, walls)
   if (META && AREA.id !== 'all') {
     K._.setCurrent('lod');
+    const buildingsById = new Map();
+    for (const b of osm.buildings) { const list = buildingsById.get(b.id); if (list) list.push(b); else buildingsById.set(b.id, [b]); }
     for (const [mid, v] of Object.entries(META)) {
       if ((AREA.modules.includes(mid) && !(AREA.id.startsWith('in:') && !AREA.id.slice(3).split('+').includes(mid))) || mid === 'streets' || mid === 'hangang' || mid === 'jamwon_hangang') continue;
-      for (const bid of v.claims) for (const b of osm.buildings.filter(b => b.id === bid)) {
+      for (const bid of v.claims) for (const b of buildingsById.get(bid) || []) {
         const h = b.height || (b.levels ? b.levels * 3.6 : 12);
         // The hotel mass shares a wall with the Famille dining gallery.
         // The gallery supplies the visible interior faces at these openings.
@@ -252,7 +261,7 @@ async function boot() {
     drawGround([Math.min(...riverX),Math.min(...riverZ),
       Math.max(...riverX,META?.jamwon_hangang?.box?.[2] ?? 1500),osm.bbox[1]]);
   }
-  mark('city'); status('메시 합치는 중…'); await new Promise(r => setTimeout(r, 0));
+  mark('city'); progress(.8); await new Promise(r => setTimeout(r, 0));
   const streetArrival=AREA.id.startsWith('out:') && !SHOT;
   if (streetArrival) await K._.finalizeStreet();
   else K._.finalize();
@@ -383,7 +392,7 @@ async function boot() {
     leaving = true;
     const enc = '#/' + key.split('/').map(encodeURIComponent).join('/');
     const href = `${enc}?p=${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)},${Math.round(((yawDeg % 360) + 360) % 360)}${Number.isFinite(pitchDeg) ? ',' + pitchDeg : ''}${basementPin ? '&basementPin=1' : ''}`;
-    const lt = $('loading-text'); if (lt) lt.textContent = `${why} 불러오는 중…`;
+    const lt = $('loading-text'); if (lt) lt.textContent = `${why} 불러오는 중…`; progress(0);
     $('loading').classList.remove('hidden'); document.exitPointerLock?.();
     history.pushState(null, '', location.pathname + location.search + href);
     reloadTimer = setTimeout(() => location.reload(), 60);
@@ -742,7 +751,7 @@ async function boot() {
   // presented frame is available for input without paying that upload cost.
   if (!SHOT) {
     if (streetArrival || AREA.id.startsWith('in:')) {
-      status(streetArrival ? '거리 화면 준비 중…' : '실내 화면 준비 중…');
+      progress(.92);
       K._.cull(player.x,player.y+player.eye,player.z,true,camera);
       await prepareArrivalView(THREE,renderer,scene,camera);
     }

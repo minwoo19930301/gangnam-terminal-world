@@ -1290,6 +1290,8 @@ export function build(K) {
     return safe;
   }
   function upperSafeWall(u0,v0,u1,v1,y,H,options={}){
+    // A neighbour page that cannot see or reach this stretch skips the costly sampling along it.
+    {const a=P(u0,v0),b=P(u1,v1);if(!K.areaMayKeep(Math.min(a[0],b[0])-.5,Math.min(a[1],b[1])-.5,Math.max(a[0],b[0])+.5,Math.max(a[1],b[1])+.5,y-.2,y+H+.2))return [];}
     const safe=upperSafeIntervals(u0,v0,u1,v1,y,H);
     for(const[a,b]of safe){const x=u0+(u1-u0)*a,z=v0+(v1-v0)*a,X=u0+(u1-u0)*b,Z=v0+(v1-v0)*b;wall(x,z,X,Z,y,y+H,options);}
     return safe;

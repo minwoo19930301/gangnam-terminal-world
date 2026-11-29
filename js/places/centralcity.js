@@ -534,6 +534,8 @@ export function build(K) {
   // Round-section steel tubes merged into the kit, with no runtime allocations.
   const hallTube=(a,b,d=0.2,mat=0xeef0ec)=>{
     const pa=P(a[0],a[1]),pb=P(b[0],b[1]);
+    // Truss tubes are only quads: a neighbour page that keeps nothing around one need not build it.
+    if(!K.areaMayKeep(Math.min(pa[0],pb[0])-d,Math.min(pa[1],pb[1])-d,Math.max(pa[0],pb[0])+d,Math.max(pa[1],pb[1])+d,Math.min(a[2],b[2])-d,Math.max(a[2],b[2])+d))return;
     const A=new K.THREE.Vector3(pa[0],a[2],pa[1]),B=new K.THREE.Vector3(pb[0],b[2],pb[1]);
     const D=B.clone().sub(A).normalize(),U=new K.THREE.Vector3(0,1,0).cross(D);
     if(U.lengthSq()<0.01)U.set(1,0,0);else U.normalize();
@@ -3905,7 +3907,14 @@ export function build(K) {
   // Audit R064: the deck is cut back from the footprint at S=-18 and T=7; those cut edges had no parapet.
   roofNorth.forEach((a,i)=>{
     const b=roofNorth[(i+1)%roofNorth.length],on=f=>Math.abs(f(a))<.05&&Math.abs(f(b))<.05;
-    if(on(q=>localS(q)+18)||on(q=>localT(q)-7))K.wall(a[0],a[1],b[0],b[1],YR,YR+1.1,{mat:0xc7c3b9,mat2:0xbab5ad,thick:.25});
+    const pw=(p,q)=>K.wall(p[0],p[1],q[0],q[1],YR,YR+1.1,{mat:0xc7c3b9,mat2:0xbab5ad,thick:.25});
+    if(on(q=>localT(q)-7))pw(a,b);
+    else if(on(q=>localS(q)+18)){
+      // T7: doorway for footbridge 1185035515, which lands here at T 7.2..9.7.
+      const ta=localT(a),tb=localT(b),at=t=>{const k=(t-ta)/(tb-ta);return[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];};
+      const g0=7.2,g1=9.7,lo=Math.min(ta,tb),hi=Math.max(ta,tb);
+      if(hi<=g0||lo>=g1)pw(a,b);else{if(lo<g0)pw(at(lo),at(g0));if(hi>g1)pw(at(g1),at(hi));}
+    }
   });
   lwall(-9,.2,-9,7,YR,YR+1.1,{mat:0xc7c3b9,mat2:0xbab5ad,thick:.25}); // same cut: main deck edge over the pavilion void
   const northWing=clipHalf(TERM,q=>localS(q)+18);
@@ -4012,7 +4021,7 @@ export function build(K) {
     K.zone({ name: '센트럴시티 옥상 주차장', floor: 'R', sub: '옥상 주차장 · 일방통행 순환로 · 승용차 주차', poly: TERM, y0: YR - 0.3, y1: YR + 6, priority: 1 });
   }
   // ---- bridge: roof north tip → 타워주차장 roof (OSM 1128012726), y=9
-  const bridge = (pts, w = 6.4, y = YR + 0.01) => {
+  const bridge = (pts, w = 6.4, y = YR + 0.01, gap = null) => {
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
       const L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L * w / 2, nz = (bx - ax) / L * w / 2;
@@ -4021,17 +4030,81 @@ export function build(K) {
       K.slab([[ax+nx,az+nz],[bx+nx,bz+nz],[bx-nx,bz-nz],[ax-nx,az-nz]],y,
         {mat:0x8e8c86,under:0xa4a69f,thick:.65});
       for(const sg of [-1,1]){
-        const a=[ax+nx*sg,az+nz*sg],b=[bx+nx*sg,bz+nz*sg];
-        for(const yy of [y+.5,y+1])entryTubeWorld([a[0],yy,a[1]],[b[0],yy,b[1]],.065,0x767d77);
-        for(let k=0;k<=L;k+=2)entryTubeWorld([a[0]+(b[0]-a[0])*k/L,y,a[1]+(b[1]-a[1])*k/L],
-          [a[0]+(b[0]-a[0])*k/L,y+1,a[1]+(b[1]-a[1])*k/L],.065,0x767d77);
-        K.phys.addWall(...a,...b,y,y+1,.05,'centralcity');
+        const A=[ax+nx*sg,az+nz*sg],B=[bx+nx*sg,bz+nz*sg];
+        // A footway joining this side leaves a gap: split the rail into the
+        // stretches that stay farther than gap.r from gap.p.
+        let spans=[[0,1]];
+        if(gap&&gap.side===sg){
+          const dx=B[0]-A[0],dz=B[1]-A[1],t=((gap.p[0]-A[0])*dx+(gap.p[1]-A[1])*dz)/(L*L);
+          const off=Math.hypot(A[0]+dx*t-gap.p[0],A[1]+dz*t-gap.p[1]);
+          if(off<gap.r){const h=Math.sqrt(gap.r*gap.r-off*off)/L;
+            spans=[[0,Math.min(1,t-h)],[Math.max(0,t+h),1]].filter(([u,v])=>v-u>.02);}
+        }
+        for(const [u,v] of spans){
+          const a=[A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u],b=[A[0]+(B[0]-A[0])*v,A[1]+(B[1]-A[1])*v],l=L*(v-u);
+          for(const yy of [y+.5,y+1])entryTubeWorld([a[0],yy,a[1]],[b[0],yy,b[1]],.065,0x767d77);
+          for(let k=0;k<=l;k+=2)entryTubeWorld([a[0]+(b[0]-a[0])*k/l,y,a[1]+(b[1]-a[1])*k/l],
+            [a[0]+(b[0]-a[0])*k/l,y+1,a[1]+(b[1]-a[1])*k/l],.065,0x767d77);
+          K.phys.addWall(...a,...b,y,y+1,.05,'centralcity');
+        }
       }
       for (let k = 6; k < L - 3; k += 12) K.cyl({ x: ax + (bx - ax) * k / L, z: az + (bz - az) * k / L, y: 0, r: 0.3, h: y - .65, mat: 0xa9aaa4, seg: 12 });
     }
   };
-  bridge([[-136.4, 6.9], [-159, 15], [-172.6, 19.6]]);
+  bridge([[-136.4, 6.9], [-159, 15], [-172.6, 19.6]], 6.4, YR + 0.01, { side: 1, p: [-159.16, 14.99], r: 3.6 });
   bridge([[-177.3, 54.9], [-170.4, 75.3]]);
+
+  // ---- footbridge OSM 1185035515 (footway, layer 2, bridge, 2.5 m).
+  // Its outline is the separate building part 1185035514 (height 9 m), a U
+  // that wraps the west ramp (1185035517, part 1185035516). Both ends sit at
+  // roof level: the tower-parking bridge above (y9) and the terminal roof
+  // deck. So it is a y9 walkway, not a ground stair.
+  {
+    const pts = [[-159.16, 14.99], [-160.3, 12.05], [-165.18, -1.26], [-141.31, -10.15], P(-20.6, 8.45), P(-17.7, 8.45)];
+    // OSM's last leg crosses the north roof deck (S -18..-9, T>7) to the main
+    // deck. That deck is walkable, so the bridge stops at its S=-18 edge, where
+    // the parapet has a matching doorway (T 7.2..9.7, centred on T 8.45).
+    const w = 2.5, y = YR + 0.012, hw = w / 2;
+    const dir = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+    // Start inside the tower bridge deck so the two decks overlap seamlessly.
+    const d0 = dir(pts[0], pts[1]); pts[0] = [pts[0][0] + d0[0] * 2.6, pts[0][1] + d0[1] * 2.6];
+    const side = sg => pts.map((p, i) => {
+      const a = dir(pts[Math.max(0, i - 1)], pts[Math.max(1, i)]), b = dir(pts[Math.min(i, pts.length - 2)], pts[Math.min(i + 1, pts.length - 1)]);
+      const na = [-a[1], a[0]], nb = [-b[1], b[0]], m = [na[0] + nb[0], na[1] + nb[1]], ml = Math.hypot(...m);
+      const k = hw / Math.max(.35, (m[0] * na[0] + m[1] * na[1]) / ml);
+      return [p[0] + m[0] / ml * k * sg, p[1] + m[1] / ml * k * sg];
+    });
+    const L = side(1), Rr = side(-1);
+    for (let i = 0; i < pts.length - 1; i++) {
+      K.slab([L[i], L[i + 1], Rr[i + 1], Rr[i]], y, { mat: 0x9c9890, under: 0xb4b2ab, thick: .45 });
+      for (const s of [L, Rr]) {
+        const a = s[i], b = s[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        // Open joint onto the tower bridge: no side rail on the first 1.2 m.
+        const u0 = i === 0 ? Math.min(.9, 1.2 / l) : 0;
+        const A = [a[0] + (b[0] - a[0]) * u0, a[1] + (b[1] - a[1]) * u0];
+        for (const yy of [y + .55, y + 1.1]) entryTubeWorld([A[0], yy, A[1]], [b[0], yy, b[1]], .05, 0x767d77);
+        const ll = l * (1 - u0);
+        for (let k = 0; k <= ll; k += 1.6) entryTubeWorld([A[0] + (b[0] - A[0]) * k / ll, y, A[1] + (b[1] - A[1]) * k / ll],
+          [A[0] + (b[0] - A[0]) * k / ll, y + 1.1, A[1] + (b[1] - A[1]) * k / ll], .045, 0x767d77);
+        K.box({ x: (A[0] + b[0]) / 2, z: (A[1] + b[1]) / 2, y: y, w: .12, d: ll, h: .18, rotY: Math.atan2(b[0] - A[0], b[1] - A[1]), mat: 0x8a877f, solid: false });
+        K.phys.addWall(...A, ...b, y, y + 1.1, .06, 'centralcity');
+      }
+    }
+    // Piers: on open ground only, clear of every road and of the terminal itself.
+    const roads = K.osm.roads.filter(r => r.id !== 1185035515 && r.hw !== 'footway' && r.hw !== 'corridor');
+    const segD = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]); };
+    const clear = p => !K.pointInPoly(p[0], p[1], TERM) && roads.every(r => r.pts.every((q, j) => j === 0 || segD(p, r.pts[j - 1], q) > (r.width || 5) / 2 + 1.2));
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let k = 2; k <= l - 1; k += 1) {
+        const p = [a[0] + (b[0] - a[0]) * k / l, a[1] + (b[1] - a[1]) * k / l];
+        if (!clear(p)) continue;
+        K.cyl({ x: p[0], z: p[1], y: 0, r: .28, h: y - .45, mat: 0xa9aaa4, seg: 12 });
+        k += 8;
+      }
+    }
+    K.zone({ name: '센트럴시티 보행 육교', floor: 'R', sub: '타워주차장 연결교 ↔ 터미널 옥상', poly: [...L, ...Rr.slice().reverse()], y0: y - .3, y1: y + 3, priority: 2 });
+  }
 
   // The arcade and the dome share a continuous shopping floor.
   if (ROUND) buildFamilleAtrium(K, {
@@ -4459,6 +4532,7 @@ function hallR20(K) {
   };
   const tube=(a,b,width=.04,mat=0xa48e6c)=>{
     const pa=P(a[0],a[1]),pb=P(b[0],b[1]);
+    if(!K.areaMayKeep(Math.min(pa[0],pb[0])-width,Math.min(pa[1],pb[1])-width,Math.max(pa[0],pb[0])+width,Math.max(pa[1],pb[1])+width,Math.min(a[2],b[2])-width,Math.max(a[2],b[2])+width))return;
     const A=new K.THREE.Vector3(pa[0],a[2],pa[1]),B=new K.THREE.Vector3(pb[0],b[2],pb[1]),D=B.clone().sub(A).normalize();
     const U=new K.THREE.Vector3(0,1,0).cross(D);if(U.lengthSq()<.01)U.set(1,0,0);else U.normalize();
     const V=D.clone().cross(U).normalize();
@@ -4974,6 +5048,8 @@ function hallR20(K) {
     const at=(u,y)=>axis==='s'?[s+u,t,y]:[s,t+u,y];
     const mapped=q=>{const[x,z]=P(q[0],q[1]);return[x,q[2],z];};
     for(const d of[-1.9,1.9]){const q=at(d,3.6);lbox(q[0],q[1],axis==='s'?.35:.52,axis==='s'?.52:.35,3.6,3.45,0xf3f1ec);}
+    // The solid piers above stay (their tops are surfaces); the drawn arch and rail of a bay a neighbour page keeps nothing of are skipped.
+    {const[x,z]=P(s,t);if(!K.areaMayKeep(x-3,z-3,x+3,z+3,3.3,7.3))return;}
     for(let i=0;i<20;i++){
       const a=PI*i/20,b=PI*(i+1)/20,innerA=at(1.7*Math.cos(a),5.15+1.7*Math.sin(a)),innerB=at(1.7*Math.cos(b),5.15+1.7*Math.sin(b));
       const outerA=at(1.94*Math.cos(a),5.15+1.94*Math.sin(a)),outerB=at(1.94*Math.cos(b),5.15+1.94*Math.sin(b));

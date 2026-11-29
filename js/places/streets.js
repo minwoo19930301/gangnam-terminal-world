@@ -255,8 +255,11 @@ export function build(K) {
     [[309.64,-260.1],[318.17,-263.29],[319.46,-259.82],[310.94,-256.63]], // G14
     [[325.54,-266.12],[334.06,-269.31],[335.36,-265.84],[326.84,-262.65]], // G16
     [[49.2,164],[55.02,164],[55.02,179.15],[49.2,179.15]], // station exit 3
-    [[-187,274.44],[-173.56,267.57],[-171.02,272.56],[-184.45,279.43]], // station exit 5, 사평대로 south side
-    [[-196.62,259.07],[-183.18,252.2],[-180.64,257.19],[-194.07,264.06]], // station exit 6
+    // station exits 5 and 6 on the 반포대로 west sidewalk: exit()'s poly P(-.1,-2.8)..P(15.1,2.8) (paired exits run to
+    // 15.1) from the station.js exit table (5: origin [-181.49,274.20] heading [-.544,-.839]; 6: [-197.92,248.87]
+    // heading [.544,.839]); must match it.
+    [[-183.78,275.81],[-192.05,263.05],[-187.36,260.01],[-179.09,272.76]], // station exit 5
+    [[-195.63,247.26],[-187.36,260.02],[-192.05,263.06],[-200.32,250.31]], // station exit 6
   ];
   const cuts=[...cutPaths.map(([a,b])=>stripPoly(a,b,18)),exitOneHole,...stairHoles,...G13_WELLS];
   const inCut=(x,z)=>cuts.some(q=>K.pointInPoly(x,z,q));
@@ -274,9 +277,23 @@ export function build(K) {
     -24.31-23.77*u/67+79.03*v/84.7+.13*u/67*v/84.7];
   const eastLot=[[70.7,-12],[91.2,-12],[91.2,55],[70.7,55]].map(([u,v])=>ssgPoint(u,v));
   const real=K;K=Object.create(real);
-  K.slab=(poly,y,o={})=>{if(y>=0&&y<=.2){for(const p of clipped(poly))real.slab(p,y,o);}else real.slab(poly,y,o);};
-  K.hpoly=(mat,poly,y,up=true,holes)=>{if(y>=0&&y<=.2){for(const p of clipped(poly))real.hpoly(mat,p,y,up,holes);}else real.hpoly(mat,poly,y,up,holes);};
-  K.ramp=(ax,az,bx,bz,o={})=>{if(o.ya>=0&&o.yb>=0&&o.ya<=.2&&Math.abs(o.ya-o.yb)<.001){for(const p of clipped(stripPoly([ax,az],[bx,bz],o.w||2)))real.slab(p,o.ya,{mat:o.mat,thick:.05,under:false,edge:false,ceil:false});}else real.ramp(ax,az,bx,bz,o);};
+  // A building page keeps only the street near its doors. Skip each piece the page
+  // can neither show nor let the visitor reach before clipping and triangulating it.
+  // Later code here reads heights off the floors under the footbridge and the flyover sign;
+  // keep every piece over those spots so the kept bridge and sign stand where they did.
+  const footPath=path(byId.get(301889788).pts),heightProbes=[footPath.pts[1],footPath.pts.at(-1),...[0,22,55].map(s=>{const q=at(footPath,s);return [q.x,q.z];}),(q=>[q.x,q.z])(at(footPath,34,2)),[-334.4,1],(q=>[q.x,q.z])(at(path(byId.get(480856735).pts),80,5.6))];
+  const may=(x0,z0,x1,z1,y0,y1)=>real.areaMayKeep(x0,z0,x1,z1,y0,y1)||heightProbes.some(([x,z])=>x>=x0-1&&x<=x1+1&&z>=z0-1&&z<=z1+1);
+  const polyMay=(poly,y0,y1,pad=0)=>{const b=real.polyBBox(poly);return may(b[0]-pad,b[1]-pad,b[2]+pad,b[3]+pad,y0,y1);};
+  const nearMay=(x,z,r,y0,y1)=>may(x-r,z-r,x+r,z+r,y0,y1);
+  K.box=o=>{const {x=0,y=0,z=0,w=1,h=1,d=1}=o,r=Math.hypot(w,d)/2;if(nearMay(x,z,r,Math.min(y,y+h),Math.max(y,y+h)))return real.box(o);};
+  K.cyl=o=>{const {x=0,y=0,z=0,r=.4,h=3}=o;if(nearMay(x,z,r,Math.min(y,y+h),Math.max(y,y+h)))return real.cyl(o);};
+  K.dome=o=>{const {x=0,y=0,z=0,rx=5,ry=5,rz=rx}=o;if(may(x-rx,z-rz,x+rx,z+rz,y-Math.abs(ry),y+Math.abs(ry)))return real.dome(o);};
+  K.wall=(ax,az,bx,bz,y0,y1,o={})=>{const t=(o.thick??.2)+.01;if(may(Math.min(ax,bx)-t,Math.min(az,bz)-t,Math.max(ax,bx)+t,Math.max(az,bz)+t,Math.min(y0,y1),Math.max(y0,y1)))return real.wall(ax,az,bx,bz,y0,y1,o);};
+  K.quad=(mat,p,n,uvs)=>{let x0=Infinity,z0=Infinity,y0=Infinity,x1=-Infinity,z1=-Infinity,y1=-Infinity;for(const v of p){if(v[0]<x0)x0=v[0];if(v[0]>x1)x1=v[0];if(v[1]<y0)y0=v[1];if(v[1]>y1)y1=v[1];if(v[2]<z0)z0=v[2];if(v[2]>z1)z1=v[2];}if(may(x0,z0,x1,z1,y0,y1))return real.quad(mat,p,n,uvs);};
+  K.vehicle=o=>{const {x=0,y=0,z=0}=o;if(nearMay(x,z,9,y-2,y+6))return real.vehicle(o);};
+  K.slab=(poly,y,o={})=>{if(!polyMay(poly,y-Math.abs(o.thick??.3),y))return;if(y>=0&&y<=.2){for(const p of clipped(poly))real.slab(p,y,o);}else real.slab(poly,y,o);};
+  K.hpoly=(mat,poly,y,up=true,holes)=>{if(!polyMay(poly,y,y))return;if(y>=0&&y<=.2){for(const p of clipped(poly))real.hpoly(mat,p,y,up,holes);}else real.hpoly(mat,poly,y,up,holes);};
+  K.ramp=(ax,az,bx,bz,o={})=>{const w=(o.w??2)/2+.05,ya=o.ya??0,yb=o.yb??1;if(!may(Math.min(ax,bx)-w,Math.min(az,bz)-w,Math.max(ax,bx)+w,Math.max(az,bz)+w,Math.min(ya,yb)-.5,Math.max(ya,yb)+1.5))return;if(o.ya>=0&&o.yb>=0&&o.ya<=.2&&Math.abs(o.ya-o.yb)<.001){for(const p of clipped(stripPoly([ax,az],[bx,bz],o.w||2)))real.slab(p,o.ya,{mat:o.mat,thick:.05,under:false,edge:false,ceil:false});}else real.ramp(ax,az,bx,bz,o);};
   const laneCount=r=>r.lanes||Math.max(r.oneway?1:2,Math.min(r.oneway?4:6,Math.round(r.width/3.4/(!r.oneway?2:1))*(!r.oneway?2:1)));
   const roadNetwork=K.osm.roads.filter(r=>['primary','secondary','tertiary','residential','unclassified','service','busway'].includes(r.hw)&&!r.bridge&&!r.tunnel&&r.layer<=0&&!flyIds.has(r.id)&&!tunnelIds.has(r.id));
   const owned=new Set(meta.claimRoads),crossings=roads.filter(r=>r.footway==='crossing');
@@ -326,7 +343,9 @@ export function build(K) {
         const arm={x:hit[0],z:hit[1],u:tx*dir,v:tz*dir,r,j,incoming:!r.oneway||dir<0,owned:owned.has(r.id)};
         const surveyed=surveyedCrossings.map(c=>{const a=c.pts[0],b=c.pts[c.pts.length-1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
           return {c,x,z,L,d:Math.hypot(x-arm.x,z-arm.z),dot:Math.abs((dx*arm.u+dz*arm.v)/L)};})
-          .filter(c=>c.L>=r.width*.65&&c.d<13&&c.dot<.4).sort((a,b)=>a.d-b.d)[0];
+          .filter(c=>c.L>=r.width*.65&&c.d<((r.id===547990890&&c.c.id===1232132199)?20:13)&&c.dot<.4).sort((a,b)=>a.d-b.d)[0];
+        // 반포대로 west arm: OSM maps its zebra (1232132199) 15 m south of the box edge, beside the G2
+        // stair rather than under its canopy, so this junction snaps to the surveyed way from farther away.
         let walkX=arm.v,walkZ=-arm.u,span=r.width;
         if(surveyed){
           const pts=surveyed.c.pts,a=pts[0],b=pts[pts.length-1];
@@ -335,6 +354,11 @@ export function build(K) {
             [arm.x,arm.z]=hit;
             walkX=(b[0]-a[0])/surveyed.L;walkZ=(b[1]-a[1])/surveyed.L;
             span=r.width/Math.abs(walkX*arm.v-walkZ*arm.u);
+            // 1232132199 ends on the island kerb: keep that end instead of centring on the road hit.
+            if(surveyed.c.id===1232132199){
+              const ta=(a[0]-hit[0])*walkX+(a[1]-hit[1])*walkZ;
+              arm.surveyEnd=[a,Math.max(ta,-span/2),span/2];
+            }
           }
         }
         j.arms.push(arm);if(!arm.owned)continue;
@@ -344,7 +368,11 @@ export function build(K) {
         paintMasks.push(stripPoly(start,end,r.width+.3));
         // The two carriageways share one continuous, marked public crossing.
         const sharesFlyoverCrossing=flyoverCrossing&&flyoverRoads.includes(r.id)&&nearest(arm.x,arm.z,[flyoverCrossing]).d<10;
-        if(!sharesFlyoverCrossing)crosswalks.push({a:[arm.x+walkX*span/2,arm.z+walkZ*span/2],b:[arm.x-walkX*span/2,arm.z-walkZ*span/2],w:5,arm});
+        if(arm.surveyEnd){const [,ta,h]=arm.surveyEnd,o=ta<0?-1:1;
+          // span from the island kerb end across the carriageway
+          const e0=o<0?Math.max(ta,-h):Math.min(ta,h);
+          crosswalks.push({a:[arm.x+walkX*e0,arm.z+walkZ*e0],b:[arm.x-walkX*o*h,arm.z-walkZ*o*h],w:5,arm});
+        }else if(!sharesFlyoverCrossing)crosswalks.push({a:[arm.x+walkX*span/2,arm.z+walkZ*span/2],b:[arm.x-walkX*span/2,arm.z-walkZ*span/2],w:5,arm});
         if(arm.incoming)approaches.push(arm);
       }
     }
@@ -389,13 +417,17 @@ export function build(K) {
     if(foot(r)) {
       for(let i=1;i<r.pts.length;i++){
         const poly=stripPoly(r.pts[i-1],r.pts[i],r.width||2.5);
+        if(!polyMay(poly,0,WALK))continue;
         for(const piece of clipped(poly,[eastLot]))K.slab(piece,WALK,{mat:'streets-pavers',thick:.15,ceil:false});
       }
       continue;
     }
     const hs=s=>r.bridge?ROAD+3*(r.pts[0][0]>990?1-s/p.L:s/p.L):ROAD;
-    for(let i=1;i<r.pts.length;i++)K.ramp(...r.pts[i-1],...r.pts[i],{w:r.width,ya:hs(p.cum[i-1]),yb:hs(p.cum[i]),mat:'asphalt',rails:false});
-    markings(r,p,hs);
+    // Asphalt and paint stay within half the width of the centre line; cars and zones below still run.
+    if(polyMay(r.pts,0,r.bridge?ROAD+3.1:ROAD+.1,r.width/2+4.5)){ // +4 m: a kept car's wheels may rest on a neighbouring road
+      for(let i=1;i<r.pts.length;i++)K.ramp(...r.pts[i-1],...r.pts[i],{w:r.width,ya:hs(p.cum[i-1]),yb:hs(p.cum[i]),mat:'asphalt',rails:false});
+      markings(r,p,hs);
+    }
     if(r.hw!=='busway')for(let s=40;s<p.L-8;s+=70){const q=at(p,s);if(q.x<-650||q.x>650||q.z<-750||q.z>600)continue;const lanes=laneCount(r),k=Math.floor(rnd()*lanes),off=-r.width/2+(k+.5)*r.width/lanes,v=at(p,s,off);
       if(inCut(v.x,v.z)||indexedMasks.some(m=>K.pointInPoly(v.x,v.z,m.poly))||medianBusWays.some(b=>nearest(v.x,v.z,[b]).d<7))continue;
       K.vehicle({x:v.x,z:v.z,y:hs(s),rotY:v.rot+(r.oneway||k>=lanes/2?0:PI),kind:rnd()<.14?'taxi':'car'});}
@@ -526,7 +558,9 @@ export function build(K) {
       if((n.r&&n.d<n.r.width/2+1.5)||inBuilding(q.x,q.z)||inCut(q.x,q.z))continue;
       const a=at(p,Math.max(0,s-3.6),off),b=at(p,Math.min(p.L,s+3.6),off);
       const fork=forkApproaches.has(r.id);
-      if(fork){
+      // Paving and kerb only; the furniture below decides the random tree sequence and must always run.
+      if(!may(Math.min(a.x,b.x)-4.2,Math.min(a.z,b.z)-4.2,Math.max(a.x,b.x)+4.2,Math.max(a.z,b.z)+4.2,ROAD,WALK));
+      else if(fork){
         for(const poly of clipped(stripPoly([a.x,a.z],[b.x,b.z],3.7),forkCuts)){
           K.slab(poly,WALK,{mat:'streets-pavers',thick:WALK,ceil:false});
         }
@@ -655,7 +689,10 @@ export function build(K) {
     for(const h of [.54,.68])K.cyl({x,z,y:y+h,r:.089,h:.055,seg:8,mat:C.yellow,solid:false});
   }
   function pedestrianSignal(x,z,ux,uz){
-    const site=curbSite(x,z,-ux,-uz);if(!site)return;[x,z]=site;
+    const site=curbSite(x,z,-ux,-uz);if(!site)return;
+    // The south-arm crossing's median end found the G2 sidewalk 23 m away, beside no crossing.
+    if(Math.hypot(x+347.9,z+19.1)<1.5&&Math.hypot(site[0]-x,site[1]-z)>12)return;
+    [x,z]=site;
     // These two old standalone heads share the roadview-aligned southeast mast.
     if([[383.53,-248.49],[374.03,-243.41]].some(([px,pz])=>Math.hypot(x-px,z-pz)<.65))return;
     if(pedestrianSites.some(p=>Math.hypot(p[0]-x,p[1]-z)<1.4))return;pedestrianSites.push(site);
@@ -723,7 +760,9 @@ export function build(K) {
       const bx=x+q.v*(w/2-.2),bz=z-q.u*(w/2-.2);if(pavement(bx,bz))bollard(bx,bz);
     }
   }
-  for(const c of crosswalks)zebra(c.a,c.b,c.w,c.wayId);
+  // A signal head searches 32 m for pavement and dedupes within 1.4 m: a zebra whose
+  // 36 m surround is hidden can neither draw nor block a kept head.
+  for(const c of crosswalks)if(polyMay([c.a,c.b],0,3.2,36))zebra(c.a,c.b,c.w,c.wayId);
   function signal(a){
     const far=a.j.arms.filter(b=>b!==a&&b.u*a.u+b.v*a.v<-.55&&(!a.r.oneway||!b.incoming))
       .sort((b,c)=>Number(c.r.name===a.r.name)-Number(b.r.name===a.r.name))[0];
@@ -771,6 +810,8 @@ export function build(K) {
   // Keep the full turn-arrow and bus-stencil footprint clear of the shorter mapped zebra.
   const banpoStencilExclusion=banpoCrosswalk&&stripPoly(banpoCrosswalk.a,banpoCrosswalk.b,banpoCrosswalk.w+4.6);
   for(const a of approaches){
+    // Stop line and arrows lie within 40 m of the arm; the mast stands across the junction, within 80 m of it.
+    if(!nearMay(a.x,a.z,40,0,7.6)&&!nearMay(a.j.x,a.j.z,a.j.hu+a.j.hv+80,0,7.6))continue;
     const r=a.r,lanes=laneCount(r),lw=r.width/lanes;
     // Outward-coordinate normal is the left side of approaching traffic.
     const P=(t,n)=>[a.x+a.u*t-a.v*n,a.z+a.v*t+a.u*n];
@@ -837,6 +878,7 @@ export function build(K) {
     for(const off of paired?[-.8,.8]:[0])pathPaint(p,off,.45,color,0,0,ROAD+.031,mask);
   }
   for(const j of junctions.filter(j=>j.arms.length>=4&&j.hu+j.hv>31)){
+    if(!nearMay(j.x,j.z,j.hu+j.hv+60,0,.2))continue; // guide curves stay near their junction
     const incoming=j.arms.filter(a=>a.owned&&a.incoming),paired=incoming.filter(a=>a.r.oneway);
     const trunk=(paired.length?paired:incoming).sort((a,b)=>b.r.width-a.r.width)[0]?.r.name;
     for(const a of incoming.filter(a=>j.name!=='고속터미널교차로'&&a.r.name===trunk).slice(0,2)){
@@ -883,7 +925,7 @@ export function build(K) {
       // sr-07: a single 3 m dash / 3 m gap at the two reviewed median stops.
       for(const delta of oldStop&&!reviewStop?[-.14,.14]:[0]){
         const end=Math.min(p.L,s+(oldStop&&!reviewStop?8:3));
-        for(let t=s;t<end;t+=1){const a=at(p,t,edge+delta),b=at(p,Math.min(end,t+1),edge+delta);paint(stripPoly([a.x,a.z],[b.x,b.z],.15),C.blue,ROAD+.027,!bus);}
+        for(let t=s;t<end;t+=1){const a=at(p,t,edge+delta),b=at(p,Math.min(end,t+1),edge+delta);if(nearMay(a.x,a.z,1.3,ROAD,ROAD+.05))paint(stripPoly([a.x,a.z],[b.x,b.z],.15),C.blue,ROAD+.027,!bus);}
       }
       s+=reviewStop?6:8;
     }
@@ -1005,7 +1047,7 @@ export function build(K) {
   for(const p of bikePois) {
     const q=nearest(p.x,p.z),rot=q.rot-PI/2,c=Math.cos(rot),s=Math.sin(rot);
     K.box({x:p.x,z:p.z,y:0,w:8.6,h:WALK,d:2.8,rotY:rot,mat:'streets-pavers'});
-    for(let i=0;i<7;i++){const u=(i-3)*1.02,x=p.x+c*u,z=p.z-s*u;K.box({x,z,y:WALK,w:.12,h:.7,d:.5,rotY:rot,mat:0x97bb7b});if(i!==2&&i!==5)bike(x,z,q.rot);}
+    for(let i=0;i<7;i++){const u=(i-3)*1.02,x=p.x+c*u,z=p.z-s*u;K.box({x,z,y:WALK,w:.12,h:.7,d:.5,rotY:rot,mat:0x97bb7b});if(i!==2&&i!==5&&nearMay(x,z,1.2,0,1.5))bike(x,z,q.rot);}
     const x=p.x-c*4.3,z=p.z+s*4.3;K.box({x,z,y:WALK,w:.65,h:2.2,d:.2,rotY:rot,mat:0x347a43});
     K.sign(['따릉이',p.ref],{x,z,y:1.97,w:.6,h:.62,rotY:rot,bg:'#3b8a49',fg:'#fff',twoSided:true});
     K.sign(p.name.replace('gate','출입구'),{x:p.x,z:p.z,y:.34,w:7.8,h:.23,rotY:rot,bg:'#e5eddf',fg:'#315735'});
@@ -1206,7 +1248,7 @@ export function build(K) {
   for(let i=1;i<stations.length;i++){
     const s=stations[i-1],e=stations[i],a=at(tp,s),b=at(tp,e),ya=tunnelH(s),yb=tunnelH(e);
     const covered=s>=west&&e<=east,top=covered?soffit:1;
-    K.ramp(a.x,a.z,b.x,b.z,{w:TW,ya,yb,mat:'asphalt',rails:false});
+    real.ramp(a.x,a.z,b.x,b.z,{w:TW,ya,yb,mat:'asphalt',rails:false}); // the digest walks the whole underpass on every page
     for(const side of [-1,1]){
       const aa=at(tp,s,side*(TW/2)),bb=at(tp,e,side*(TW/2));
       K.quad({tex:'concrete',color:0xc4c7bf},[[aa.x,ya,aa.z],[bb.x,yb,bb.z],[bb.x,top,bb.z],[aa.x,top,aa.z]],[side*a.v,0,side*-a.u]);

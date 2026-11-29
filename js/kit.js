@@ -19,9 +19,10 @@ import { pointInPoly, polyBBox, polyArea, distanceToPolygonSq } from './physics.
 export const LEVELS = { B1: -6, B2: -11, B3: -16, B4: -21, B5: -26, B6: -31 };
 const TILE = 320;
 
-export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, streetView = false, interiorView = false, interiorOwners = null } = {}) {
+export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, mayKeep = null, canSkip = null, streetView = false, interiorView = false, interiorOwners = null } = {}) {
   // Area loading (js/areas.js): keep(owner, x, y, z, ny) drops primitives/meshes/trees/people outside the loaded area,
   // keepDetail(group) skips lazy detail groups the area does not show. Both null = build everything.
+  // mayKeep(owner, x0, z0, x1, z1, y0, y1, sharedShell) is false only when keep() would drop every face in that box.
   const deckVisibility = interiorView ? createDeckVisibility() : null;
   const staticVisibility = streetBatchView(THREE,scene,deckVisibility);
   const streetVisibility = streetView ? staticVisibility : null;
@@ -196,27 +197,58 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   // Input faces have one normal, one colour and one winding. Expand those
   // directly into the final GPU buffers after their output tiles are known.
   function recordFace(bucket, surface, normal, signedCount) {
-    if (anchorHeight !== null) (bucket.anchors ||= new Map()).set(bucket.prim.length, anchorHeight);
-    bucket.nor.push(normal[0], normal[1], normal[2]);
-    bucket.col.push(surface.c[0], surface.c[1], surface.c[2]);
+    const f = bucket.prim.length;
+    // Dense list (undefined = no anchor) so it never falls into slow dictionary mode.
+    if (anchorHeight !== null && !bucket.anchors) { const A = bucket.anchors = []; for (let i = 0; i < f; i++) A.push(undefined); }
+    if (bucket.anchors) bucket.anchors.push(anchorHeight === null ? undefined : anchorHeight);
+    if (3*f + 3 > bucket.nor.length) { bucket.nor = growArray(bucket.nor, 3*f + 3); bucket.col = growArray(bucket.col, 3*f + 3); }
+    const N = bucket.nor, C = bucket.col, c = surface.c;
+    N[3*f] = normal[0]; N[3*f+1] = normal[1]; N[3*f+2] = normal[2];
+    C[3*f] = c[0]; C[3*f+1] = c[1]; C[3*f+2] = c[2];
     bucket.prim.push(signedCount);
     bucket.own.push(current);
   }
 
+  // Bucket vertex data lives in growing Float64 arrays (exactly what plain number arrays held) so the per-face
+  // writes and the flush reads stay on flat memory.
+  function growArray(a, need) {
+    const g = new Float64Array(Math.max(need, a.length * 8));
+    g.set(a); return g;
+  }
+  function pushVerts(b, p, uvs, count) {
+    const v = b.vn;
+    if (3*(v + count) > b.pos.length) b.pos = growArray(b.pos, 3*(v + count));
+    if (2*(v + count) > b.uv.length) b.uv = growArray(b.uv, 2*(v + count));
+    const P = b.pos, U = b.uv;
+    for (let i = 0; i < count; i++) {
+      const q = p[i], t = uvs[i], k = v + i;
+      P[3*k] = q[0]; P[3*k+1] = q[1]; P[3*k+2] = q[2];
+      U[2*k] = t[0]; U[2*k+1] = t[1];
+    }
+    b.vn = v + count;
+  }
   // ---------- buckets ----------
+  // Successive faces mostly share a material and tile; reuse the last bucket instead of building its string key.
+  let lastBucket = null, lastBucketKey = null, lastTileX = 0, lastTileZ = 0;
   function bucket(key, x, z) {
-    const tk = key + '|' + Math.floor(x / TILE) + ',' + Math.floor(z / TILE);
+    const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE);
+    if (lastBucket && key === lastBucketKey && tx === lastTileX && tz === lastTileZ) return lastBucket;
+    const tk = key + '|' + tx + ',' + tz;
     let b = buckets.get(tk);
-    if (!b) { b = { key, pos: [], nor: [], uv: [], col: [], prim: [], own: [] }; buckets.set(tk, b); }
+    if (!b) { b = { key, pos: new Float64Array(192), uv: new Float64Array(128), vn: 0, nor: new Float64Array(96), col: new Float64Array(96), prim: [], own: [] }; buckets.set(tk, b); }
+    lastBucket = b; lastBucketKey = key; lastTileX = tx; lastTileZ = tz;
     return b;
   }
   function splitTerrainFace(sp, p, n, uvs) {
     if (typeof anchorHeight === 'number') return false;
     const pieces = terrainPieces(p, uvs);
     if (!pieces) return false;
-    for (const poly of pieces) for (let i = 1; i + 1 < poly.length; i++) {
-      const corners = [poly[0], poly[i], poly[i+1]];
-      tri(sp, corners.map(v => v.slice(0,3)), n, corners.map(v => v.slice(3)), false);
+    for (const poly of pieces) {
+      const a = poly[0], pa = [a[0], a[1], a[2]], ua = [a[3], a[4]];
+      for (let i = 1; i + 1 < poly.length; i++) {
+        const b = poly[i], c = poly[i+1];
+        tri(sp, [pa, [b[0], b[1], b[2]], [c[0], c[1], c[2]]], n, [ua, [b[3], b[4]], [c[3], c[4]]], false);
+      }
     }
     return true;
   }
@@ -230,6 +262,20 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     try { return build(); }
     finally { sharedShell = previous; }
   }
+  // Every terrain piece of a face lies inside the face's bounding box, so a box the area surely drops needs no cut.
+  // The drop counter counts such a face once instead of once per piece.
+  function surelyDropped(p) {
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (let i = 0; i < p.length; i++) {
+      const v = p[i], x = v[0], y = v[1], z = v[2];
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (z < z0) z0 = z; if (z > z1) z1 = z;
+    }
+    if (mayKeep(current, x0, z0, x1, z1, y0, y1, sharedShell)) return false;
+    stats.areaDropped = (stats.areaDropped || 0) + 1;
+    return true;
+  }
   function outsideArea(p, ny) {
     let x = 0, y = 0, z = 0;
     for (const v of p) { x += v[0]; y += v[1]; z += v[2]; }
@@ -240,6 +286,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   // emit a quad. p: 4 points [x,y,z], n: intended normal, uvs: 4 [u,v]
   function quad(sp, p, n, uvs, split = true) {
     if (parkedPose) [p,n] = parkedPose(p,n);
+    else if (split && keep && mayKeep && surelyDropped(p)) return;
     else if (split && splitTerrainFace(sp, p, n, uvs)) return;
     if (keep && outsideArea(p, n[1])) return;
     const b = bucket(sp.key, p[0][0], p[0][2]);
@@ -248,15 +295,13 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     const bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
     const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
     const flip = cx * n[0] + cy * n[1] + cz * n[2] < 0;
-    for (let i = 0; i < 4; i++) {
-      b.pos.push(p[i][0], p[i][1], p[i][2]);
-      b.uv.push(uvs[i][0], uvs[i][1]);
-    }
+    pushVerts(b, p, uvs, 4);
     recordFace(b, sp, n, flip ? -4 : 4);
     stats.quads++;
   }
   function tri(sp, p, n, uvs, split = true) {
     if (parkedPose) [p,n] = parkedPose(p,n);
+    else if (split && keep && mayKeep && surelyDropped(p)) return;
     else if (split && splitTerrainFace(sp, p, n, uvs)) return;
     if (keep && outsideArea(p, n[1])) return;
     const b = bucket(sp.key, p[0][0], p[0][2]);
@@ -264,10 +309,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     const bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
     const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
     const flip = cx * n[0] + cy * n[1] + cz * n[2] < 0;
-    for (let i = 0; i < 3; i++) {
-      b.pos.push(p[i][0], p[i][1], p[i][2]);
-      b.uv.push(uvs[i][0], uvs[i][1]);
-    }
+    pushVerts(b, p, uvs, 3);
     recordFace(b, sp, n, flip ? -3 : 3);
   }
   // vertical face from (ax,az)->(bx,bz), y0..y1, normal given. u along length from uOff.
@@ -1006,11 +1048,16 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     for (const [, list] of groups) {
       if (list.length < 3) continue; // tiny groups gain nothing; they keep their own texture
       const w = list[0].img.width, h = list[0].img.height, data = new Uint8Array(w * h * 4 * list.length);
-      list.forEach(({ k, img }, li) => {
+      const d32 = new Uint32Array(data.buffer);
+      for (let li = 0; li < list.length; li++) {
+        const { k, img } = list[li];
         const px = img.getContext('2d').getImageData(0, 0, w, h).data;
-        if (px.length === w * h * 4) for (let r = 0; r < h; r++) data.set(px.subarray(r * w * 4, (r + 1) * w * 4), (li * h + (h - 1 - r)) * w * 4); // flip: canvas top = v 1
+        if (px.length === w * h * 4) { // flip: canvas top = v 1
+          const s32 = new Uint32Array(px.buffer, px.byteOffset, w * h), base = li * h;
+          for (let r = 0, o = (base + h - 1) * w; r < h; r++, o -= w) { const so = r * w; for (let i = 0; i < w; i++) d32[o + i] = s32[so + i]; }
+        }
         layers.set(k, { arr: texArrays.length, layer: li });
-      });
+      }
       const t = new THREE.DataArrayTexture(data, w, h, list.length);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
       t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -1022,20 +1069,16 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   }
   // These batches have plain, world-space Float32 positions and no morph targets.
   // Use the same box centre and furthest vertex as Three, sharing the box pass.
-  function setStaticBounds(geometry, positions) {
-    let minX = Infinity, minY = Infinity, minZ = Infinity;
-    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
-    for (let i = 0; i < positions.length; i += 3) {
-      const x = positions[i], y = positions[i+1], z = positions[i+2];
-      minX = Math.min(minX, x); minY = Math.min(minY, y); minZ = Math.min(minZ, z);
-      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); maxZ = Math.max(maxZ, z);
-    }
+  // fillBucket already gathered the box (s.b) from the stored Float32 values.
+  function setStaticBounds(geometry, positions, b) {
+    const minX = b[0], minY = b[1], minZ = b[2];
+    const maxX = b[3], maxY = b[4], maxZ = b[5];
     const box = new THREE.Box3(new THREE.Vector3(minX, minY, minZ), new THREE.Vector3(maxX, maxY, maxZ));
     const center = box.getCenter(new THREE.Vector3());
     let maxRadiusSq = 0;
     for (let i = 0; i < positions.length; i += 3) {
       const dx = positions[i]-center.x, dy = positions[i+1]-center.y, dz = positions[i+2]-center.z;
-      maxRadiusSq = Math.max(maxRadiusSq, dx*dx + dy*dy + dz*dz);
+      const r2 = dx*dx + dy*dy + dz*dz; if (r2 > maxRadiusSq) maxRadiusSq = r2;
     }
     geometry.boundingBox = box;
     geometry.boundingSphere = new THREE.Sphere(center, Math.sqrt(maxRadiusSq));
@@ -1060,6 +1103,92 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   function flush() {
     return flushSteps(false).next().value;
   }
+  // The per-face loops live outside the generator so V8 can optimise them while they run.
+  function planBucket(b, ar, subs) {
+    const P = b.pos, byOwner = stats.byOwner, which = new Array(b.prim.length);
+    const materialKey = ar ? 'arr:' + ar.arr : b.key;
+    let previousCell, previousX, previousZ, sub;
+    let vo = 0, pi = 0;
+    for (const signedCount of b.prim) {
+      const nv = Math.abs(signedCount);
+      let cx = 0, cy = 0, cz = 0; for (let k = 0; k < nv; k++) { cx += P[(vo + k) * 3]; cy += P[(vo + k) * 3 + 1]; cz += P[(vo + k) * 3 + 2]; }
+      cx /= nv; cy /= nv; cz /= nv;
+      const owner = b.own[pi];
+      const cell = cy >= -1.5 ? 'o' : classify(cx, cy, cz, owner);
+      if (byOwner) byOwner[owner] = (byOwner[owner] || 0) + (nv === 4 ? 2 : 1);
+      // Buckets already group by the first vertex's tile. Most successive
+      // face centres land in the same output cell, including faces on a wall.
+      const tileSize = cell === 'o' ? TILE : CELL_TILE;
+      const tileX = Math.floor(cx/tileSize), tileZ = Math.floor(cz/tileSize);
+      if (cell !== previousCell || tileX !== previousX || tileZ !== previousZ) {
+        const key = materialKey + '|' + cell + '|' + tileX + ',' + tileZ;
+        sub = subs.get(key);
+        if (!sub) {
+          sub = { key: materialKey, cell, nv: 0, ni: 0, rect: !!ar, pos: null, nor: null, uv: null, col: null, idx: null, v: 0, i: 0, b: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] }; // one shape for the fill pass
+          subs.set(key, sub);
+        }
+        previousCell = cell; previousX = tileX; previousZ = tileZ;
+      }
+      sub.nv += nv; sub.ni += nv === 4 ? 6 : 3; which[pi++] = sub; vo += nv;
+    }
+    return which;
+  }
+  function fillBucket(b, ar, which) {
+    const P = b.pos, N = b.nor, U = b.uv, C = b.col, anchors = b.anchors, layer = ar ? ar.layer : 0;
+    let vo = 0, pi = 0;
+    for (const signedCount of b.prim) {
+      const nv = Math.abs(signedCount);
+      const faceOffset = pi*3, s = which[pi++];
+      const base = s.v, datum = anchors?.[pi-1];
+      const sb = s.b;
+      let minX = sb[0], minY = sb[1], minZ = sb[2], maxX = sb[3], maxY = sb[4], maxZ = sb[5];
+      const rect = s.rect, sPos = s.pos, sNor = s.nor, sUv = s.uv, sCol = s.col, nx0 = N[faceOffset], ny0 = N[faceOffset+1], nz0 = N[faceOffset+2], r = C[faceOffset], g = C[faceOffset+1], bl = C[faceOffset+2];
+      const fixedDatum = typeof datum === 'number';
+      for (let k = 0, v3 = vo * 3, v2 = vo * 2, d3 = base * 3, d2 = base * 2; k < nv; k++, v3 += 3, v2 += 2, d3 += 3, d2 += 2) {
+        const x = P[v3], z = P[v3 + 2];
+        sPos[d3] = x; sPos[d3 + 1] = P[v3 + 1] + (datum === undefined ? relief(x,z) : fixedDatum ? datum : terrainAt(datum,x,z)); sPos[d3 + 2] = z;
+        const fx = sPos[d3], fy = sPos[d3 + 1], fz = sPos[d3 + 2];
+        if (fx < minX) minX = fx; if (fx > maxX) maxX = fx;
+        if (fy < minY) minY = fy; if (fy > maxY) maxY = fy;
+        if (fz < minZ) minZ = fz; if (fz > maxZ) maxZ = fz;
+        sNor[d3] = nx0; sNor[d3 + 1] = ny0; sNor[d3 + 2] = nz0;
+        sUv[d2] = U[v2]; sUv[d2 + 1] = U[v2 + 1];
+        sCol[d3] = r; sCol[d3 + 1] = g; sCol[d3 + 2] = bl;
+      }
+      if (rect) rect.fill(layer, base, base + nv);
+      s.v = base + nv;
+      sb[0] = minX; sb[1] = minY; sb[2] = minZ; sb[3] = maxX; sb[4] = maxY; sb[5] = maxZ;
+      // Grade the lighting of level road, paving, roofs and park faces as
+      // well as their silhouette. Survey clipping made each such face planar.
+      if (datum === undefined && Math.abs(N[faceOffset+1]) > .999 && P[vo*3+1] === P[vo*3+4] && P[vo*3+1] === P[vo*3+7]) {
+        const v = 3*base, p = s.pos;
+        const ax = p[v+3]-p[v], ay = p[v+4]-p[v+1], az = p[v+5]-p[v+2];
+        const bx = p[v+6]-p[v], by = p[v+7]-p[v+1], bz = p[v+8]-p[v+2];
+        if (ay || by) {
+          const nx = ay*bz-az*by, ny = az*bx-ax*bz, nz = ax*by-ay*bx;
+          const length = Math.hypot(nx,ny,nz);
+          if (Math.abs(ny) > 1e-8 && length) {
+            const scale = Math.sign(ny * N[faceOffset+1]) / length;
+            for (let d=v; d<v+3*nv; d+=3) {
+              s.nor[d] = nx*scale; s.nor[d+1] = ny*scale; s.nor[d+2] = nz*scale;
+            }
+          }
+        }
+      }
+      const flip = signedCount < 0, idx = s.idx;
+      let i = s.i;
+      idx[i++] = base;
+      idx[i++] = base + (flip ? 2 : 1);
+      idx[i++] = base + (flip ? 1 : 2);
+      if (nv === 4) {
+        idx[i++] = base;
+        idx[i++] = base + (flip ? 3 : 2);
+        idx[i++] = base + (flip ? 2 : 3);
+      }
+      s.i = i;
+      vo += nv;
+    }
+  }
   function* flushSteps(cooperative) {
     const usedKeys = new Set(); for (const [, b] of buckets) if (!aLayers.has(b.key)) usedKeys.add(b.key);
     for (const [k, v] of buildTexArrays(usedKeys)) aLayers.set(k, v);
@@ -1068,32 +1197,8 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     for (const [, b] of buckets) {
       if (cooperative) yield;
       if (!b.prim.length) continue;
-      const P = b.pos, ar = aLayers.get(b.key) || null, which = new Array(b.prim.length);
-      const materialKey = ar ? 'arr:' + ar.arr : b.key;
-      let previousCell, previousX, previousZ, sub;
-      let vo = 0, pi = 0;
-      for (const signedCount of b.prim) {
-        const nv = Math.abs(signedCount);
-        let cx = 0, cy = 0, cz = 0; for (let k = 0; k < nv; k++) { cx += P[(vo + k) * 3]; cy += P[(vo + k) * 3 + 1]; cz += P[(vo + k) * 3 + 2]; }
-        cx /= nv; cy /= nv; cz /= nv;
-        const cell = classify(cx, cy, cz, b.own[pi]);
-        if (stats.byOwner) stats.byOwner[b.own[pi]] = (stats.byOwner[b.own[pi]] || 0) + (nv === 4 ? 2 : 1);
-        // Buckets already group by the first vertex's tile. Most successive
-        // face centres land in the same output cell, including faces on a wall.
-        const tileSize = cell === 'o' ? TILE : CELL_TILE;
-        const tileX = Math.floor(cx/tileSize), tileZ = Math.floor(cz/tileSize);
-        if (cell !== previousCell || tileX !== previousX || tileZ !== previousZ) {
-          const key = materialKey + '|' + cell + '|' + tileX + ',' + tileZ;
-          sub = subs.get(key);
-          if (!sub) {
-            sub = { key: materialKey, cell, nv: 0, ni: 0, rect: !!ar };
-            subs.set(key, sub);
-          }
-          previousCell = cell; previousX = tileX; previousZ = tileZ;
-        }
-        sub.nv += nv; sub.ni += nv === 4 ? 6 : 3; which[pi++] = sub; vo += nv;
-      }
-      plan.push({ b, ar, which });
+      const ar = aLayers.get(b.key) || null;
+      plan.push({ b, ar, which: planBucket(b, ar, subs) });
     }
     for (const [, s] of subs) {
       if (cooperative) yield;
@@ -1103,50 +1208,9 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     }
     for (const { b, ar, which } of plan) {
       if (cooperative) yield;
-      const P = b.pos, N = b.nor, U = b.uv, C = b.col;
-      let vo = 0, pi = 0;
-      for (const signedCount of b.prim) {
-        const nv = Math.abs(signedCount);
-        const faceOffset = pi*3, s = which[pi++];
-        const base = s.v, datum = b.anchors?.get(pi-1);
-        for (let k = 0; k < nv; k++) {
-          const v = vo + k, d = s.v++;
-          s.pos[d * 3] = P[v * 3]; s.pos[d * 3 + 1] = P[v * 3 + 1] + terrainAt(datum,P[v*3],P[v*3+2]); s.pos[d * 3 + 2] = P[v * 3 + 2];
-          s.nor[d * 3] = N[faceOffset]; s.nor[d * 3 + 1] = N[faceOffset+1]; s.nor[d * 3 + 2] = N[faceOffset+2];
-          s.uv[d * 2] = U[v * 2]; s.uv[d * 2 + 1] = U[v * 2 + 1];
-          s.col[d * 3] = C[faceOffset]; s.col[d * 3 + 1] = C[faceOffset+1]; s.col[d * 3 + 2] = C[faceOffset+2];
-          if (ar) s.rect[d] = ar.layer;
-        }
-        // Grade the lighting of level road, paving, roofs and park faces as
-        // well as their silhouette. Survey clipping made each such face planar.
-        if (datum === undefined && Math.abs(N[faceOffset+1]) > .999 && P[vo*3+1] === P[vo*3+4] && P[vo*3+1] === P[vo*3+7]) {
-          const v = 3*base, p = s.pos;
-          const ax = p[v+3]-p[v], ay = p[v+4]-p[v+1], az = p[v+5]-p[v+2];
-          const bx = p[v+6]-p[v], by = p[v+7]-p[v+1], bz = p[v+8]-p[v+2];
-          if (ay || by) {
-            const nx = ay*bz-az*by, ny = az*bx-ax*bz, nz = ax*by-ay*bx;
-            const length = Math.hypot(nx,ny,nz);
-            if (Math.abs(ny) > 1e-8 && length) {
-              const scale = Math.sign(ny * N[faceOffset+1]) / length;
-              for (let d=v; d<v+3*nv; d+=3) {
-                s.nor[d] = nx*scale; s.nor[d+1] = ny*scale; s.nor[d+2] = nz*scale;
-              }
-            }
-          }
-        }
-        const flip = signedCount < 0;
-        s.idx[s.i++] = base;
-        s.idx[s.i++] = base + (flip ? 2 : 1);
-        s.idx[s.i++] = base + (flip ? 1 : 2);
-        if (nv === 4) {
-          s.idx[s.i++] = base;
-          s.idx[s.i++] = base + (flip ? 3 : 2);
-          s.idx[s.i++] = base + (flip ? 2 : 3);
-        }
-        vo += nv;
-      }
+      fillBucket(b, ar, which);
     }
-    buckets.clear();
+    buckets.clear(); lastBucket = null;
     const out = [];
     for (const [, s] of subs) {
       if (cooperative) yield;
@@ -1157,7 +1221,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       g.setAttribute('color', new THREE.BufferAttribute(s.col, 3));
       if (s.rect) g.setAttribute('layer', new THREE.BufferAttribute(s.rect, 1));
       g.setIndex(new THREE.BufferAttribute(s.idx, 1));
-      setStaticBounds(g, s.pos);
+      setStaticBounds(g, s.pos, s.b);
       // Static coordinates now include their surveyed elevation. Culling,
       // bounding volumes and rendering all use the same world-space mesh.
       const material = matFor(s.key);
@@ -1493,6 +1557,11 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       deckVisibility?.registerWall(options);
     },
     coveredLightWell,
+    // Area loading: false only when this page draws nothing of the current module in the box x0..x1, z0..z1 between
+    // heights y0 and y1 (js/areas.js mayKeep) AND the visitor cannot walk there on this page (canSkip). A module may
+    // then skip building that part, collision, zones and spawns included. It is true for every part of the page's
+    // own buildings and of the buildings drawn on a street page.
+    areaMayKeep: (x0, z0, x1, z1, y0 = -Infinity, y1 = Infinity) => !keep || !mayKeep || !canSkip?.(current) || mayKeep(current, x0, z0, x1, z1, y0, y1, sharedShell),
     // internals for engine
     _: { bounce, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
   };

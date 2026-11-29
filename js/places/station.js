@@ -703,15 +703,23 @@ export function build(K) {
     ['7',37.5,131.19,0,1,[37,153],'센트럴시티 호남선 · 신세계백화점 · JW메리어트'],
     ['3',52.11,179.03,0,-1,[45,153],'사평대로 · JW메리어트 · 파미에스테이션'],
     ['4',-130.48,250.07,-.89,.455,[-148,248],'서울성모병원'],
-    ['5',-185.64,276.89,.89,-.455,[-174,261],'국립중앙도서관'],
-    ['6',-195.26,261.52,.89,-.455,[-173,255],'래미안퍼스티지'],
+    // 5 and 6 stand on the 반포대로 west sidewalk between the kerb and cycleway 845497253: a stair pointing at the
+    // road ran 15 m into the lanes, so they run along the kerb instead. 5 keeps its street mouth at its OSM node's
+    // place on that strip (the 반포대로 slip road starts just south of it) and descends north; 6 descends south
+    // from 12 m south of its node (any farther north and its walk to the concourse passes 40 m). The two housings
+    // meet end to end, the stair feet share one B1 lobby (`pair`, built by 5's `lobby`), and a single passage
+    // leaves its road side and runs straight under the road into the open west end of the concourse; 6's
+    // concourse target is reached through it (`shared`: no corridor of its own). streets.js cuts the matching
+    // ground holes (stairHoles): keep them in step with these values.
+    ['5',-181.49,274.20,-.544,-.839,[-174,261],'국립중앙도서관',{pair:1,lobby:true,stub:1,route:[[-182,262]],apron:[1.5,2.8],sides:[],poleV:-2.4}],
+    ['6',-197.92,248.87,.544,.839,[-173,255],'래미안퍼스티지',{pair:-1,shared:true,apron:[8,4.1],sides:[-1],poleV:-4.2}],
   ];
   // the concourse's north wall borders 파미에스테이션 B1 (센트럴시티): two open fronts into the food street
   // Exit targets lie on the hall centreline: cut only the incoming wall at
   // its actual intersection. Project the 6 m corridor width onto that wall
   // (exit 6 is oblique), rather than opening both walls around the target.
-  const exitMouths=exitSpecs.flatMap(e=>{
-    const target=e[5],ray=[e[1]+16*e[3]-target[0],e[2]+16*e[4]-target[1]],hits=[];
+  const exitMouths=exitSpecs.filter(e=>!e[7]?.shared).flatMap(e=>{
+    const target=e[5],via=e[7]?.route.at(-1)||[e[1]+16*e[3],e[2]+16*e[4]],ray=[via[0]-target[0],via[1]-target[1]],hits=[];
     const cross=(a,b)=>a[0]*b[1]-a[1]*b[0],f=frame(b1Path);
     for(const side of [-7,7]){
       const edge=f.edge(side);
@@ -833,9 +841,11 @@ export function build(K) {
   sign('파미에스테이션 · 센트럴시티',-45,B1+2.4,200,7.7,.5,Math.PI,'#373b32');
 
   function exit(e) {
-    const [number,x,z,ux,uz,target,dest]=e,rot=Math.atan2(ux,uz),nx=-uz,nz=ux;
+    const [number,x,z,ux,uz,target,dest,fit={}]=e,rot=Math.atan2(ux,uz),nx=-uz,nz=ux;
     const P=(s,v)=>[x+ux*s+nx*v,z+uz*s+nz*v];
-    const poly=[P(-.1,-2.8),P(15,-2.8),P(15,2.8),P(-.1,2.8)];
+    // A paired exit's housing runs on to 15.1, where it meets its partner's end to end (see 5 and 6).
+    const pair=fit.pair,end=pair?15.1:15;
+    const poly=[P(-.1,-2.8),P(end,-2.8),P(end,2.8),P(-.1,2.8)];
     K.groundHole(poly);
     const a=P(0,-1.25),b=P(14,-1.25),c=P(0,1.2),d=P(14,1.2);
     K.stairs(...a,...b,{ya:0,yb:B1,w:2.5,mat:'darkstone'});
@@ -844,14 +854,26 @@ export function build(K) {
     // escalator is wide enough to step into and has nothing under it).
     for(const [v0,v1] of [[0,.375],[2.025,2.79]]){const p=P(-.05,v0),q=P(-.05,v1);K.wall(...p,...q,0,1.1,{mat:'glass',thick:.04});}
     const bot=P(16,0),landing=frame([P(13.8,0),bot]);
-    K.slab(landing.poly(-3,3),B1,{mat:'station-granite'});
+    if(!pair)K.slab(landing.poly(-3,3),B1,{mat:'station-granite'});
+    const ops=[{x:target[0],z:target[1],w:6.2}];
+    if(pair){
+      // Paired exits: the two stair feet face each other 2.2 m apart under one housing. The partner with
+      // `lobby` floors the shared foot (s 12.1..18.1, so also under both last steps) and roofs it, and the one
+      // 6 m passage leaves its road side (sign `pair`) squarely across the two shaft ends (s 12.1..18.1); the
+      // shaft walls open over that band, so no passage wall crosses a flight and the other side stays closed.
+      if(fit.lobby){
+        K.slab(frame([P(12.1,0),P(18.1,0)]).poly(-3,3),B1,{mat:'station-granite'});
+        K.slab(frame([P(13.5,0),P(16.7,0)]).poly(-3.1,3.1),B1+2.9,{mat:'concrete',under:'station-grid',walk:false,thick:.08});
+        hall([P(15.1,pair*3),P(15.1,pair*(3+fit.stub)),...(fit.route||[]),target],6,B1,{label:'7호선 타는 곳 ↓',openings:ops});
+      }
+    }else{
     // Exit 3 joins through the open hall end; a side cut at its stair landing
     // exposed a strip beyond the shaft wall when looking east from B1.
     // Close the landing's sides: fill the notch between landing and corridor
     // start and run the wall from the stairwell end to the corridor wall.
     // A corridor wall that would start across a stair/escalator foot is cut
     // back 3.1 m on that side only and the closure joins it there.
-    const cf=frame([bot,target]),ops=[{x:target[0],z:target[1],w:6.2}],sl=p=>[(p[0]-x)*ux+(p[1]-z)*uz,(p[0]-x)*nx+(p[1]-z)*nz];
+    const cf=frame([bot,target]),sl=p=>[(p[0]-x)*ux+(p[1]-z)*uz,(p[0]-x)*nx+(p[1]-z)*nz];
     for(const v of [-3,3]){
       let c=cf.at(0,v),[cs,cv]=sl([c.x,c.z]);
       if(cs<14.2&&Math.abs(cv)<2.9){
@@ -863,16 +885,18 @@ export function build(K) {
       for(const [p,q] of [[S,L],[L,C]])if(Math.hypot(q[0]-p[0],q[1]-p[1])>=.2)K.wall(...p,...q,B1,B1+2.9,{mat:'station-panels',thick:.18});
     }
     hall([bot,target],6,B1,{label:'7호선 타는 곳 ↓',openings:ops});
+    }
     for(const v of [-2.9,2.9]){
-      const l=P(0,v),r=P(14.6,v);
-      K.wall(...l,...r,B1,1,{mat:0xa7adb0,thick:.22,openings:number==='4'?[{at:5,w:10,y0:B1,y1:B1+3.2}]:[]});
+      const l=P(0,v),r=P(pair?end:14.6,v);
+      const open=number==='4'?[{at:5,w:10,y0:B1,y1:B1+3.2}]:pair&&Math.sign(v)===pair?[{at:13.6,w:3,y0:B1,y1:B1+2.9}]:[];
+      K.wall(...l,...r,B1,1,{mat:0xa7adb0,thick:.22,openings:open});
       K.wall(...l,...r,.25,1.15,{mat:'glass',thick:.04});
       for(const s of [0,4.8,9.6,14.3]){const p=P(s,v);K.cyl({x:p[0],z:p[1],y:.15,r:.065,h:2.9,mat:'metal',seg:8});}
       beam([l[0],3.1,l[1]],[r[0],3.1,r[1]],.1,0x6d7d83);
     }
     // Close the far end of the stairwell above the B1 corridor mouth, up to a street-level parapet.
-    {const l=P(14.6,-2.9),r=P(14.6,2.9);K.wall(...l,...r,B1+3.2,1.15,{mat:0xa7adb0,thick:.22});}
-    const roof=frame([P(-.8,0),P(15,0)]);
+    {const l=P(14.6,-2.9),r=P(14.6,2.9);K.wall(...l,...r,pair?B1+2.9:B1+3.2,1.15,{mat:0xa7adb0,thick:.22});}
+    const roof=frame([P(-.8,0),P(end,0)]);
     localBox(roof,roof.length/2,0,3.04,6.2,.12,roof.length,'glass');
     for(let s=0;s<15;s+=2.5){const a=P(s,-3.1),b=P(s,3.1);beam([a[0],3.06,a[1]],[b[0],3.06,b[1]],.06);}
     const head=P(-.45,0);sign(`${number}  고속터미널역`,head[0],2.5,head[1],5.9,.92,rot+Math.PI,'#182a36');
@@ -881,21 +905,23 @@ export function build(K) {
     // The 4th exit's lift approach runs alongside this stair. Keep the
     // freestanding station signs on the stair's opposite pavement edge.
     const furnitureSide=number==='4'?-1:1;
-    const pole=P(-1.2,furnitureSide*4.2);box({x:pole[0],z:pole[1],y:0,w:.2,h:3.3,d:.2,mat:0x445560});
+    const pole=P(-1.2,furnitureSide*(fit.poleV||4.2));box({x:pole[0],z:pole[1],y:0,w:.2,h:3.3,d:.2,mat:0x445560});
     sign([number+'번 출구','고속터미널'],pole[0]-ux*.17,3,pole[1]-uz*.17,1.8,1.25,rot+Math.PI,'#243340','#f3dd82');
     const info=P(8,2.65);sign(dest,info[0],.4,info[1],5,.45,rot+Math.PI/2,'#33434c');
     // A modest paved forecourt and two narrow side aprons give each real OSM
     // entrance a street address without inventing an above-ground station hall.
-    const apron=frame([P(-8,0),P(-.12,0)]);
-    localSlab(apron,0,apron.length,-5.2,5.2,.025,'sidewalk');
-    for(const side of [-1,1]){
+    // On a narrow sidewalk the forecourt shrinks and the side apron stays off the cycleway.
+    const [apronLen,apronHalf]=fit.apron||[8,5.2];
+    const apron=frame([P(-apronLen,0),P(-.12,0)]);
+    localSlab(apron,0,apron.length,-apronHalf,apronHalf,.025,'sidewalk');
+    for(const side of fit.sides||[-1,1]){
       const edge=frame([P(-.12,side*4),P(15.4,side*4)]);
       localSlab(edge,0,edge.length,-1.05,1.05,.025,'sidewalk');
       strip(edge,edge.length/2,side*.98,.035,.1,edge.length,'darkstone');
     }
-    strip(apron,apron.length-1,0,.048,5.15,.6,'station-tactile');
-    strip(apron,3.2,0,.048,.6,6.4,'station-tactile');
-    for(const v of [-4.6,4.6]){
+    strip(apron,apron.length-1,0,.048,apronHalf-.05,.6,'station-tactile');
+    strip(apron,Math.min(3.2,apron.length/2),0,.048,.6,Math.min(6.4,apron.length),'station-tactile');
+    for(const v of apronLen>7?[-apronHalf+.6,apronHalf-.6]:[]){
       const p=P(-6.8,v);
       K.cyl({x:p[0],y:.025,z:p[1],r:.12,h:.85,mat:0x45535b,seg:10});
       K.cyl({x:p[0],y:.65,z:p[1],r:.125,h:.12,mat:paint(0xd8d9c8),seg:10,solid:false});
@@ -928,12 +954,11 @@ export function build(K) {
   }
   exitSpecs.forEach(exit);
   // Exit corridor walls stop 3.1 m short of their targets: close the hall ends between them along the floor edges.
-  for(const [ax,az,bx,bz] of [[-177.42,258.37,-176.69,257.23],[-176.69,257.6,-175.5,261.55],[-175.5,261.55,-176.87,261.87],[-175.98,264.83,-176.87,261.87],[-175.34,251.38,-170.97,252.29],[-175.80,251.72,-175.34,251.38],[-170.97,252.29,-170.62,252.11],[-183.59,252.3,-177.65,251.55],[-180.95,257.46,-178.22,257.52],
+  // West end: the shared 5/6 passage enters the open hall end from the west; its two walls run on to the end
+  // line, which is closed on both sides of it.
+  for(const [ax,az,bx,bz] of [[-176.70,264.36,-174.02,264.03],[-174.02,264.03,-171.96,268.30],[-177.45,258.41,-176.77,258.32],[-178.04,255.70,-176.77,258.32],
     [49.31,149.99,47.69,151.61],[47.69,151.61,49.24,153.79],[45.14,145.69,43.7,146.75],[54.56,161.29,55.11,163.03],[55.11,163.03,55.01,164.43]])K.wall(ax,az,bx,bz,B1,B1+2.9,{mat:'station-panels',thick:.18});
   K.slab([[52.11,163.03],[54.56,161.29],[55.11,163.03]],B1,{mat:'station-granite'});
-  K.slab([[-175.8,251.72],[-175.34,251.38],[-170.97,252.29],[-170.62,252.11],[-173,255]],B1,{mat:'station-granite'});
-  K.slab([[-175.8,251.72],[-175.34,251.38],[-170.97,252.29],[-170.62,252.11],[-173,255]],B1+2.9,{mat:'concrete',under:'station-grid',walk:false,thick:.08});
-  K.slab([[-176,259.95],[-175.45,261.62],[-175.15,261.6]],B1,{mat:'station-granite'}); // strip between the hall end line and the exit-5 closure
   K.slab([[44.9,149.85],[46.9,151.8],[45.9,152.5]],B1,{mat:'station-marble'}); // hole where the exit 2 and 3 corridors meet the hall end
 
   // Real Line 7 curve, sampled from the two OSM track ways.

@@ -13,7 +13,67 @@
 <link rel="preload" as="fetch" href="js/places/_meta.json" crossorigin>
 <link rel="preload" as="fetch" href="assets/models/world/building-tiles/index.json" crossorigin>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three-r160/three.module.min.js","three/addons/":"./assets/vendor/three-r160/"}}</script>
+<!-- modulepreload: node tools/gen_preload.mjs -->
 <link rel="modulepreload" href="assets/vendor/three-r160/three.module.min.js">
+<link rel="modulepreload" href="js/night-lighting.js">
+<link rel="modulepreload" href="js/daylight.js">
+<link rel="modulepreload" href="js/physics.js">
+<link rel="modulepreload" href="js/floor-arrival.js">
+<link rel="modulepreload" href="js/kit.js">
+<link rel="modulepreload" href="js/blender-roads.js">
+<link rel="modulepreload" href="js/blender-buildings.js">
+<link rel="modulepreload" href="js/city-scene.js">
+<link rel="modulepreload" href="js/parcel-cover-area.js">
+<link rel="modulepreload" href="js/places/index.js">
+<link rel="modulepreload" href="js/map.js">
+<link rel="modulepreload" href="js/textures.js">
+<link rel="modulepreload" href="js/areas.js">
+<link rel="modulepreload" href="js/places/_junctions.js">
+<link rel="modulepreload" href="js/landmarks.js">
+<link rel="modulepreload" href="js/remodels.js">
+<link rel="modulepreload" href="js/banpo_relief.js">
+<link rel="modulepreload" href="js/banpo_dem.js">
+<link rel="modulepreload" href="js/ground.js">
+<link rel="modulepreload" href="js/apartment-windows.js">
+<link rel="modulepreload" href="js/static-view.js">
+<link rel="modulepreload" href="js/deck-visibility.js">
+<link rel="modulepreload" href="js/visitors.js">
+<link rel="modulepreload" href="js/visitor-view.js">
+<link rel="modulepreload" href="assets/models/street-and-lift/draw.js">
+<link rel="modulepreload" href="assets/models/staircase/render.js">
+<link rel="modulepreload" href="assets/models/escalator/render.js">
+<link rel="modulepreload" href="js/streetscape.js">
+<link rel="modulepreload" href="js/river-water.js">
+<link rel="modulepreload" href="js/fleet.js">
+<link rel="modulepreload" href="js/vehicle_ground.js">
+<link rel="modulepreload" href="assets/models/world/road-edits.js">
+<link rel="modulepreload" href="assets/models/banpo-stream-bridge/model.js">
+<link rel="modulepreload" href="js/banpo_stream_profile.js">
+<link rel="modulepreload" href="js/street-layout.js">
+<link rel="modulepreload" href="assets/models/perstige/panels.js">
+<link rel="modulepreload" href="js/parcel-cover-bounds.js">
+<link rel="modulepreload" href="assets/models/megabox-central/layout.js">
+<link rel="modulepreload" href="js/places/sweet-park-plan.js">
+<link rel="modulepreload" href="js/places/_gardenGrade.js">
+<link rel="modulepreload" href="assets/models/world/height-edits.js">
+<link rel="modulepreload" href="js/garden_terrain.js">
+<link rel="modulepreload" href="js/wall-visibility.js">
+<link rel="modulepreload" href="assets/vendor/three-r160/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="assets/models/visitors/geometry.js">
+<link rel="modulepreload" href="assets/models/onebailey/load.js">
+<link rel="modulepreload" href="assets/models/staircase/profiles.js">
+<link rel="modulepreload" href="assets/models/streetscape/meshes.js">
+<link rel="modulepreload" href="assets/models/fleet/meshes.js">
+<link rel="modulepreload" href="assets/models/banpo-stream-bridge/rail.js">
+<link rel="modulepreload" href="assets/models/banpo-stream-bridge/layout.js">
+<link rel="modulepreload" href="assets/models/world/street-edits.js">
+<link rel="modulepreload" href="assets/models/cinema-rotary/layout.js">
+<link rel="modulepreload" href="js/places/shinsegae-b1-plan.js">
+<link rel="modulepreload" href="js/garden_fork.js">
+<link rel="modulepreload" href="assets/vendor/three-r160/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="assets/vendor/three-r160/libs/meshopt_decoder.module.js">
+<link rel="modulepreload" href="assets/models/fleet/geometry-codec.js">
+<!-- /modulepreload -->
 </head>
 <body>
 <div id="app">
@@ -47,7 +107,7 @@
     <p class="touch-keys">왼쪽 원을 움직여 이동하고, 화면을 드래그해 둘러보세요.</p>
     <button>들어가기</button>
   </div></div>
-  <div id="loading"><div id="loading-text">불러오는 중…</div></div>
+  <div id="loading"><div id="loading-box"><div id="loading-text">불러오는 중…</div><div id="loading-bar"><i></i></div></div></div>
 </div>
 <script type="module" src="js/main.js"></script>
 </body>

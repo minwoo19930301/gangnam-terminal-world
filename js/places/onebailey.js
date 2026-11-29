@@ -132,8 +132,8 @@ export function build(K){
     [-322.945844,-43],[-322.945844,-41.286364],[-328.945844,-41.286364],[-328.945844,-43],[-345,-43]];
   K.slab(plaza,F,{mat:floor});
   const plazaWall=(a,b,thick=.2,solid=true)=>K.wall(...a,...b,F,C,{mat:'ob-plaza-tile',thick,solid});
-  plazaWall([-345,-72],[-310,-72]);plazaWall([-310,-72],[-310,-60.730444]);
-  plazaWall([-310,-60.730444],[-306.314988,-58.196998]);
+  plazaWall([-345,-72],[-310,-72]);// The G2 passage arrives along 1동's south face; the plaza wall meets its south wall.
+  plazaWall([-310,-72],[-310,-60.924]);
   plazaWall([-345,-72],[-345,-64.036002]);
   plazaWall([-345,-64.036002],[-349.945936,-61.158763]);
   plazaWall([-345,-51.310095],[-345,-43]);
@@ -146,28 +146,31 @@ export function build(K){
   K.slab([[-342,-48],[-335,-48],[-335,-37],[-342,-37]],F,{mat:floor});
   // OB-L3/L4: stair, iridescent pavilion and daylight well share the same axis.
   // Absolute azimuth is inferred; its 40-degree divergence from the connector is visible in _3.
-  const stairBot=[-330,-59],stairLength=9.5,stairYaw=160*PI/180;
+  // The 7 m 반포대로 service road (OSM 799014370) runs over the court's north-west edge at street level, so the
+  // stair and its daylight well sit 3 m south-east of the old spot and the well is a smaller oval that stays
+  // wholly beside the road: the carriageway keeps its full width and no asphalt roofs the opening.
+  const stairBot=[-328.98,-56.18],stairLength=9.5,stairYaw=160*PI/180;
   const sd=[-Math.sin(stairYaw),-Math.cos(stairYaw)],courtPoint=(s,v)=>[stairBot[0]+sd[0]*s+sd[1]*v,stairBot[1]+sd[1]*s-sd[0]*v];
   const stairTop=courtPoint(stairLength,0);
-  K.groundHole(strip(stairBot,stairTop,9));
+  // Only the upper flight needs a hole in the street; the lower part runs under the B1 ceiling and the road.
+  K.groundHole(strip(courtPoint(2.5,0),stairTop,9));
   K.stairs(...stairBot,...stairTop,{w:7.6,ya:F,yb:0,mat:floor,rails:true});
   K.slab([courtPoint(stairLength,-4.5),courtPoint(stairLength,5),courtPoint(stairLength+4,5),courtPoint(stairLength+4,-4.5)],0,{mat:floor});
   // Both street strips stop short of gotomall's G4 stair canopy so its flight stays open.
   K.slab(strip(courtPoint(stairLength+2,3),[-312.5,-37.3],4.5),0,{mat:floor});
   // Keep a street-side approach west of the shopping-town footprint; its B1 walls cross the older G2 elbow.
   K.slab(strip(courtPoint(stairLength+2,-3),courtPoint(stairLength+2,-15),3.5),0,{mat:floor});
-  const skylight=[];for(let i=0;i<48;i++){const a=i*PI/24;skylight.push(courtPoint(stairLength/2+9.5*Math.cos(a),-1.8+9*Math.sin(a)));}
+  const skylight=[];for(let i=0;i<48;i++){const a=i*PI/24;skylight.push(courtPoint(6.5+5*Math.cos(a),6*Math.sin(a)));}
   K.groundHole(skylight);
   // The notch on the east edge leaves gotomall's G4 stair passage to its own ceiling.
   K.slab([[-357,-78],[-300,-78],[-300,-39.85],[-313.05,-34.96],[-311.70,-31.30],[-300,-35.68],[-300,-23],[-357,-23]],C+.25,{mat:'concrete',under:'ob-ceiling',thick:.25,holes:[skylight],walk:false});
   for(let i=0;i<skylight.length;i++){const a=skylight[i],b=skylight[(i+1)%skylight.length];K.wall(...a,...b,C-.08,0,{mat:0xe6e6e2,thick:.30,solid:false});}
   // Glass parapet round the part of the oval that is open at street level; the stair head and its street
-  // approaches (s > 9.5) stay clear. The north-west half lies under the 7 m 반포대로 service road (OSM 799014370,
-  // a straight way that streets.js paves across the opening), so there the parapet follows the road's
-  // south-east edge instead of the rim and the carriageway stays clear.
+  // approaches (s > 9.5) stay clear. The oval now lies beside the 반포대로 service road (OSM 799014370); the
+  // road-edge clip below is a guard that only matters if the road geometry ever moves into the rim.
   {const glass=(a,b)=>K.wall(...a,...b,0,1.1,{mat:'glass',thick:.06});
     const road=K.osm.roads.find(r=>r.id===799014370);let side=()=>1;
-    if(road){const p=road.pts[0],q=road.pts[road.pts.length-1],L=Math.hypot(q[0]-p[0],q[1]-p[1]),c=courtPoint(stairLength/2,-1.8);
+    if(road){const p=road.pts[0],q=road.pts[road.pts.length-1],L=Math.hypot(q[0]-p[0],q[1]-p[1]),c=courtPoint(6.5,0);
       let n=[(p[1]-q[1])/L,(q[0]-p[0])/L];if((c[0]-p[0])*n[0]+(c[1]-p[1])*n[1]<0)n=[-n[0],-n[1]];
       side=t=>(t[0]-p[0])*n[0]+(t[1]-p[1])*n[1]-road.width/2;}
     const edge=[];
@@ -186,9 +189,10 @@ export function build(K){
   K.zone({name:'원베일리 공공보행통로 공개공지',floor:'B1',sub:'계단 · 공공보행통로 입구',poly:plaza,y0:F,y1:C,priority:3});
   K.zone({name:'원베일리 보행로 입구',floor:'1F',sub:'원베일리 공공보행통로 연결',rect:[-350,-48,-307,-25],y0:0,y1:3.8,priority:4});
   // Lift is outside the rotated stair flank and joins its head without roofing the flight.
-  const lift=courtPoint(stairLength+2,8.5),liftFront=[lift[0],lift[1]+2.4];
+  // It keeps its original spot (3 m back from the moved stair) where the B1 corridor reaches it.
+  const liftAt=courtPoint(stairLength+2,8.5),lift=[liftAt[0]-1.02,liftAt[1]-2.82],liftFront=[lift[0],lift[1]+2.4];
   K.slab([[lift[0]-3,lift[1]-3],[lift[0]+3,lift[1]-3],[lift[0]+3,lift[1]+4],[lift[0]-3,lift[1]+4]],F,{mat:floor});
-  K.slab(strip(courtPoint(-2,8.5),liftFront,5),F,{mat:floor});
+  K.slab(strip([-321.33,-57.97],liftFront,5),F,{mat:floor});
   K.slab([[lift[0]-3,lift[1]-3],[lift[0]+3,lift[1]-3],[lift[0]+3,lift[1]+4],[lift[0]-3,lift[1]+4]],0,{mat:floor});
   K.slab(strip(liftFront,courtPoint(stairLength+2,3.5),4),0,{mat:floor});
   K.elevator({name:'원베일리 공개공지 승강기',x:lift[0],z:lift[1],rotY:0,w:2.5,d:2.5,
@@ -196,9 +200,11 @@ export function build(K){
   K.spawn({name:'원베일리 공공보행통로 광장',x:-332,z:-66,y:F,yaw:PI/2});
   K.sign(['원베일리 공공보행통로','고터·세빛 관광안내센터 · 한강공원'],{x:-316,y:2.6,z:-32.2,w:8,h:.8,bg:'#eef0e4',fg:'#263d4d'});
   // Exact B1 landing of J_ONEBAILEY_G2, already opened by gotomall.
-  const passage=[[-289.8764,-36.3812],[-294,-47],[-310,-58]];
-  passageSections(passage,[2.8,2.8,4.5]).forEach((outline,i)=>
-    corridor(passage[i],passage[i+1],i?4.5:2.8,'고투몰 · 공공보행통로 연결부',false,outline));
+  // After the shared junction point it skirts 반포쇼핑타운 1동's basement (OSM 413280003) around its east end and runs 0.5 m off its south
+  // face, because the passage's real bend is not surveyed and the shop basement is real.
+  const passage=[[-289.8764,-36.3812],[-290.8408,-38.9565],[-286.2,-46],[-294.2,-65],[-310.792,-58.735]],passW=[2.8,2.8,2.8,2.8,3.6];
+  passageSections(passage,passW).forEach((outline,i)=>
+    corridor(passage[i],passage[i+1],passW[i+1],'고투몰 · 공공보행통로 연결부',false,outline));
   K.slab(strip([-310,-58],[-326,-61],5),F,{mat:floor});
   K.detail({name:'G2 공개공지',floor:'B1',poly:plaza,y0:F,y1:C},()=>{
     K.sign(['고터·세빛 관광안내센터 및 피카소 벽화 가는 길','반포한강공원 →'],{x:-344,y:F+2.8,z:-58,w:8.3,h:.8,rotY:PI/2,bg:'#ead9d5',fg:'#1e2d39'});
@@ -223,11 +229,11 @@ export function build(K){
       K.quad('ob-dichroic',[[a[0],y0,a[1]],[b[0],y1,b[1]],[b[0],y1+1.8,b[1]],[a[0],y0+1.8,a[1]]],[sd[1],0,-sd[0]]);
       pipe(a,b,(y0+y1)/2+1.8,.035,0xaeb9ba);}
     for(const v of [-6,-2,2,6]){const t=q(stairLength+4.7,v);K.tree(t[0],t[1],{h:2,kind:'zelkova'});}
-    K.sign('반포 한강공원',{x:-307,y:F+2.95,z:-56,w:4.1,h:.5,rotY:Math.atan2(16,11),bg:'#cf5488',fg:'#fff'});
+    K.sign('반포 한강공원',{x:-307,y:F+2.95,z:-60.17,w:3.2,h:.5,rotY:Math.atan2(16.592,-6.265),bg:'#cf5488',fg:'#fff'});
   });
   // Continue the pink G2 cue only on this module's side of the shared doorway.
-  K.detail({name:'G2 분홍 길찾기',floor:'B1',rect:[-314,-62,-289,-36],y0:F,y1:C},()=>{
-    const a=[-294,-47],b=[-310,-58],l=Math.hypot(16,11),u=[-16/l,-11/l],v=[-u[1],u[0]];
+  K.detail({name:'G2 분홍 길찾기',floor:'B1',rect:[-314,-68,-284,-36],y0:F,y1:C},()=>{
+    const a=[-294.2,-65],b=[-310.792,-58.735],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l,(b[1]-a[1])/l],v=[-u[1],u[0]];
     K.hpoly(0xd95691,strip(a,b,.24),C-.02,false);
     for(let s=2;s<l;s+=3){const tip=[a[0]+u[0]*s,a[1]+u[1]*s];for(const side of [-1,1])K.hpoly(0xd95691,strip([tip[0]-u[0]*.8+v[0]*side*.6,tip[1]-u[1]*.8+v[1]*side*.6],tip,.16),C-.04,false);}
   });

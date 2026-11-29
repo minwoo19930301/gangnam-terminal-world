@@ -3896,6 +3896,8 @@ export function build(K) {
         const u=35+k*1.15;carton(u,151.85,.43,'포장용품',fy+h*.43,.85,.66);
         if(k%2)lbox(u,152.195,fy+h*.43+.05,.72,.015,.3,0x273c58,{solid:false});
       }
+      // Stacked cartons are stock, not steps: one full-height collider stops climbing into the gaps.
+      lbox(38.75,151.935,fy,9.5,.83,2.1,0,{skip:['top','bottom','n','s','e','w']});
       lbox(41.5,156.15,fy+.82,15.2,1.15,.065,{color:0xbcc6c3,gloss:.3});
       for(const v of [155.86,156.44])lbox(41.5,v,fy,15.2,.57,.82,0,{skip:['top','bottom','n','s','e','w']}); // collision for the drawn workbench
       lbox(41.5,156.7,fy+.885,15.2,.06,.36,0xd3d7d2,{solid:false});
@@ -4482,6 +4484,8 @@ export function build(K) {
       const part=(a,h,b,w,d,hh,mat)=>{const q=p(a,h,b);K.box({x:q[0],y:q[1],z:q[2],w,d,h:hh,rotY:rot,mat,solid:false});};
       // Keep the kit coach's original 12 × 2.5 × 3.4 m collision envelope and roof support.
       K.box({x,z,y,w:2.5,d:12,h:3.4,rotY:rot,mat:body,ceil:false,skip:['n','s','e','w','top','bottom']});
+      // The envelope above stays (its roof is a surface); the coach's drawn body is skipped where a neighbour page keeps nothing of it.
+      if(!K.areaMayKeep(x-8,z-8,x+8,z+8,y-.2,y+3.8))return;
       // Modern coach nose: bevelled corner cheeks under a wide curved screen,
       // retaining the original collision envelope and rear luggage volume.
       const noseArc=side=>Array.from({length:7},(_,i)=>{

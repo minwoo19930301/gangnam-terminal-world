@@ -119,7 +119,41 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     const clipped = p[0] <= x0+.05 || p[0] >= x1-.05 || p[1] <= z0+.05 || p[1] >= z1-.05;
     return relief(...p) + (node.count > 1 || clipped ? node.layer * LAYER_H : 0);
   }
+  // A footbridge that lands on nothing but OSM steps (the 신반포로 overpass) would otherwise sit at road
+  // level as a waist-high wall across the lanes. Lift its deck to clear traffic and turn the steps into stairs.
+  const FOOT_DECK = 6.6, FOOT_DEPTH = 0.8; // deck top above the street; 0.8 m girder leaves 5.8 m clearance
+  // Only the 신반포로 overpass gets this treatment; the 사평대로 footway (1064676098) stays as before.
+  const FOOT_OVERPASS = new Set([248405786]), FOOT_STAIR_W = 1.8;
+  const footBridges = new Set(), footSteps = new Map(), footEnds = new Map();
+  // How far past a bridge end (outward along the bridge) the landing must start so it clears the carriageway.
+  const carClear = (p, o) => {
+    for (let ext = 0; ext < 5; ext += 0.25) {
+      const x = p[0] + o[0] * ext, z = p[1] + o[1] * ext;
+      const hit = roads.some(c => CAR.has(c.hw) && !elevatedWay(c) && !c.tunnel && c.width >= 6 && c.pts.some((a, i) => {
+        const b = c.pts[i + 1]; if (!b) return false;
+        const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < c.width / 2 + 0.4;
+      }));
+      if (!hit) return ext;
+    }
+    return 5;
+  };
+  for (const r of roads) {
+    if (!FOOT_OVERPASS.has(r.id) || !elevatedWay(r)) continue;
+    const ends = [r.pts[0], r.pts.at(-1)];
+    if (ends.some(p => bridgeEnds.get(endKey(p)).count > 1)) continue;
+    const steps = ends.map(p => roads.filter(s => s.hw === 'steps' && !elevatedWay(s) &&
+      [s.pts[0], s.pts.at(-1)].some(q => endKey(q) === endKey(p))));
+    if (steps.some(list => !list.length)) continue;
+    footBridges.add(r.id);
+    ends.forEach((p, k) => {
+      const q = k ? r.pts.at(-2) : r.pts[1], o = norm(p[0] - q[0], p[1] - q[1]);
+      footEnds.set(endKey(p), { o, ext: carClear(p, o) });
+    });
+    steps.forEach((list, k) => list.forEach(s => footSteps.set(s.id, { top: ends[k], bridge: r })));
+  }
   function bridgeProfile(r, datum) {
+    if (footBridges.has(r.id)) return r.pts.map(p => relief(...p) + FOOT_DECK - datum);
     const distances = [0], pts = r.pts;
     for (let i=1;i<pts.length;i++)
       distances.push(distances[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
@@ -312,9 +346,12 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     else if (r.footway === 'crossing') { mat = null; y0 = 0.05; }
     else { mat = 'sidewalk'; y0 = 0.05; }
     const w = r.footway === 'crossing' ? 0 : (car ? r.width : Math.max(1.5, r.width));
+    if (footSteps.has(r.id)) { footStair(r, footSteps.get(r.id), FOOT_STAIR_W); continue; }
+    const depth = footBridges.has(r.id) ? FOOT_DEPTH : 1.2;
     function drawRoad(hs, datum) {
-      if (mat && w > 0) ribbon(r.pts, hs, w, mat, y0, elevated,r.id===streamWalk);
-      if (elevated) elevatedExtras(r, hs, w || r.width, datum);
+      if (mat && w > 0) ribbon(r.pts, hs, w, mat, y0, elevated,r.id===streamWalk,depth,footBridges.has(r.id));
+      if (footBridges.has(r.id)) footPiers(r, hs, w, datum);
+      else if (elevated) elevatedExtras(r, hs, w || r.width, datum);
       if (r.footway === 'crossing') countRoadDetail(() => zebra(r.pts, hs));
     }
     if (elevated) {
@@ -326,7 +363,56 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       if (MAJOR.has(r.hw)) streetside(r);
     }
   }
-  function ribbon(pts, hs, w, mat, y0, elevated,streamPath=false) {
+  // Stairs from the sidewalk up to a footbridge end. OSM draws them to the bridge's centre line at the curb.
+  // The flight is moved back by half the deck width and outward past the curb, so it sits on the sidewalk
+  // and lands on the side of the end landing (footPiers), never on the lanes. Rails on both sides.
+  function footStair(r, { top: end, bridge }, w) {
+    const far = endKey(r.pts[0]) === endKey(end) ? r.pts.at(-1) : r.pts[0];
+    const L = Math.hypot(end[0] - far[0], end[1] - far[1]), ux = (end[0] - far[0]) / L, uz = (end[1] - far[1]) / L;
+    const { o, ext } = footEnds.get(endKey(end));
+    const back = bridge.width / 2, side = ext + w / 2 + 0.05;
+    const move = p => [p[0] - ux * back + o[0] * side, p[1] - uz * back + o[1] * side];
+    const bottom = move(far), top = move(end);
+    const datum = relief(...bottom), yb = relief(...end) + FOOT_DECK + 0.05 - datum;
+    K.withTerrainAnchor(bottom[0], bottom[1], () => {
+      K.stairs(bottom[0], bottom[1], top[0], top[1], { w, ya: 0.05, yb, mat: 'darkstone', rails: false });
+      for (const s of [-1, 1]) {
+        const nx = -uz * s, nz = ux * s;
+        const ax = bottom[0] + nx * (w / 2 + 0.05), az = bottom[1] + nz * (w / 2 + 0.05), bx = ax + ux * L, bz = az + uz * L;
+        K.quad(0x6c7076, [[ax, 0.05, az], [bx, yb, bz], [bx, yb + 1.05, bz], [ax, 1.1, az]], [nx, 0, nz]);
+        K.quad(0x6c7076, [[bx, yb, bz], [ax, 0.05, az], [ax, 1.1, az], [bx, yb + 1.05, bz]], [-nx, 0, -nz]);
+        K.phys.addWall(ax, az, bx, bz, -0.2, 1.1, 0.1, 'rail', yb - 0.05);
+      }
+    });
+  }
+  // A parapet wall seen from both sides, with a cap and a physics rail.
+  function parapet(a, b, ya, yb, h = 1.0) {
+    const [dx, dz] = norm(b[0] - a[0], b[1] - a[1]), nx = -dz, nz = dx, t = 0.08;
+    const A = [a[0] + nx * t, a[1] + nz * t], B = [b[0] + nx * t, b[1] + nz * t], C = [a[0] - nx * t, a[1] - nz * t], D = [b[0] - nx * t, b[1] - nz * t];
+    const mat = { tex: 'concrete', color: 0xc8c4bc };
+    K.quad(mat, [[A[0], ya, A[1]], [B[0], yb, B[1]], [B[0], yb + h, B[1]], [A[0], ya + h, A[1]]], [nx, 0, nz]);
+    K.quad(mat, [[D[0], yb, D[1]], [C[0], ya, C[1]], [C[0], ya + h, C[1]], [D[0], yb + h, D[1]]], [-nx, 0, -nz]);
+    K.quad(0xb0aca4, [[A[0], ya + h, A[1]], [B[0], yb + h, B[1]], [D[0], yb + h, D[1]], [C[0], ya + h, C[1]]], [0, 1, 0]);
+    K.phys.addWall(a[0], a[1], b[0], b[1], ya - 0.2, ya + h, 0.1, 'rail', yb - ya);
+  }
+  // Each footbridge end gets a landing that runs out past the curb onto the sidewalk; the stairs land on its
+  // two sides. Columns stand under the landing, behind the curb, clear of the lanes.
+  function footPiers(r, hs, w, datum) {
+    const pts = r.pts, n = pts.length - 1, conc = { tex: 'concrete', color: 0xc8c4bc };
+    for (const i of [0, n]) {
+      const { o, ext } = footEnds.get(endKey(pts[i])), E = ext + FOOT_STAIR_W + 0.1, hw = w / 2;
+      const [cx, cz] = pts[i], ax = -o[1], az = o[0], y = hs[i] + 0.05;
+      const P = (s, l) => [cx + o[0] * s + ax * l, cz + o[1] * s + az * l];
+      K.slab([P(0, -hw), P(E, -hw), P(E, hw), P(0, hw)], y, { mat: 'sidewalk', thick: FOOT_DEPTH, under: 0x8f8c86, edgeMat: conc });
+      parapet(P(E, -hw), P(E, hw), y, y);
+      for (const l of [-hw, hw]) {
+        parapet(P(0, l), P(ext + 0.05, l), y, y);
+        const [x, z] = P((ext + E) / 2, l * 0.8), ground = relief(x, z) - datum;
+        K.cyl({ x, z, y: ground - 0.5, r: 0.35, h: y - FOOT_DEPTH - ground + 0.5, mat: conc, seg: 10 });
+      }
+    }
+  }
+  function ribbon(pts, hs, w, mat, y0, elevated,streamPath=false,depth=1.2,footDeck=false) {
     const n = pts.length; const L = [], R = [];
     for (let i = 0; i < n; i++) {
       const p = pts[i]; const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -350,13 +436,13 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
         K.phys.addSurface([L[i],L[i+1],R[i+1],R[i]],y0,{tag:'stream-greenway'});
       }
       if (elevated) {
-        K.quad(0x8f8c86, [[R[i][0], ya - 1.2, R[i][1]], [R[i + 1][0], yb - 1.2, R[i + 1][1]], [L[i + 1][0], yb - 1.2, L[i + 1][1]], [L[i][0], ya - 1.2, L[i][1]]], [0, -1, 0]);
+        K.quad(0x8f8c86, [[R[i][0], ya - depth, R[i][1]], [R[i + 1][0], yb - depth, R[i + 1][1]], [L[i + 1][0], yb - depth, L[i + 1][1]], [L[i][0], ya - depth, L[i][1]]], [0, -1, 0]);
         for (const [A, B, s] of [[L, L, 1], [R, R, -1]]) {
-          K.quad({ tex: 'concrete', color: 0xc8c4bc }, [[A[i][0], ya - 1.2, A[i][1]], [B[i + 1][0], yb - 1.2, B[i + 1][1]], [B[i + 1][0], yb + 0.9, B[i + 1][1]], [A[i][0], ya + 0.9, A[i][1]]], [s * -(pts[i + 1][1] - pts[i][1]), 0, s * (pts[i + 1][0] - pts[i][0])]);
+          K.quad({ tex: 'concrete', color: 0xc8c4bc }, [[A[i][0], ya - depth, A[i][1]], [B[i + 1][0], yb - depth, B[i + 1][1]], [B[i + 1][0], yb + 0.9, B[i + 1][1]], [A[i][0], ya + 0.9, A[i][1]]], [s * -(pts[i + 1][1] - pts[i][1]), 0, s * (pts[i + 1][0] - pts[i][0])]);
         }
         K.phys.addRamp(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w / 2, ya, yb, { tag: 'road' });
-        K.phys.addWall(L[i][0], L[i][1], L[i + 1][0], L[i + 1][1], ya - 0.2, ya + 0.9, 0.1, 'rail', yb - ya);
-        K.phys.addWall(R[i][0], R[i][1], R[i + 1][0], R[i + 1][1], ya - 0.2, ya + 0.9, 0.1, 'rail', yb - ya);
+        if (footDeck) for (const A of [L, R]) parapet(A[i], A[i + 1], ya, yb, 0.9);
+        else for (const A of [L, R]) K.phys.addWall(A[i][0], A[i][1], A[i + 1][0], A[i + 1][1], ya - 0.2, ya + 0.9, 0.1, 'rail', yb - ya);
       }
       u += seg;
     }
