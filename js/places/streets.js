@@ -246,7 +246,7 @@ export function build(K) {
   const stairHoles=[
     [[-53.94,-86.72],[-45.42,-89.91],[-44.12,-86.44],[-52.65,-83.25]], // 8
     [[-347.22,36.19],[-343.75,34.9],[-340.56,43.42],[-344.02,44.72]], // G1
-    [[-377.9,-14.52],[-369.38,-17.71],[-368.08,-14.24],[-376.6,-11.05]], // G2
+    [[-380.71,-13.46],[-372.19,-16.66],[-370.89,-13.19],[-379.41,-10]], // G2 (top moved 3 m west)
     [[-305.95,12.94],[-302.48,11.65],[-299.29,20.17],[-302.76,21.47]], // G3
     [[-312.92,-34.9],[-304.4,-38.09],[-303.1,-34.63],[-311.62,-31.43]], // G4
     [[-226.79,-24.46],[-218.27,-27.65],[-216.97,-24.18],[-225.49,-20.99]], // G5
@@ -329,7 +329,9 @@ export function build(K) {
         const arm={x:hit[0],z:hit[1],u:tx*dir,v:tz*dir,r,j,incoming:!r.oneway||dir<0,owned:owned.has(r.id)};
         const surveyed=surveyedCrossings.map(c=>{const a=c.pts[0],b=c.pts[c.pts.length-1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
           return {c,x,z,L,d:Math.hypot(x-arm.x,z-arm.z),dot:Math.abs((dx*arm.u+dz*arm.v)/L)};})
-          .filter(c=>c.L>=r.width*.65&&c.d<13&&c.dot<.4).sort((a,b)=>a.d-b.d)[0];
+          .filter(c=>c.L>=r.width*.65&&c.d<((r.id===547990890&&c.c.id===1232132199)?20:13)&&c.dot<.4).sort((a,b)=>a.d-b.d)[0];
+        // 반포대로 west arm: OSM maps its zebra (1232132199) 15 m south of the box edge, beside the G2
+        // stair rather than under its canopy, so this junction snaps to the surveyed way from farther away.
         let walkX=arm.v,walkZ=-arm.u,span=r.width;
         if(surveyed){
           const pts=surveyed.c.pts,a=pts[0],b=pts[pts.length-1];
@@ -338,6 +340,11 @@ export function build(K) {
             [arm.x,arm.z]=hit;
             walkX=(b[0]-a[0])/surveyed.L;walkZ=(b[1]-a[1])/surveyed.L;
             span=r.width/Math.abs(walkX*arm.v-walkZ*arm.u);
+            // 1232132199 ends on the island kerb: keep that end instead of centring on the road hit.
+            if(surveyed.c.id===1232132199){
+              const ta=(a[0]-hit[0])*walkX+(a[1]-hit[1])*walkZ;
+              arm.surveyEnd=[a,Math.max(ta,-span/2),span/2];
+            }
           }
         }
         j.arms.push(arm);if(!arm.owned)continue;
@@ -347,7 +354,11 @@ export function build(K) {
         paintMasks.push(stripPoly(start,end,r.width+.3));
         // The two carriageways share one continuous, marked public crossing.
         const sharesFlyoverCrossing=flyoverCrossing&&flyoverRoads.includes(r.id)&&nearest(arm.x,arm.z,[flyoverCrossing]).d<10;
-        if(!sharesFlyoverCrossing)crosswalks.push({a:[arm.x+walkX*span/2,arm.z+walkZ*span/2],b:[arm.x-walkX*span/2,arm.z-walkZ*span/2],w:5,arm});
+        if(arm.surveyEnd){const [,ta,h]=arm.surveyEnd,o=ta<0?-1:1;
+          // span from the island kerb end across the carriageway
+          const e0=o<0?Math.max(ta,-h):Math.min(ta,h);
+          crosswalks.push({a:[arm.x+walkX*e0,arm.z+walkZ*e0],b:[arm.x-walkX*o*h,arm.z-walkZ*o*h],w:5,arm});
+        }else if(!sharesFlyoverCrossing)crosswalks.push({a:[arm.x+walkX*span/2,arm.z+walkZ*span/2],b:[arm.x-walkX*span/2,arm.z-walkZ*span/2],w:5,arm});
         if(arm.incoming)approaches.push(arm);
       }
     }
@@ -658,7 +669,10 @@ export function build(K) {
     for(const h of [.54,.68])K.cyl({x,z,y:y+h,r:.089,h:.055,seg:8,mat:C.yellow,solid:false});
   }
   function pedestrianSignal(x,z,ux,uz){
-    const site=curbSite(x,z,-ux,-uz);if(!site)return;[x,z]=site;
+    const site=curbSite(x,z,-ux,-uz);if(!site)return;
+    // The south-arm crossing's median end found the G2 sidewalk 23 m away, beside no crossing.
+    if(Math.hypot(x+347.9,z+19.1)<1.5&&Math.hypot(site[0]-x,site[1]-z)>12)return;
+    [x,z]=site;
     // These two old standalone heads share the roadview-aligned southeast mast.
     if([[383.53,-248.49],[374.03,-243.41]].some(([px,pz])=>Math.hypot(x-px,z-pz)<.65))return;
     if(pedestrianSites.some(p=>Math.hypot(p[0]-x,p[1]-z)<1.4))return;pedestrianSites.push(site);

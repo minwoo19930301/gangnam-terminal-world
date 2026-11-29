@@ -140,7 +140,8 @@ const NAMED = [
 const EXITS = [
   { id: 'G1', side: 'S', top: [-380.3,39.4], fixedTop:true, a:[0,-1], escalator:true, kind:'mall', dest:'래미안퍼스티지 중심상가 · 반포4동' },
   // The food hall's north front is at -16.8; the generic retail aisle line crossed G010's tables.
-  { id: 'G2', side: 'N', doorV: -16.8, top: [-393,-26], a: [1, 0], escalator:true, guideLift:true, kind:'mall', dest:'반포2동 · 신반포중학교 · 한강공원' },
+  // G2's stair top sits 3 m west of the fitted point so its hole and canopy stay behind the 반포대로 kerb.
+  { id: 'G2', side: 'N', doorV: -16.8, top: [-396,-26], a: [1, 0], escalator:true, guideLift:true, kind:'mall', dest:'반포2동 · 신반포중학교 · 한강공원' },
   { id: '원베일리 연결통로', side:'N', u:-316, a:[1,0], connectorOnly:true, kind:'mall', dest:'원베일리 · 고터세빛 관광안내센터' },
   { id: 'G3', side: 'S', top: [-333.5,32.1], fixedTop:true, a:[0,-1], guideLift:true, kind:'mall', dest:'위너스시티 · 르본시티 방면' },
   { id: 'G4', side: 'N', top:[-325,-22.3], a: [1, 0], escalator:true, kind:'mall', dest:'반포한강공원 · 반포대교' },
@@ -2672,7 +2673,9 @@ export function build(K) {
     const northCanopy = X.side === 'N';
     // bp_02: 8-1 extends west of the bus shelter, leaving the lift freestanding at its east end.
     // bp_34 aerial: 8-2 roof instead covers the full eastward run. Keep B1 geometry unchanged.
-    const CAN0 = X.id === '8-1' ? -7 : -0.1, CAN1 = CAN0 + 16;
+    // G2 sits on the 반포대로 kerb: its stair ends at the hole's east wall, so the canopy stops there
+    // instead of running 7 m further over the road and its crossing.
+    const CAN0 = X.id === '8-1' ? -7 : -0.1, CAN1 = X.id === 'G2' ? HOLE + 0.3 : CAN0 + 16;
     const metro = X.kind === 'metro';
     const title = metro ? `${X.id}번 출구` : `${X.id} 출구`;
     // stairs (two flights) + landings
@@ -2956,16 +2959,19 @@ export function build(K) {
     } else if (X.guideLift) {
       // Operator plans identify the lift beside this stair. Its exact landing and
       // shaft dimensions are unmeasured. Keep the underground approach on the slab.
-      const [ex,ez] = Q(L0+1.4,0), [tx,tz] = Q(13.0, X.side === 'N' ? -3.4 : 3.4);
+      // G2's street cab stands on the sidewalk beside the stair mouth; at 13 m it was on 반포대로's lanes.
+      const cabAl = X.id === 'G2' ? 1.6 : 13.0;
+      const [ex,ez] = Q(L0+1.4,0), [tx,tz] = Q(cabAl, X.side === 'N' ? -3.4 : 3.4);
       K.elevator({name:title+' 엘리베이터',x:ex,z:ez,w:2,d:2,shaft:false,rotY:FACE[faceNA],
         floors:[{label:'B1',y:FL,name:'고투몰 '+X.id},{label:'1F',y:0,name:X.dest,dx:tx-ex,dz:tz-ez}]});
       const cab = X.side === 'N' ? -3.4 : 3.4;
-      ebx(11.9,14.1,cab-1.12,cab+1.12,0,.08,0xa1a4a2,{solid:false});
-      ebx(11.85,14.15,cab-1.18,cab+1.18,2.56,.16,0x646f70,{solid:false});
-      for(const al of [11.94,14.06]) for(const ac of [cab-1.06,cab+1.06])
+      const d = cabAl - 13.0;
+      ebx(11.9+d,14.1+d,cab-1.12,cab+1.12,0,.08,0xa1a4a2,{solid:false});
+      ebx(11.85+d,14.15+d,cab-1.18,cab+1.18,2.56,.16,0x646f70,{solid:false});
+      for(const al of [11.94+d,14.06+d]) for(const ac of [cab-1.06,cab+1.06])
         ebx(al-.035,al+.035,ac-.035,ac+.035,0,2.56,0x7e8786,{solid:false});
-      for(const ac of [cab-1.06,cab+1.06]) wallAlong(11.94,14.06,ac,.08,2.56,{mat:'gt_lift_glass',solid:false});
-      sg('엘리베이터',...E(11.83,cab),2.33,1.65,.28,faceNA,{bg:'#3b5358',fg:'#ffffff'});
+      for(const ac of [cab-1.06,cab+1.06]) wallAlong(11.94+d,14.06+d,ac,.08,2.56,{mat:'gt_lift_glass',solid:false});
+      sg('엘리베이터',...E(11.83+d,cab),2.33,1.65,.28,faceNA,{bg:'#3b5358',fg:'#ffffff'});
       sg('엘리베이터',...E(L0+1.4,.08),FL+2.18,1.15,.22,faceNA,{bg:'#3b5358',fg:'#ffffff'});
     }
     // zone for the whole exit (stair + passage)
