@@ -534,6 +534,8 @@ export function build(K) {
   // Round-section steel tubes merged into the kit, with no runtime allocations.
   const hallTube=(a,b,d=0.2,mat=0xeef0ec)=>{
     const pa=P(a[0],a[1]),pb=P(b[0],b[1]);
+    // Truss tubes are only quads: a neighbour page that keeps nothing around one need not build it.
+    if(!K.areaMayKeep(Math.min(pa[0],pb[0])-d,Math.min(pa[1],pb[1])-d,Math.max(pa[0],pb[0])+d,Math.max(pa[1],pb[1])+d,Math.min(a[2],b[2])-d,Math.max(a[2],b[2])+d))return;
     const A=new K.THREE.Vector3(pa[0],a[2],pa[1]),B=new K.THREE.Vector3(pb[0],b[2],pb[1]);
     const D=B.clone().sub(A).normalize(),U=new K.THREE.Vector3(0,1,0).cross(D);
     if(U.lengthSq()<0.01)U.set(1,0,0);else U.normalize();
@@ -4459,6 +4461,7 @@ function hallR20(K) {
   };
   const tube=(a,b,width=.04,mat=0xa48e6c)=>{
     const pa=P(a[0],a[1]),pb=P(b[0],b[1]);
+    if(!K.areaMayKeep(Math.min(pa[0],pb[0])-width,Math.min(pa[1],pb[1])-width,Math.max(pa[0],pb[0])+width,Math.max(pa[1],pb[1])+width,Math.min(a[2],b[2])-width,Math.max(a[2],b[2])+width))return;
     const A=new K.THREE.Vector3(pa[0],a[2],pa[1]),B=new K.THREE.Vector3(pb[0],b[2],pb[1]),D=B.clone().sub(A).normalize();
     const U=new K.THREE.Vector3(0,1,0).cross(D);if(U.lengthSq()<.01)U.set(1,0,0);else U.normalize();
     const V=D.clone().cross(U).normalize();
@@ -4974,6 +4977,8 @@ function hallR20(K) {
     const at=(u,y)=>axis==='s'?[s+u,t,y]:[s,t+u,y];
     const mapped=q=>{const[x,z]=P(q[0],q[1]);return[x,q[2],z];};
     for(const d of[-1.9,1.9]){const q=at(d,3.6);lbox(q[0],q[1],axis==='s'?.35:.52,axis==='s'?.52:.35,3.6,3.45,0xf3f1ec);}
+    // The solid piers above stay (their tops are surfaces); the drawn arch and rail of a bay a neighbour page keeps nothing of are skipped.
+    {const[x,z]=P(s,t);if(!K.areaMayKeep(x-3,z-3,x+3,z+3,3.3,7.3))return;}
     for(let i=0;i<20;i++){
       const a=PI*i/20,b=PI*(i+1)/20,innerA=at(1.7*Math.cos(a),5.15+1.7*Math.sin(a)),innerB=at(1.7*Math.cos(b),5.15+1.7*Math.sin(b));
       const outerA=at(1.94*Math.cos(a),5.15+1.94*Math.sin(a)),outerB=at(1.94*Math.cos(b),5.15+1.94*Math.sin(b));

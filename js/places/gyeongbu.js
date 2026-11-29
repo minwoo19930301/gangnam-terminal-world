@@ -4482,6 +4482,8 @@ export function build(K) {
       const part=(a,h,b,w,d,hh,mat)=>{const q=p(a,h,b);K.box({x:q[0],y:q[1],z:q[2],w,d,h:hh,rotY:rot,mat,solid:false});};
       // Keep the kit coach's original 12 × 2.5 × 3.4 m collision envelope and roof support.
       K.box({x,z,y,w:2.5,d:12,h:3.4,rotY:rot,mat:body,ceil:false,skip:['n','s','e','w','top','bottom']});
+      // The envelope above stays (its roof is a surface); the coach's drawn body is skipped where a neighbour page keeps nothing of it.
+      if(!K.areaMayKeep(x-8,z-8,x+8,z+8,y-.2,y+3.8))return;
       // Modern coach nose: bevelled corner cheeks under a wide curved screen,
       // retaining the original collision envelope and rear luggage volume.
       const noseArc=side=>Array.from({length:7},(_,i)=>{

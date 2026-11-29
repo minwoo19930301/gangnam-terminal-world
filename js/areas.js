@@ -139,7 +139,8 @@ export function planArea(id, META, JUNCTIONS = []) {
         for (const [mx, mz, my, also] of mouths) {
           const dx = Math.max(x0 - mx, 0, mx - x1), dz = Math.max(z0 - mz, 0, mz - z1);
           if (dx*dx + dz*dz >= 28*28) continue;
-          if ([my, ...also].some(floor => floor > y0 - 7 && floor < y1 + 7)) return true;
+          if (my > y0 - 7 && my < y1 + 7) return true;
+          for (const floor of also) if (floor > y0 - 7 && floor < y1 + 7) return true;
         }
         return false;
       };
