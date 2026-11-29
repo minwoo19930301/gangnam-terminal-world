@@ -255,8 +255,11 @@ export function build(K) {
     [[309.64,-260.1],[318.17,-263.29],[319.46,-259.82],[310.94,-256.63]], // G14
     [[325.54,-266.12],[334.06,-269.31],[335.36,-265.84],[326.84,-262.65]], // G16
     [[49.2,164],[55.02,164],[55.02,179.15],[49.2,179.15]], // station exit 3
-    [[-187,274.44],[-173.56,267.57],[-171.02,272.56],[-184.45,279.43]], // station exit 5, 사평대로 south side
-    [[-196.62,259.07],[-183.18,252.2],[-180.64,257.19],[-194.07,264.06]], // station exit 6
+    // station exits 5 and 6 on the 반포대로 west sidewalk: exit()'s poly P(-.1,-2.8)..P(15.1,2.8) (paired exits run to
+    // 15.1) from the station.js exit table (5: origin [-181.49,274.20] heading [-.544,-.839]; 6: [-197.92,248.87]
+    // heading [.544,.839]); must match it.
+    [[-183.78,275.81],[-192.05,263.05],[-187.36,260.01],[-179.09,272.76]], // station exit 5
+    [[-195.63,247.26],[-187.36,260.02],[-192.05,263.06],[-200.32,250.31]], // station exit 6
   ];
   const cuts=[...cutPaths.map(([a,b])=>stripPoly(a,b,18)),exitOneHole,...stairHoles,...G13_WELLS];
   const inCut=(x,z)=>cuts.some(q=>K.pointInPoly(x,z,q));
