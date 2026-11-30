@@ -13,7 +13,7 @@ Blender에서는 도시 전경을 열어 건물 외관·도로 선형·표고·�
 
 신반포4차·반포르엘·반포센트럴자이(반센자이)는 같은 Blender 파일에 있습니다. 게임에서 **M → 단지명 → 여기로 이동**을 누르면 해당 단지의 보도 카메라 위치에 도착합니다. [아파트 Blender 원본](assets/models/banpo-apartments/banpo-apartments.blend) · [세 단지의 아침·낮·노을·밤](assets/models/banpo-apartments/native-street-views.jpg) · [문주 지도 검색과 모바일 보도 시점](assets/models/banpo-xi-portal/map-search.jpg)
 
-11월 28일에는 걸어서 갈 수 있는 곳을 모두 따라가며 막힌 매장과 계단, 난간 없이 떨어지는 가장자리, 벽 틈을 찾아 고쳤습니다. 11월 30일에는 남은 출구와 계단을 더 고쳤습니다. [통로·계단 점검과 수정](docs/map-audit/walkway-fixes/README.md)
+11월 28일에는 걸어서 갈 수 있는 곳을 모두 따라가며 막힌 매장과 계단, 난간 없이 떨어지는 가장자리, 벽 틈을 찾아 고쳤습니다. 11월 30일에는 남은 출구와 계단, 사평대로 북쪽 비탈을 더 고쳤습니다. [통로·계단 점검과 수정](docs/map-audit/walkway-fixes/README.md)
 
 11월 27일에는 지도에서 공개 장소 2,281개를 열어 낮·밤 네 방향을 확인하고, 호남선 승강기에서 신세계 마켓까지 직접 걸었습니다. [보행·모델 점검 결과](docs/map-audit/overnight-2026-11-27.md) · [장소별 확인표](docs/map-audit/public-directory-2026-11-27.csv)
 

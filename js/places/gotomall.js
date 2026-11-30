@@ -140,8 +140,8 @@ const NAMED = [
 const EXITS = [
   { id: 'G1', side: 'S', top: [-380.3,39.4], fixedTop:true, a:[0,-1], escalator:true, kind:'mall', dest:'래미안퍼스티지 중심상가 · 반포4동' },
   // The food hall's north front is at -16.8; the generic retail aisle line crossed G010's tables.
-  // G2 stays at its fitted point although its hole's east end reaches about 2 m past the 반포대로 kerb:
-  // 3 m further west its street mouth ran into the railing of the 원베일리 스퀘어 sunken court.
+  // G2 stays at its fitted point: 3 m further west its street mouth ran into the railing of the
+  // 원베일리 스퀘어 sunken court. Its opening ends after the first flight instead, behind the 반포대로 kerb.
   { id: 'G2', side: 'N', doorV: -16.8, top: [-393,-26], a: [1, 0], escalator:true, guideLift:true, kind:'mall', dest:'반포2동 · 신반포중학교 · 한강공원' },
   { id: '원베일리 연결통로', side:'N', u:-316, a:[1,0], connectorOnly:true, kind:'mall', dest:'원베일리 · 고터세빛 관광안내센터' },
   { id: 'G3', side: 'S', top: [-333.5,32.1], fixedTop:true, a:[0,-1], guideLift:true, kind:'mall', dest:'위너스시티 · 르본시티 방면' },
@@ -2671,12 +2671,14 @@ export function build(K) {
     const faceA = a[0] === 1 ? '+u' : a[0] === -1 ? '-u' : a[1] === 1 ? '+v' : '-v';
     const faceNA = { '+u': '-u', '-u': '+u', '+v': '-v', '-v': '+v' }[faceA];
     const HOLE = 9.0, L0 = 11.5, L1 = 14.5, END = X.elevator ? 16.9 : L1;
+    // G2's stairwell reached 2.5-3 m past the 반포대로 kerb. Its opening now ends after the first flight and the
+    // lower flight runs on under the sidewalk. The roof slab there has its underside at ROOF, 2.4 m over the landing.
+    const OPEN = X.id === 'G2' ? 5.5 : HOLE, ROOF = -0.6;
     const northCanopy = X.side === 'N';
     // bp_02: 8-1 extends west of the bus shelter, leaving the lift freestanding at its east end.
     // bp_34 aerial: 8-2 roof instead covers the full eastward run. Keep B1 geometry unchanged.
-    // G2 sits on the 반포대로 kerb: its stair ends at the hole's east wall, so the canopy stops there
-    // instead of running 7 m further over the road and its crossing.
-    const CAN0 = X.id === '8-1' ? -7 : -0.1, CAN1 = X.id === 'G2' ? HOLE + 0.3 : CAN0 + 16;
+    // G2's canopy stops at the end of its opening instead of running over 반포대로 and its crossing.
+    const CAN0 = X.id === '8-1' ? -7 : -0.1, CAN1 = X.id === 'G2' ? OPEN + 0.3 : CAN0 + 16;
     const metro = X.kind === 'metro';
     const title = metro ? `${X.id}번 출구` : `${X.id} 출구`;
     // stairs (two flights) + landings
@@ -2697,16 +2699,24 @@ export function build(K) {
     // covered part ceiling
     K.slab(polyOf(rect(HOLE, END + 0.1, -1.85, 1.85)), CY + 0.3, { mat: 'concrete', under: M.ceil, thick: 0.3, walk: false, edge: false });
     fq(M.led, ...rect(HOLE + 0.6, END - 0.4, -0.15, 0.15), CY - 0.012, false);
+    if (OPEN < HOLE) {
+      K.slab(polyOf(rect(OPEN, HOLE, -1.85, 1.85)), ROOF + 0.3, { mat: 'concrete', under: M.ceil, thick: 0.3, walk: false, edge: false });
+      fq(M.led, ...rect(OPEN + 0.5, HOLE - 0.4, -0.15, 0.15), ROOF - 0.012, false);
+    }
     // ground hole over the open stairwell
-    K.groundHole(polyOf(rect(-0.1, HOLE, -1.85, 1.85)));
+    K.groundHole(polyOf(rect(-0.1, OPEN, -1.85, 1.85)));
     // Underground walls; north-side surface plinths are built separately below.
     const passAlong = a[1] === 0; // passage leaves through a side wall (else through the end)
     for (const sgn of [-1, 1]) {
       const toBand = passAlong && sgn === X.bandSideAc;
-      wallAlong(-0.1, HOLE, sgn * 1.75, -6.3, northCanopy ? 0 : 1.0, { mat: sgn > 0 ? M.granite : M.wall, mat2: sgn > 0 ? M.wall : M.granite, thick: 0.2, capMat: 0xcfc9bf });
+      wallAlong(-0.1, OPEN, sgn * 1.75, -6.3, northCanopy ? 0 : 1.0, { mat: sgn > 0 ? M.granite : M.wall, mat2: sgn > 0 ? M.wall : M.granite, thick: 0.2, capMat: 0xcfc9bf });
+      if (OPEN < HOLE) wallAlong(OPEN, HOLE, sgn * 1.75, -6.3, ROOF, { mat: sgn > 0 ? M.granite : M.wall, mat2: sgn > 0 ? M.wall : M.granite, thick: 0.2 });
       wallAlong(HOLE, END, sgn * 1.75, -6.3, CY, { mat: M.wall, thick: 0.2, openings: toBand ? [{ at: (L0 + L1) / 2 - HOLE, w: 3.0, y0: FL, y1: -3.25 }] : [] });
     }
-    wallAcross(HOLE, -1.85, 1.85, CY, northCanopy ? 0 : 1.0, { mat: M.wall, mat2: M.granite, thick: 0.2, capMat: 0xcfc9bf });
+    if (OPEN < HOLE) {
+      wallAcross(HOLE, -1.85, 1.85, CY, ROOF, { mat: M.wall, mat2: M.granite, thick: 0.2 });
+      wallAcross(OPEN, -1.85, 1.85, ROOF, 0, { mat: M.wall, mat2: M.granite, thick: 0.2, capMat: 0xcfc9bf });
+    } else wallAcross(HOLE, -1.85, 1.85, CY, northCanopy ? 0 : 1.0, { mat: M.wall, mat2: M.granite, thick: 0.2, capMat: 0xcfc9bf });
     if (passAlong) wallAcross(END, -1.85, 1.85, -6.3, CY, { mat: M.wall, thick: 0.2 });
     // passage to the band
     const [pu0, pv0, pu1, pv1] = X.pass;

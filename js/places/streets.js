@@ -246,7 +246,7 @@ export function build(K) {
   const stairHoles=[
     [[-53.94,-86.72],[-45.42,-89.91],[-44.12,-86.44],[-52.65,-83.25]], // 8
     [[-347.22,36.19],[-343.75,34.9],[-340.56,43.42],[-344.02,44.72]], // G1
-    [[-377.9,-14.52],[-369.38,-17.71],[-368.08,-14.24],[-376.6,-11.05]], // G2
+    [[-377.9,-14.52],[-372.66,-16.48],[-371.36,-13.01],[-376.6,-11.05]], // G2: opening ends after the first flight
     [[-305.95,12.94],[-302.48,11.65],[-299.29,20.17],[-302.76,21.47]], // G3
     [[-312.92,-34.9],[-304.4,-38.09],[-303.1,-34.63],[-311.62,-31.43]], // G4
     [[-226.79,-24.46],[-218.27,-27.65],[-216.97,-24.18],[-225.49,-20.99]], // G5
@@ -409,6 +409,23 @@ export function build(K) {
     const overlaps=list.filter(({bb:b})=>bb[0]<=b[2]&&bb[2]>=b[0]&&bb[1]<=b[3]&&bb[3]>=b[1]).map(m=>m.poly);
     for(const piece of clipped(poly,overlaps))K.hpoly(mat,piece,y);
   }
+  // Each segment is its own rectangle, so every bend leaves an open wedge on its outer side.
+  // Fill it, also where the next OSM way of the same street carries on from the last node.
+  const sameNode=(p,q)=>Math.abs(p[0]-q[0])<.01&&Math.abs(p[1]-q[1])<.01;
+  const carriesOn=(r,list)=>r.name?list.find(o=>o!==r&&o.name===r.name&&o.pts.length>1&&sameNode(o.pts[0],r.pts.at(-1))):null;
+  function bendWedges(r){
+    const next=carriesOn(r,roads.filter(o=>!foot(o)&&!o.bridge)),pts=next?[...r.pts,next.pts[1]]:r.pts;
+    for(let i=1;i+1<pts.length;i++){
+      const a=pts[i-1],b=pts[i],c=pts[i+1],l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]);
+      if(!l1||!l2)continue;
+      const d1=[(b[0]-a[0])/l1,(b[1]-a[1])/l1],d2=[(c[0]-b[0])/l2,(c[1]-b[1])/l2],turn=d1[0]*d2[1]-d1[1]*d2[0];
+      if(Math.abs(turn)<.005||d1[0]*d2[0]+d1[1]*d2[1]<.85)continue;
+      const w=-Math.sign(turn)*(i===r.pts.length-1?Math.min(r.width,next.width):r.width)/2;
+      const wedge=[b,[b[0]-d1[1]*w,b[1]+d1[0]*w],[b[0]-d2[1]*w,b[1]+d2[0]*w]];
+      if(!polyMay(wedge,0,ROAD+.1))continue;
+      K.hpoly('asphalt',wedge,ROAD);K.phys.addSurface(wedge,ROAD,{tag:'streets'});
+    }
+  }
   // Every claimed ordinary road, including residential branches, is rendered here.
   for(const r of roads) {
     if(r.id===301889788||r.id===301889787||flyIds.has(r.id)||tunnelIds.has(r.id))continue;
@@ -426,6 +443,7 @@ export function build(K) {
     // Asphalt and paint stay within half the width of the centre line; cars and zones below still run.
     if(polyMay(r.pts,0,r.bridge?ROAD+3.1:ROAD+.1,r.width/2+4.5)){ // +4 m: a kept car's wheels may rest on a neighbouring road
       for(let i=1;i<r.pts.length;i++)K.ramp(...r.pts[i-1],...r.pts[i],{w:r.width,ya:hs(p.cum[i-1]),yb:hs(p.cum[i]),mat:'asphalt',rails:false});
+      if(!r.bridge)bendWedges(r);
       markings(r,p,hs);
     }
     if(r.hw!=='busway')for(let s=40;s<p.L-8;s+=70){const q=at(p,s);if(q.x<-650||q.x>650||q.z<-750||q.z>600)continue;const lanes=laneCount(r),k=Math.floor(rnd()*lanes),off=-r.width/2+(k+.5)*r.width/lanes,v=at(p,s,off);
@@ -574,6 +592,37 @@ export function build(K) {
         if(furniture.length%2===0){const l=at(p,s+5,side*(r.width/2+.7));lamp(l.x,l.z,q.rot+side*PI/2);}
         if(furniture.length%4===0)K.person(q.x,WALK,q.z);
       }
+    }
+  }
+  // Where a street changes from one OSM way to the next, the 7 m pieces above stop short of the shared
+  // node and the bend opens a wedge on its outer side. Carry the paving and kerb through. Paving only,
+  // so the furniture sequence above stays the same.
+  for(const r of surfaceRoads.filter(major)) {
+    const next=carriesOn(r,surfaceRoads.filter(major));
+    if(!next)continue;
+    const p=path(r.pts),pn=path(next.pts);
+    if(p.L<8||pn.L<1)continue;
+    let last=4;while(last+7<p.L-2)last+=7;
+    const from=Math.min(p.L,last+3.6),fork=forkApproaches.has(r.id)||forkApproaches.has(next.id);
+    const e=at(p,p.L),f=at(pn,0),outer=-Math.sign(e.u*f.v-e.v*f.u);
+    for(const side of [-1,1]){
+      const off=side*(r.width/2+2),offN=side*(next.width/2+2),m=at(p,p.L,off);
+      if(inG13(m.x,m.z)||onTerminalMedian(m.x,m.z)||inBuilding(m.x,m.z)||inCut(m.x,m.z))continue;
+      const a=at(p,from,off),b=at(p,p.L,off),c=at(pn,0,offN),d=at(pn,.4,offN);
+      const polys=[stripPoly([a.x,a.z],[b.x,b.z],3.7),stripPoly([c.x,c.z],[d.x,d.z],3.7)];
+      const kb=at(p,p.L,side*(r.width/2+.18)),kc=at(pn,0,side*(next.width/2+.18));
+      if(side===outer){
+        const ring=(q,o,w)=>at(q,o,side*(w/2+.15)),rim=(q,o,w)=>at(q,o,side*(w/2+3.85));
+        const pts=[ring(p,p.L,r.width),rim(p,p.L,r.width),rim(pn,0,next.width),ring(pn,0,next.width)];
+        polys.push(pts.map(q=>[q.x,q.z]));
+      }
+      for(const poly of polys){
+        if(!polyMay(poly,ROAD,WALK,4.2))continue;
+        for(const piece of fork?clipped(poly,forkCuts):[poly])K.slab(piece,WALK,{mat:'streets-pavers',thick:fork?WALK:.15,ceil:false});
+      }
+      const ka=at(p,from,side*(r.width/2+.18)),kd=at(pn,.4,side*(next.width/2+.18));
+      const kerbs=[[ka,kb],[kc,kd]];if(side===outer)kerbs.push([kb,kc]);
+      for(const [u,v] of kerbs)if(!inCut(u.x,u.z)&&!inCut(v.x,v.z))K.wall(u.x,u.z,v.x,v.z,ROAD,WALK,{thick:.28,mat:0xbfc1ba,solid:false});
     }
   }
   placeXiPortal(K);
@@ -2163,6 +2212,33 @@ function buildGsCaltex(K) {
   }
 }
 
+// The yard under the garden deck meets the 사평대로 bank along one straight terrain grid line: every
+// low survey node beside the bank lies on it, and every sloping terrain cell lies south of it. A concrete
+// face on that line hides the slope from the yard. It stops 0.25 m under whatever is built above, so the
+// deck, its banks and their ramps stay as they are.
+function buildYardWall(K) {
+  if (!exteriorReliefEnabled()) return;
+  const a=[225,125], b=[405,35], n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]), nx=-(a[1]-b[1])/L, nz=-(b[0]-a[0])/L; // faces the yard (north-west)
+  const conc={tex:'concrete',color:0xb9b4ab};
+  const at=i=>{
+    const x=a[0]+(b[0]-a[0])*i/n, z=a[1]+(b[1]-a[1])*i/n, ground=relief(x,z), s=K.phys.support(x,z,60);
+    return {x,z,ground,top:s.y>2?s.y+ground-.25:null};
+  };
+  K.withTerrainSurface(0,()=>{
+    let p=at(0);
+    for(let i=1;i<=n;i++){
+      const q=at(i);
+      if(p.top!==null&&q.top!==null&&p.top-p.ground>2&&q.top-q.ground>2){
+        const v=[[p.x,p.ground-.3,p.z],[q.x,q.ground-.3,q.z],[q.x,q.top,q.z],[p.x,p.top,p.z]];
+        K.quad(conc,v,[nx,0,nz],v.map(([,y],k)=>[(i-1+(k===1||k===2?1:0))/3,y/3]));
+        K.phys.addWall(p.x,p.z,q.x,q.z,Math.min(p.ground,q.ground)-.3,Math.min(p.top,q.top),.1,'streets');
+      }
+      p=q;
+    }
+  });
+}
+
 // Draw the raised restaurant aisles and the hotel motor court at their own
 // levels, above the ground-level services for the terminal and the hotel.
 function buildHotelDrive(K,clipPavement) {
@@ -2182,6 +2258,7 @@ function buildHotelDrive(K,clipPavement) {
   buildGardenPublicFork(K);
   buildParkingFlyover(K);
   buildRearParking(K);
+  buildYardWall(K);
   const deck=11.5, exterior=exteriorReliefEnabled();
   const onCourt=build=>K.withTerrainSurface(hotelCourtDatum,build);
   // Relative grades meet the existing hotel and parking thresholds.

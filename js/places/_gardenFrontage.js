@@ -131,12 +131,15 @@ export function buildGardenFrontage(K, road) {
     if(prev && next)bank(K,prev[0],next[0],next[1],prev[1],verge);
     if(s>link.at(-1) || heights[i]<1.5) continue;
     const p=sections[j](-4), q=sections[i](-4);
-    const barrier=(lo,hi,color)=>K.quad(color,[side(j,-4,lo),side(i,-4,lo),
-      side(i,-4,hi),side(j,-4,hi)],[.4448,0,.89563]);
-    barrier(.05,.35,stone);
-    K.quad(stone,[side(j,-3.84,.35),side(i,-3.84,.35),side(i,-4,.35),side(j,-4,.35)],[0,1,0]);
-    K.quad(stone,[side(i,-3.84,.05),side(j,-3.84,.05),side(j,-3.84,.35),side(i,-3.84,.35)],[-.4448,0,-.89563]);
-    K.withTerrainSurface(0,()=>K.phys.addWall(...p,...q,Math.min(roadWorld[i],roadWorld[j])-.06,Math.max(roadWorld[i],roadWorld[j])+.72,.1,'streets'));
+    // The kerb stands over the falling ground beside 사평대로. Draw it at the road's own level so it
+    // runs straight instead of following every terrain cell beneath it.
+    const kerb=(idx,offset,lift)=>xyz(sections[idx](offset),roadWorld[idx]+lift);
+    K.withTerrainSurface(0,()=>{
+      K.quad(stone,[kerb(j,-4,.05),kerb(i,-4,.05),kerb(i,-4,.35),kerb(j,-4,.35)],[.4448,0,.89563]);
+      K.quad(stone,[kerb(j,-3.84,.35),kerb(i,-3.84,.35),kerb(i,-4,.35),kerb(j,-4,.35)],[0,1,0]);
+      K.quad(stone,[kerb(i,-3.84,.05),kerb(j,-3.84,.05),kerb(j,-3.84,.35),kerb(i,-3.84,.35)],[-.4448,0,-.89563]);
+      K.phys.addWall(...p,...q,Math.min(roadWorld[i],roadWorld[j])-.06,Math.max(roadWorld[i],roadWorld[j])+.72,.1,'streets');
+    });
   }
   // Keep the trees on the planting ledge. The east end tapers to the
   // narrow apron outside the shop; the stone face below it has no tree pits.
