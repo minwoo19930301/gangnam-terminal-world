@@ -2163,6 +2163,33 @@ function buildGsCaltex(K) {
   }
 }
 
+// The yard under the garden deck meets the 사평대로 bank along one straight terrain grid line: every
+// low survey node beside the bank lies on it, and every sloping terrain cell lies south of it. A concrete
+// face on that line hides the slope from the yard. It stops 0.25 m under whatever is built above, so the
+// deck, its banks and their ramps stay as they are.
+function buildYardWall(K) {
+  if (!exteriorReliefEnabled()) return;
+  const a=[225,125], b=[405,35], n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]), nx=-(a[1]-b[1])/L, nz=-(b[0]-a[0])/L; // faces the yard (north-west)
+  const conc={tex:'concrete',color:0xb9b4ab};
+  const at=i=>{
+    const x=a[0]+(b[0]-a[0])*i/n, z=a[1]+(b[1]-a[1])*i/n, ground=relief(x,z), s=K.phys.support(x,z,60);
+    return {x,z,ground,top:s.y>2?s.y+ground-.25:null};
+  };
+  K.withTerrainSurface(0,()=>{
+    let p=at(0);
+    for(let i=1;i<=n;i++){
+      const q=at(i);
+      if(p.top!==null&&q.top!==null&&p.top-p.ground>2&&q.top-q.ground>2){
+        const v=[[p.x,p.ground-.3,p.z],[q.x,q.ground-.3,q.z],[q.x,q.top,q.z],[p.x,p.top,p.z]];
+        K.quad(conc,v,[nx,0,nz],v.map(([,y],k)=>[(i-1+(k===1||k===2?1:0))/3,y/3]));
+        K.phys.addWall(p.x,p.z,q.x,q.z,Math.min(p.ground,q.ground)-.3,Math.min(p.top,q.top),.1,'streets');
+      }
+      p=q;
+    }
+  });
+}
+
 // Draw the raised restaurant aisles and the hotel motor court at their own
 // levels, above the ground-level services for the terminal and the hotel.
 function buildHotelDrive(K,clipPavement) {
@@ -2182,6 +2209,7 @@ function buildHotelDrive(K,clipPavement) {
   buildGardenPublicFork(K);
   buildParkingFlyover(K);
   buildRearParking(K);
+  buildYardWall(K);
   const deck=11.5, exterior=exteriorReliefEnabled();
   const onCourt=build=>K.withTerrainSurface(hotelCourtDatum,build);
   // Relative grades meet the existing hotel and parking thresholds.
