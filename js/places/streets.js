@@ -409,6 +409,23 @@ export function build(K) {
     const overlaps=list.filter(({bb:b})=>bb[0]<=b[2]&&bb[2]>=b[0]&&bb[1]<=b[3]&&bb[3]>=b[1]).map(m=>m.poly);
     for(const piece of clipped(poly,overlaps))K.hpoly(mat,piece,y);
   }
+  // Each segment is its own rectangle, so every bend leaves an open wedge on its outer side.
+  // Fill it, also where the next OSM way of the same street carries on from the last node.
+  const sameNode=(p,q)=>Math.abs(p[0]-q[0])<.01&&Math.abs(p[1]-q[1])<.01;
+  const carriesOn=(r,list)=>r.name?list.find(o=>o!==r&&o.name===r.name&&o.pts.length>1&&sameNode(o.pts[0],r.pts.at(-1))):null;
+  function bendWedges(r){
+    const next=carriesOn(r,roads.filter(o=>!foot(o)&&!o.bridge)),pts=next?[...r.pts,next.pts[1]]:r.pts;
+    for(let i=1;i+1<pts.length;i++){
+      const a=pts[i-1],b=pts[i],c=pts[i+1],l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]);
+      if(!l1||!l2)continue;
+      const d1=[(b[0]-a[0])/l1,(b[1]-a[1])/l1],d2=[(c[0]-b[0])/l2,(c[1]-b[1])/l2],turn=d1[0]*d2[1]-d1[1]*d2[0];
+      if(Math.abs(turn)<.005||d1[0]*d2[0]+d1[1]*d2[1]<.85)continue;
+      const w=-Math.sign(turn)*(i===r.pts.length-1?Math.min(r.width,next.width):r.width)/2;
+      const wedge=[b,[b[0]-d1[1]*w,b[1]+d1[0]*w],[b[0]-d2[1]*w,b[1]+d2[0]*w]];
+      if(!polyMay(wedge,0,ROAD+.1))continue;
+      K.hpoly('asphalt',wedge,ROAD);K.phys.addSurface(wedge,ROAD,{tag:'streets'});
+    }
+  }
   // Every claimed ordinary road, including residential branches, is rendered here.
   for(const r of roads) {
     if(r.id===301889788||r.id===301889787||flyIds.has(r.id)||tunnelIds.has(r.id))continue;
@@ -426,6 +443,7 @@ export function build(K) {
     // Asphalt and paint stay within half the width of the centre line; cars and zones below still run.
     if(polyMay(r.pts,0,r.bridge?ROAD+3.1:ROAD+.1,r.width/2+4.5)){ // +4 m: a kept car's wheels may rest on a neighbouring road
       for(let i=1;i<r.pts.length;i++)K.ramp(...r.pts[i-1],...r.pts[i],{w:r.width,ya:hs(p.cum[i-1]),yb:hs(p.cum[i]),mat:'asphalt',rails:false});
+      if(!r.bridge)bendWedges(r);
       markings(r,p,hs);
     }
     if(r.hw!=='busway')for(let s=40;s<p.L-8;s+=70){const q=at(p,s);if(q.x<-650||q.x>650||q.z<-750||q.z>600)continue;const lanes=laneCount(r),k=Math.floor(rnd()*lanes),off=-r.width/2+(k+.5)*r.width/lanes,v=at(p,s,off);
@@ -574,6 +592,37 @@ export function build(K) {
         if(furniture.length%2===0){const l=at(p,s+5,side*(r.width/2+.7));lamp(l.x,l.z,q.rot+side*PI/2);}
         if(furniture.length%4===0)K.person(q.x,WALK,q.z);
       }
+    }
+  }
+  // Where a street changes from one OSM way to the next, the 7 m pieces above stop short of the shared
+  // node and the bend opens a wedge on its outer side. Carry the paving and kerb through. Paving only,
+  // so the furniture sequence above stays the same.
+  for(const r of surfaceRoads.filter(major)) {
+    const next=carriesOn(r,surfaceRoads.filter(major));
+    if(!next)continue;
+    const p=path(r.pts),pn=path(next.pts);
+    if(p.L<8||pn.L<1)continue;
+    let last=4;while(last+7<p.L-2)last+=7;
+    const from=Math.min(p.L,last+3.6),fork=forkApproaches.has(r.id)||forkApproaches.has(next.id);
+    const e=at(p,p.L),f=at(pn,0),outer=-Math.sign(e.u*f.v-e.v*f.u);
+    for(const side of [-1,1]){
+      const off=side*(r.width/2+2),offN=side*(next.width/2+2),m=at(p,p.L,off);
+      if(inG13(m.x,m.z)||onTerminalMedian(m.x,m.z)||inBuilding(m.x,m.z)||inCut(m.x,m.z))continue;
+      const a=at(p,from,off),b=at(p,p.L,off),c=at(pn,0,offN),d=at(pn,.4,offN);
+      const polys=[stripPoly([a.x,a.z],[b.x,b.z],3.7),stripPoly([c.x,c.z],[d.x,d.z],3.7)];
+      const kb=at(p,p.L,side*(r.width/2+.18)),kc=at(pn,0,side*(next.width/2+.18));
+      if(side===outer){
+        const ring=(q,o,w)=>at(q,o,side*(w/2+.15)),rim=(q,o,w)=>at(q,o,side*(w/2+3.85));
+        const pts=[ring(p,p.L,r.width),rim(p,p.L,r.width),rim(pn,0,next.width),ring(pn,0,next.width)];
+        polys.push(pts.map(q=>[q.x,q.z]));
+      }
+      for(const poly of polys){
+        if(!polyMay(poly,ROAD,WALK,4.2))continue;
+        for(const piece of fork?clipped(poly,forkCuts):[poly])K.slab(piece,WALK,{mat:'streets-pavers',thick:fork?WALK:.15,ceil:false});
+      }
+      const ka=at(p,from,side*(r.width/2+.18)),kd=at(pn,.4,side*(next.width/2+.18));
+      const kerbs=[[ka,kb],[kc,kd]];if(side===outer)kerbs.push([kb,kc]);
+      for(const [u,v] of kerbs)if(!inCut(u.x,u.z)&&!inCut(v.x,v.z))K.wall(u.x,u.z,v.x,v.z,ROAD,WALK,{thick:.28,mat:0xbfc1ba,solid:false});
     }
   }
   placeXiPortal(K);
