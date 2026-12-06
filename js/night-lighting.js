@@ -4,9 +4,42 @@ import { OUTDOOR } from './areas.js';
 import { pointInPoly } from './physics.js';
 import { relief } from './banpo_relief.js';
 
-function roomLightVolume(THREE, zones, physics, maxSize) {
-  const rooms = zones.filter(z => z.place && !OUTDOOR.has(z.place) &&
-    Number.isFinite(z.y0) && Number.isFinite(z.y1) && z.y1 > z.y0);
+// An atrium, a stairwell or an escalator well rises through many storeys
+// before it meets a roof. The tallest tower here stands about 130 m.
+const VOID_REACH = 150;
+
+// Share of a zone that lies under a roof of its own storey.
+function coveredShare(zone, physics) {
+  const [west, north, east, south] = zone.bb;
+  let inside = 0, covered = 0;
+  for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) {
+    const x = west + (i+.5)*(east-west)/6, z = north + (j+.5)*(south-north)/6;
+    if (!pointInPoly(x,z,zone.poly)) continue;
+    inside++;
+    const offset = zone.heightOffset?.(x,z) ?? 0;
+    if (Number.isFinite(physics.ceilingAbove(x,z,zone.y0+offset+.65,zone.y1+offset+8))) covered++;
+  }
+  return inside ? covered/inside : 0;
+}
+
+function roomLightVolume(THREE, zones, physics, maxSize, budget) {
+  // Cafés, convenience stores, police boxes and underpasses stand inside the
+  // river parks and along the streets. Those modules are outdoor as a whole,
+  // so one of their zones is a room only where a roof covers most of it;
+  // lawns, decks and the space under a bridge stay outside.
+  const sheltered = new Set();
+  const rooms = zones.filter(z => {
+    if (!z.place || !Number.isFinite(z.y0) || !Number.isFinite(z.y1) || z.y1 <= z.y0) return false;
+    if (!OUTDOOR.has(z.place)) return true;
+    if (coveredShare(z,physics) < .5) return false;
+    sheltered.add(z);
+    return true;
+  });
+  const shares = new Map();
+  function mostlyCovered(zone) {
+    if (!shares.has(zone)) shares.set(zone, coveredShare(zone,physics));
+    return shares.get(zone) >= .8;
+  }
   const bounds = [Infinity, Infinity, -Infinity, -Infinity];
   let low = Infinity, high = -Infinity;
   for (const z of rooms) {
@@ -18,13 +51,17 @@ function roomLightVolume(THREE, zones, physics, maxSize) {
     }
   }
   if (!rooms.length) { bounds.fill(0); low = high = 0; }
-  const limit = Math.min(maxSize, 320);
-  const step = Math.max(2, (bounds[2] - bounds[0]) / (limit - 4), (bounds[3] - bounds[1]) / (limit - 4));
-  const dy = Math.max(1.2, (high - low + 16) / (limit - 4));
-  const x0 = bounds[0] - step, z0 = bounds[1] - step, y0 = low - 8;
+  // Layers stay 1.2 m apart. In plan the grid is as fine as the memory budget
+  // allows: 2 m inside one building, a few metres across a whole district.
+  const dy = Math.max(1.2, (high - low + 16) / (Math.min(maxSize, 320) - 4));
+  const y0 = low - 8;
+  const h = Math.ceil((high + 8 - y0) / dy) + 1;
+  const spanX = bounds[2] - bounds[0], spanZ = bounds[3] - bounds[1];
+  const step = Math.max(2, Math.sqrt((spanX + 8) * (spanZ + 8) * h / budget),
+    spanX / (maxSize - 4), spanZ / (maxSize - 4));
+  const x0 = bounds[0] - step, z0 = bounds[1] - step;
   const w = Math.ceil((bounds[2] - x0) / step) + 2;
   const d = Math.ceil((bounds[3] - z0) / step) + 2;
-  const h = Math.ceil((high + 8 - y0) / dy) + 1;
   // Texture axes are east, south and elevation. A roof test excludes terraces,
   // parks and exposed platforms even on a page that also contains indoor shops.
   const data = new Uint8Array(w * d * h);
@@ -39,8 +76,23 @@ function roomLightVolume(THREE, zones, physics, maxSize) {
         // first solid ceiling well above that boundary. Basement passages can
         // instead sit under terrain with no collision ceiling of their own.
         const zoneTop = zone.y1 + offset;
-        const roof = physics.ceilingAbove(x,z,floor+.65,zone.roofLimit ?? zoneTop+8);
-        const top = Number.isFinite(roof) ? roof : Math.min(zoneTop, -.7);
+        const outdoorRoom = sheltered.has(zone);
+        let roof = physics.ceilingAbove(x,z,floor+.65,zone.roofLimit ?? zoneTop+8);
+        if (!Number.isFinite(roof) && !outdoorRoom) {
+          // A module declares a covered well up to its glazed roof, which has
+          // no collision ceiling of its own.
+          if (zone.roofLimit !== undefined) roof = zone.roofLimit + offset;
+          // A void inside a building has no ceiling at its own storey. Any roof
+          // further up still closes it; open sky leaves a terrace or a yard dark.
+          else roof = physics.ceilingAbove(x,z,floor+.65,zoneTop+VOID_REACH);
+          // An upper sales floor reaches a raked facade or a rooflight beyond
+          // the slab above it. Where the storey is roofed nearly everywhere,
+          // the rest of its own floor is still inside. Street level is left
+          // alone: a ground-floor zone often runs out onto the pavement.
+          if (!Number.isFinite(roof) && floor >= 2.5 && mostlyCovered(zone) &&
+              physics.support(x,z,floor+1.2).y > floor-.6) roof = zoneTop;
+        }
+        const top = Number.isFinite(roof) ? roof : outdoorRoom ? -Infinity : Math.min(zoneTop, -.7);
         if (top <= floor) continue;
         const ground = relief(x,z);
         const first = Math.max(0, Math.ceil((floor + ground - y0 - .45*dy)/dy));
@@ -121,8 +173,9 @@ vec3 electricDiffuse(vec3 worldPos, vec3 surfaceNormal, float room) {
 
 // The relief shader has already put the fragment in the same elevation frame
 // as the camera. This also works for moving vehicles and Blender instances.
-export function installElectricLighting(THREE, kit, physics, lamps, maxSize) {
-  const rooms=roomLightVolume(THREE,[...kit._.zonesList,...kit._.coveredWells],physics,maxSize);
+// budget: bytes for the room volume (one byte per cell).
+export function installElectricLighting(THREE, kit, physics, lamps, maxSize, budget = 24e6) {
+  const rooms=roomLightVolume(THREE,[...kit._.zonesList,...kit._.coveredWells],physics,maxSize,budget);
   const streets=streetLightTiles(THREE,lamps);
   // Three clones ShaderLib uniforms for each material. Texture.copy() marks the
   // shared source dirty, reuploading these same lookup tables on the next draw.

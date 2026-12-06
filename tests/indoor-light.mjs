@@ -12,8 +12,9 @@ const browser = await chromium.launch(gpu
 const probes = [
   // Sweet Park's shop backs close against the north arcade roof. A gap here
   // used to show an above-ground building through the ceiling at midnight.
+  // The fascia above the shops is lit as evenly as the dessert island beside it.
   { route:'/?fixedres=1&pitch=-3#/centralcity/B1?p=-29.631,-6,77.134,-79.182',
-    zone:'스위트 파크 북측', region:[.49,.374,.59,.394], min:.48,max:1.1,
+    zone:'스위트 파크 북측', region:[.49,.374,.59,.394], min:.48,max:1.3,
     modes:['day','night'], viewport:{width:840,height:528} },
   { route:'/?fixedres=1&pitch=5#/centralcity/B1?p=-53.018,-6,79.431,101.034',
     zone:'스위트 파크 디저트 아일랜드', region:[.03,.02,.12,.09], min:.7,max:1.3,

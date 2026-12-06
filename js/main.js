@@ -7,6 +7,7 @@ import { createKit } from './kit.js';
 import { applyRoadEdits } from './blender-roads.js';
 import { drawBlenderBuilding, loadBuildingArea } from './blender-buildings.js';
 import { buildCityWithCover, createTraffic } from './city-scene.js';
+import { setFleetDaylight } from './fleet.js';
 import { loadParcelCover } from './parcel-cover-area.js';
 import { PLACES } from './places/index.js';
 import { createMap } from './map.js';
@@ -127,6 +128,7 @@ async function boot() {
   });
   K.onNight = daylight.onNight;
   K.onSolarAltitude = daylight.onSolarAltitude;
+  daylight.onSolarAltitude(altitude => setFleetDaylight(THREE,altitude));
   K.displayClock = () => daylight.state.clock;
   const streetLuminaires = [];
   K.streetLight = (x,y,z,strength=1) => streetLuminaires.push([x,y+relief(x,z),z,strength]);
@@ -267,7 +269,8 @@ async function boot() {
   else K._.finalize();
   mark('finalize');
   const gl = renderer.getContext();
-  installElectricLighting(THREE,K,phys,streetLuminaires,gl.getParameter(gl.MAX_3D_TEXTURE_SIZE));
+  // Phones and small-memory devices keep the room light volume at its former size.
+  installElectricLighting(THREE,K,phys,streetLuminaires,gl.getParameter(gl.MAX_3D_TEXTURE_SIZE),LOW ? 10e6 : 24e6);
   K._.cull(6, 1.6, -125, true);
   const reStand = reModels.length ? reModelStandIns({ THREE, K, osm, scene, models: reModels, terrain: exteriorTerrain }) : new Map();
   const traffic = roadsInfo && Q.get('traffic') !== '0' ? createTraffic(K, roadsInfo, 180) : null;
