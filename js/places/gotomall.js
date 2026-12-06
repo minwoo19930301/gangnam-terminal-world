@@ -2684,7 +2684,10 @@ export function build(K) {
     // stairs (two flights) + landings
     const s0 = E(0, 0), s5 = E(5, 0), s65 = E(6.5, 0), s115 = E(L0, 0);
     const pa = P(...s5), pb = P(...s0), pc = P(...s115), pd = P(...s65);
-    K.stairs(pa[0], pa[1], pb[0], pb[1], { w: 3.2, ya: -3, yb: 0, mat: { tex: 'tile', color: 0xd9d4ca }, sideMat: 0x8c8882 });
+    // The flight tops out on the pavement that streets.js lays at the mouth: its 0.15 m raised sidewalk (G1, G12, G14)
+    // or the 0.18 m plinth slab at exit 1, not on the bare y=0 ground plane (which the groundHole removes here).
+    const TOP = { G1: 0.15, G12: 0.15, G14: 0.15, '1': 0.18 }[X.id] ?? 0;
+    K.stairs(pa[0], pa[1], pb[0], pb[1], { w: 3.2, ya: -3, yb: TOP, mat: { tex: 'tile', color: 0xd9d4ca }, sideMat: 0x8c8882 });
     if (X.escalator) {
       // The public plans mark escalators on these branches; the fitted lower run shares a stair landing.
       const sa = P(...E(L0, -0.55)), sb = P(...E(6.5, -0.55));
@@ -2974,7 +2977,7 @@ export function build(K) {
       const cabAl = X.id === 'G2' ? 1.6 : 13.0;
       const [ex,ez] = Q(L0+1.4,0), [tx,tz] = Q(cabAl, X.side === 'N' ? -3.4 : 3.4);
       K.elevator({name:title+' 엘리베이터',x:ex,z:ez,w:2,d:2,shaft:false,rotY:FACE[faceNA],
-        floors:[{label:'B1',y:FL,name:'고투몰 '+X.id},{label:'1F',y:0,name:X.dest,dx:tx-ex,dz:tz-ez}]});
+        floors:[{label:'B1',y:FL,name:'고투몰 '+X.id},{label:'1F',y:{G3:.15,G15:.15}[X.id]??0,name:X.dest,dx:tx-ex,dz:tz-ez}]}); // street cab stands on streets' 0.15 m sidewalk at G3 / G15
       const cab = X.side === 'N' ? -3.4 : 3.4;
       const d = cabAl - 13.0;
       ebx(11.9+d,14.1+d,cab-1.12,cab+1.12,0,.08,0xa1a4a2,{solid:false});
@@ -3305,7 +3308,7 @@ export function build(K) {
     K.slab(liftFloor,AY+0.22,{mat:'concrete',under:M.ceil,thick:0.22,walk:false});
     for(const [a,b] of [[[342,-242.5],[342,-230.5]],[[342,-230.5],[337.8,-230.5]],[[337.8,-230.5],[337.8,-233]]])K.wall(...a,...b,FL,AY,{mat:M.wall,thick:0.15});
     // Open east pocket joins hall u360; the shaft is a 2.2m stainless recess.
-    K.elevator({name:'G13 엘리베이터',x:339,z:-232,rotY:Math.PI,w:2.2,d:2.2,shaft:false,floors:[{label:'B1',y:FL,name:'동편광장'},{label:'1F',y:0,name:'신반포로 보도'}]});
+    K.elevator({name:'G13 엘리베이터',x:339,z:-232,rotY:Math.PI,w:2.2,d:2.2,shaft:false,floors:[{label:'B1',y:FL,name:'동편광장'},{label:'1F',y:.15,name:'신반포로 보도'}]}); // the cab stands on the 0.15 m sidewalk slab
     K.zone({name:'G13 동편광장 출입홀',floor:'B1',sub:'고속버스터미널 · 엘리베이터',poly:[...hall.slice(0,2),[342,-230.5],[337.8,-230.5],hall[3]],y0:FL,y1:CY,priority:4});
     K.zone({name:'G13 출구 계단',floor:'B1',sub:'신반포로 · 버스정류장',poly:lowerHole,y0:FL,y1:0,priority:4});
     const [landingX,landingZ]=U.p(0,(rest0+rest1)/2);

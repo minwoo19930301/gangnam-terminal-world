@@ -25,6 +25,22 @@ export function solarPosition(ms, { lat, lon }) {
   return { altitude: Math.asin(up) / RAD, direction: [east, up, -north], morning: hour < 0 };
 }
 
+// Low-precision lunar position, good to about a degree: the moon stands in the
+// right part of the sky and the sun lights the right side of it.
+export function lunarPosition(ms, { lat, lon }) {
+  const d = ms / DAY + 2440587.5 - 2451545;
+  const mean = (218.316 + 13.176396 * d) * RAD, anomaly = (134.963 + 13.064993 * d) * RAD;
+  const node = (93.272 + 13.229350 * d) * RAD, tilt = (23.439 - 4e-7 * d) * RAD;
+  const longitude = mean + 6.289 * RAD * Math.sin(anomaly), latitude = 5.128 * RAD * Math.sin(node);
+  const ascension = Math.atan2(Math.sin(longitude) * Math.cos(tilt) - Math.tan(latitude) * Math.sin(tilt), Math.cos(longitude));
+  const declination = Math.asin(Math.sin(latitude) * Math.cos(tilt) + Math.cos(latitude) * Math.sin(tilt) * Math.sin(longitude));
+  const hour = (280.46061837 + 360.98564736629 * d + lon) * RAD - ascension, phi = lat * RAD;
+  const east = -Math.cos(declination) * Math.sin(hour);
+  const up = Math.sin(phi)*Math.sin(declination) + Math.cos(phi)*Math.cos(declination)*Math.cos(hour);
+  const north = Math.cos(phi)*Math.sin(declination) - Math.sin(phi)*Math.cos(declination)*Math.cos(hour);
+  return { altitude: Math.asin(up) / RAD, direction: [east, up, -north] };
+}
+
 // Sunrise and sunset count the upper limb and standard horizon refraction.
 export function horizonTime(ms, site, rising) {
   const start = midnight(ms);
@@ -67,12 +83,18 @@ const morningPalette = [
 export function createDaylight(THREE, scene, site, bounce, initialMode, onChange) {
   const uniforms = Object.fromEntries(['zenith','horizon','ground','solarColor','glowColor'].map(k => [k,{value:new THREE.Color()}]));
   Object.assign(uniforms,{solarDir:{value:new THREE.Vector3()}, warmth:{value:0}, disc:{value:0}});
+  Object.assign(uniforms,{cloud:{value:0}, cloudShift:{value:new THREE.Vector2()}, lunarDir:{value:new THREE.Vector3(0,-1,0)}, dusk:{value:0}});
   const material = new THREE.ShaderMaterial({
     uniforms, side:THREE.BackSide, depthTest:false, depthWrite:false, fog:false,
     vertexShader: `varying vec3 skyDir;
       void main(){skyDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-    fragmentShader: `uniform vec3 zenith,horizon,ground,solarColor,glowColor,solarDir;
-      uniform float warmth,disc; varying vec3 skyDir;
+    fragmentShader: `uniform vec3 zenith,horizon,ground,solarColor,glowColor,solarDir,lunarDir;
+      uniform float warmth,disc,cloud,dusk; uniform vec2 cloudShift; varying vec3 skyDir;
+      float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
+      float h31(vec3 p){p=fract(p*vec3(443.897,441.423,437.195));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}
+      float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+        return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+      float fbm(vec2 p){float v=0.0,a=0.5;for(int i=0;i<5;i++){v+=a*vnoise(p);p=p*2.02+11.0;a*=0.5;}return v;}
       void main(){
         vec3 d=normalize(skyDir);
         vec3 sky=mix(horizon,zenith,pow(clamp(d.y,0.0,1.0),0.55));
@@ -80,6 +102,44 @@ export function createDaylight(THREE, scene, site, bounce, initialMode, onChange
         float angle=length(d-solarDir);
         float glow=exp(-angle*angle*2.7)*exp(-abs(d.y)*3.0);
         sky=mix(sky,glowColor,warmth*glow);
+        // Drifting cumulus on a dome projection: denser toward the horizon, gone below it.
+        float cov=0.0;
+        vec3 cloudCol=vec3(0.0);
+        if(cloud>0.001 && d.y>0.0){
+          vec2 uv=d.xz/max(d.y,0.12);
+          float n=fbm(uv*0.85+cloudShift)*0.62+fbm(uv*2.1+cloudShift*1.7)*0.38;
+          cov=smoothstep(1.0-cloud,1.0-cloud+0.22,n)*smoothstep(0.0,0.10,d.y)*0.9;
+          // After dark the cloud base keeps a little of the city's glow.
+          float lum=clamp(dot(zenith,vec3(0.34))*3.2,0.12,1.0);
+          cloudCol=mix(vec3(0.72,0.75,0.80),vec3(1.0,0.99,0.97),smoothstep(0.35,0.8,n))*lum;
+          cloudCol=mix(cloudCol,cloudCol*vec3(1.08,0.98,0.88),dusk);
+          cloudCol=mix(cloudCol,glowColor,warmth*glow*0.6);
+        }
+        if(dusk>0.0 && d.y>0.0){
+          // A city sky shows only its brighter stars, and none near the horizon.
+          vec3 p=d*90.0, cell=floor(p);
+          float pick=h31(cell);
+          if(pick>0.9972){
+            vec3 at=fract(p)-0.5-(vec3(h31(cell+1.7),h31(cell+5.1),h31(cell+9.3))-0.5)*0.5;
+            float star=smoothstep(0.19,0.02,length(at))*(0.35+0.65*h31(cell+3.3));
+            sky+=vec3(0.80,0.86,1.0)*star*dusk*dusk*smoothstep(0.06,0.4,d.y)*(1.0-cov);
+          }
+        }
+        // The sun lights the moon as a sphere, which gives the phase of the day.
+        float moonAngle=length(d-lunarDir);
+        if(lunarDir.y>-0.03 && moonAngle<0.05){
+          const float radius=0.0105;
+          float seen=mix(0.3,1.0,dusk)*smoothstep(-0.03,0.03,lunarDir.y);
+          vec3 offset=(d-lunarDir*dot(d,lunarDir))/radius;
+          float depth=sqrt(max(0.0,1.0-dot(offset,offset)));
+          vec3 normal=normalize(offset-lunarDir*depth);
+          float lit=smoothstep(-0.04,0.10,dot(normal,solarDir));
+          float inside=1.0-smoothstep(radius*0.9,radius,moonAngle);
+          vec3 moon=vec3(0.95,0.93,0.86)*(0.05+0.95*lit);
+          sky+=vec3(0.50,0.52,0.56)*exp(-moonAngle*90.0)*0.10*dusk*(1.0-cov);
+          sky=mix(sky,max(sky,moon),inside*seen*(1.0-cov*0.85));
+        }
+        sky=mix(sky,cloudCol,cov);
         sky+=solarColor*disc*(0.23*exp(-angle*24.0)+2.0*(1.0-smoothstep(0.004,0.0065,angle)));
         gl_FragColor=vec4(sky,1.0);
         #include <tonemapping_fragment>
@@ -128,6 +188,12 @@ export function createDaylight(THREE, scene, site, bounce, initialMode, onChange
     hemi.intensity=mix(7)*(1-.16*cloud);
     sun.position.fromArray(direction).multiplyScalar(700);
     sun.intensity=mix(8)*(1-.8*cloud); bounce.value=mix(9);
+    // Partial cumulus by default, thicker when the river view reports overcast.
+    const drift=(instant/MINUTE)%4096;
+    uniforms.cloud.value=clamp(.48+cloud*.45,0,.92);
+    uniforms.cloudShift.value.set(drift*.013,drift*.0047);
+    uniforms.lunarDir.value.fromArray(lunarPosition(instant,site).direction);
+    uniforms.dusk.value=clamp((-altitude-2)/8);
     const night=altitude < -3;
     const phase=altitude < -9 ? '밤' : altitude < 9 ? (morning?'아침':'노을') : '낮';
     const clock=seoulClock(instant), previous=state;
