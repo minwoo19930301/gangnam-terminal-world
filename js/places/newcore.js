@@ -1589,7 +1589,7 @@ export function build(K) {
   spawn(two, '뉴코아 2관 킴스클럽', -8, K.LEVELS.B1, 17.8, two.angle - Math.PI / 2);
   spawn(three, '뉴코아 3관 식당가', 2, 0, -5.8);
   spawn(three, '차이797 앞 복도', -20.41, 0, 13.6, three.angle + Math.PI);
-  K.spawn({ name: '뉴코아 로드뷰 정면', x: 257, y: 0, z: -474, yaw: 113 * Math.PI / 180 });
-  K.spawn({ name: '잠원로 신반포자이 방향', x: 257, y: 0, z: -474, yaw: 293 * Math.PI / 180 });
+  K.spawn({ name: '뉴코아 로드뷰 정면', x: 257, y: 0.15, z: -474, yaw: 113 * Math.PI / 180 });
+  K.spawn({ name: '잠원로 신반포자이 방향', x: 257, y: 0.15, z: -474, yaw: 293 * Math.PI / 180 });
   K.spawn({ name: '뉴코아 킴스클럽 앞 따릉이', x: 209.8, y: 0, z: -570, yaw: 113 * Math.PI / 180 });
 }

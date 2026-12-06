@@ -116,7 +116,7 @@ export function build(K) {
   K.prism(footprint,-.12,G,{mat:stone});
   slab(-3.1,0,.1,D,G,{mat:'darkstone',thick:.22});
   for(const [a,b]of [[0,17.3],[22.7,D]])wall(-3.1,a,-3.1,b,0,G,{mat:stone});
-  ramp(-6.7,20,-3.1,20,0,G,5.4,{steps:true,rails:false,mat:{tex:'concrete',color:0xb7b6b0}});
+  ramp(-6.7,20,-3.1,20,.08,G,5.4,{steps:true,rails:false,mat:{tex:'concrete',color:0xb7b6b0}});
   rail(-6.7,17.3,-3.1,17.3,0,G,.94);rail(-6.7,22.7,-3.1,22.7,0,G,.94);
   ramp(-4.35,38,-4.35,22.7,0,G,2,{rails:false});
   slab(-5.35,22,-3,23.3,G,{mat:'darkstone',thick:.12});
