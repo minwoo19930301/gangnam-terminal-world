@@ -903,7 +903,7 @@ export function build(K) {
   lspawn('1층 매표·환불',58,38,0,-1,0);
   lspawn('1층 무인발권기',166,25.3,0,0,-1);
   lspawn('1층 할리스 아래 통로',173,25,0,0,-1);
-  lspawn('승차홈과 버스 마당',77.2,98,0,0,-1);
+  lspawn('승차홈과 버스 마당',77.2,98,.14,0,-1); // stands on the 14 cm bay-island kerb (u75.75..79.2)
   lspawn('3층 꽃도매상가',35,100,11,0,1);
   lspawn('3층 생화 통로',58.7,74,11,0,-1);
   lspawn('지하 1층 다이소 1번 출입구',171,6.5,-4,1,0);
@@ -2004,6 +2004,8 @@ export function build(K) {
     K.hpoly(0xf6f4f1,rect(137.5,7,152,12),-2.5,false);
     K.hpoly(0xf6f5f2,rect(152,2,170,24),-.9,false);
     lwall(152,2,170,2,-5.5,-.8,{mat:0xf7f6f2});lwall(152,24,170,24,-5.5,-.8,{mat:0xf7f6f2});
+    // The ramp room is wider (v2..24) than the 5 m stair mouth (v7..12): a 1 m flat landing at the ramp foot (-5.46) and a closing west wall flank the mouth.
+    for(const [v0,v1] of [[2,7],[12,24]]){K.slab(rect(151,v0,152,v1),-5.46,{mat:{color:0xf3f3f1,gloss:.7},under:false});lwall(151,v0,151,v1,-5.5,-.8,{mat:0xf7f6f2});}
     lzone('다이소 연결 단차 통로','B1','계단주의',137.5,7,152,12,-7.5,-2.4,6);
     lzone('보석 · 잡화 · 다이소 입구','B1','진보석 · 수연 · 대림보석',152,2,170,24,-5.5,-.5,5);
     // Open store shells and all furniture are retained at their corrected addresses.
@@ -2232,7 +2234,7 @@ export function build(K) {
     lwall(206.5,10.5,214.5,10.5,0,1.05,{mat:0xf2f1eb,thick:.12});
     lwall(209.75,23,212.5,23,0,1.05,{mat:doorGlass,thick:.05});
     // The west glass enclosure returns to the 22–24 boarding portion of 1F.
-    lstairs(165,11,165,20,{ya:y,yb:-2,w:1.7,steps:12,mat:0xb6b4ae,rails:true});
+    lstairs(165,11,165,20,{ya:-4.406,yb:-2,w:1.7,steps:12,mat:0xb6b4ae,rails:true}); // foot lands on the jewelry-approach ramp (-5.46 at u152 -> -4 at u170: -4.406 at u165)
     K.slab(rect(164,20,168,21.4),-2,{mat:0xb6b4ae,thick:.16});
     lstairs(167,20,167,11,{ya:-2,yb:0,w:1.7,steps:12,mat:0xb6b4ae,rails:true});
     for(const u of [164,168])lwall(u,11,u,21.4,y,1.05,{mat:doorGlass,thick:.05});
@@ -2525,7 +2527,10 @@ export function build(K) {
       K.wall(245.5+s*2.95,-178,244.8+s*2.95,-183,-6,-3,{mat:granite,thick:.18});
     }
     K.quad(0xdcdbd6,[[243.55,-1,-172],[249.45,-1,-172],[248.45,-3,-178],[242.55,-3,-178]],[0,-1,0]);
-    K.ramp(246.5,-172,245.5,-178,{ya:y+1,yb:-5,w:.055,mat:0xb9c4c3,solid:false});
+    // Handrail ribbon 1 m above the flight: drawn only (a K.ramp here registered a walkable strip floating over the stairs).
+    {const ax=246.5,az=-172,bx=245.5,bz=-178,L=Math.hypot(bx-ax,bz-az),nx=-(bz-az)/L*.0275,nz=(bx-ax)/L*.0275,ya=y+1,yb=-5;
+     K.quad(0xb9c4c3,[[ax+nx,ya,az+nz],[bx+nx,yb,bz+nz],[bx-nx,yb,bz-nz],[ax-nx,ya,az-nz]],[0,1,0]);
+     K.quad(0xb9c4c3,[[ax-nx,ya-.03,az-nz],[bx-nx,yb-.03,bz-nz],[bx+nx,yb-.03,bz+nz],[ax+nx,ya-.03,az+nz]],[0,-1,0]);}
     K.box({x:248.6,z:-174.8,y:-4.6,w:.5,d:1.2,h:.95,mat:0xe6c42e,solid:false});
     K.box({x:248.3,z:-174.8,y:-4.5,w:.08,d:1.15,h:.7,mat:0xb2bdbc,solid:false});
     // GATE4 stays ENE-facing, in the store's red and stainless exit frame.

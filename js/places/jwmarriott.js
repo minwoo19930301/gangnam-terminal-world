@@ -742,6 +742,10 @@ export function build(K) {
   WL(10.4, 24.3, 10.4, 26.3, Y.B2, Y.B2 + 1.1, { mat: 0xb8b2a8, thick: 0.06 }); // S149: B2 has no flight going up either
   WL(10.4, 27.7, 10.4, 29.5, Y['3F'], Y['3F'] + 2.6, { mat: 0xb8b2a8, thick: 0.06 });
   K.groundHole(RECT(...STH));
+  // The shifted west-core stair tops out at 2F (y=6) 0.25 m short of the 2F slab hole edge (u=-12.25); the
+  // hole is wider than the stair void, so the last tread ended over nothing. Close it with a landing at the
+  // stair's own datum, flush with the 2F slab (same y, edge to edge), through the existing 2F door in the shaft wall.
+  baseKit.slab(RECT(-12.3,26.3,-10.55,30.6),Y['2F'],{mat:{tex:'marble',color:0xeee4d4},under:false,edge:false,thick:.3});
   const elevFloors = [
     ['B4', '마르퀴스 피트니스 · 농구장 · 스쿼시 · 조깅트랙'], ['B3', '마르퀴스 수영장 · 키즈풀 · 스쿠버풀'], ['B2', '마르퀴스 스파 리셉션 · 라커 · 스파 레스토랑'],
     ['3F', '연회장 살롱 1–6'], ['4F', '웨딩 · 연회 사무실'], ['5F', '그랜드 볼룸'], ['6F', '연회 지원 (직원)'],
@@ -2707,7 +2711,8 @@ export function build(K) {
       WL(a,b,c,d,deck,deck+3.8,{mat:arcSide?limestone:passageMat,mat2:arcSide?passageMat:limestone});
     }
     for(const r of [[-.9,56.5,27.05,60.45],[24.25,29.15,27.05,56.5]]){
-      SLAB(r,deck+.032,{mat:{tex:'jwGalleryFloor',gloss:.30},thick:.05});
+      // Gallery finish layer 3.2 cm proud of the 3F slab: visual only, walking stays on deck.
+      SLAB(r,deck+.032,{mat:{tex:'jwGalleryFloor',gloss:.30},thick:.05,walk:false});
       ZN('신세계백화점 연결통로','3F','신관 2층 방면',r,deck-.08,deck+3.8,28);
     }
     const soffit={mat:passageMat,under:'jwPassageSoffit',thick:.07,walk:false};

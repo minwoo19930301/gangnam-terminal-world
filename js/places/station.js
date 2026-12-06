@@ -848,8 +848,10 @@ export function build(K) {
     const poly=[P(-.1,-2.8),P(end,-2.8),P(end,2.8),P(-.1,2.8)];
     K.groundHole(poly);
     const a=P(0,-1.25),b=P(14,-1.25),c=P(0,1.2),d=P(14,1.2);
-    K.stairs(...a,...b,{ya:0,yb:B1,w:2.5,mat:'darkstone'});
-    K.escalator(...d,...c,{ya:B1,yb:0,w:1.65,dir:'up'});
+    // Exit 4's mouth stands inside Central City's 0.06 m paved hospital walkway band: the flights top out on it.
+    const top=number==='4'?.06:0;
+    K.stairs(...a,...b,{ya:top,yb:B1,w:2.5,mat:'darkstone'});
+    K.escalator(...d,...c,{ya:B1,yb:top,w:1.65,dir:'up'});
     // The street mouth is open across the whole well: close the slots beside the flights (the one past the
     // escalator is wide enough to step into and has nothing under it).
     for(const [v0,v1] of [[0,.375],[2.025,2.79]]){const p=P(-.05,v0),q=P(-.05,v1);K.wall(...p,...q,0,1.1,{mat:'glass',thick:.04});}

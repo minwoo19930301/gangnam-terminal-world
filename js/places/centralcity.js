@@ -5623,17 +5623,18 @@ function hosUpperR20(K) {
   const lobby=QR(6.1,6.7,17.0,17.2);
   for(const r of[[6.1,6.7,17,12.9],[6.1,16.8,17,17.2],[14.04,12.9,17,16.8]])K.slab(QR(...r),0,{mat:{tex:'ccR20HosHerringbone',gloss:.3},under:false,ceil:false,thick:.15});
   // Stair: twelve black stone risers, middle tactile landing, gold handrails.
-  for(const[a,b,ya,yb]of[[12.975,10.125,0,1.05],[9.325,6.325,1.05,Y1]])K.stairs(...Q(a,9.81),...Q(b,9.81),{w:3.7,ya,yb,steps:6,mat:{tex:'darkstone',color:0x222224,gloss:.5},rails:false});
+  // The foot starts 0.6 m inside the door so JF1 (famille hall, y=0) meets flat floor, not the first riser.
+  for(const[a,b,ya,yb]of[[12.375,10.125,0,1.05],[9.325,6.325,1.05,Y1]])K.stairs(...Q(a,9.81),...Q(b,9.81),{w:3.7,ya,yb,steps:6,mat:{tex:'darkstone',color:0x222224,gloss:.5},rails:false});
   K.slab(QR(9.275,7.96,10.175,11.66),1.05,{mat:{tex:'darkstone',color:0x222224,gloss:.5},thick:.16});
   // Both stair flights and their landings are inside the House. At the upper
   // flight the lobby's ground-floor zone ends below the player's feet.
   K.zone({name:'하우스 오브 신세계',floor:'1F',sub:'파미에스테이션 · 와인셀러 연결 계단',
     poly:QR(4,7.96,13.2,11.66),y0:0,y1:Y1+2.4,priority:13,streetAccess:false});
   for(const t of[7.93,11.69]){
-    tube([12.975,t,.94],[10.125,t,1.99],.055,0xb49866);tube([10.125,t,1.99],[9.325,t,1.99],.055,0xb49866);tube([9.325,t,1.99],[6.325,t,3.04],.055,0xb49866);
-    for(const[s,y]of[[12.925,0],[10.125,1.05],[9.325,1.05],[6.325,Y1]])tube([s,t,y],[s,t,y+.94],.04,0xb49866);
+    tube([12.375,t,.94],[10.125,t,1.99],.055,0xb49866);tube([10.125,t,1.99],[9.325,t,1.99],.055,0xb49866);tube([9.325,t,1.99],[6.325,t,3.04],.055,0xb49866);
+    for(const[s,y]of[[12.325,0],[10.125,1.05],[9.325,1.05],[6.325,Y1]])tube([s,t,y],[s,t,y+.94],.04,0xb49866);
   }
-  for(const[s,y]of[[13.125,.015],[9.775,1.065],[6.175,Y1+.015]]){box(s,9.81,.36,3.5,y,.025,0xd7b550,{solid:false});for(let t=8.16;t<11.56;t+=.12)box(s,t,.32,.025,y+.026,.008,0xe5c76d,{solid:false});}
+  for(const[s,y]of[[12.525,.015],[9.775,1.065],[6.175,Y1+.015]]){box(s,9.81,.36,3.5,y,.025,0xd7b550,{solid:false});for(let t=8.16;t<11.56;t+=.12)box(s,t,.32,.025,y+.026,.008,0xe5c76d,{solid:false});}
   // Photo 279/280: paired lanes descend NNW along the JW grid from the famille door.
   for(const[dt,dir]of[[-.84,'up'],[.84,'down']]){
     const top=[22.9+EX*dt,144.8+EZ*dt],bottom=[18.9+EX*dt,134.5+EZ*dt];

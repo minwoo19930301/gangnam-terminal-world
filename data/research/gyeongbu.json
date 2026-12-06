@@ -504,7 +504,11 @@
       "priority": "ROUND6 interior ground truth; supplied local photograph and reviewer comparison, original post not re-fetched",
       "reading_correction": "기존 notes의 제181호 박테라유는 오독. 원본 사진과 ROUND6 검토를 우선하며 refs 파일은 수정하지 않음.",
       "current_public_listing": "2026-11-26 네이버 지도 박테라리움(1019600569). 서울 서초구 신반포로 194 강남고속터미널 3층 185호, 공개 매장 연락처 02-535-3056. 현행 표지는 지도의 마지막 숫자 6을 반영.",
-      "interior_references": ["https://map.naver.com/p/entry/place/1019600569", "https://www.cosmopolitan.co.kr/article/75796", "https://deepbluecolor.tistory.com/41"]
+      "interior_references": [
+        "https://map.naver.com/p/entry/place/1019600569",
+        "https://www.cosmopolitan.co.kr/article/75796",
+        "https://deepbluecolor.tistory.com/41"
+      ]
     },
     {
       "path": "refs/interior/gb_flower/08_vase_supplies_shelves.jpg",
@@ -13977,5 +13981,10 @@
       ],
       "implementation_updated": "2026-11-08"
     }
+  },
+  "floor_level_audit_20261206": {
+    "kept_real": "북측 낮은 동 2F=4.2/옥상=8.4(서측 높은 동 2F=6과 별개 동), 부속동 0/3.5/7/10.5/14, 경찰 안내동 0/3.2, 다이소 B1=-4(J_G11_DAISO 계단), 승차홈 14cm 연석 섬, 경부선 주차장 나선 램프 구간 접합.",
+    "fixed": "다이소 GATE4 계단 손잡이 리본(걷기 가능 경사로로 등록돼 있던 것)을 비보행 쿼드로; 1번 출입구 하행 계단 아래 끝 -4 -> -4.406(보석 입구 램프 u165 높이); 보석 입구 램프 서쪽 끝에 1m 평탄 참과 닫는 벽; 스폰 '승차홈과 버스 마당' y 0 -> 0.14(승차홈 섬 위).",
+    "other_owner": "고속버스 주차장/터미널 보행 입구 floor-lip은 streets 모듈의 보도·도로 면(0.048/0.15/0.175/0.24), gyeongbu_east 램프 끝 lip 2건은 streets 소유 램프(heightOffset +2.05)."
   }
 }
