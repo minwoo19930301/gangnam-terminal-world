@@ -4,7 +4,7 @@
   {
    "name": "man_a",
    "vertexCount": 3981,
-   "indexCount": 5562,
+   "indexCount": 5082,
    "bones": 31,
    "speed": 1.496,
    "clips": {
@@ -32,12 +32,12 @@
    "skinWeight": 91568,
    "index": 107492,
    "index32": false,
-   "anim": 118616
+   "anim": 117656
   },
   {
    "name": "man_longsleeve",
    "vertexCount": 4203,
-   "indexCount": 5910,
+   "indexCount": 5022,
    "bones": 31,
    "speed": 1.496,
    "clips": {
@@ -57,20 +57,20 @@
      "duration": 8.3333
     }
    },
-   "position": 225752,
-   "normal": 276188,
-   "color": 288800,
-   "role": 301412,
-   "skinIndex": 305616,
-   "skinWeight": 322428,
-   "index": 339240,
+   "position": 224792,
+   "normal": 275228,
+   "color": 287840,
+   "role": 300452,
+   "skinIndex": 304656,
+   "skinWeight": 321468,
+   "index": 338280,
    "index32": false,
-   "anim": 351060
+   "anim": 348324
   },
   {
    "name": "man_suit",
    "vertexCount": 4387,
-   "indexCount": 6174,
+   "indexCount": 5286,
    "bones": 31,
    "speed": 1.496,
    "clips": {
@@ -90,20 +90,20 @@
      "duration": 8.3333
     }
    },
-   "position": 458196,
-   "normal": 510840,
-   "color": 524004,
-   "role": 537168,
-   "skinIndex": 541556,
-   "skinWeight": 559104,
-   "index": 576652,
+   "position": 455460,
+   "normal": 508104,
+   "color": 521268,
+   "role": 534432,
+   "skinIndex": 538820,
+   "skinWeight": 556368,
+   "index": 573916,
    "index32": false,
-   "anim": 589000
+   "anim": 584488
   },
   {
    "name": "woman",
    "vertexCount": 4250,
-   "indexCount": 6012,
+   "indexCount": 5436,
    "bones": 31,
    "speed": 1.496,
    "clips": {
@@ -123,20 +123,20 @@
      "duration": 8.3333
     }
    },
-   "position": 696136,
-   "normal": 747136,
-   "color": 759888,
-   "role": 772640,
-   "skinIndex": 776892,
-   "skinWeight": 793892,
-   "index": 810892,
+   "position": 691624,
+   "normal": 742624,
+   "color": 755376,
+   "role": 768128,
+   "skinIndex": 772380,
+   "skinWeight": 789380,
+   "index": 806380,
    "index32": false,
-   "anim": 822916
+   "anim": 817252
   },
   {
    "name": "woman_casual",
    "vertexCount": 5790,
-   "indexCount": 8328,
+   "indexCount": 7848,
    "bones": 31,
    "speed": 1.496,
    "clips": {
@@ -156,20 +156,20 @@
      "duration": 8.3333
     }
    },
-   "position": 930052,
-   "normal": 999532,
-   "color": 1016904,
-   "role": 1034276,
-   "skinIndex": 1040068,
-   "skinWeight": 1063228,
-   "index": 1086388,
+   "position": 924388,
+   "normal": 993868,
+   "color": 1011240,
+   "role": 1028612,
+   "skinIndex": 1034404,
+   "skinWeight": 1057564,
+   "index": 1080724,
    "index32": false,
-   "anim": 1103044
+   "anim": 1096420
   },
   {
    "name": "woman_dress",
    "vertexCount": 3828,
-   "indexCount": 5358,
+   "indexCount": 4878,
    "bones": 31,
    "speed": 1.496,
    "clips": {
@@ -189,15 +189,15 @@
      "duration": 8.3333
     }
    },
-   "position": 1210180,
-   "normal": 1256116,
-   "color": 1267600,
-   "role": 1279084,
-   "skinIndex": 1282912,
-   "skinWeight": 1298224,
-   "index": 1313536,
+   "position": 1203556,
+   "normal": 1249492,
+   "color": 1260976,
+   "role": 1272460,
+   "skinIndex": 1276288,
+   "skinWeight": 1291600,
+   "index": 1306912,
    "index32": false,
-   "anim": 1324252
+   "anim": 1316668
   }
  ]
 }

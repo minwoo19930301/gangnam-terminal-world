@@ -14,8 +14,7 @@ const MODELS = ['man_a', 'man_longsleeve', 'man_suit', 'woman', 'woman_casual', 
 const HEIGHT = 1.74, RIG_HEIGHT = 4.81; // the men's idle height in rig units
 const FRAMES = { walk: 32, idle: 32, sit: 8 };
 // Material names → role: 1 upper garment, 2 trousers or skirt, 3 hair, 4 skin. 0 keeps its colour.
-// The modelled eyes and brows are dots at this scale: they take the skin colour, leaving a plain face.
-const ROLES = [[1, /^(Shirt2?|Jacket|LightJacket|Dress)$/], [2, /^Pants$/], [3, /^(Hair2?|HairBase)$/], [4, /^(Skin|Eyes?|Eyebrows)$/]];
+const ROLES = [[1, /^(Shirt2?|Jacket|LightJacket|Dress)$/], [2, /^Pants$/], [3, /^(Hair2?|HairBase)$/], [4, /^Skin$/]];
 
 const chunks = [], models = [];
 let byteOffset = 0;
@@ -60,6 +59,8 @@ for (const name of MODELS) {
       for (let k = 0; k < 4; k++) { si.push(g.attributes.skinIndex.getComponent(i, k)); sw.push(Math.round(w[k] / sum * 255)); }
     }
     const index = g.index ? g.index.array : Array.from({ length: g.attributes.position.count }, (_, i) => i);
+    // The modelled eyes and brows read as dots at walking distance: leave them out.
+    if (/^(Eyes?|Eyebrows)$/.test(m.material.name)) continue;
     for (const v of index) idx.push(base + v);
   }
 
@@ -108,8 +109,10 @@ for (const name of MODELS) {
     for (let k = 0; k < FRAMES.walk; k++) { f.setFromMatrixPosition(new THREE.Matrix4().multiplyMatrices(walk[k * bones + footBone], new THREE.Matrix4().copy(boneInverses[footBone]).invert())); zs.push(f.dot(fwd) * s); }
     speed = 2 * (Math.max(...zs) - Math.min(...zs)) / clips.walk.duration;
   }
-  // 'Details' mixes buttons with the eyes: whatever of it sits on the head turns to skin too.
-  for (let i = 0; i < pos.length / 3; i++) if (detail[i] && skinnedAt(idle, 0, i, q).applyMatrix4(fix).y > HEIGHT * .86) role[i] = 4;
+  // 'Details' mixes buttons with the eyes: drop whatever of it sits on the head.
+  const onHead = new Uint8Array(pos.length / 3);
+  for (let i = 0; i < pos.length / 3; i++) onHead[i] = detail[i] && skinnedAt(idle, 0, i, q).applyMatrix4(fix).y > HEIGHT * .86 ? 1 : 0;
+  for (let t = idx.length - 3; t >= 0; t -= 3) if (onHead[idx[t]] || onHead[idx[t + 1]] || onHead[idx[t + 2]]) idx.splice(t, 3);
   const anim = new Float32Array((FRAMES.walk + FRAMES.idle + FRAMES.sit) * bones * 12);
   [...walk, ...idle, ...sit].forEach((m, i) => {
     const e = new THREE.Matrix4().multiplyMatrices(fix, m).elements; // column-major
