@@ -14,7 +14,8 @@ const MODELS = ['man_a', 'man_longsleeve', 'man_suit', 'woman', 'woman_casual', 
 const HEIGHT = 1.74, RIG_HEIGHT = 4.81; // the men's idle height in rig units
 const FRAMES = { walk: 32, idle: 32, sit: 8 };
 // Material names → role: 1 upper garment, 2 trousers or skirt, 3 hair, 4 skin. 0 keeps its colour.
-const ROLES = [[1, /^(Shirt2?|Jacket|LightJacket|Dress)$/], [2, /^Pants$/], [3, /^(Hair2?|HairBase|Eyebrows)$/], [4, /^Skin$/]];
+// The modelled eyes and brows are dots at this scale: they take the skin colour, leaving a plain face.
+const ROLES = [[1, /^(Shirt2?|Jacket|LightJacket|Dress)$/], [2, /^Pants$/], [3, /^(Hair2?|HairBase)$/], [4, /^(Skin|Eyes?|Eyebrows)$/]];
 
 const chunks = [], models = [];
 let byteOffset = 0;
@@ -42,7 +43,7 @@ for (const name of MODELS) {
   for (const [k, c] of Object.entries(clips)) if (!c) throw new Error(name + ': no ' + k + ' clip');
 
   // Merge every primitive in bind space (bindMatrix applied), so one set of bone matrices skins all of them.
-  const pos = [], nor = [], col = [], role = [], si = [], sw = [], idx = [];
+  const pos = [], nor = [], col = [], role = [], si = [], sw = [], idx = [], detail = [];
   const p = new THREE.Vector3(), n = new THREE.Vector3(), normalBind = new THREE.Matrix3();
   for (const m of skinned) {
     const g = m.geometry, base = pos.length / 3;
@@ -54,7 +55,7 @@ for (const name of MODELS) {
       pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z);
       // Linear colour, as glTF COLOR_0: Three reads vertex colours without conversion.
       col.push(Math.round(color.r * 255), Math.round(color.g * 255), Math.round(color.b * 255));
-      role.push(r);
+      role.push(r); detail.push(m.material.name === 'Details');
       const w = [0, 1, 2, 3].map(k => g.attributes.skinWeight.getComponent(i, k)), sum = w.reduce((a, b) => a + b, 0) || 1;
       for (let k = 0; k < 4; k++) { si.push(g.attributes.skinIndex.getComponent(i, k)); sw.push(Math.round(w[k] / sum * 255)); }
     }
@@ -107,6 +108,8 @@ for (const name of MODELS) {
     for (let k = 0; k < FRAMES.walk; k++) { f.setFromMatrixPosition(new THREE.Matrix4().multiplyMatrices(walk[k * bones + footBone], new THREE.Matrix4().copy(boneInverses[footBone]).invert())); zs.push(f.dot(fwd) * s); }
     speed = 2 * (Math.max(...zs) - Math.min(...zs)) / clips.walk.duration;
   }
+  // 'Details' mixes buttons with the eyes: whatever of it sits on the head turns to skin too.
+  for (let i = 0; i < pos.length / 3; i++) if (detail[i] && skinnedAt(idle, 0, i, q).applyMatrix4(fix).y > HEIGHT * .86) role[i] = 4;
   const anim = new Float32Array((FRAMES.walk + FRAMES.idle + FRAMES.sit) * bones * 12);
   [...walk, ...idle, ...sit].forEach((m, i) => {
     const e = new THREE.Matrix4().multiplyMatrices(fix, m).elements; // column-major
