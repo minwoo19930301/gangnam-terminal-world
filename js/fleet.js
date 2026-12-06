@@ -10,6 +10,59 @@ export function vehicleContacts(kind) {
 }
 
 const caches = new WeakMap();
+const envCaches = new WeakMap();
+
+// A small sky and ground cube gives car paint and glass an outdoor reflection:
+// bright sky overhead, a light horizon band, darker asphalt below. The faces
+// are plain pixel data, so the Node tests build it without a canvas.
+function vehicleEnv(THREE) {
+  let env = envCaches.get(THREE);
+  if (env) return env;
+  const S = 32;
+  const side = [[0,[156,198,239]],[.44,[220,233,243]],[.5,[238,243,246]],[.56,[143,148,152]],[1,[83,87,91]]];
+  const overhead = [[0,[255,255,255]],[.45,[207,230,251]],[1,[166,203,239]]];
+  function ramp(stops, t) {
+    for (let i = 1; i < stops.length; i++) {
+      const [t0,c0] = stops[i-1], [t1,c1] = stops[i];
+      if (t <= t1) return c0.map((v,k) => v + (c1[k]-v) * Math.max(0,(t-t0)/(t1-t0)));
+    }
+    return stops[stops.length-1][1];
+  }
+  const faces = [];
+  for (let f = 0; f < 6; f++) {
+    const data = new Uint8Array(S*S*4);
+    // Row 0 is the top of a side face. Face 2 looks straight up, face 3 down.
+    for (let row = 0; row < S; row++) for (let col = 0; col < S; col++) {
+      const c = f === 3 ? [68,72,76]
+        : f === 2 ? ramp(overhead, Math.min(1, Math.hypot((col+.5)/S-.5,(row+.5)/S-.4)/.78))
+        : ramp(side,(row+.5)/S);
+      data.set([c[0],c[1],c[2],255],(row*S+col)*4);
+    }
+    faces.push(new THREE.DataTexture(data,S,S));
+  }
+  env = new THREE.CubeTexture(faces);
+  env.colorSpace = THREE.SRGBColorSpace;
+  env.needsUpdate = true;
+  envCaches.set(THREE, env);
+  return env;
+}
+
+// The cube shows a daytime sky. After dark the same paint mirrors only a
+// faint glow, so the share of reflection follows the sun.
+const SHEEN = {paint:.3, trim:.38};
+let daylight = 1;
+function applySheen(library) {
+  const [paint,trim] = library.materials;
+  paint.reflectivity = SHEEN.paint*daylight;
+  trim.reflectivity = SHEEN.trim*daylight;
+  if (library.backlitTrim) library.backlitTrim.reflectivity = trim.reflectivity;
+}
+// altitude: solar elevation in degrees.
+export function setFleetDaylight(THREE, altitude) {
+  daylight = Math.max(.1, Math.min(1, (altitude+6)/12));
+  const library = caches.get(THREE);
+  if (library) applySheen(library);
+}
 
 function buildGeometries(THREE, vehicle, colors, separateWheels) {
   const { mm, faces, wheels } = vehicle;
@@ -104,10 +157,16 @@ function backlitTrim(trim) {
 export function fleetInstances(THREE, kind, count, {separateWheels=false} = {}) {
   let library = caches.get(THREE);
   if (!library) {
-    const paint = new THREE.MeshLambertMaterial();
-    const trim = new THREE.MeshLambertMaterial({vertexColors:true});
-    for (const m of [paint,trim]) m.defines = {BANPO_RIGID:1};
+    const env = vehicleEnv(THREE);
+    // Glossy automotive paint: a tight specular highlight from the sun plus a
+    // faint sky reflection, so bodies read as lacquer instead of flat card.
+    const paint = new THREE.MeshPhongMaterial({specular:0x4d4d4d, shininess:64, reflectivity:0.3, combine:THREE.MixOperation});
+    // The trim carries glass, chrome and bumpers by vertex colour; the same sheen
+    // turns the dark windows into glass and catches the chrome.
+    const trim = new THREE.MeshPhongMaterial({vertexColors:true, specular:0x3c3c3c, shininess:50, reflectivity:0.38, combine:THREE.MixOperation});
+    for (const m of [paint,trim]) { m.defines = {BANPO_RIGID:1}; m.envMap = env; }
     library = { materials:[paint,trim,trim], colors:palette.map(hex => new THREE.Color(hex)), geometries:new Map() };
+    applySheen(library);
     caches.set(THREE, library);
   }
   const key = kind + (separateWheels ? '/wheels' : '/complete');
