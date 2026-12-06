@@ -33,6 +33,7 @@ export function visitorInstances(THREE, people, indices) {
       mesh.setMatrixAt(j, matrix);
       batch.dress(j, hash, p);
       batch.play(j, p.sit ? 'sit' : 'idle', ((hash >>> 9) % 1000) / 1000, p.sit ? .25 : .8 + ((hash >>> 19) % 40) / 100);
+      if (p.browse) batch.browse(j, .35 + ((hash >>> 23) % 30) / 100);
     });
     mesh.instanceMatrix.needsUpdate = true;
     meshes.push(mesh);

@@ -756,8 +756,31 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     if (o.sourceXZ) t.sourceXZ = o.sourceXZ;
     trees.push(t);
   }
-  function person(x, y, z, o = {}) { if (keep && !keep(current, x, y, z, 1)) return; people.push({ place: current, x, y:y + (anchorHeight===null ? 0 : terrainAt(anchorHeight,x,z)-relief(x,z)), z, rotY: o.rotY ?? ((x * 7 + z * 3) % 6.28), shirt: o.shirt, pants: o.pants, h: o.h ?? (1.6 + ((x * 31 + z * 17) % 0.25)), sit: !!o.sit }); }
-  function crowd(poly, y, n, o = {}) { const rnd = rand(o.seed ?? (poly[0][0] * 1000 + poly[0][1])); const bb = polyBBox(poly); let k = 0, guard = 0; while (k < n && guard++ < n * 30) { const x = bb[0] + rnd() * (bb[2] - bb[0]), z = bb[1] + rnd() * (bb[3] - bb[1]); if (pointInPoly(x, z, poly)) { person(x, y, z, { rotY: rnd() * 6.28 }); k++; } } }
+  // A shopper with no set heading turns to the nearest shelf, counter or shop
+  // front, instead of staring at the aisle.
+  const probe = { x: 0, z: 0 };
+  function blocked(p, a, d) {
+    probe.x = p.x + Math.sin(a) * d; probe.z = p.z + Math.cos(a) * d;
+    phys.resolve(probe, .15, p.y + .25, p.y + 1.6, 0);
+    return Math.abs(probe.x - p.x - Math.sin(a) * d) + Math.abs(probe.z - p.z - Math.cos(a) * d) > .01;
+  }
+  // Something within reach ahead: a heading set by the module is kept.
+  function facesSomething(p) {
+    for (const da of [-.35, 0, .35]) for (let d = .6; d < 3; d += .3) if (blocked(p, p.rotY + da, d)) return true;
+    return false;
+  }
+  function faceDisplay(p) {
+    let best = Infinity, heading = p.rotY;
+    for (let k = 0; k < 24; k++) {
+      const a = k * Math.PI / 12;
+      // Close displays first; across an atrium, the nearest shop front up to 8 m away.
+      for (let d = .6; d < Math.min(best, 8); d += d < 4 ? .3 : .5) if (blocked(p, a, d)) { best = d; heading = a; break; }
+    }
+    // A little off square, as people look along a display rather than straight into it.
+    if (best < Infinity) p.rotY = heading + (((p.x * 13 + p.z * 7) % 1) - .5) * .5;
+  }
+  function person(x, y, z, o = {}) { if (keep && !keep(current, x, y, z, 1)) return; people.push({ place: current, x, y:y + (anchorHeight===null ? 0 : terrainAt(anchorHeight,x,z)-relief(x,z)), z, rotY: o.rotY ?? ((x * 7 + z * 3) % 6.28), shirt: o.shirt, pants: o.pants, h: o.h ?? (1.6 + ((x * 31 + z * 17) % 0.25)), sit: !!o.sit, browse: !o.sit && (o.browse ?? o.rotY === undefined) }); }
+  function crowd(poly, y, n, o = {}) { const rnd = rand(o.seed ?? (poly[0][0] * 1000 + poly[0][1])); const bb = polyBBox(poly); let k = 0, guard = 0; while (k < n && guard++ < n * 30) { const x = bb[0] + rnd() * (bb[2] - bb[0]), z = bb[1] + rnd() * (bb[3] - bb[1]); if (pointInPoly(x, z, poly)) { person(x, y, z, { rotY: rnd() * 6.28, browse: true }); k++; } } }
   // Parked vehicles share the traffic meshes. kind: car|taxi|bus|cityBus|truck|van
   function vehicle(o) {
     const { x = 0, y = 0, z = 0, rotY = 0, kind = 'car' } = o;
@@ -1379,6 +1402,12 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     if (people.length > peopleDone) {
       const start = peopleDone;
       peopleDone = people.length;
+      for (let i = start; i < peopleDone; i++) {
+        const p = people[i];
+        if (p.sit || (!p.browse && facesSomething(p))) continue;
+        p.browse = true;
+        faceDisplay(p);
+      }
       for (const group of groupBy(peopleDone-start, i => {
         const p = people[start+i]; return [p.x,p.y,p.z,p.place];
       }, 96)) {

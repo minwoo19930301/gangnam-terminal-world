@@ -50,7 +50,9 @@ function material(THREE, bones) {
     shader.vertexShader = `attribute vec4 skinIndex;
 attribute vec4 skinWeight;
 attribute float role;
-attribute vec4 crowdAnim; // x first frame, y frames, z phase (cycles), w cycles per second
+// x first frame * 100 + frames, y browsing sway (radians), z phase (cycles), w cycles per second.
+// Packed: a vertex shader has 16 attribute slots and the instance matrix takes four.
+attribute vec4 crowdAnim;
 ${tintNames.map(n => `attribute vec3 ${n}Color;`).join('\n')}
 uniform highp sampler2D crowdBones;
 uniform float crowdTime;
@@ -65,13 +67,18 @@ mat4 crowdSkin(float frame) {
 }
 ` + shader.vertexShader
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-        float crowdCycle = fract(crowdAnim.z + crowdTime * crowdAnim.w) * crowdAnim.y;
+        float crowdFrames = mod(crowdAnim.x, 100.0), crowdStart = floor(crowdAnim.x / 100.0);
+        float crowdCycle = fract(crowdAnim.z + crowdTime * crowdAnim.w) * crowdFrames;
         float crowdBlend = fract(crowdCycle);
-        mat4 crowdA = crowdSkin(crowdAnim.x + floor(crowdCycle));
-        mat4 crowdB = crowdSkin(crowdAnim.x + mod(floor(crowdCycle) + 1.0, crowdAnim.y));
-        objectNormal = normalize(mat3(crowdA) * objectNormal * (1.0 - crowdBlend) + mat3(crowdB) * objectNormal * crowdBlend);`)
+        mat4 crowdA = crowdSkin(crowdStart + floor(crowdCycle));
+        mat4 crowdB = crowdSkin(crowdStart + mod(floor(crowdCycle) + 1.0, crowdFrames));
+        objectNormal = normalize(mat3(crowdA) * objectNormal * (1.0 - crowdBlend) + mat3(crowdB) * objectNormal * crowdBlend);
+        // Browsing: a slow look along the display, a few seconds each way.
+        float crowdYaw = crowdAnim.y * sin(crowdTime * .33 + crowdAnim.z * 6.2832);
+        mat3 crowdTurn = mat3(cos(crowdYaw), 0.0, -sin(crowdYaw), 0.0, 1.0, 0.0, sin(crowdYaw), 0.0, cos(crowdYaw));
+        objectNormal = crowdTurn * objectNormal;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        transformed = mix((crowdA * vec4(position, 1.0)).xyz, (crowdB * vec4(position, 1.0)).xyz, crowdBlend);`)
+        transformed = crowdTurn * mix((crowdA * vec4(position, 1.0)).xyz, (crowdB * vec4(position, 1.0)).xyz, crowdBlend);`)
       .replace('#include <color_vertex>', `#include <color_vertex>
         if (role == 1.0) vColor.rgb = topColor;
         else if (role == 2.0) vColor.rgb = bottomColor;
@@ -116,8 +123,10 @@ export function crowdBatch(THREE, modelIndex, count) {
   // clip: 'walk' | 'idle' | 'sit'; pace scales the clip's own speed.
   function play(j, clip, phase, pace = 1) {
     const c = model.clips[clip];
-    anim.setXYZW(j, c.start, c.frames, phase, pace / c.duration);
+    anim.setXYZW(j, c.start * 100 + c.frames, anim.getY(j), phase, pace / c.duration);
     anim.needsUpdate = true;
   }
-  return { mesh, model, tints, anim, dress, play };
+  // A browsing shopper turns slowly left and right by up to `radians`.
+  function browse(j, radians) { anim.setY(j, radians); anim.needsUpdate = true; }
+  return { mesh, model, tints, anim, dress, play, browse };
 }
