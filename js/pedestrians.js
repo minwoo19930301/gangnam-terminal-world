@@ -1,8 +1,9 @@
 // Ambient pedestrians around the player, in the manner of an open-world game:
 // a fixed pool walks the floor the player is on, turns at walls, kerbs and
 // drops, keeps off the carriageway outdoors, and is recycled ahead of the
-// player once it falls far behind. Two instanced draws for the whole crowd.
-import { visitorBatch, visitorScale } from './visitors.js';
+// player once it falls far behind. One instanced draw per character model.
+import { crowdBatch, crowdModels } from './crowd.js';
+import { visitorScale } from './visitors.js';
 
 const CAR = new Set(['motorway','trunk','trunk_link','primary','primary_link','secondary','secondary_link',
   'tertiary','tertiary_link','residential','unclassified','service','busway','living_street']);
@@ -35,9 +36,9 @@ function carriageways(osm) {
 
 export function createPedestrians({ THREE, scene, phys, osm, count = 120 }) {
   const onRoad = carriageways(osm);
-  const batches = ['standing','carrying'].map(pose => {
-    const b = visitorBatch(THREE, pose, Math.ceil(count/2));
-    b.mesh.name = 'Pedestrians ' + pose;
+  const batches = crowdModels.map((m, i) => {
+    const b = crowdBatch(THREE, i, Math.ceil(count/crowdModels.length));
+    b.mesh.name = 'Pedestrians ' + m.name;
     b.mesh.frustumCulled = false;
     scene.add(b.mesh);
     return b;
@@ -74,13 +75,13 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120 }) {
       const y = ground(x, z, player.y);
       if (y === null || !clear(x, y, z)) continue;
       const hash = (Math.random()*4294967296) >>> 0;
-      Object.assign(w, { alive: true, x, y, z, heading: Math.random()*Math.PI*2, turn: 0,
-        speed: 1.05 + Math.random()*.5, height: 1.55 + Math.random()*.3, hash, wander: 2 + Math.random()*5 });
+      // The clip's own pace is a brisk stride: slow it to a city stroll and keep the feet planted.
+      const pace = .74 + Math.random()*.16;
+      Object.assign(w, { alive: true, x, y, z, heading: Math.random()*Math.PI*2,
+        speed: w.b.model.speed*pace, height: 1.66 + Math.random()*.16, hash, wander: 2 + Math.random()*5 });
       w.facing = w.heading;
       w.b.dress(w.j, hash);
-      // One stride (two steps) covers about 1.45 m.
-      w.b.gait.setXYZ(w.j, Math.random()*6.28, w.speed/1.45*Math.PI*2, 2);
-      w.b.gait.needsUpdate = true;
+      w.b.play(w.j, 'walk', Math.random(), pace);
       return true;
     }
     return false;

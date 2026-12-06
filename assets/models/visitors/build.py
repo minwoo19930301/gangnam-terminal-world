@@ -170,27 +170,6 @@ for sit in (False, True):
             0.004,
             seam,
         )
-    # Eyes and mouth: the shoe collection is the one part the game always
-    # tints near-black, so they read as dark features on every skin tone.
-    for s in (-1, 1):
-        loft(
-            "Eye",
-            [
-                (s * 0.032, 1.592 + dz, 0.097, 0.002, 0.002),
-                (s * 0.032, 1.598 + dz, 0.097, 0.011, 0.006),
-                (s * 0.032, 1.605 + dz, 0.097, 0.002, 0.002),
-            ],
-            sides=6,
-        )
-    loft(
-        "Mouth",
-        [
-            (0, 1.531 + dz, 0.103, 0.004, 0.002),
-            (0, 1.534 + dz, 0.103, 0.019, 0.005),
-            (0, 1.537 + dz, 0.103, 0.004, 0.002),
-        ],
-        sides=6,
-    )
     part("top")
     loft(
         "Jacket body",
@@ -248,27 +227,6 @@ for sit in (False, True):
         sides=10,
         smooth=True,
     )
-    loft(
-        "Nose",
-        [
-            (0, 1.590 + dz, 0.100, 0.006, 0.005),
-            (0, 1.572 + dz, 0.107, 0.012, 0.012),
-            (0, 1.561 + dz, 0.104, 0.010, 0.007),
-        ],
-        sides=7,
-        smooth=True,
-    )
-    for s in (-1, 1):
-        loft(
-            "Ear",
-            [
-                (s * 0.094, 1.566 + dz, 0.008, 0.006, 0.011),
-                (s * 0.096, 1.590 + dz, 0.008, 0.014, 0.024),
-                (s * 0.094, 1.614 + dz, 0.008, 0.006, 0.012),
-            ],
-            sides=6,
-            smooth=True,
-        )
     for s in (-1, 1):
         z = 0.975 + dz if sit else 0.844
         d = 0.255 if sit else 0.037
@@ -291,26 +249,6 @@ for sit in (False, True):
             (-0.012, 1.648 + dz, 0.005, 0.091, 0.09),
             (-0.021, 1.685 + dz, -0.004, 0.066, 0.061),
             (-0.021, 1.698 + dz, -0.006, 0.029, 0.024),
-        ],
-        sides=10,
-        smooth=True,
-    )
-    for s in (-1, 1):
-        loft(
-            "Eyebrow",
-            [
-                (s * 0.033, 1.614 + dz, 0.095, 0.004, 0.003),
-                (s * 0.033, 1.617 + dz, 0.095, 0.017, 0.005),
-                (s * 0.033, 1.620 + dz, 0.095, 0.004, 0.003),
-            ],
-            sides=6,
-        )
-    loft(
-        "Nape",
-        [
-            (0, 1.505 + dz, -0.040, 0.060, 0.050),
-            (0, 1.545 + dz, -0.030, 0.085, 0.072),
-            (0, 1.585 + dz, -0.022, 0.095, 0.082),
         ],
         sides=10,
         smooth=True,

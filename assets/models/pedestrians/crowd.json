@@ -1,0 +1,203 @@
+{
+ "license": "CC0 1.0, Quaternius (via poly.pizza)",
+ "models": [
+  {
+   "name": "man_a",
+   "vertexCount": 3981,
+   "indexCount": 5562,
+   "bones": 31,
+   "speed": 1.496,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 32,
+     "duration": 1.0417
+    },
+    "idle": {
+     "start": 32,
+     "frames": 32,
+     "duration": 4.1667
+    },
+    "sit": {
+     "start": 64,
+     "frames": 8,
+     "duration": 8.3333
+    }
+   },
+   "position": 0,
+   "normal": 47772,
+   "color": 59716,
+   "role": 71660,
+   "skinIndex": 75644,
+   "skinWeight": 91568,
+   "index": 107492,
+   "index32": false,
+   "anim": 118616
+  },
+  {
+   "name": "man_longsleeve",
+   "vertexCount": 4203,
+   "indexCount": 5910,
+   "bones": 31,
+   "speed": 1.496,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 32,
+     "duration": 1.0417
+    },
+    "idle": {
+     "start": 32,
+     "frames": 32,
+     "duration": 4.1667
+    },
+    "sit": {
+     "start": 64,
+     "frames": 8,
+     "duration": 8.3333
+    }
+   },
+   "position": 225752,
+   "normal": 276188,
+   "color": 288800,
+   "role": 301412,
+   "skinIndex": 305616,
+   "skinWeight": 322428,
+   "index": 339240,
+   "index32": false,
+   "anim": 351060
+  },
+  {
+   "name": "man_suit",
+   "vertexCount": 4387,
+   "indexCount": 6174,
+   "bones": 31,
+   "speed": 1.496,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 32,
+     "duration": 1.0417
+    },
+    "idle": {
+     "start": 32,
+     "frames": 32,
+     "duration": 4.1667
+    },
+    "sit": {
+     "start": 64,
+     "frames": 8,
+     "duration": 8.3333
+    }
+   },
+   "position": 458196,
+   "normal": 510840,
+   "color": 524004,
+   "role": 537168,
+   "skinIndex": 541556,
+   "skinWeight": 559104,
+   "index": 576652,
+   "index32": false,
+   "anim": 589000
+  },
+  {
+   "name": "woman",
+   "vertexCount": 4250,
+   "indexCount": 6012,
+   "bones": 31,
+   "speed": 1.496,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 32,
+     "duration": 1.0417
+    },
+    "idle": {
+     "start": 32,
+     "frames": 32,
+     "duration": 4.1667
+    },
+    "sit": {
+     "start": 64,
+     "frames": 8,
+     "duration": 8.3333
+    }
+   },
+   "position": 696136,
+   "normal": 747136,
+   "color": 759888,
+   "role": 772640,
+   "skinIndex": 776892,
+   "skinWeight": 793892,
+   "index": 810892,
+   "index32": false,
+   "anim": 822916
+  },
+  {
+   "name": "woman_casual",
+   "vertexCount": 5790,
+   "indexCount": 8328,
+   "bones": 31,
+   "speed": 1.496,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 32,
+     "duration": 1.0417
+    },
+    "idle": {
+     "start": 32,
+     "frames": 32,
+     "duration": 4.1667
+    },
+    "sit": {
+     "start": 64,
+     "frames": 8,
+     "duration": 8.3333
+    }
+   },
+   "position": 930052,
+   "normal": 999532,
+   "color": 1016904,
+   "role": 1034276,
+   "skinIndex": 1040068,
+   "skinWeight": 1063228,
+   "index": 1086388,
+   "index32": false,
+   "anim": 1103044
+  },
+  {
+   "name": "woman_dress",
+   "vertexCount": 3828,
+   "indexCount": 5358,
+   "bones": 31,
+   "speed": 1.496,
+   "clips": {
+    "walk": {
+     "start": 0,
+     "frames": 32,
+     "duration": 1.0417
+    },
+    "idle": {
+     "start": 32,
+     "frames": 32,
+     "duration": 4.1667
+    },
+    "sit": {
+     "start": 64,
+     "frames": 8,
+     "duration": 8.3333
+    }
+   },
+   "position": 1210180,
+   "normal": 1256116,
+   "color": 1267600,
+   "role": 1279084,
+   "skinIndex": 1282912,
+   "skinWeight": 1298224,
+   "index": 1313536,
+   "index32": false,
+   "anim": 1324252
+  }
+ ]
+}
