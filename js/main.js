@@ -16,6 +16,8 @@ import { planArea, areaIdAt, areaIdForKey, areaName, districtAt, OUTDOOR } from 
 import { JUNCTIONS, OPEN_STAGE_FRONT } from './places/_junctions.js';
 import { LANDMARKS } from './landmarks.js';
 import { pickReModels, reModelStandIns, loadReModels } from './remodels.js';
+import { createPedestrians } from './pedestrians.js';
+import { visitorClock } from './visitors.js';
 
 import { installRelief, relief } from './banpo_relief.js';
 import { jamwonRiverExtension } from './banpo_dem.js';
@@ -274,6 +276,10 @@ async function boot() {
   K._.cull(6, 1.6, -125, true);
   const reStand = reModels.length ? reModelStandIns({ THREE, K, osm, scene, models: reModels, terrain: exteriorTerrain }) : new Map();
   const traffic = roadsInfo && Q.get('traffic') !== '0' ? createTraffic(K, roadsInfo, 180) : null;
+  // People walk and shift their weight. Screenshots and automated test pages keep a
+  // still crowd so pixel probes repeat; ?peds=1 forces it on, ?peds=0 off.
+  const crowdMotion = Q.has('peds') ? Q.get('peds') !== '0' : !SHOT && !navigator.webdriver;
+  const pedestrians = crowdMotion ? createPedestrians({ THREE, scene, phys, osm, count: LOW ? 50 : 120 }) : null;
 
   // ---- virtual doors: every way into another page is a visible door with a sign (js/places/_meta.json entrances/junctions) ----
   // Walking through one reloads straight into the page behind it (no waiting). Outdoors: a door at every building entrance
@@ -700,6 +706,8 @@ async function boot() {
     daylight.sync();
     for (const f of K._.frameFns) { try { f(dt, t, player); } catch (e) { } }
     if (traffic) traffic.update(dt,camera);
+    if (crowdMotion) visitorClock.value = t;
+    pedestrians?.update(dt, player, camera);
     // zone + interactables
     currentZone = phys.zoneAt(player.x, player.y + 0.1, player.z);
     // Keep the destination hash until the scheduled area reload reads it.

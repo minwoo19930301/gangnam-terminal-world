@@ -29,7 +29,7 @@ for(const direction of [-1,1,-1,1]){
     assert.equal(mesh.count,indices.length);
     for(const [dest,src] of indices.entries()){
       assert.deepEqual(mat.array.slice(dest*16,dest*16+16),matrices.slice(src*16,src*16+16));
-      for(const [target,initial] of attributes)assert.deepEqual(target.array.slice(dest*3,dest*3+3),initial.slice(src*3,src*3+3));
+      for(const [target,initial] of attributes){const k=target.itemSize;assert.deepEqual(target.array.slice(dest*k,dest*k+k),initial.slice(src*k,src*k+k));}
     }
     const version=mesh.instanceMatrix.version;draw(direction*15);assert.equal(mesh.instanceMatrix.version,version);
   }

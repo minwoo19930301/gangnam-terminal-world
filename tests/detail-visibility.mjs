@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createKit } from '../js/kit.js';
 import { createPhysics } from '../js/physics.js';
+import { crowdModels } from '../js/crowd.js';
 
 const scene = new THREE.Scene(), phys = createPhysics();
 const ctx = new Proxy({}, {get: () => () => {}});
@@ -19,9 +20,9 @@ kit.detail({poly:outline,y0:0,y1:4,floor:'1F'},() => {
 kit._.ensureDetail(3,2,3);
 const floor = kit._.details[0];
 const visitors = floor.renderables.filter(o => o.userData.lod);
-assert.equal(visitors.length,2,'one draw per standing pose');
+assert.ok(visitors.length>=2 && visitors.length<=crowdModels.length,'one draw per character model');
 assert.equal(visitors.reduce((n,o) => n+o.count,0),80);
-assert.ok(visitors.every(o => o.geometry.attributes.shirtColor.count === o.count));
+assert.ok(visitors.every(o => o.geometry.attributes.topColor.count === o.count));
 kit._.finalize();
 for (const o of visitors) assert.ok(o.parent, 'a second flush detached a visitor batch');
 assert.ok(kit._.cullList.every(o => o.parent));
