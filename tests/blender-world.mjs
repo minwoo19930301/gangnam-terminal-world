@@ -42,7 +42,11 @@ try {
   const {roadEdits}=await import(pathToFileURL(path.join(work,'changed-roads.mjs')));
   const {heightEdits}=await import(pathToFileURL(path.join(work,'changed-height.mjs')));
   assert.deepEqual(Object.keys(roadEdits),[report.road]);
-  assert.deepEqual(Object.keys(heightEdits.garden),[String(report.gardenSample)]);
+  // Moving one survey point adds exactly that edit; the edits already in the master stay as shipped.
+  const {heightEdits:shipped}=await import(pathToFileURL(path.join(dir,'height-edits.js')));
+  const {[String(report.gardenSample)]:moved,...kept}=heightEdits.garden;
+  assert.ok(moved!==undefined && !(String(report.gardenSample) in shipped.garden));
+  assert.deepEqual(kept,shipped.garden);
   const osm=JSON.parse(await readFile(path.join(root,'data/osm.json')));
   const road=keyedRoads(osm.roads).find(([,k])=>k===report.road)[0];
   const oldWidth=road.width,oldX=road.pts[1][0];

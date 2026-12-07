@@ -2213,29 +2213,41 @@ function buildGsCaltex(K) {
 }
 
 // The yard under the garden deck meets the 사평대로 bank along one straight terrain grid line: every
-// low survey node beside the bank lies on it, and every sloping terrain cell lies south of it. A concrete
-// face on that line hides the slope from the yard. It stops 0.25 m under whatever is built above, so the
-// deck, its banks and their ramps stay as they are.
+// low survey node beside the bank lies on it, and every sloping terrain cell lies south of it. Past the
+// bank the line turns round the east end of the deck to its end face at station 396.5. A concrete wall
+// on this line closes the hollow under the deck and hides the slope from the yard. Its face stops
+// 0.25 m under whatever is built above, so the deck, its banks and their ramps stay as they are.
+// The player has no head collision, so anyone who steps off a kerb onto bare ground could walk on
+// under a bank that is only waist high. Collision lines along the foot of the bank and at the deck's
+// west end stop that. Every wall here stands 1.6 m tall, above a jump, where the surface over it
+// allows, and never more than 0.45 m over the surface, so people walking on the bank are not stopped.
 function buildYardWall(K) {
   if (!exteriorReliefEnabled()) return;
-  const a=[225,125], b=[405,35], n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1]));
-  const L=Math.hypot(b[0]-a[0],b[1]-a[1]), nx=-(a[1]-b[1])/L, nz=-(b[0]-a[0])/L; // faces the yard (north-west)
   const conc={tex:'concrete',color:0xb9b4ab};
-  const at=i=>{
-    const x=a[0]+(b[0]-a[0])*i/n, z=a[1]+(b[1]-a[1])*i/n, ground=relief(x,z), s=K.phys.support(x,z,60);
-    return {x,z,ground,top:s.y>2?s.y+ground-.25:null};
+  const at=(x,z)=>({x,z,ground:relief(x,z),over:K.phys.support(x,z,60).y});
+  const stop=p=>p.ground+Math.min(p.over+.45,Math.max(1.6,p.over-.25));
+  const run=(line,faced)=>{
+    let u=0;
+    for(let k=1;k<line.length;k++){
+      const a=line[k-1], b=line[k], L=Math.hypot(b[0]-a[0],b[1]-a[1]), n=Math.max(1,Math.round(L)), step=L/n;
+      const nx=(b[1]-a[1])/L, nz=(a[0]-b[0])/L; // the yard side (north-west)
+      let p=at(...a);
+      for(let i=1;i<=n;i++,u+=step){
+        const q=at(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n), over=Math.min(p.over,q.over);
+        if(over>(faced?.6:.05)) K.phys.addWall(p.x,p.z,q.x,q.z,Math.min(p.ground,q.ground)-.3,Math.min(stop(p),stop(q)),.1,'streets');
+        if(faced&&over>1){
+          const v=[[p.x,p.ground-.3,p.z],[q.x,q.ground-.3,q.z],[q.x,q.ground+q.over-.25,q.z],[p.x,p.ground+p.over-.25,p.z]];
+          const uv=v.map(([,y],m)=>[(u+(m===1||m===2?step:0))/3,y/3]);
+          K.quad(conc,v,[nx,0,nz],uv); K.quad(conc,v,[-nx,0,-nz],uv);
+        }
+        p=q;
+      }
+    }
   };
   K.withTerrainSurface(0,()=>{
-    let p=at(0);
-    for(let i=1;i<=n;i++){
-      const q=at(i);
-      if(p.top!==null&&q.top!==null&&p.top-p.ground>2&&q.top-q.ground>2){
-        const v=[[p.x,p.ground-.3,p.z],[q.x,q.ground-.3,q.z],[q.x,q.top,q.z],[p.x,p.top,p.z]];
-        K.quad(conc,v,[nx,0,nz],v.map(([,y],k)=>[(i-1+(k===1||k===2?1:0))/3,y/3]));
-        K.phys.addWall(p.x,p.z,q.x,q.z,Math.min(p.ground,q.ground)-.3,Math.min(p.top,q.top),.1,'streets');
-      }
-      p=q;
-    }
+    run([[225,125],[435,20],[440,10],[441.73,-2.44]],true);
+    run([gardenPoint(140,56.5),gardenPoint(360,56.5),gardenPoint(382,53),gardenPoint(383,49.6)],false);
+    run([gardenPoint(0,52.5),gardenPoint(0,56.6)],false);
   });
 }
 
@@ -2582,6 +2594,29 @@ function buildGardenTerrain(K) {
   rim(291.6,-3.9,291.6,-1.4);
   rim(291.6,17,291.6,19);
   rim(396.5,19,396.5,outer(396.5));
+  // The parking floors under the deck end at station 196 on the Famille side and at offset 17 on the
+  // east side. Past them the deck stands 10 m over bare ground. Close both ends from the ground to the
+  // deck, faced on both sides, so nobody walks or falls into that hollow from any parking floor. The
+  // east wall runs over the service block, whose roof is level with the third floor.
+  const shut=(s,v,t,w)=>{
+    const a=P(s,v), b=P(t,w), L=Math.hypot(b[0]-a[0],b[1]-a[1]), n=[(b[1]-a[1])/L,0,(a[0]-b[0])/L];
+    const pieces=Math.ceil(L/4), step=L/pieces/3;
+    for(let i=0;i<pieces;i++){
+      const f=i/pieces, g=(i+1)/pieces, at=u=>[s+(t-s)*u,v+(w-v)*u];
+      const p=P(...at(f)), q=P(...at(g)), yp=H(...at(f)), yq=H(...at(g));
+      const face=[[p[0],-.08,p[1]],[q[0],-.08,q[1]],[q[0],yq,q[1]],[p[0],yp,p[1]]];
+      const uv=face.map(([,y],k)=>[(i+(k===1||k===2?1:0))*step,y/3]);
+      K.quad('concrete',face,n,uv); K.quad('concrete',face,n.map(c=>-c),uv);
+      K.phys.addWall(...p,...q,-.08,Math.min(yp,yq)-.14,.06,'streets');
+    }
+  };
+  shut(196,41,196,16.76);
+  shut(196,17,291.6,17);
+  // The west end of the deck starts at station 0, past the Famille building. The footbridge landing and
+  // exit 3 stay outside it. Beyond the collector the ground climbs under the bank to 사평대로; the yard
+  // wall builder carries this line on to the low walls at the foot of the bank once the bank exists.
+  shut(6.6,16.8,0,16.8);
+  shut(0,16.8,0,52.5);
   // The surface climbs about 10 m in model height across the street-side
   // band. Close the hollow beneath it with two low walls that stop people
   // at street level and stay under the surface: a kerb at the foot of the

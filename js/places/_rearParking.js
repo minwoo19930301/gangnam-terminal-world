@@ -44,7 +44,9 @@ export function buildRearParking(K) {
   }
 
   // The street-facing parking decks continue between the two OSM buildings.
-  // Retain the southern route around the transverse service block at s197.
+  // The strip at s196 reaches the south face of the transverse service block
+  // at s197. Past it the deck stands over bare ground, so streets.js walls the
+  // decks off there and the two sides do not join below the garden.
   const runs=[[104.85,160,1,1],[160,196,1,26],[196,196.75,26,26],[207.5,270,17,17]];
   const front=-1.4, floor={tex:'concrete',color:0x999a96};
   for(const [a,b,va,vb] of runs){
