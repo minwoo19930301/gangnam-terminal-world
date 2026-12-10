@@ -83,6 +83,13 @@ for (const type of ['car', 'suv', 'hatch', 'taxi']) {
 // every car material is rigid on the terrain (the car's height already has the relief in it)
 const M = makeCarMaterials(THREE, null);
 for (const m of [M.paint, M.trim, M.glass, M.ownTrim()]) assert.equal(m.defines.BANPO_RIGID, 1, m.name);
+// the player's own trim, made after dark (a page loaded at night), keeps the lamps on for every car
+M.setDaylight(0.1, -10);
+assert.equal(M.night.value, 1, 'night after a low sun');
+const own = M.ownTrim();
+assert.equal(M.night.value, 1, 'ownTrim() keeps the night');
+assert.equal(own.userData.lamps.uNight.value, 1, 'the own trim is lit at night');
+M.setDaylight(1, 30); assert.equal(M.night.value, 0, 'day again');
 
 console.log(lines.join('\n'));
 console.log(`OK — ${CAR_TYPES.length} car types x 3 levels: sizes, wheel contacts, Korean plates, taxi roof signs, collision circles`);
