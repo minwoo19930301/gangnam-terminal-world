@@ -534,6 +534,8 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       for (const sgn of [1, -1]) {
         const ox = nx * sgn, oz = nz * sgn;
         if (!profiled) quad(rm, [[ax + ox, ya + 0.9, az + oz], [bx + ox, yb + 0.9, bz + oz], [bx + ox, yb + 1.0, bz + oz], [ax + ox, ya + 1.0, az + oz]], [ox, 0, oz], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        // the same band seen from the walking side
+        if (!profiled) quad(rm, [[bx + ox, yb + 0.9, bz + oz], [ax + ox, ya + 0.9, az + oz], [ax + ox, ya + 1.0, az + oz], [bx + ox, yb + 1.0, bz + oz]], [-ox, 0, -oz], [[0, 0], [1, 0], [1, 1], [0, 1]]);
         if (o.railWalls !== false) slopedWall(ax + ox, az + oz, bx + ox, bz + oz, ya, yb, 1.0);
       }
     }
@@ -546,10 +548,14 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     }
   }
   const fixedEscalators = [], indoorEscalators = [], indoorStock = [];
+  // Escalator instances carry their surveyed height in the matrix (see
+  // renderEscalatorParts), so the terrain shader must not lift them again.
+  const noGrade = () => 0;
   const drawEscalator = createEscalatorRenderer(THREE, (mesh,moving) => {
+    (mesh.material.defines ||= {}).BANPO_RIGID = 1;
     addMesh(mesh);
     if (streetVisibility) {
-      if (moving) streetVisibility.flight(mesh,true,relief);
+      if (moving) streetVisibility.flight(mesh,true,noGrade);
       else fixedEscalators.push(mesh);
     } else if (deckVisibility) {
       indoorEscalators.push({mesh,moving,bounds:null});
@@ -734,7 +740,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       const q = [[bx + ux * w / 2, y - h / 2, bz + uz * w / 2], [bx - ux * w / 2, y - h / 2, bz - uz * w / 2], [bx - ux * w / 2, y + h / 2, bz - uz * w / 2], [bx + ux * w / 2, y + h / 2, bz + uz * w / 2]];
       quad(sp, q, [-nx, 0, -nz], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
     }
-    if (o.box) box({ x, y: y - h / 2 - 0.02, z: z - nz * (o.box / 2), w: w + 0.06, h: h + 0.04, d: o.box, rotY, mat: o.boxMat ?? 0x2a2a2a, solid: false });
+    if (o.box) box({ x: x - nx * (o.box / 2), y: y - h / 2 - 0.02, z: z - nz * (o.box / 2), w: w + 0.06, h: h + 0.04, d: o.box, rotY, mat: o.boxMat ?? 0x2a2a2a, solid: false });
     stats.signs++;
   }
   // horizontal text on a floor / road (reads when looking down, top of text toward -z rotated by rotY)
@@ -1043,7 +1049,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     if (deck || deckChanged) {
       for (const mesh of indoorStock) mesh.visible = !deck || !deck.hides(mesh.userData.deckBounds);
       for (const flight of indoorEscalators) {
-        if (deck) flight.bounds ??= staticVisibility.flightBounds(flight.mesh,flight.moving,relief);
+        if (deck) flight.bounds ??= staticVisibility.flightBounds(flight.mesh,flight.moving,noGrade);
         flight.mesh.visible = !deck || !deck.hides(flight.bounds);
       }
     }
@@ -1263,7 +1269,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       scene.add(m); out.push(m); track(m, s.cell);
     }
     pruneMeshes();
-    streetVisibility?.batchLandings(fixedEscalators,detailObjects,relief);
+    streetVisibility?.batchLandings(fixedEscalators,detailObjects,noGrade);
     splitModuleInstances();
     buildInstanced();
     return out;

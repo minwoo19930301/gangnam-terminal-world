@@ -29,10 +29,14 @@ export function visitorInstances(THREE, people, indices) {
     mesh.userData.split = true;
     group.forEach((i, j) => {
       const p = people[i], hash = i * 2654435761 >>> 0;
-      matrix.compose(point.set(p.x, p.y, p.z), rotation.setFromAxisAngle(up, p.rotY || 0), visitorScale(hash, p.h, scale));
+      // A seated figure's origin is at its feet, its hips about 0.3 m behind: places give the seat centre.
+      const lead = p.sit ? .3 * p.h / 1.7 : 0;
+      matrix.compose(point.set(p.x + Math.sin(p.rotY || 0) * lead, p.y, p.z + Math.cos(p.rotY || 0) * lead), rotation.setFromAxisAngle(up, p.rotY || 0), visitorScale(hash, p.h, scale));
       mesh.setMatrixAt(j, matrix);
       batch.dress(j, hash, p);
       batch.play(j, p.sit ? 'sit' : 'idle', ((hash >>> 9) % 1000) / 1000, p.sit ? .25 : .8 + ((hash >>> 19) % 40) / 100);
+      // The sit clip's first frame is the standing pose it rises from: loop the seated frames only.
+      if (p.sit) { const c = batch.model.clips.sit; batch.anim.setX(j, (c.start + 1) * 100 + c.frames - 1); }
       if (p.browse) batch.browse(j, .35 + ((hash >>> 23) % 30) / 100);
     });
     mesh.instanceMatrix.needsUpdate = true;
