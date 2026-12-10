@@ -72,6 +72,33 @@ await page.evaluate(() => { const p = window.__world.player; p.pitch = 0.08; });
 await page.waitForTimeout(300);
 await shot('6-faces');
 console.log(faces.join('\n'));
+// the shader path from role to colour: the middle of each face, rendered and read back, is skin (warm: red over
+// green over blue), not the grey shade or a clothes colour
+const facePx = await page.evaluate(() => {
+  const w = window.__world, gl = w.renderer.getContext(), cam = w.camera, p = w.player, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+  const near = w.pedestrians.walkers.filter(q => q.alive && q.waitCar > 1e8 && Math.hypot(q.x - p.x, q.z - p.z) < 2.2);
+  w.renderer.render(w.scene, cam);
+  const px = new Uint8Array(4 * 25), out = [];
+  const skinny = c => c[0] > 90 && c[0] >= c[1] && c[1] > c[2] && c[0] - c[2] > 20;
+  for (const q of near) {
+    // down the middle of the face, from the brow to the chin (heights differ, and the walk bobs the head)
+    const strip = [];
+    for (let k = 0.95; k >= 0.82; k -= 0.01) {
+      const v = cam.position.clone().set(q.x, q.y + w.relief(q.x, q.z) + q.height * k, q.z).project(cam);
+      const x = Math.round((v.x + 1) / 2 * W), y = Math.round((v.y + 1) / 2 * H);
+      if (x < 3 || y < 3 || x > W - 3 || y > H - 3) continue;
+      gl.readPixels(x - 2, y - 2, 5, 5, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      strip.push([0, 1, 2].map(c => { let t = 0; for (let i = 0; i < 25; i++) t += px[i * 4 + c]; return Math.round(t / 25); }));
+    }
+    if (strip.length) out.push({ model: q.model.name, skin: strip.filter(skinny).length, of: strip.length, rgb: strip.find(skinny) || strip[0] });
+  }
+  return out;
+});
+assert.ok(facePx.length >= 2, 'faces sampled: ' + JSON.stringify(facePx));
+// (a face turned a little from the camera or in shade shows less skin down the strip: two samples each, ten in all)
+for (const f of facePx) assert.ok(f.skin >= 2, 'a skin-coloured face: ' + JSON.stringify(f));
+assert.ok(facePx.reduce((n, f) => n + f.skin, 0) >= 10, 'skin down the faces: ' + JSON.stringify(facePx));
+console.log('faces (rendered rgb, skin samples)', facePx.map(f => `${f.model} ${f.rgb.join(',')} ${f.skin}/${f.of}`).join('; '));
 
 // 4) night on the same street
 await page.evaluate(() => window.__world.setTimeMode('night'));
