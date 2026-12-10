@@ -779,7 +779,9 @@ async function boot() {
     if (camBlend) { camBlend.t += dt / 0.5; const k = Math.min(1, camBlend.t), e = k * k * (3 - 2 * k); tpPos.lerpVectors(camBlend.from, tpPos, e); if (k >= 1) camBlend = null; }
     tpPos.y = Math.max(tpPos.y, floor + 0.3);
     camera.position.copy(tpPos);
-    camera.rotation.set(player.pitch, yaw, 0, 'YXZ');   // the view goes on up with the mouse past the boom's limit
+    // the view goes on up with the mouse past the boom's limit (down it stops with the boom: a view straight down
+    // from over the shoulder loses the character at the frame's edge)
+    camera.rotation.set(Math.max(-1.1, player.pitch), yaw, 0, 'YXZ');
     avatarFrame.boom = len;
     return len;
   }
