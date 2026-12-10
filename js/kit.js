@@ -593,6 +593,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i,m);
         const x = e[12], z = e[14];
+        if (Math.abs(e[13] - h(x,z)) > .5) continue; // a plate on a floor below or above the street keeps level
         const across = h(x+e[0]*.5,z+e[2]*.5) - h(x-e[0]*.5,z-e[2]*.5), along = (h(x,z) - h(x-e[8]*.9,z-e[10]*.9)) / .9;
         if (Math.abs(across) < .002 && Math.abs(along) < .002) continue;
         e[1] = across; e[9] = along; mesh.setMatrixAt(i,m);
