@@ -219,6 +219,17 @@ function bakePerson(v) {
       }
   }
   const src = {}; for (const cd of cand) if (!(cd.role in src) && cd.role !== 'fixed' && cd.role !== 'sole' && cd.role !== 'lips') src[cd.role] = cd.col;
+  // what each role is actually painted at: the median light of its texels (the spec's colour is only where the painter
+  // started; hair and coats came out lighter), and the mean colour of the face's skin (the game multiplies it)
+  const NAMES = Object.keys(ROLE), byRole = {}, skinSum = [0, 0, 0]; let skinN = 0;
+  for (let i = 0; i < W * H; i++) {
+    const tr = texRole[i]; if (tr < 0) continue; const r = tr & 15, p = [s2l(T[i * 4] / 255), s2l(T[i * 4 + 1] / 255), s2l(T[i * 4 + 2] / 255)];
+    (byRole[r] ||= []).push(lum(p));
+    if (r === ROLE.skin && tr >= 16 && colourDist(p, src.skin) < 0.6) { for (let k = 0; k < 3; k++) skinSum[k] += p[k]; skinN++; }
+  }
+  const median = (a) => a.sort((x, y) => x - y)[a.length >> 1];
+  const roleLum = Object.fromEntries(Object.entries(byRole).map(([r, a]) => [r, Math.max(1e-4, median(a))]));
+  const skinMean = skinN ? skinSum.map((x) => x / skinN) : src.skin;
   const out = new Uint8Array(W * H * 4), have = new Uint8Array(W * H), eyeLin = hexLin(0x2a1a10);
   let irises = 0;
   // blue, green and grey eyes are painted brown (brown ones are left as they are)
@@ -231,8 +242,8 @@ function bakePerson(v) {
       // an iris: near the spec's eye colour and clearly not skin; painted dark brown at its own lightness
       const e = hexLin(spec.eyes);
       if (colourDist(p, e) < 0.35 && colourDist(p, src.skin) > 0.5 && lum(p) < 0.5 * lum(src.skin)) { const k = Math.min(2.5, lum(p) / lum(eyeLin)); o = eyeLin.map((x) => Math.min(1, x * k * 0.8)); irises++; }
-    } else if (r !== ROLE.skin && r !== ROLE.fixed && src[Object.keys(ROLE)[r]]) {
-      const f = Math.min(1, 0.5 * lum(p) / Math.max(1e-4, lum(src[Object.keys(ROLE)[r]]))); o = [f, f, f];
+    } else if (r !== ROLE.skin && r !== ROLE.fixed) {
+      const f = Math.min(1, 0.5 * lum(p) / roleLum[r]); o = [f, f, f];
     }
     for (let k = 0; k < 3; k++) out[i * 4 + k] = Math.round(l2s(o[k]) * 255);
     have[i] = 1;
@@ -288,6 +299,8 @@ function bakePerson(v) {
       // the source's colours of each role (sRGB hex): the game shifts skin from this tone, the others are greys over it
       from: Object.fromEntries(Object.entries({ skin: spec.skin, hair: spec.hair?.color, top: spec.top.color, legs: spec.legs.color, shoes: spec.shoes.color, accent: spec.scarf ?? spec.hatColor ?? spec.gloves, bag: spec.pack?.color ?? spec.carry?.color }).filter(([, x]) => x != null)),
       vertices: { role: counts }, irises,
+      // the painted face's mean skin (linear RGB): the game multiplies skin by (new tone / this)
+      skinMean: skinMean.map((x) => +x.toFixed(4)),
     },
     near: { P, N, UV, R, SI, SW, I }, far, atlas: pngEncodeRGB(W, H, out),
   };

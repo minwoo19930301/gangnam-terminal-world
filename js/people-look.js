@@ -13,7 +13,7 @@ const H = (a, b) => { let n = (Math.imul(a + 0x9e37, 374761393) + Math.imul(b + 
 // weighted pick: [[value, weight], ...]
 const W = (list, u) => { let t = 0; for (const [, w] of list) t += w; let x = u * t; for (const [v, w] of list) { if ((x -= w) < 0) return v; } return list[list.length - 1][0]; };
 
-export const SKIN = [0xf2d6c2, 0xeccab2, 0xe8c3a6, 0xe3bb9c, 0xdcb292, 0xd6aa88, 0xcfa27f, 0xc79a77];
+export const SKIN = [0xecc8ae, 0xe6c0a2, 0xe0b898, 0xdab08f, 0xd4a887, 0xcda07f, 0xc69878, 0xbe9070];
 export const HAIR = {
   black: [0x0e0c0b, 0x15110f, 0x1b1613], dark: [0x251b15, 0x2e2219],
   dyed: [0x5a3d28, 0x6b4a30, 0x7a5638], ash: [0x5f5a55, 0x6e6863, 0x4b4541], grey: [0x8b8986, 0x9d9a96, 0x6f6d6a],
@@ -22,9 +22,9 @@ export const HAIR = {
 export const TOPS = {
   coat: [   // long coats: the padded long coat (롱패딩) is the black or navy one, the rest wool
     ['long padded coat', 0x121315, 9], ['long padded coat', 0x1a2131, 4], ['long padded coat', 0x2a2b2e, 3], ['long padded coat', 0xe6e2d8, 1.2],
-    ['wool coat', 0x8f6c49, 2], ['wool coat', 0xb9a081, 1.5], ['wool coat', 0x5b5753, 1.5], ['wool coat', 0x3b2b22, 1], ['wool coat', 0x1c1c1f, 2], ['wool coat', 0x4b2a2c, 0.6],
+    ['wool coat', 0x8f6c49, 2], ['wool coat', 0x9c8466, 0.8], ['wool coat', 0x5b5753, 1.5], ['wool coat', 0x3b2b22, 1], ['wool coat', 0x1c1c1f, 2], ['wool coat', 0x4b2a2c, 0.6],
   ],
-  raincoat: [['long padded coat', 0x121315, 6], ['long padded coat', 0x1a2131, 2], ['wool coat', 0xb9a081, 1.5], ['trench coat', 0xa58e6a, 1.5], ['long padded coat', 0xe6e2d8, 1]],
+  raincoat: [['long padded coat', 0x121315, 6], ['long padded coat', 0x1a2131, 2], ['wool coat', 0x9c8466, 1], ['trench coat', 0x8e7656, 1.5], ['long padded coat', 0xe6e2d8, 1]],
   parka: [
     ['puffer jacket', 0x121315, 8], ['puffer jacket', 0x1b2232, 3], ['puffer jacket', 0x45473b, 2], ['puffer jacket', 0xe9e7e1, 2],
     ['puffer jacket', 0xc2b195, 1.5], ['puffer jacket', 0x5c5f63, 1.5], ['puffer jacket', 0x6a2a2c, 0.5],

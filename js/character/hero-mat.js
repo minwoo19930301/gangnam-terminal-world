@@ -78,7 +78,7 @@ export function hook(m, kind, extra = {}) {
       sh.vertexShader = vs;
     }
   };
-  m.customProgramCacheKey = () => 'gtw_hero_' + kind;
+  m.customProgramCacheKey = () => 'gtw_hero_' + kind + (extra.key || '');   // (a recoloured head and body differ)
   return m;
 }
 
@@ -105,19 +105,22 @@ function tex(t, srgb) { if (!t) return null; t.flipY = false; t.colorSpace = srg
 export function heroMaterials(T, key, fade, look = null) {
   // deep brown skin: no grey sheen lobe and less of the (blue) sky in its reflection, which read as an ashy cast
   const dark = key === 'kofi' && !look?.skin;
-  const recolour = look?.skin ? (a) => {
+  const recolour = look?.skin ? (a, name) => {
     const from = meanColour(a?.image), to = new THREE.Color(look.skin);
-    return { uniforms: { uSkinFrom: { value: from }, uSkinTo: { value: to } }, fragPars: 'uniform vec3 uSkinFrom;\nuniform vec3 uSkinTo;',
-      // (the dark scalp under the short hair and the brows' shadow stay dark: below half the mean the curve steepens)
+    // the darker parts stay dark (brows' shadow, the creases): below a third of the mean the curve steepens. On the
+    // head, the scalp of the short fade (the left third of the head's atlas) keeps the dark of the hair, as black hair.
+    const scalp = name === 'head' ? '1.0 - smoothstep( 0.30, 0.40, vMapUv.x )' : '0.0';
+    return { key: '_' + name + '_recolour', uniforms: { uSkinFrom: { value: from }, uSkinTo: { value: to } }, fragPars: 'uniform vec3 uSkinFrom;\nuniform vec3 uSkinTo;',
       fragMap: '{ vec3 hR = max( diffuseColor.rgb / uSkinFrom, vec3( 0.0 ) ); float hL = dot( hR, vec3( 0.2126, 0.7152, 0.0722 ) );\n' +
-        '  diffuseColor.rgb = uSkinTo * pow( hR, vec3( mix( 2.2, 0.62, smoothstep( 0.3, 0.75, hL ) ) ) ); }' };
+        `  float hS = ( ${scalp} ) * ( 1.0 - smoothstep( 0.45, 0.95, hL ) );\n` +
+        '  diffuseColor.rgb = mix( uSkinTo * pow( hR, vec3( mix( 2.2, 0.62, smoothstep( 0.16, 0.4, hL ) ) ) ), vec3( 0.012, 0.009, 0.008 ) * hR / max( hL, 0.05 ), hS ); }' };
   } : () => ({});
   const N = (n) => { n.name = 'ch_hero_' + key + '_' + n.name; return n; };
   const breath = { value: 0 };
   const skin = (a, n, r, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
     map: tex(a, true), normalMap: tex(n), normalScale: new THREE.Vector2(1.4, -1.4), roughnessMap: tex(r), aoMap: r, aoMapIntensity: 0.65, roughness: 1, metalness: 0,
     specularIntensity: 0.6, sheen: dark ? 0 : 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.22, 0.2),
-  }), { name })), 'skin', { breath, fade, env: dark ? 0.28 : 0.45, sss: [0.32, 0.1, 0.04], amb: dark ? 2.3 : 1.5, ...recolour(a) });
+  }), { name })), 'skin', { breath, fade, env: dark ? 0.28 : 0.45, sss: [0.32, 0.1, 0.04], amb: dark ? 2.3 : 1.5, ...recolour(a, name) });
   // look.top: the white rib tank under the jacket becomes a knit of that colour (white texels of the clothes' albedo)
   const top = look?.top != null && !look.keepTop ? { uniforms: { uTopTo: { value: new THREE.Color(look.top) } }, fragPars: 'uniform vec3 uTopTo;',
     fragMap: '{ vec3 c = diffuseColor.rgb; float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), s = max( c.r, max( c.g, c.b ) ) - min( c.r, min( c.g, c.b ) );\n' +
@@ -125,7 +128,7 @@ export function heroMaterials(T, key, fade, look = null) {
   const cloth = (a, n, orm, name, leather) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
     map: tex(a, true), normalMap: tex(n), normalScale: new THREE.Vector2(1, -1), roughnessMap: tex(orm), metalnessMap: orm, aoMap: orm, aoMapIntensity: 1, roughness: 1, metalness: 1,
     side: THREE.DoubleSide, sheen: leather ? 0 : 0.12, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.3, 0.3, 0.31), clearcoat: leather ? 0.15 : 0, clearcoatRoughness: 0.5,
-  }), { name })), leather ? 'leather' : 'cloth', { breath, fade, env: leather ? 0.45 : 0.25, ...(leather ? { inflate: look?.jacket ? 0.012 : 0 } : top) });
+  }), { name })), leather ? 'leather' : 'cloth', { breath, fade, env: leather ? 0.45 : 0.25, ...(leather ? { inflate: look?.jacket ? 0.02 : 0, key: look?.jacket ? '_inflated' : '' } : { ...top, key: top.fragMap ? '_top' : '' }) });
   const mats = {
     head: skin(T.head_albedo, T.head_normal, T.head_rough, 'head'),
     body: skin(T.body_albedo, T.body_normal, T.body_rough, 'body'),

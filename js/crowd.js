@@ -70,7 +70,7 @@ function library(THREE) {
       const L = lookFor(m, mi * 7919 + r * 104729 + 1);   // (lookOf's seed for row r)
       PAL.forEach((k, j) => {
         lin(THREE, c, L[k]);
-        if (k === 'skin') { lin(THREE, s, m.from.skin); c.r /= s.r; c.g /= s.g; c.b /= s.b; }
+        if (k === 'skin') { s.setRGB(...m.skinMean); c.r /= s.r; c.g /= s.g; c.b /= s.b; }
         pal.set([c.r, c.g, c.b, 1], (r * PAL.length + j) * 4);
       });
     }

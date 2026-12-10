@@ -21,7 +21,7 @@ for (let mi = 0; mi < crowdModels.length; mi++) for (let r = 0; r < LOOKS; r++) 
   const [sr, sg, sb] = rgb(L.skin);
   assert.ok(sr > sg && sg > sb, 'a warm skin tone: ' + L.skin.toString(16));
   assert.ok(lum(L.skin) > 0.55 && lum(L.skin) < 0.9, 'light to medium skin: ' + L.skin.toString(16));
-  if (lum(L.skin) > 0.75) light++;
+  if (lum(L.skin) > 0.72) light++;
   hair[L.hairKind] = (hair[L.hairKind] || 0) + 1;
   if (L.hairKind === 'grey') assert.equal(m.hair, 'balding', 'grey hair only on the older men');
   tops[L.topKind] = (tops[L.topKind] || 0) + 1; legs[L.legsKind] = (legs[L.legsKind] || 0) + 1; shoes[L.shoes] = (shoes[L.shoes] || 0) + 1;
