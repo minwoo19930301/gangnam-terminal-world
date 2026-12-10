@@ -843,7 +843,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     return withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
       let pose;
       if (!keep || keep(current, x, y + h / 2, z, 0)) {
-        pose = { x, y, z, rotY, kind, color, wheels, tilt, place: current };
+        pose = { x, y, z, rotY, kind, color, wheels, tilt, place: current, lamps: !!o.lamps };
         parked.push(pose);
       }
       if (o.label && (kind === 'bus' || kind === 'cityBus')) {
@@ -1408,10 +1408,13 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
         const kinds = new Map();
         for (const i of group.idx) {
           const v = parked[start + i];
-          if (!kinds.has(v.kind)) kinds.set(v.kind, []);
-          kinds.get(v.kind).push(v);
+          // (cars standing in a traffic lane, o.lamps, keep their lamps on after dusk: a batch of their own)
+          const key = v.kind + (v.lamps ? '/lit' : '');
+          if (!kinds.has(key)) kinds.set(key, []);
+          kinds.get(key).push(v);
         }
-        for (const [kind, list] of kinds) {
+        for (const [key, list] of kinds) {
+          const kind = list[0].kind;
           const meshes = fleetInstances(THREE, kind, list.length, {separateWheels:true});
           const [paint,trim,tires] = meshes;
           tires.name = kind + ' wheels';
@@ -1419,8 +1422,8 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
           // and beyond CAR_FAR2_LOD a welded one with its wheels in it
           const farBody = isCarBody(kind) ? [...fleetInstances(THREE, kind, list.length, {separateWheels:true, level:CAR_FAR_LEVEL}).slice(0,2), ...fleetInstances(THREE, kind, list.length, {level:CAR_FAR2_LEVEL})] : null;
           if (farBody) for (const [k, n] of ['distant paint','distant trim','far paint','far trim'].entries()) farBody[k].name = kind + ' ' + n;
-          // a parked car's lamps are off, day and night
-          if (farBody) for (const m of [trim, farBody[1], farBody[3]]) m.material = carMaterials(THREE).parked;
+          // a parked car's lamps are off, day and night (not those standing in a lane, o.lamps)
+          if (farBody && !list[0].lamps) for (const m of [trim, farBody[1], farBody[3]]) m.material = carMaterials(THREE).parked;
           const plate = new THREE.Color();
           const [halfTrack,halfAxle] = vehicleContacts(kind);
           const hubTurn = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI);
@@ -1461,9 +1464,11 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
                 for (const m of farBody) {
                   m.instanceMatrix.array.set(paint.instanceMatrix.array);
                   m.userData.parkedFleet = m.userData.split = true;
-                  m.count = 0;
+                  // bounds (track) over every car of the batch before it starts empty: bounds taken at count 0
+                  // would cull the mesh for good
                   scene.add(m);
                   track(m, group.cell);
+                  m.count = 0;
                 }
                 for (const k of [0, 2]) farBody[k].instanceColor.array.set(paint.instanceColor.array);
                 for (const k of [1, 3]) farBody[k].instanceColor.array.set(trim.instanceColor.array);

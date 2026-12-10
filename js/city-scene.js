@@ -1251,13 +1251,15 @@ export function createTraffic(K, roadsInfo, n = 160) {
       }
       const [nearPaint,nearTrim,nearWheels,farWheels,farPaint,farTrim,far2Paint,far2Trim] = c.fleet;
       const eye = camera?.matrixWorld.elements, d2 = eye ? (x-eye[12])**2 + (z-eye[14])**2 : 0;
-      const lod = !farPaint || d2 <= CAR_BODY_LOD**2 ? 0 : d2 <= CAR_FAR2_LOD**2 ? 1 : 2;
+      // (a little hysteresis, so a car pacing the player at a step does not flip between levels every frame)
+      const was = c.lod ?? 0, near1 = CAR_BODY_LOD*(was === 0 ? 1.08 : .92), near2 = CAR_FAR2_LOD*(was <= 1 ? 1.05 : .95);
+      const lod = c.lod = !farPaint || !eye || d2 <= near1**2 ? 0 : d2 <= near2**2 ? 1 : 2;
       const paint = [nearPaint, farPaint, far2Paint][lod], trim = [nearTrim, farTrim, far2Trim][lod];
       paint.setColorAt(paint.count,c.paint);
       if (c.plate) trim.setColorAt(trim.count,c.plate);
       paint.setMatrixAt(paint.count++,M); trim.setMatrixAt(trim.count++,M);
       if (lod === 2) continue;   // (the far body carries its own wheels)
-      const distant = d2 > c.wheelLod**2;
+      const distant = farPaint ? lod > 0 : d2 > c.wheelLod**2;
       const wheels = distant ? farWheels : nearWheels;
       leftWheel.copy(Q).multiply(flipWheel);
       for (let i=0; i<4; i++) {
