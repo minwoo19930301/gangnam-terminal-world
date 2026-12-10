@@ -132,6 +132,22 @@ function intoBuilding(phys, poly, start, heading, runUp, label, { glance = false
   intoBuilding(p2, thin, [0, 0, 400], Math.PI, 16, 'thin wall from 400 m');
 }
 
+// ---- camera boom against a wall: the lens stops in front of it and eases back out --------------------------
+{
+  const { makeCamCollide, CAM_R } = await import('../js/drive/camera-collide.js');
+  const phys = createPhysics(); phys.addPolyWalls([[-10, -10], [10, -10], [10, 10], [-10, 10]], 0, 20);
+  const CC = makeCamCollide(phys, () => 0);
+  const from = { x: 0, y: 1.2, z: 14 }, dir = { x: 0, y: 0.1, z: -1 };
+  const n = Math.hypot(dir.y, dir.z); dir.y /= n; dir.z /= n;
+  const free = CC.sweep(from, dir, 7);
+  assert.ok(free < 4 - CAM_R && free > 2.5, 'boom stops before the wall 4 m away: ' + free);
+  assert.equal(CC.sweep(from, { x: 0, y: 0, z: 1 }, 7), 7, 'open boom keeps its length');
+  CC.placeOutside(from, dir, 7, 1.6, 1 / 60);
+  const out1 = CC.placeOutside(from, { x: 0, y: 0, z: 1 }, 7, 1.6, 1 / 60);
+  assert.ok(out1 < 4, 'eases back out, not a jump: ' + out1);
+  lines.push(`camera boom: stops ${free.toFixed(2)} m along a 4 m gap to a wall, eases back out (${out1.toFixed(2)} m after one frame)`);
+}
+
 // ---- 3) a real OSM building of the built city -------------------------------------------------------
 {
   const { createKit } = await import('../js/kit.js');
