@@ -43,9 +43,24 @@ export const FAR_LOD = 45;                      // metres: the simplified mesh b
 const PAL = ['skin', 'hair', 'shoes', 'accent', 'bag'];
 
 const libraries = new WeakMap();
-function geometryOf(THREE, g) {
+// The source's padded jackets (top 'parka') hang forward at the waist: their front stands 2 to 4 cm further out at the
+// belly (y 1.0 to 1.15 m) than at the chest, and walking past they read as a round belly. Pull that band of the
+// jacket (role 3) in toward the chest line. Done on a copy at load, so the baked assets stay as tools/bake_people.mjs
+// writes them.
+function flattenBelly(pos, role, n) {
+  const out = new Float32Array(pos);
+  for (let i = 0; i < n; i++) {
+    const y = out[i * 3 + 1], z = out[i * 3 + 2];
+    if (role[i] !== 3 || z <= 0.12 || y < 0.9 || y > 1.26) continue;
+    const t = (y - 1.06) / 0.15, k = 0.65 * Math.exp(-t * t * 2);
+    out[i * 3 + 2] = 0.12 + (z - 0.12) * (1 - k);
+  }
+  return out;
+}
+function geometryOf(THREE, g, top) {
   const n = g.vertexCount, view = (T, at, len) => new T(bin, at, len), geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(view(Float32Array, g.position, n * 3), 3));
+  const pos = view(Float32Array, g.position, n * 3);
+  geo.setAttribute('position', new THREE.BufferAttribute(top === 'parka' ? flattenBelly(pos, view(Uint8Array, g.role, n), n) : pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(view(Int8Array, g.normal, n * 3), 3, true));
   geo.setAttribute('uv', new THREE.BufferAttribute(view(Uint16Array, g.uv, n * 2), 2, true));
   geo.setAttribute('role', new THREE.BufferAttribute(view(Uint8Array, g.role, n), 1));
@@ -82,7 +97,7 @@ function library(THREE) {
       map.anisotropy = 4; map.needsUpdate = true;
     }
     // (rigid: the same material for a person carried by something that already stands on the terrain, made on demand)
-    const entry = { model: m, geometry: geometryOf(THREE, m), far: geometryOf(THREE, m.far), material: material(THREE, bones, palette, map) };
+    const entry = { model: m, geometry: geometryOf(THREE, m, m.top), far: geometryOf(THREE, m.far, m.top), material: material(THREE, bones, palette, map) };
     Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true); } });
     return entry;
   });
