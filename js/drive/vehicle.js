@@ -41,7 +41,7 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
   scene.add(group);
 
   const v = {
-    name, kind, color, spec, group, pos: { x, y, z }, heading, speed: 0, vel: { x: 0, y: 0, z: 0 },
+    name, kind, color, spec, group, seat: body ? body.anchors.seat : null, pos: { x, y, z }, heading, speed: 0, vel: { x: 0, y: 0, z: 0 },
     controls: { throttle: 0, brake: 1, steer: 0, handbrake: true, analog: true },
     dims: { length: spec.L, height: spec.H, width: spec.W }, acc: 0,
   };

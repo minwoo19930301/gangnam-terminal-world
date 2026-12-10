@@ -81,17 +81,21 @@ function library(THREE) {
       map = new THREE.Texture(atlases[mi]); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false;
       map.anisotropy = 4; map.needsUpdate = true;
     }
-    return { model: m, geometry: geometryOf(THREE, m), far: geometryOf(THREE, m.far), material: material(THREE, bones, palette, map) };
+    // (rigid: the same material for a person carried by something that already stands on the terrain, made on demand)
+    const entry = { model: m, geometry: geometryOf(THREE, m), far: geometryOf(THREE, m.far), material: material(THREE, bones, palette, map) };
+    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true); } });
+    return entry;
   });
   libraries.set(THREE, lib);
   return lib;
 }
 
-function material(THREE, bones, palette, map) {
+// rigid: no terrain lift per vertex (js/banpo_relief.js), for a person whose parent already stands on the relief
+function material(THREE, bones, palette, map, rigid = false) {
   const m = new THREE.MeshLambertMaterial({ map });
-  m.name = 'people';
-  m.defines = { STREET_FIGURE: '' };   // lit round its sides by the street lamps at night (js/night-lighting.js)
-  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '');
+  m.name = rigid ? 'people (rigid)' : 'people';
+  m.defines = { STREET_FIGURE: '', ...(rigid ? { BANPO_RIGID: 1 } : {}) };   // lit round its sides by the street lamps at night (js/night-lighting.js)
+  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '');
   m.onBeforeCompile = shader => {
     shader.uniforms.crowdBones = { value: bones };
     shader.uniforms.crowdTime = crowdClock;
@@ -159,8 +163,9 @@ export function lookOf(modelIndex, hash) {
 
 // count instances of one person model. far: draw the simplified mesh (the walkers keep a near and a far batch apart;
 // the visitors' batches carry both meshes in userData.lod and js/kit.js swaps them by distance).
-export function crowdBatch(THREE, modelIndex, count, { far = false } = {}) {
-  const { model, geometry: near, far: farGeo, material } = library(THREE)[modelIndex];
+// rigid: the material without the per-vertex terrain lift (a person in a car: js/drive/driver.js).
+export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = false } = {}) {
+  const entry = library(THREE)[modelIndex], { model, geometry: near, far: farGeo } = entry, material = rigid ? entry.rigid : entry.material;
   const tints = tintNames.map(() => new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
   const look = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
   const anim = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);

@@ -8,6 +8,7 @@ import { applyRoadEdits } from './blender-roads.js';
 import { drawBlenderBuilding, loadBuildingArea } from './blender-buildings.js';
 import { buildCityWithCover, createTraffic } from './city-scene.js';
 import { setFleetDaylight } from './fleet.js';
+import { createDriverFigure } from './drive/driver.js';
 import { loadParcelCover } from './parcel-cover-area.js';
 import { PLACES } from './places/index.js';
 import { createMap } from './map.js';
@@ -825,7 +826,7 @@ async function boot() {
     boarding = null;
     if (drive.pressF()) avatar.fadeTo(0, 0.35); else avatarPin = null;
   }
-  let wasDriving = false;
+  let wasDriving = false, driverFigure = null;
   function avatarFrame(dt, driving, input, moveDt = dt) {
     if (!avatar?.loaded) return;
     if (wasDriving && !driving && view === 3) {   // just got out: appear at the door, facing the way the car faces
@@ -917,6 +918,9 @@ async function boot() {
       }
     }
     avatarFrame(dt, driving, input, movementTime);
+    // someone at the wheel once the character has dissolved at the door (js/drive/driver.js)
+    if (driving) driverFigure ??= createDriverFigure(THREE);
+    driverFigure?.update(driving ? drive.car : null, driving && !avatarPin, camera);
     daylight.sky.position.copy(camera.position);
     daylight.sync();
     for (const f of K._.frameFns) { try { f(dt, t, player); } catch (e) { } }
