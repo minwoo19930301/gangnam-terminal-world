@@ -937,7 +937,9 @@ async function boot() {
     else driveAreaWatch();
     if (drive && drive.active !== carWasActive) { carWasActive = drive.active; saveCar(); }
     pinUpdate();
-    // the weather around the viewer: nothing falls indoors or underground (player.y is the local storey height)
+    // the weather around the viewer: nothing falls indoors or underground (player.y is the local storey height).
+    // (Known limit: this is the walker's spot, not the third-person camera's, so at a door the camera a few metres
+    // behind can be outside while the walker is in, and the rain goes for both.)
     shelter = shelterAt(phys, player.x, player.y, player.z, currentZone, OUTDOOR);
     // under a cover: the roof's outline round the viewer, measured again after a step of a metre or a new storey
     if (shelter === 'cover' && !(coverAt && Math.hypot(player.x - coverAt.x, player.z - coverAt.z) < 1 && Math.abs(player.y - coverAt.y) < 0.5)) {
