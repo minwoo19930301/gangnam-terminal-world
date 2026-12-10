@@ -90,6 +90,7 @@ function library(THREE) {
 function material(THREE, bones, palette, map) {
   const m = new THREE.MeshLambertMaterial({ map });
   m.name = 'people';
+  m.defines = { STREET_FIGURE: '' };   // lit round its sides by the street lamps at night (js/night-lighting.js)
   m.customProgramCacheKey = () => 'people' + (map ? 'm' : '');
   m.onBeforeCompile = shader => {
     shader.uniforms.crowdBones = { value: bones };

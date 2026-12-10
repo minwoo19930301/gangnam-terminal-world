@@ -47,7 +47,7 @@ export function hook(m, kind, extra = {}) {
   m.userData.hero = uni;
   // the character stands on the terrain as one rigid body (./index.js puts the group at relief(x, z)): no per-vertex
   // terrain lift from js/banpo_relief.js
-  m.defines = { ...(m.defines || {}), BANPO_RIGID: '' };
+  m.defines = { ...(m.defines || {}), BANPO_RIGID: '', STREET_FIGURE: '' };   // (and lit round its sides at night: js/night-lighting.js)
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni, extra.uniforms || {});
     let fs = 'uniform float uHeroSat;\nuniform float uHeroEnv;\nuniform float uHeroAmb;\nuniform vec3 uHeroSss;\n' + sh.fragmentShader;
