@@ -63,7 +63,7 @@ export function build(K){
   K.slab([P(L,-7),P(L,7),P(-17.372,7),...courtN,P(-9.57,-.052),P(-3.512,-.098),P(-3.543,-4.298),P(-9.601,-4.253),...courtE],F,{mat:floor});
   K.slab([P(280,-7),P(280,7),P(-17.372,7),...courtN,...courtE],C+.25,{mat:'concrete',under:'ob-exposed-ceiling',thick:.25,walk:false});
   K.slab(R(280,-7,L,7),C+.25,{mat:'concrete',under:0xd8d9d4,thick:.25,walk:false});
-  wall(-16,-7,345,-7,F,C,'ob-charcoal-tile');
+  wall(-15.325,-7,345,-7,F,C,'ob-charcoal-tile');
   wall(345,-7,L,-7,F,C,'ob-plaza-tile');
   for(const [a,b] of [[-17.36,31],[39,52],[56,88],[92,155]])wall(a,7,b,7,F,C,{tex:'tile',color:0xd9dad6});
   wall(213,7,L,7,F,C,{tex:'tile',color:0xd9dad6});
@@ -131,8 +131,9 @@ export function build(K){
   };
   // The link meets the hall's east strip at v=-7 and the sunken court's north-east corner; it does not run into the court.
   // Its south side wall stops at the court's retaining wall too (the usual trim would leave a 2.3 m stub inside the court).
+  // Its north side wall stops on the hall's east wall line: 0.8 m further it halved the 1.9 m strip beside the court.
   {const a=[-341,-60],e=P(-22),q=strip(a,e,11),l=Math.hypot(e[0]-a[0],e[1]-a[1]),t=7.15/l;
-    const sides=strip([a[0]+(e[0]-a[0])*t,a[1]+(e[1]-a[1])*t],[e[0]+(a[0]-e[0])*t,e[1]+(a[1]-e[1])*t],11);sides[2]=P(-25.954,-10.221);
+    const sides=strip([a[0]+(e[0]-a[0])*t,a[1]+(e[1]-a[1])*t],[e[0]+(a[0]-e[0])*t,e[1]+(a[1]-e[1])*t],11);sides[1]=P(-15.325,-7);sides[2]=P(-25.954,-10.221);
     corridor(a,e,11,'원베일리 연결 보행로',sides,[q[0],P(-15.325,-7),P(-22.076,-7),P(-22.101,-10.25),P(-25.954,-10.221),q[3]],.925);}
   // Stop at the shopping-town's existing B1 face. The small south pocket is the lift doorway.
   const plaza=[[-345,-72],[-310,-72],[-310,-56.637003],[-322.734634,-51.964347],[-319.396529,-43],
@@ -673,6 +674,8 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
   K.zone({name:'한강공원 출구 계단',floor:'1F',sub:'세빛섬 방향 · 지상 연결',poly:strip(p(len-11,-5),p(len+5,-5),3.2),y0:0,y1:4,priority:5});
   // 7 cm above grade: the paved crossing lies over the park loop road (0.03) and cycleway (0.045) ribbons instead of fighting them.
   K.slab(strip(b,p(len+8),7),.07,{mat:'sidewalk'});const exit=p(len+8),park=[-592,-625];K.slab(strip(exit,park,5),.07,{mat:'sidewalk'});
+  // Round joint where the two paved strips turn, so no wedge of road shows at the outer corner.
+  K.slab(Array.from({length:16},(_,i)=>[exit[0]+3.5*Math.cos(i*Math.PI/8),exit[1]+3.5*Math.sin(i*Math.PI/8)]),.07,{mat:'sidewalk'});
   for(const s of [-1,1])K.wall(...p(0,s*3.55),...p(len-(s<0?40:36),s*3.55),F,F+3.45,{mat:'ob-white-tile',thick:.18});
   // The last white tiled passage is narrower than the gallery and opens back out
   // onto the existing accessible ramp; neither shared endpoint changes.
@@ -685,6 +688,9 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
   K.wall(...p(len-40,-3.55),...p(len-40,-6.7),F,0,{mat:'ob-white-tile',thick:.18});
   K.wall(...p(len-40,-6.7),...p(len+3,-6.7),F,0,{mat:'ob-white-tile',thick:.18});
   K.wall(...p(len-36,3.62),...p(len+3,3.62),F,0,{mat:'ob-white-tile',thick:.18});
+  // Parapet above grade along the deep part of the open cut (the 2 m drop beside the ramp). It stops 5.5 m short of
+  // the head, where the ramp is within 0.8 m of grade and the walk test's route steps off onto the verge.
+  K.wall(...p(len-36,3.62),...p(len-5.5,3.62),0,1.1,{mat:'ob-white-tile',thick:.18});
   K.slab([p(len-40,-6.7),p(len-38,-6.7),p(len-38,-3.75),p(len-40,-3.75)],F+3.7,{mat:'concrete',under:'ob-white-tile',thick:.25,walk:false});
   K.zone({name:'한강공원 나들목',floor:'B1',sub:'원베일리 · 한강공원 연결',poly:strip(a,p(len-36),7.5),y0:F,y1:F+3.7,priority:4});
   K.zone({name:'한강공원 연결 경사로',floor:'B1',sub:'공원 출입구',poly:strip(p(len-36),b,7.5),y0:F,y1:2.5,priority:4});

@@ -191,6 +191,13 @@ export function buildRetailSquare(K) {
     section(poly,i<2,'고투몰 G2 · 상가 접근로'));
   // Northern outlet meets the existing public mural hall at its open end.
   passageSections([p(1265,126),p(1265,72),p(1265,50)],[4.2,4.2,4.2]).forEach((poly,i)=>
-    section(poly,i===1,'선큰광장 · 공공보행통로'));
+    {section(poly,i===1,'선큰광장 · 공공보행통로');
+      // The covered outlet stands under the mural hall's ceiling (F+3.8): close the strip above its roof and
+      // join its south corners to the court's retaining walls, so it reads as the hall's doorway, not a free box.
+      if(i===1){
+        for(const [a,b] of [[0,1],[3,2],[0,3],[1,2]])K.wall(...poly[a],...poly[b],H,F+3.8,{mat:stone,thick:.10});
+        K.wall(...p(1238,104),...poly[0],F,F+3.8,{mat:stone,thick:.10});
+        K.wall(...p(1292,104),...poly[3],F,F+3.8,{mat:stone,thick:.10});
+      }});
   const [sx,sz]=p(1040,363);K.spawn({name:'원베일리 스퀘어 B1 상가',x:sx,y:F,z:sz,yaw:rot+Math.PI});
 }

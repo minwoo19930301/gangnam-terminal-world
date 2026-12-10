@@ -434,6 +434,7 @@ function buildDeck(K) {
   // Bend the garden aisle around the separate transverse block at station 197.
   // Start at the main deck's east edge (s 104.87..104.94): a wider lap fights the green 3F floor at the same height.
   const extension=[P(104.85,1),P(160,1),P(196,26),P(196,41),P(156,17),P(104.93,17)];
+  const gardenExt=[P(104.85,1),P(160,1),P(196,26),P(196,30),P(177.67,30),P(156,17),P(104.93,17)];
   // The upper drive cuts across this garage wing. Its wearing course and
   // the planted deck share a surveyed grade; the three decks below stay level.
   // Preserve the restaurant sill and the joint to the older west building.
@@ -442,13 +443,20 @@ function buildDeck(K) {
     const blend=Math.min(1,Math.max(0,(v-9)/7))*Math.min(1,Math.max(0,(s-104)/8));
     return relief(x,z)+blend*(gardenSurface(s,v)-garden-.03);
   };
+  // The three parking decks run on under the same roof to the street-side posts (offset -1.4, built with
+  // the rear aisle), so their zone does too: the room light at night must not stop at a line across the deck.
+  const decks=[P(104.85,-1.4),P(196.75,-1.4),P(196.75,26),P(196,26),P(196,41),P(156,17),P(104.93,17)];
   for(const level of [0,5,9,garden]) {
-    if(level===garden) K.withTerrainSurface(roofDatum,()=>K.slab(extension,garden,{mat:'sidewalk',thick:.24,under:concrete}));
+    // The roof slab stops short of the wedge tip, where the street drive's asphalt meets grade (the tip showed as a loose triangle).
+    if(level===garden) K.withTerrainSurface(roofDatum,()=>{
+      K.slab(gardenExt,garden,{mat:'sidewalk',thick:.24,under:concrete});
+      K.slab([P(196,30),P(196,41),P(177.67,30)],garden-.06,{mat:'asphalt',thick:.18,edge:false,under:concrete}); // also roofs the deck wedge below
+    });
     else K.slab(extension,level,{mat:floor,thick:.24,under:concrete});
     // The OSM service drive (y .02) crosses this wing at grade; the 1F deck finish lies over it, under the bay lines.
     if(level===0) K.hpoly(floor,extension,.028,true);
     K.zone({name:level===garden?'파미에가든':'파미에 주차장',floor:String([0,5,9,garden].indexOf(level)+1)+'F',
-      sub:'동측 주차 구역 · 식당가',poly:extension,y0:level-.08,y1:level+2.8,priority:7});
+      sub:'동측 주차 구역 · 식당가',poly:level===garden?extension:decks,y0:level-.08,y1:level+2.8,priority:7});
   }
   K.withTerrainSurface(roofDatum,()=>{
     for(const edge of [[196,41,156,17],[156,17,104,17]]) wall(...edge,-.1,garden-.24,{mat:concrete,thick:.2});
@@ -664,7 +672,10 @@ function buildHall(K) {
     B(u,v,0,1,.85,.23,cream);
     B(u,v,4.45,1.1,.9,.42,cream);
   }
+  B(67.1,0,5,.62,.65,3,brick); // Central City 2F side: fills the corner between the north end pier and the wall, over the last fanlight's moulding foot
   K.zone({name:'파미에스테이션',floor:'1F',sub:'벽돌 홀 · 하우스 오브 신세계 · JAJU · 아그라',poly:hall,y0:0,y1:4.8,priority:18});
+  // The east shop shells are roofed rooms too; without a zone they went dark at night.
+  K.zone({name:'파미에스테이션',floor:'1F',sub:'벽돌 홀 · JAJU · 아그라',poly:rect(-1,3.8,4,17.6),y0:0,y1:4.7,priority:18});
   K.zone({name:'파미에스테이션',floor:'1F',sub:'유리 천창 갤러리 · 와필레',poly:gallery,y0:0,y1:8,priority:18,streetAccess:false});
   {const[x,z]=P(15,4);K.spawn({name:'파미에 1층 벽돌 홀',x,z,y:0,yaw:20*PI/180,group:'파미에스테이션'});}
   // Semicircular glass fanlight with three cream moulding courses, black fan muntins and plinth.

@@ -157,7 +157,7 @@ const EXITS = [
   { id: 'G12', side: 'N', u: 245, doorV: -9.9, a: [1, 0], guideLift:true, kind: 'mall', dest: '반포쇼핑타운 6·7동 · 한신4차' },
   // G13 is the photo-fitted L stair below; streets owns its surface canopy/lift box.
   { id: 'G14', side: 'N', u: 337, a: [1, 0], escalator:true, kind: 'mall', dest: '뉴코아아울렛 방면' },
-  { id: 'G15', side: 'S', u: 367, a: [0, -1], guideLift:true, kind: 'mall', dest: '반포자이프라자 · 반포역 방면' },
+  { id: 'G15', side: 'S', u: 367, a: [0, -1], topBack: 12.85, guideLift:true, kind: 'mall', dest: '반포자이프라자 · 반포역 방면' },
   { id: 'G16', side: 'N', u: 354, a: [1, 0], kind: 'mall', dest: '반포역 · 잠원로' },
 ];
 const LINE = { 3: '#EF7C1C', 7: '#747F00', 9: '#BDB092' };
@@ -529,7 +529,7 @@ export function build(K) {
     const a = X.a, c = a[1] === 0 ? [0, 1] : [1, 0];
     X.c = c; X.E = (al, ac) => [X.top[0] + a[0] * al + c[0] * ac, X.top[1] + a[1] * al + c[1] * ac];
     if (a[1] !== 0 && X.side === 'S' && !X.fixedTop) { // perpendicular gate: landing next to the band edge
-      const e = vS(X.top[0]); if (X.id !== '1') X.top = [X.top[0], e + 14.85];
+      const e = vS(X.top[0]); if (X.id !== '1') X.top = [X.top[0], e + (X.topBack ?? 14.85)];
     }
     // landing + passage to the band
     const L0 = 11.5, L1 = 14.5;
@@ -618,6 +618,8 @@ export function build(K) {
   // A future station-owned continuation removes this single return wall.
   wallV(approachEnd, -6.1, 4.45, FL - 2, approachCeil, { mat: M.wall, thick: 0.18 });
   K.zone({ name: '반포역 방면 연결통로', floor: 'B1', sub: '고투몰 동편 식당가 · 7호선 반포역 방면', poly: R(398.3, -3, approachEnd, 4.35), y0: FL, y1: approachCeil, priority: 3 });
+  // Night room light for the roofed lower void behind the parapet (light only, no HUD zone).
+  K.coveredLightWell(R(425, -6.1, approachEnd, -3), FL - 2, approachCeil);
   const approachColumns = [404.9, 412.9, 420.9, 428.9, 436.9];
   for (const u of approachColumns) { const [x, z] = P(u, 2.22); K.cyl({ x, z, y: FL, r: 0.42, h: 3, mat: { tex: 'gt_station_tile', gloss: 0.3 }, seg: 16 }); }
   // well edge railings (3 sides, open on the entry side) + fare gates
@@ -2977,7 +2979,7 @@ export function build(K) {
       // Operator plans identify the lift beside this stair. Its exact landing and
       // shaft dimensions are unmeasured. Keep the underground approach on the slab.
       // G2's street cab stands on the sidewalk beside the stair mouth; at 13 m it was on 반포대로's lanes.
-      const cabAl = X.id === 'G2' ? 1.6 : 13.0;
+      const cabAl = X.id === 'G2' ? 1.6 : 13.0 - (X.topBack ? 14.85 - X.topBack : 0);
       const [ex,ez] = Q(L0+1.4,0), [tx,tz] = Q(cabAl, X.side === 'N' ? -3.4 : 3.4);
       K.elevator({name:title+' 엘리베이터',x:ex,z:ez,w:2,d:2,shaft:false,rotY:FACE[faceNA],
         floors:[{label:'B1',y:FL,name:'고투몰 '+X.id},{label:'1F',y:{G3:.15,G15:.15}[X.id]??0,name:X.dest,dx:tx-ex,dz:tz-ez}]}); // street cab stands on streets' 0.15 m sidewalk at G3 / G15

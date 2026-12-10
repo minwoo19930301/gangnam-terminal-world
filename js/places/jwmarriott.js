@@ -1627,7 +1627,7 @@ export function build(K) {
       for (const dv of [-1.43, 1.43]) B({ u: 3.32, v: v + dv, y, w: .16, d: .075, h: 3.45, mat: 0x745d43, solid: false });
       B({ u: 3.32, v, y: y + 3.42, w: .16, d: 2.94, h: .075, mat: 0x745d43, solid: false });
       B({ u: 3.43, v, y: y + 3.37, w: .06, d: 2.65, h: .024, mat: { tex: 'emit', color: 0xe5b878 }, solid: false });
-      SG('그랜드 볼룸', { u: 3.4, v: v + 2, y: y + 1.53, w: .45, h: .13, f: 'E', bg: null, fg: '#cbb894', bold: false });
+      SG('그랜드 볼룸', { u: 3.4, v: v + 2, y: y + 1.55, w: .62, h: .17, f: 'E', bg: '#2f261e', fg: '#e6d3a8', bold: false, padding: .12, pxPerM: 320 });
     }
     for (const v of [19, 41, 56]) {
       B({ u: 32.48, v, y: y + 1.5, w: .09, d: .23, h: .58, mat: 0x342920, solid: false });
@@ -1880,6 +1880,13 @@ export function build(K) {
     const lawns = [[-31, 8, -24, 56], [-17, 8, -12, 56], [19, 8, 31, 56]];
     for (const r of lawns) { roofSurface('정원 잔디',{ tex: 'grass', color: 0x8db86a }, r, gy); const [a, b, c, d] = r; for (const [p, q, s, t] of [[a, b, c, b], [a, d, c, d], [a, b, a, d], [c, b, c, d]]) { const horiz = q === t; B({ u: (p + s) / 2, v: (q + t) / 2, y, w: horiz ? Math.abs(s - p) : 0.5, d: horiz ? 0.5 : Math.abs(t - q), h: 0.55, mat: 0x4e7a3c, top: 0x5a8a44 }); } }
     roofSurface('정원 산책로',{ tex: 'darkstone', color: 0xc9bfae }, [-23.6, 5.5, -17.4, 57], gy + 0.005);
+    // Night: the garden has no roof, so only registered lamps light it. Slim post lamps stand in the
+    // lawn kerbs beside the promenade and the perimeter paving (positions are inferred, not surveyed).
+    for (const [u, v] of [[-31, 8], [-31, 24], [-31, 40], [-31, 56], [-24, 8], [-24, 24], [-24, 40], [-24, 56], [-17, 16], [-17, 32], [-17, 48], [-12, 8], [-12, 24], [-12, 40], [-12, 56]]) {
+      CY(u, v, y, 0.05, 4, 0x3b302a, { seg: 6, solid: false });
+      CY(u, v, y + 4, 0.16, 0.18, { tex: 'emit', color: 0xfff0d0 }, { seg: 8, solid: false });
+      const [lx, lz] = P(u, v); baseKit.streetLight?.(lx, y + 4.05, lz, .23);
+    }
     // 0.55 m, like the lawn kerbs: taller than a footstep, so nobody walks across the water.
     B({ u: -20.5, v: 31, y, w: 3.1, d: 17, h: 0.55, mat: STONE, top: STONE, solid: true, skip: [] });
     roofSurface('리플렉팅 풀','water', [-21.85, 23, -19.15, 39], y + 0.57);
@@ -2391,6 +2398,8 @@ export function build(K) {
     CHAND(-1, 47, yc, 1.6);
     LIGHTS([-7.85, 39.6, 6, 57.9], yc, 3.5, 0.5); LIGHTS([6, 39.6, 15.85, 57.9], ym - 0.25, 3.5, 0.5);
     SUBZ('펜트하우스 A', '33F', '복층 · 최상층 · 전망', [-7.85, 39.5, 15.85, 58], ROOF);
+    // Night: the room light stops at the first ceiling, which here is the underside of the mezzanine.
+    baseKit.coveredLightWell?.(RECT(6, 39.65, 15.85, 57.9), ym, yc);
     // penthouse B (closed, furnished behind glass)
     for (const [u, v, f] of [[-4, 12, 'S'], [0, 16, 'W'], [10, 12, 'S']]) SOFA(u, v, y, 3.2, f, 0xe8e0d2);
     HP({ tex: 'wood', color: 0x9c7a58 }, [-7.85, 6.1, 15.85, 24.2], y + 0.01);
@@ -2640,7 +2649,8 @@ export function build(K) {
       for(const depth of [back,(back+front)/2,front])fixture('canopy',mid,depth,deck+4.35);
     }
     fixture('bow',u,back-.61,deck+5.65);
-    for (const side of [-1, 1]) fixture('frontage',u+side*9.31,back-.77,deck+4.52);
+    // The east frontage panel would stand inside the ballroom escalator wing, whose own south wall carries the cladding.
+    fixture('frontage',u-9.31,back-.77,deck+4.52);
     for(const edge of [-1.5,-.5,.5,1.5]) for(const depth of [back,front]){
       CY(u+edge*span,depth,deck,.17,4.35,rim,{seg:10});
     }
@@ -2673,7 +2683,8 @@ export function build(K) {
     SLAB(lounge,deck+.025,{mat:{tex:'marble',color:0x484039},thick:.20});
     SLAB(lounge,ceiling,{mat:walnut,under:walnut,thick:ceilingThickness,walk:false});
     for (const side of [-1,1]) {
-      WL(u+side*7,v-.45,u+side*7,facade,deck,ceiling,{mat:walnut,openings:side>0?[{at:8.45,w:3.5,y0:deck,y1:deck+4}]:[]});
+      // The west wall faces the Central City roof: podium cladding outside, walnut inside (as the wing).
+      WL(u+side*7,v-.45,u+side*7,facade,deck,ceiling,side>0?{mat:walnut,openings:[{at:8.45,w:3.5,y0:deck,y1:deck+4}]}:{mat:{tex:'jwPodium'},mat2:walnut,floorH:4});
       SOFA(u+side*5.55,v+4.8,deck+.05,2.4,side>0?'W':'E',0x795b49);
       CY(u+side*4.15,v+6,deck+.05,.48,.39,0x514139,{seg:16});
       B({u:u+side*6.88,v:v+(side>0?4:6),y:deck+2.7,w:.09,d:side>0?4:8,h:.055,mat:{tex:'emit',color:0xffcf89}});
@@ -2733,7 +2744,7 @@ export function build(K) {
       ESCL(lowU,v+offset,highU,v+offset,deck,upper,dir);
     }
     SLAB([highU-.05,60.35,27,v+10.15],upper,{mat:'jwGreyStone'});
-    for(const [a,b,c,d] of [[highU,60.75,highU,v+6.25],[27,60.75,27,v+10.15],[27,v+10.15,highU,v+10.15]]){
+    for(const [a,b,c,d] of [[highU,60.75,highU,v+6.25],[highU,v+9.45,highU,v+10.15],[27,60.75,27,v+10.15],[27,v+10.15,highU,v+10.15]]){
       WL(a,b,c,d,upper,upper+1.1,{mat:'glass'});
     }
     const wing=[u+7,v-.4,27.2,facade];

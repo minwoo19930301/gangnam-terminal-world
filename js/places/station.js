@@ -935,6 +935,9 @@ export function build(K) {
       localBox(f,f.length/2,0,3.04,.14,.22,f.length,0x465a65);
       localBox(f,f.length/2,0,2.99,.08,.04,f.length-.8,paint(0xffedbb));
     }
+    // Night: the drawn strips light nothing until they are registered. Two weak lamps between them reach the
+    // flights down to B1 and the forecourt.
+    for(const s of [3.5,10.5]){const p=P(s,0);K.streetLight?.(p[0],2.95,p[1],.22);}
     if(['2','3','4'].includes(number)){
       const p=P(-3.1,furnitureSide*4.2), face=rot+Math.PI;
       box({x:p[0],z:p[1],y:.025,w:1.22,h:2.3,d:.32,rotY:rot,mat:0x344b59,solid:true});
@@ -1158,7 +1161,7 @@ export function build(K) {
     }
     if(line===9){
       localSlab(f,-8,31,-width,width,y);
-      localBox(f,31,0,y,10.1,1.1,.22,0x6b7a7d,true);
+      {const ga=f.at(31,-5.05),gb=f.at(31,5.05);K.wall(ga.x,ga.z,gb.x,gb.z,y,y+1.2,{mat:'glass',thick:.04});localBox(f,31,0,y+1.18,10.1,.05,.07,'metal');}
       // The raised hanging panel at s=24 directs both branches; a second
       // identical panel on this barrier would overlap it in the approach view.
     }
@@ -1245,6 +1248,8 @@ export function build(K) {
       }
       const poly=[f.at(s-4,-width),f.at(s+4,-width),f.at(s+4,width),f.at(s-4,width)].map(p=>[p.x,p.z]);
       K.slab(poly,y+roofH,{walk:false,mat:'concrete',under:'station-grid',thick:.08});
+      // The roofed end bay is part of the platform room (night room light reads zones).
+      K.zone({name:'고속터미널역 '+line+'호선 승강장',floor:{3:'B2',7:'B3',9:'B4'}[line],poly,y0:y,y1:y+4.7,priority:3});
       localSign(f,s,0,y+(line===9?2.75:2.5),'타는 곳  ←    →  반대편 타는 곳',11,.45,false,directionBg,directionFg);
     }
     K.zone({name:'고속터미널역 '+line+'호선 승강장',floor:{3:'B2',7:'B3',9:'B4'}[line],sub:({3:'339 · 잠원 ↔ 교대 · 10량',7:'734 · 반포 ↔ 내방 · 곡선 승강장',9:'923 · 신반포 ↔ 사평 · 일반·급행'})[line],poly:f.poly(-width,width),y0:y,y1:y+4.7,priority:3});
@@ -1368,9 +1373,11 @@ export function build(K) {
   K.wall(27.45,153.81,26.1,154.26,B2,B2+2.9,{mat:'station-ceramic',thick:.18});
   // West twin: the gap between the concourse's south-wall jamb and the passage's west wall.
   K.wall(12.1,158.97,15.29,157.9,B2,B2+2.9,{mat:'station-ceramic',thick:.18});
-  tactile(concourse7,40,96,-10,B2);
-  localBox(concourse7,96,-5,B2+.025,10,.018,.6,'station-guide');
-  tactile(concourse7,96,concourse7.length-2,0,B2);
+  // Turn back to the centreline before the s=84 partition and the B3 lift
+  // shaft at v=-10 (the old run went under both).
+  tactile(concourse7,40,80,-10,B2);
+  localBox(concourse7,80,-5,B2+.025,10,.018,.6,'station-guide');
+  tactile(concourse7,80,concourse7.length-2,0,B2);
   localBox(concourse7,94,0,B2+.027,16,.018,.6,'station-tactile');
   facilities(concourse7,109,8.4,B2);vending(concourse7,132,8.4,B2);
   for(let s=14;s<concourse7.length-5;s+=30){
@@ -1397,6 +1404,8 @@ export function build(K) {
   // The west landing and its short hall sit south of the B1 hall: enclose them and roof the landing.
   for(const [ax,az,bx,bz] of [[-114.11,240.37,-112.23,241.15],[-112.23,241.15,-117.23,253.15],[-117.23,253.15,-118,254],[-118,254,-126,254],[-126,254,-126,246.1]])K.wall(ax,az,bx,bz,B1,B1+2.9,{mat:'station-ceramic',thick:.18});
   cutSlab(rect(-126,246,-117,254.2),B1+2.9,[],{mat:'concrete',under:'station-grid',thick:.08,walk:false});
+  // The wedge of the stair void between the B1 hall's south wall, the short hall and the landing roof.
+  cutSlab([[-126,246.2],[-126,245.9],[-119.3,242.7],[-120.5,246.2]],B1+2.9,[],{mat:'concrete',under:'station-grid',thick:.08,walk:false});
   // Glass guard round the west B1 stair void; the stair mouth at z=250 stays open.
   for(const [ax,az,bx,bz] of [[-126,235,-118,235],[-126,235,-126,250],[-118,235,-118,250],[-126,250,-125.2,250],[-119.4,250,-118,250]])K.wall(ax,az,bx,bz,B1,B1+1.1,{mat:'glass',thick:.04});
   // Same guard beside the east core: the strips outside its glass sides, from the landing to the hall's north wall.
@@ -1432,6 +1441,8 @@ export function build(K) {
   K.slab(rect(-84,-108,-74,-104),B1,{mat:'station-granite'});
   K.hpoly('station-granite',rect(-84,-108,-74,-104),B1+.02);
   K.stairs(-77.2,-104,-77.2,-90,{ya:B1,yb:B2,w:1.8,mat:'darkstone'});
+  // Clad the flight's open east side: the B2 passage beside it saw the bare step profile.
+  K.wall(-76.18,-104,-76.18,-90,B2,B1,{mat:'station-panels',thick:.12});
   down(-80.55,-104,-80.55,-90,B1,B2,1.3);up(-79,-104,-79,-90,B1,B2,1.3);
   K.slab(rect(-83,-90,-73,-86),B2,{mat:'station-granite'});
   K.hpoly('station-marble',rect(-83,-90,-74,-83.4),B2+.05);
@@ -1757,6 +1768,7 @@ export function build(K) {
   // Close the south-east corner of the link hall: nothing lies beyond z=-43 east of the lower hall.
   K.wall(-73,-43,-68,-43,B2,B2+2.9,{mat:'station-panels'});
   K.wall(-68,-43,-68,-46,B2,B2+2.9,{mat:'station-panels'});
+  K.wall(-73,-43,-73,-41,B2,B2+3.18,{mat:'station-panels',thick:.18}); // the lower hall's east opening reaches z=-41, 2 m past the link hall
   // st-02: visible orange doorway with a closed, 2.4 m deep white return.
   // Its continuation is not surveyed: the retained Line 3 route still runs west.
   const return3=rect(-64,-49.3,-61.6,-46.9);
@@ -1960,6 +1972,9 @@ export function build(K) {
   // The former standalone planted frontage is also moved as a complete bay.
   const plantA=gbP(-16.8,83),plantB=gbP(-21.5,83),plantFrame=frame([[plantA.x,plantA.z],[plantB.x,plantB.z]]);
   storefront(plantFrame,2.35,0,B1,'ENTER6','plant',true);
+  // Close the strip between the bay's back and the hall's north wall, like the slot behind the boutique.
+  gbWall(-21.45,78,-21.45,81.5,B1,B1+2.96,{mat:0xe8e5de,thick:.16});
+  gbWall(-16.85,81.5,boutiqueWest,81.25,B1,B1+2.96,{mat:0xe8e5de,thick:.12});
   // South-side stores face north at v 95.5 (#74/#75 floor contacts): Case
   // holic first, ARTBOX west of it. Depths behind the fronts are inferred.
   const SV=95.5,southShops=[[-12.6,-5,'Case holic'],[-23.5,-12.95,'ARTBOX']];

@@ -251,6 +251,20 @@ async function boot() {
         } catch (e) { }
       }
     }
+    // The hotel view does not draw the Shinsegae module, whose 2F–11F retail
+    // apron stands on the northern part of the JW footprint (see the cut above).
+    // Stand it as a plain block beside the 7F garden (floor 30.5m, store roof 55m);
+    // the hotel's own 3F–6F rooms lie below the garden level.
+    if (AREA.id === 'in:jwmarriott') {
+      const b = (buildingsById.get(136986976) || [])[0];
+      const expected=[[29.26,144.45],[-14.35,31.08],[-76.64,54.72],[-33.04,168.08]];
+      if (b && Array.isArray(b.poly) && b.poly.length===4 && expected.every((p,i)=>Math.hypot(b.poly[i][0]-p[0],b.poly[i][1]-p[1])<.25)) {
+        const [se,ne,nw,sw] = b.poly;
+        const t=(145.3-84.7)/Math.hypot(sw[0]-nw[0],sw[1]-nw[1]);
+        const lerp=(a,c)=>[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t];
+        try { K.prism([ne,lerp(ne,se),lerp(nw,sw),nw],30.5,55,{mat:{tex:'concrete',color:0xd3cbbf},solid:false,bottom:false}); } catch (e) { console.warn('Shinsegae apron LOD failed',e); }
+      }
+    }
   }
   K._.setCurrent('ground');
   const drawGround = ([x0,z0,x1,z1]) => cutSurface(

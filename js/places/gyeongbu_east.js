@@ -166,6 +166,9 @@ export function build(K) {
     slab(16.8,1.3,64.4,16.8,level,{mat:'concrete',thick:.22});
     for(let u=20;u<64;u+=8) box(u,14.4,level,.5,.5,Math.min(3.6,gardenLevel-level),0xc9c8c2);
   }
+  // Parking soffit under the dining hall floor, level with the wing roofs'
+  // undersides, so the top deck does not show the hall slabs' white ceiling.
+  slab(16.8,1.3,64.4,16.8,gardenLevel-.5,{mat:'concrete',under:0x777a78,thick:.04,walk:false,ceil:false,edge:false});
   wall(16.8,16.8,64.4,16.8,0,gardenLevel,{mat:'concrete'});
   K = diningKit;
   // An internal mezzanine, with a proper lounge depth, replaces the thin
@@ -344,7 +347,7 @@ export function build(K) {
   sign('데블스도어 센트럴시티', 28, 13.5, gardenLevel+7.65, 5.2, .42, 0, { bg: null, fg: '#e1c496' });
   sign(['출구 ←', '잠원 · 논현 · 신사'], 102.8, 12.5, 2.45, 2.8, 1.1, -PI / 2, { bg: '#222a2c', fg: '#f2ca45' });
   for (const y of [0, secondDeck, thirdDeck]) {
-    for (const [a, b] of [[0, 17.1], [64.4, 104.8]]) zone('경부선 동측 주차빌딩', y === 0 ? '1F' : y === secondDeck ? '2F' : '3F', '주차장 · 계단 · 승강기', a, 0, b, 18.8, y, (y===0?secondDeck:y===secondDeck?thirdDeck:gardenLevel)-.01, 1);
+    for (const [a, b, c = 18.8] of [[0, 17.1], [17.1, 64.4, 16.8], [64.4, 104.8]]) zone('경부선 동측 주차빌딩', y === 0 ? '1F' : y === secondDeck ? '2F' : '3F', '주차장 · 계단 · 승강기', a, 0, b, c, y, (y===0?secondDeck:y===secondDeck?thirdDeck:gardenLevel)-.01, 1);
     zone('경부선 동측 주차빌딩', y === 0 ? '1F' : y === secondDeck ? '2F' : '3F', '북측 데크 · 연결 통로', 0, -4.5, 104.86, 1.3, y, (y===0?secondDeck:y===secondDeck?thirdDeck:gardenLevel)-.01, 1);
     sign(y === 0 ? '1층 주차장' : y === secondDeck ? '2층 주차장' : '3층 주차장', 66, 13.2, y + 2.3, 2.3, .5, 0);
   }
@@ -380,7 +383,9 @@ export function build(K) {
   slab(18, 1.5, 63, 15.9, 0, { mat: { tex: 'wood', color: 0x5a4030, gloss: .38 }, holes: [rect(31.9, 10.2, 40.2, 15.7)] });
   // Round 19 NEW-1: only the parking-facing side is dark. The inner brick
   // wall and its through-door remain intact for the photographed restaurant.
-  wall(18, 1.5, 63, 1.5, 0, 7.6, { mat: brick, mat2: 0x3a3f44, thick: .25, openings: [{ at: 35, w: 3, y0: 0, y1: 3.1 }] });
+  wall(18, 1.5, 63, 1.5, 0, 7.6, { mat: brick, mat2: 0x3a3f44, thick: .25 });
+  // R4 C016-1: the old through-door led onto the walk:false roof gravel (3 m drop); keep a shut leaf instead.
+  wall(51.5, 1.66, 54.5, 1.66, 0, 3.1, { mat: 0x3a3f44, thick: .06 });
   wall(18, 1.5, 63, 1.5, 7.6, 8.65, { mat: brick, thick: .25 });
   const endOps = [{ at: 7, w: 5, y0: 0, y1: 3.4 }];
   for (const u of [18, 63]) wall(u, 1.5, u, 15.9, 0, 8.65, { mat: brick, thick: .25, openings: u === 18 ? endOps : [{ at: 7, w: 2.5, y0: 0, y1: 2.8 }] });
