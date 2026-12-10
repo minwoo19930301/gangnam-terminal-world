@@ -107,6 +107,29 @@ await shot(page, '3-getting-out');
 await page.waitForTimeout(600);
 s = await S(page); assert.ok(s.state.fade > 0.99, 'out and shown');
 console.log('car: walked to the door, dissolved in; out at the door, appeared');
+// from the passenger side: round the nearer bumper to the driver's door, never into the car's body
+await page.waitForTimeout(300);
+await page.evaluate(() => { const c = window.__world.drive.cars[0], p = window.__world.player, sh = Math.sin(c.heading), ch = Math.cos(c.heading);
+  const x = c.pos.x + sh * 0.8 - ch * 1.7, z = c.pos.z + ch * 0.8 + sh * 1.7; p.teleport(x, c.pos.y, z, Math.atan2(-(c.pos.x - x), -(c.pos.z - z))); });
+await page.waitForTimeout(300);
+assert.ok(await page.evaluate(() => !!window.__world.drive.near), 'near the car on the passenger side');
+await page.keyboard.press('KeyF');
+let deepest = -Infinity, boardT = Date.now(), wentRound = false;
+while (Date.now() - boardT < 8000) {
+  const r = await page.evaluate(() => { const w = window.__world, c = w.drive.cars[0], a = w.character.avatar.group.position, sh = Math.sin(c.heading), ch = Math.cos(c.heading), dx = a.x - c.pos.x, dz = a.z - c.pos.z;
+    return { along: dx * sh + dz * ch, across: dx * ch - dz * sh, L: c.spec.L, W: c.spec.W, driving: w.drive.active }; });
+  if (r.driving) break;
+  deepest = Math.max(deepest, Math.min(r.L / 2 - Math.abs(r.along), r.W / 2 - Math.abs(r.across)));
+  if (Math.abs(r.along) > r.L / 2) wentRound = true;
+  await page.waitForTimeout(30);
+}
+const boarded = (Date.now() - boardT) / 1000;
+assert.ok(await page.evaluate(() => window.__world.drive.active), 'got in from the passenger side');
+assert.ok(wentRound, 'went round a bumper');
+assert.ok(deepest < 0, 'never inside the car body: ' + deepest);
+console.log(`from the passenger side: round the bumper to the driver's door, in after ${boarded.toFixed(1)} s, never inside the body`);
+await page.keyboard.press('KeyF');
+await page.waitForFunction(() => !window.__world.drive.active, null, { timeout: 10000 });
 assert.deepEqual(s.errors, []);
 await page.close();
 
@@ -115,6 +138,9 @@ page = await open('&weather=rain');
 await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW'); await page.keyboard.down('KeyW'); await page.waitForTimeout(400);
 await shot(page, '4-third-person-rain');
 await page.keyboard.up('KeyW');
+// at night, under the street lamps
+await page.evaluate(() => window.__world.setTimeMode('night')); await page.waitForTimeout(800);
+await shot(page, '5-third-person-night-rain');
 s = await S(page); assert.deepEqual(s.errors, []);
 await page.close();
 const shaderErrors = logs.filter(l => /shader|program|THREE\.WebGL/i.test(l));

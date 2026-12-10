@@ -73,7 +73,8 @@ export function reactCar(c, boxes, dt) {
       const room = hit.s - c.hl - GAP;
       want = Math.min(want, room <= 0 ? 0 : Math.sqrt(2 * DECEL * room));
       // waiting behind something that does not move: honk, then go round it on the left
-      if (c.v < 0.4 && (hit.o.speed ?? 0) < 0.5) {
+      // (a car held at a red light, cruise 0, just waits: it neither honks nor pulls out)
+      if (c.cruise > 0 && c.v < 0.4 && (hit.o.speed ?? 0) < 0.5) {
         c.wait += dt;
         if (c.wait > 1.2 && !c.honked) { c.honked = true; event = 'honk'; }
         if (c.wait > (hit.o.patience ?? PASS_WAIT) && c.latT === 0 && !gapAhead(c, boxes, c.lat + LANE, c.hl + 12)) c.latT = c.lat + LANE;

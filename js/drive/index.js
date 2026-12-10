@@ -52,8 +52,9 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     }
     return best;
   }
+  let touched = false;   // driven in this page (see snapshot)
   function enter(v, quiet = false) {
-    st.car = v; st.steer = 0; st.autoStop = false; st.carOff = null;
+    st.car = v; touched = true; st.steer = 0; st.autoStop = false; st.carOff = null;
     Object.assign(v.controls, { throttle: 0, brake: 0, steer: 0, handbrake: false });
     mouse.orbit = 0; mouse.pitch = 0; mouse.orbitIdle = 9;
     // the boom starts where the walker's eye was, and swings round behind the car
@@ -198,13 +199,16 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     player.x = v.pos.x; player.z = v.pos.z; player.y = v.pos.y;
     enter(v, true);
     const sp = Math.max(-11, Math.min(60, +carried.speed || 0));
-    v.ph.vx = sp; v.speed = sp;
+    v.ph.vx = sp; v.speed = sp; st.resumed = { speed: sp, x: v.pos.x, z: v.pos.z };
     if (Math.abs(sp) > 0.3) v.controls.brake = 0, v.controls.handbrake = false;
     return true;
   }
   // the player's car (the one of DRIVE_SPOTS[0], wherever it was driven) for js/main.js to keep across reloads
   function snapshot() {
     const v = st.car || cars[0]; if (!v) return null;
+    // the player's car was left in another district and this page shows the parked one by the terminal: keep the
+    // other one's pose until this one is driven
+    if (carry && !carried && !touched) return null;
     return { x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2), heading: +v.heading.toFixed(4), kind: v.kind, color: v.color,
       speed: st.car ? +v.speed.toFixed(2) : 0, driving: !!st.car };
   }
@@ -214,6 +218,7 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     get active() { return !!st.car; },
     get car() { return st.car; },
     get near() { return st.near; },
+    get resumed() { return st.resumed || null; },   // the pose and speed the car was carried in with (tests)
     kmh: () => (st.car ? Math.abs(st.car.speed) * 3.6 : 0),
     // road grip for every car (1 dry; js/weather/state.js gripAt lowers it on a wet or snowy road)
     get grip() { return sys.grip; },

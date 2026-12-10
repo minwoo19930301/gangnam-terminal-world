@@ -1185,6 +1185,12 @@ export function createTraffic(K, roadsInfo, n = 160) {
   const gradeLimit = maxReliefInBounds(-Infinity,-Infinity,Infinity,Infinity) + .5;
   // near: { x, z, boxes } the player's position and the boxes city cars must not drive into (js/traffic-react.js)
   let nearBoxes = [], lastNear = [];
+  // within REACT_R of the player, or of one of the player's cars (a car left in a lane while the player walks off)
+  const nearAny = (n, x, z, R2) => {
+    if ((x - n.x) ** 2 + (z - n.z) ** 2 < R2) return true;
+    for (const o of n.boxes || []) if (o.ref !== 'walker' && (x - o.x) ** 2 + (z - o.z) ** 2 < R2) return true;
+    return false;
+  };
   const api = { update, counts, onHonk: null, get near() { return lastNear; }, cars };
   function update(dt, camera, near) {
     deck?.update(camera);
@@ -1203,7 +1209,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
       let x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
       if (c.lat) { x += (b[1] - a[1]) / length * c.lat; z -= (b[0] - a[0]) / length * c.lat; }
       // near the player: look ahead and brake, wait, go round (before culling: a car behind the camera stops too)
-      if (react && (x - near.x) ** 2 + (z - near.z) ** 2 < R2) {
+      if (react && nearAny(near, x, z, R2)) {
         const box = c.box ??= { ref: c, x: 0, z: 0, sh: 0, ch: 1, hl: c.hl, hw: c.hw, speed: 0 };
         box.x = x; box.z = z; box.sh = (b[0] - a[0]) / length; box.ch = (b[1] - a[1]) / length; box.speed = c.v;
         nearBoxes.push(box);

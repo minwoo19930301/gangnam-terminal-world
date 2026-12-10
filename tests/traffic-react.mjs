@@ -78,6 +78,14 @@ const gap = (c, o) => { routeAt(c.route, c.t, c.lat, P); return boxDist(P.x + P.
   assert.ok(min > 0.5, 'the second stopped behind the first: ' + min);
   lines.push(`queue of two behind the standing car: ${min.toFixed(1)} m between them`);
 }
+// ---- 3b) held at a red light (cruise 0): a queue that neither honks nor pulls out --------------------------------
+{
+  const a = npc(60, 0), b = npc(51, 0);
+  const ev = run([a, b], [], 10);
+  assert.equal(ev.length, 0, 'no honk in a red-light queue');
+  assert.ok(a.lat === 0 && b.lat === 0 && a.v === 0 && b.v === 0, 'they stay in their lane, standing');
+  lines.push('red-light queue (cruise 0): stays put, no honk, no lane change');
+}
 // ---- 4) hit -------------------------------------------------------------------------------------------
 {
   const c = npc(0, 10);

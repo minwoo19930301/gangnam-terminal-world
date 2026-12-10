@@ -774,13 +774,26 @@ async function boot() {
   function startBoarding() {
     if (view !== 3 || !avatar?.loaded || !drive || drive.active || !drive.near || player.fly) return false;
     const car = drive.near, door = drive.doorSpot(car);
-    boarding = { car, t: 0, to: door, face: Math.atan2(car.pos.x - door.x, car.pos.z - door.z) };
+    // round the car, not through it: from the other side or from beyond a bumper, by the corners of the nearer end
+    const sh = Math.sin(car.heading), ch = Math.cos(car.heading), hl = car.spec.L / 2 + 0.7, hw = car.spec.W / 2 + 0.6;
+    const local = (x, z) => { const dx = x - car.pos.x, dz = z - car.pos.z; return [dx * sh + dz * ch, dx * ch - dz * sh]; };
+    const world = (a, c) => ({ x: car.pos.x + a * sh + c * ch, z: car.pos.z + a * ch - c * sh });
+    const [pa, pc] = local(player.x, player.z), [, dc] = local(door.x, door.z), side = Math.sign(dc) || 1, end = Math.sign(pa) || -1;
+    const path = [];
+    if (Math.sign(pc) !== side) path.push(world(end * hl, Math.sign(pc || -side) * hw), world(end * hl, side * hw));
+    else if (Math.abs(pa) > car.spec.L / 2) path.push(world(end * hl, side * hw));
+    path.push(door);
+    boarding = { car, t: 0, path, to: door, face: Math.atan2(car.pos.x - door.x, car.pos.z - door.z) };
     return true;
   }
   function boardStep(dt) {
     const b = boarding; b.t += dt;
-    const dx = b.to.x - player.x, dz = b.to.z - player.z, d = Math.hypot(dx, dz), step = 2.6 * dt;
-    if (d > step && b.t < 1.4) { player.x += dx / d * step; player.z += dz / d * step; return; }
+    let step = 2.6 * dt;
+    while (b.path.length && b.t < 4) {
+      const w = b.path[0], dx = w.x - player.x, dz = w.z - player.z, d = Math.hypot(dx, dz);
+      if (d > step) { player.x += dx / d * step; player.z += dz / d * step; return; }
+      player.x = w.x; player.z = w.z; step -= d; b.path.shift();
+    }
     player.x = b.to.x; player.z = b.to.z;
     // at the door: in, and the character dissolves where it stood
     avatarPin = { x: player.x, y: player.y, z: player.z, face: b.face };
@@ -800,7 +813,7 @@ async function boot() {
     const at = avatarPin || player, near = (avatarFrame.boom ?? TP_BOOM) > 1;
     const intent = boarding ? 2.6 : Math.hypot(input.f, input.s) > 0.1 ? (input.run ? player.run : player.speed) : 0;
     avatar.update(dt, { x: at.x, y: at.y, z: at.z, intent, camera, moveDt, visible: view === 3 && near && !player.fly && (!driving || !!avatarPin),
-      face: avatarPin ? avatarPin.face : boarding && Math.hypot(boarding.to.x - player.x, boarding.to.z - player.z) < 0.3 ? boarding.face : avatarFrame.face, snap: avatarFrame.face !== undefined });
+      face: avatarPin ? avatarPin.face : boarding && boarding.path.length <= 1 && Math.hypot(boarding.to.x - player.x, boarding.to.z - player.z) < 0.3 ? boarding.face : avatarFrame.face, snap: avatarFrame.face !== undefined });
     avatarFrame.face = undefined;
   }
   { let kept = null; try { kept = sessionStorage.getItem('gtw.view'); } catch (e) { }
