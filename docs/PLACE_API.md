@@ -42,7 +42,11 @@ Geometry (all static geometry is merged per material; thousands of calls are fin
 - `K.sign(text|[lines], {x,y,z,w,h,rotY,bg,fg,bold,twoSided,box,offset,sub})` — text panel (Korean OK). `bg:null` → transparent background (letters only). Use real shop/brand names (text only, no logos).
 - `K.floorText(text, {x,y,z,w,h,rotY,fg})` — painted floor text (bus bay numbers, 승차홈 numbers…).
 - `K.quad(mat, [[x,y,z]×4], normal)`, `K.hpoly(mat, poly, y, up, holes)` — raw faces (no collision).
-- `K.vehicle({x,y,z,rotY,kind:'car'|'taxi'|'bus'|'cityBus'|'truck'|'van',color,label})` — static vehicle (bus `label` = destination sign).
+- `K.vehicle({x,y,z,rotY,kind,color,label,body,lamps})` — static vehicle (bus `label` = destination sign).
+  - `kind`: `'car'|'suv'|'hatch'|'taxi'|'taxiPrivate'` are the procedural bodies of `js/cars/`; `'bus'|'cityBus'|'truck'|'van'` stay the Blender models.
+  - `kind:'car'` picks a sedan, SUV or hatchback from the position (the same spot always gets the same body); `body:'car'|'suv'|'hatch'` fixes it.
+  - `kind:'taxi'` given a light `color` (every channel above 150) becomes a private cab (`taxiPrivate`, white, 개인 roof sign); otherwise it is the company cab in 꽃담황토색 `#d8742a`.
+  - `lamps:true`: head and tail lamps on after dusk (a car standing in a traffic lane). Parked cars have them off.
 - `K.person(x,y,z,{rotY,shirt,pants,sit})`, `K.crowd(poly, y, n)` — instanced people. `K.tree(x,z,{y,h,kind:'zelkova'|'ginkgo'|'pine'|'cherry'})`.
 
 Gameplay:
@@ -57,7 +61,7 @@ Gameplay:
 
 Collision model: player capsule r=0.32, height 1.75, step-up 0.5 m. Walls block within their y-range; anything with a walkable top can be stood on. Floors are only what you register (slab/box tops/ramps) plus the global street ground (y=0 minus ground holes).
 
-## Lazy floor detail — `K.detail`
+## Lazy floor detail: `K.detail`
 
 `K.detail({ floor, y0, y1, rect: [x0, z0, x1, z1] | poly, name }, K => { ...furnishing... })` registers furnishings for one
 storefront or a short stretch of corridor. Give each group a tight footprint and height range. The first view prepares
@@ -110,7 +114,7 @@ the floor is called on site (B1, 1F, 1M, 2F …).
 - `node tests/shot.mjs --places <id> --city 0 --out shots/<id> --views "name:x,y,z,yawDeg,pitchDeg;…"` — headless screenshots (yaw 0 = north, 90 = west, 180 = south, 270 = east). Then look at the PNGs.
 - Full world: `node tests/serve.mjs 8765` → http://127.0.0.1:8765/ (URL params: `places=a,b`, `city=0`, `pos=x,y,z`, `yaw`, `pitch`, `fly=1`, `night=1`).
 
-## Polished surfaces — `gloss`
+## Polished surfaces: `gloss`
 Any colour or texture material spec takes `gloss` (true ≈ 0.45, or 0.1–1): `{ tex: 'marble', color: 0xeee6da, gloss: 0.6 }`,
 `{ color: 0x111111, gloss: 0.8 }` (black lacquer). The surface mixes in a blurred warm-interior reflection (bright ceiling with
 downlight pools, warm walls), which reads as polished marble, terrazzo, lacquer, glossy tile or waxed wood. Use it where photos show

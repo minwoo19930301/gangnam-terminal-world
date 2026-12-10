@@ -9,6 +9,7 @@ import { createEscalatorRenderer } from '../assets/models/escalator/render.js';
 import { treeInstances } from './streetscape.js';
 import { createRiverWater } from './river-water.js';
 import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty, carMaterials } from './fleet.js';
+import { CAR_SPECS } from './cars/specs.js';
 import { relief, terrainPieces } from './banpo_relief.js';
 import { wheelContacts } from './vehicle_ground.js';
 // K = construction kit handed to every place module.  See docs/PLACE_API.md for the contract.
@@ -839,7 +840,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     if (kind === 'taxi' && o.color !== undefined) { const r = (o.color >> 16) & 255, g = (o.color >> 8) & 255, b = o.color & 255; if (Math.min(r, g, b) > 150) kind = 'taxiPrivate'; }
     const [w, h, d] = vehicleSize(kind), [halfTrack, halfAxle] = vehicleContacts(kind);
     const c = Math.cos(rotY), s = Math.sin(rotY);
-    const color = o.color ?? ({ taxi: 0xd8742a, taxiPrivate: 0xeceeea, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? seoulPaint(u(2)));
+    const color = o.color ?? ({ taxi: CAR_SPECS.taxi.fixedColor, taxiPrivate: CAR_SPECS.taxiPrivate.fixedColor, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? seoulPaint(u(2)));
     return withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
       let pose;
       if (!keep || keep(current, x, y + h / 2, z, 0)) {

@@ -40,7 +40,7 @@ export const CAR_SPECS = {
     bPillarZ: -0.05, sideGlassRear: -1.8, doors: 4, rim: 'alloy', spokes: 6, cladding: true, rails: true, mass: 1950,
   },
   taxi: { ...SEDAN, style: 'taxi', rim: 'steelcap', fixedColor: 0xd8742a, taxiPlate: true, sign: { uv: SIGN_UV.taxi, glow: [1, 0.78, 0.45] } },
-  taxiPrivate: { ...SEDAN, style: 'taxi', rim: 'steelcap', fixedColor: 0xe9eae6, taxiPlate: true, sign: { uv: SIGN_UV.taxiPrivate, glow: [1, 0.86, 0.6] } },
+  taxiPrivate: { ...SEDAN, style: 'taxi', rim: 'steelcap', fixedColor: 0xeceeea, taxiPlate: true, sign: { uv: SIGN_UV.taxiPrivate, glow: [1, 0.86, 0.6] } },
 };
 for (const k in CAR_SPECS) CAR_SPECS[k] = { ...CAR_SPECS[k], type: k };
 export const CAR_TYPES = Object.keys(CAR_SPECS);

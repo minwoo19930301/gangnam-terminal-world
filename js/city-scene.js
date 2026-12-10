@@ -9,6 +9,7 @@ import { addStreetLamps } from './streetscape.js';
 import { withJamwonInlet } from './river-water.js';
 import { height as perstigeHeight, panels as perstigePanels } from '../assets/models/perstige/panels.js';
 import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty } from './fleet.js';
+import { CAR_SPECS } from './cars/specs.js';
 // Generic city layer from OpenStreetMap: everything not claimed by a detailed place module.
 import { pointInPoly, polyBBox, polyArea } from './physics.js';
 import { maxReliefInBounds, relief } from './banpo_relief.js';
@@ -1073,7 +1074,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
   function add(route, t, speed, kind, junction = false) {
     if (cars.length >= n) return;
     const body = kind === 'bus' ? 'cityBus' : kind === 'minibus' ? 'minibus' : kind === 'taxi' ? (look() < 0.4 ? 'taxi' : 'taxiPrivate') : seoulBody(look());
-    const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? (body === 'taxi' ? 0xd8742a : 0xeceeea) : seoulPaint(look());
+    const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? CAR_SPECS[body === 'taxi' ? 'taxi' : 'taxiPrivate'].fixedColor : seoulPaint(look());
     cars.push({ route, t, speed, v: speed, cruise: speed, kind, body, color, lat: 0, latT: 0, stun: 0, wait: 0 });
     counts[kind === 'bus' ? 'cityBuses' : kind === 'minibus' ? 'villageBuses' : kind === 'taxi' ? 'taxis' : 'cars']++;
     if (junction) counts.junctionVehicles++;
@@ -1254,7 +1255,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
       // (a little hysteresis, so a car pacing the player at a step does not flip between levels every frame)
       const was = c.lod ?? 0, near1 = CAR_BODY_LOD*(was === 0 ? 1.08 : .92), near2 = CAR_FAR2_LOD*(was <= 1 ? 1.05 : .95);
       const lod = c.lod = !farPaint || !eye || d2 <= near1**2 ? 0 : d2 <= near2**2 ? 1 : 2;
-      const paint = [nearPaint, farPaint, far2Paint][lod], trim = [nearTrim, farTrim, far2Trim][lod];
+      const paint = lod === 0 ? nearPaint : lod === 1 ? farPaint : far2Paint, trim = lod === 0 ? nearTrim : lod === 1 ? farTrim : far2Trim;
       paint.setColorAt(paint.count,c.paint);
       if (c.plate) trim.setColorAt(trim.count,c.plate);
       paint.setMatrixAt(paint.count++,M); trim.setMatrixAt(trim.count++,M);
