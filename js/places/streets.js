@@ -94,6 +94,9 @@ export function build(K) {
   placeGoterCrossing(K);
   const C = { steel: 0x48545d, silver: 0x9daab0, yellow: 0xf2c329, white: 0xf4f1e6, blue: 0x238bd2, green: 0x075847 };
   const byId = new Map(K.osm.roads.map(r => [r.id, r]));
+  // The downloaded extract stops 잠원로 (218870939) at (859,-1670), short of the cross street east of it, and the
+  // carriageway ended square on bare ground. Carry its last bearing on to that street (local copy only).
+  {const r=byId.get(218870939),[a,b]=r?r.pts.slice(-2):[];if(b&&b[0]<900)byId.set(r.id,{...r,pts:[...r.pts,[950,b[1]+(950-b[0])*(b[1]-a[1])/(b[0]-a[0])]]});}
   const roads = meta.claimRoads.filter(id => !gardenWays.includes(id)).map(id => byId.get(id)).filter(Boolean);
   const flyIds = new Set([480856735,480856736,1420100037,1420100038]);
   const tunnelIds = new Set([71105531,71105555,1499902351,1499902352,1499902353,1499902354]);
@@ -654,7 +657,7 @@ export function build(K) {
   // the grass bank of _gardenFrontage.js begins on the band's outer edge at the same height.
   const kerbLevels=new Map();
   const kerbLevel=(r,side)=>{
-    if(side!==1||(r.id!==498559932&&r.id!==473798790))return null;
+    if(side!==1||(r.id!==498559932&&r.id!==473798790&&r.id!==691602197))return null;
     if(!kerbLevels.has(r.id)){
       const p=path(r.pts),A=at(p,0,r.width/2+.15),B=at(p,p.L,r.width/2+.15),dx=B.x-A.x,dz=B.z-A.z,L2=dx*dx+dz*dz;
       kerbLevels.set(r.id,(x,z)=>{const t=Math.max(0,Math.min(1,((x-A.x)*dx+(z-A.z)*dz)/L2));return Math.max(relief(x,z),relief(A.x+dx*t,A.z+dz*t));});
@@ -673,9 +676,9 @@ export function build(K) {
       // Paving and kerb only; the furniture below decides the random tree sequence and must always run.
       if(!may(Math.min(a.x,b.x)-4.2,Math.min(a.z,b.z)-4.2,Math.max(a.x,b.x)+4.2,Math.max(a.z,b.z)+4.2,ROAD,WALK));
       else if(fork){
-        for(const poly of clipped(stripPoly([a.x,a.z],[b.x,b.z],3.7),forkCuts)){
+        onKerbLevel(r,side,()=>{for(const poly of clipped(stripPoly([a.x,a.z],[b.x,b.z],3.7),forkCuts)){
           K.slab(poly,WALK,{mat:'streets-pavers',thick:WALK,ceil:false});
-        }
+        }});
       }else{
         const strip=stripPoly([a.x,a.z],[b.x,b.z],3.7),mouth=sideCutsNear(strip);
         if(!mouth.length)onKerbLevel(r,side,()=>flat([a.x,a.z],[b.x,b.z],3.7,WALK,'streets-pavers',true));
@@ -805,6 +808,12 @@ export function build(K) {
   // Night sweep N051: no kerb run passes the 사평대로 pedestrian island (footway 1232132177), so its two
   // crossings were unlit. One mast per crossing head, arm along the crossing.
   lamp(456,25,.45);lamp(452,16,-2.1);
+  // Night sweep U050-1/U046-1/U053-1/U047-2: the kerb run skipped its lamp here (ramp, stop, crossing or tree
+  // count), leaving 25-36 m gaps beyond a lamp's reach. One mast on the kerb nearest each dark spot.
+  for(const [id,x,z,sides] of [[525738543,-525,-525,[-1,1]],[525738544,-458,-383],[498559932,345,69],[1011881496,-60,597]]){
+    const r=byId.get(id),q=r&&nearest(x,z,[r]);if(!q?.r)continue;
+    for(const side of sides||[Math.sign((z-q.z)*q.u-(x-q.x)*q.v)||1]){const off=side*(r.width/2+.7);onKerbLevel(r,side,()=>lamp(q.x-q.v*off,q.z+q.u*off,q.rot+side*PI/2,WALK,true));}
+  }
   // sr-03: single swept arm immediately east of the butterfly arch.
   {
     const x=151,z=-145,y=WALK,col=0x8d9396;
@@ -1402,7 +1411,7 @@ export function build(K) {
           // The parapet also faces the carriageway: without this face a driver saw the lower street straight through it.
           {const ai=at(p,s,side*w/2),bi=at(p,e,side*w/2);K.quad({tex:'concrete',color:0xb2bac0},[[ai.x,ya,ai.z],[bi.x,yb,bi.z],[bi.x,yb+.7,bi.z],[ai.x,ya+.7,ai.z]],[side*a.v,0,side*-a.u]);}
           rail([aa.x,aa.z],[bb.x,bb.z],ya,yb);
-          if(ya>4.5&&yb>4.5){K.quad('glass',[[aa.x,ya+.7,aa.z],[bb.x,yb+.7,bb.z],[bb.x,yb+2.2,bb.z],[aa.x,ya+2.2,aa.z]],[side*-a.v,0,side*a.u]);beam([aa.x,ya+.65,aa.z],[aa.x,ya+2.2,aa.z],.045,C.silver);beam([aa.x,ya+2.2,aa.z],[bb.x,yb+2.2,bb.z],.045,C.silver);}
+          if(ya>4.5&&yb>4.5){K.quad('glass',[[aa.x,ya+.7,aa.z],[bb.x,yb+.7,bb.z],[bb.x,yb+2.2,bb.z],[aa.x,ya+2.2,aa.z]],[side*-a.v,0,side*a.u]);beam([aa.x,ya+.65,aa.z],[aa.x,ya+2.2,aa.z],.045,C.silver);beam([aa.x,ya+2.2,aa.z],[bb.x,yb+2.2,bb.z],.045,C.silver);if(e>=p.L||H(Math.min(p.L,e+5))<=4.5)beam([bb.x,yb+.65,bb.z],[bb.x,yb+2.2,bb.z],.045,C.silver);}
         }
       }
       markings({...r,width:w,lanes:4},p,H);
@@ -1558,7 +1567,7 @@ export function build(K) {
   level(()=>{
     beam([tower.x,towerBase,tower.z],[tower.x-2,towerTop,tower.z-1],.32,0x477b87);
     beam([tower.x-.25,towerBase+.2,tower.z+.3],[tower.x-2.25,towerTop-.2,tower.z-.7],.035,emit(0x8ad7e1));
-    for(const s of [4,13,22,43,52,58]){const q=at(fp,s,1.25);beam([tower.x-2,towerTop-.4,tower.z-1],[q.x,BRIDGE+.2,q.z],.023,C.silver);}
+    for(const s of [4,13,22,43,52,58]){const q=at(fp,s,1.5);beam([tower.x-2,towerTop-.4,tower.z-1],[q.x,BRIDGE-.1,q.z],.023,C.silver);}
   });
   const label=at(fp,26,-1.35);K.sign('센트럴씨티보도육교',{x:label.x,z:label.z,y:deckY(label.x,label.z)-.35,w:12,h:.65,rotY:label.rot+PI/2,bg:'#63848a',fg:'#fff'});
   if(folded)K.sign(['서리풀공원 산책길','미도산  →'],{x:99,z:239,y:2.1,w:2.4,h:.8,rotY:PI,bg:'#375f46',fg:'#fff',box:.1});

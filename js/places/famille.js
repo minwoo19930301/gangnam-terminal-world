@@ -380,6 +380,9 @@ function buildDeck(K) {
   wall(6.6,11.1,6.6,16.8,9,10.05,{mat:'glass',thick:.05});
   wall(6.6,16.8,104.4,16.8,9,10.05,{mat:'glass',thick:.05});
   wall(0,.22,104.86,.22,9,10.05,{mat:'glass',thick:.05});
+  // Same posts and rails as the lower decks so the 3F north glass reads as a railing.
+  for(let s=.5;s<105;s+=2.4)box(s,.22,9,.055,1.08,.065,0x474b49,true);
+  for(const h of [.28,.62,1.05])box(52.4,.22,9+h,104.2,.045,.045,0x474b49);
   wall(104.86,.22,104.86,1,9,10.05,{mat:'glass',thick:.05});
   // East of this corner streets widens the decks with a street-side strip out to offset -1.4
   // (stations 104.85..196.75). Its west end hangs in mid-air beside this building on 2F and 3F:

@@ -606,11 +606,12 @@ function buildPhotoUpper(K, C) {
     }
     B(mid, 2.32, 0.01, 2.28, 0.29, 0.12, { tex: 'wood', color: 0xd9c4ac }, { solid: false });
     S(name === '표준수학' ? ['표준수학', '수업 안내'] : ['강의실', '학습 안내'], mid + 1.55, 1.53, -0.05, 0.83, 0.7, '#e8eee6', { fg: '#489d9d' });
-    const boardW = Math.min(3.8, width - 1.0);
-    B(mid, 1.04, depth - 0.10, boardW + 0.12, 1.43, 0.09, 0xc4b197, { solid: false });
-    B(mid, 1.10, depth - 0.17, boardW, 1.30, 0.025, 0x254e49, { solid: false });
-    B(mid, 1.04, depth - 0.23, boardW + 0.12, 0.045, 0.18, 0xcbbda6, { solid: false });
-    for (let k = 0; k < 4; k++) B(mid - 0.8 + k * 0.46, 1.09, depth - 0.25, 0.15, 0.045, 0.07, 0xdadbd7, { solid: false });
+    // The far wall is glazed from 1.0 to 2.5 m, so the board hangs on the side partition.
+    const boardW = Math.min(3.8, depth - 1.3), boardD = depth / 2 + 0.05;
+    B(q - 0.045, 1.04, boardD, 0.09, 1.43, boardW + 0.12, 0xc4b197, { solid: false });
+    B(q - 0.11, 1.10, boardD, 0.025, 1.30, boardW, 0x254e49, { solid: false });
+    B(q - 0.14, 1.04, boardD, 0.18, 0.045, boardW + 0.12, 0xcbbda6, { solid: false });
+    for (let k = 0; k < 4; k++) B(q - 0.16, 1.09, boardD - 0.69 + k * 0.46, 0.07, 0.045, 0.15, 0xdadbd7, { solid: false });
     const acU = q - 0.78;
     B(acU, 2.38, depth - 0.24, 1.18, 0.35, 0.29, 0xeaeae3, { solid: false });
     for (let k = 0; k < 3; k++) B(acU, 2.41 + k * 0.035, depth - 0.405, 1.04, 0.014, 0.018, 0xb6bcb7, { solid: false });
@@ -1383,7 +1384,7 @@ export function build(K) {
         }
         if (f === 1) {
           // Photo10: six individually ruled storeys; known names only, not filler text.
-          const guideNames = n === 4 ? [ ['5F', '마루정신건강의학과'], ['4F', '학원 · 사무실'], ['3F', '학원 · 사무실'], ['2F', '장솔학원'], ['1F', 'KFC  ·  라시앤느헤어'], ['B1', '동해횟집  ·  담은  ·  반포갈비', '하얀집  ·  반포교집  ·  하림'] ] : [['5F', ...(tenant.fifth || [])], ['4F', ...(tenant.fourth || [])], ['3F', tenant.clinic || '학원 · 사무실'], ['2F', ...tenant.h], ['1F', ...tenant.g], ['B1', ...(n === 5 ? ['일번지육개장 · 우고집 · 서래곱창', '하트타임 · 숙이네 · 터미널포차'] : names)]];
+          const guideNames = n === 4 ? [ ['5F', '마루정신건강의학과'], ['4F', '학원 · 사무실'], ['3F', '학원 · 사무실'], ['2F', '장솔학원'], ['1F', 'KFC  ·  라시앤느헤어'], ['B1', '동해횟집  ·  담은  ·  반포갈비', '하얀집  ·  반포교집  ·  하림'] ] : [['5F', ...(tenant.fifth || [])], ['4F', ...(tenant.fourth || [])], ['3F', tenant.clinic || '학원 · 사무실'], ['2F', ...tenant.h], ['1F', ...tenant.g], ['B1', ...(n === 5 ? ['일번지육개장 · 우고집 · 서래곱창', '하트타임 · 숙이네 · 터미널포차'] : (PHOTO_B1[n].length ? PHOTO_B1[n] : tenant.b))]];
           const guideU = -4.4;
           box(guideU, y + 0.2, front - 0.2, 2.25, 2.6, 0.07, 0xe2e2d9, { solid: false });
           sign(`${n}동 층별 안내`, guideU, y + 2.64, front - 0.25, 2.12, 0.26, '#efefeb', { fg: '#243971', rotY: angle + PI });
@@ -1406,7 +1407,7 @@ export function build(K) {
           // Keep all directory panels and fittings. The old generic list copied
           // 우고집 into 1/2/3/7/8동 despite its photo-confirmed 5동 assignment;
           // only that stale label becomes a generic use, not a new tenant.
-          const dirNames = n === 4 ? ['동해횟집', '4동노래방', '장터순대국', '5092호프', '반포교집', '담은', '하얀집', '하림', '반포갈비'] : n === 6 ? ['아리수포차', '그집', '기린부동산', '아리수포차', '싼타페', '미용실'] : n === 5 ? ['노래방', '하트타임', '숙이네', '우고집', '서래곱창', '터미널포차', '일번지'] : (m => [...m, ...Array.from({ length: Math.max(0, 6 - m.length) }, (_, k) => `지하${m.length + k + 1}호`)])(PHOTO_B1[n].map(t => t.replace(' 원조골뱅이', '')));
+          const dirNames = n === 4 ? ['동해횟집', '4동노래방', '장터순대국', '5092호프', '반포교집', '담은', '하얀집', '하림', '반포갈비'] : n === 6 ? ['아리수포차', '그집', '기린부동산', '싼타페', '미용실', '유메'] : n === 5 ? ['노래방', '하트타임', '숙이네', '우고집', '서래곱창', '터미널포차', '일번지'] : (m => [...m, ...Array.from({ length: Math.max(0, 6 - m.length) }, (_, k) => `지하${m.length + k + 1}호`)])(PHOTO_B1[n].map(t => t.replace(' 원조골뱅이', '')));
           // At the stair turn, panels face the descending flight. The wall is 4.25m wide.
           sign('지하상가 안내', 4.37, -0.95, -4.12, 4.1, 0.28, '#b65340', { rotY: angle - PI / 2 });
           const panels = dirNames; // each name once: repeating the list showed every shop twice

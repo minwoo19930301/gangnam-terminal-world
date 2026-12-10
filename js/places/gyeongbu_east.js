@@ -154,7 +154,7 @@ export function build(K) {
   }
   for (const y of [secondDeck, thirdDeck, gardenLevel-.28]) slab(0, -4.5, 104.86, 1.3, y, {
     mat: y === gardenLevel-.28 ? { tex: 'roofgravel', color: 0xe5e3dc } : 'concrete',
-    under: 0x303538, thick: .3, walk: y !== gardenLevel-.28,
+    under: y === gardenLevel-.28 ? 0x777a78 : 0x5b5d5c, thick: .3, walk: y !== gardenLevel-.28,
     // The narrow overlap joins the existing wing slabs but stays out of their
     // ramp/stair voids, preserving the original headroom and landings.
     holes: y === secondDeck ? [rect(2.8, .8, 14.2, 1.3), rect(68.5, .65, 99.5, 1.3)] : [],
@@ -341,6 +341,7 @@ export function build(K) {
     if(u+4.3<104.7)box(u+2.15,16.31,gardenLevel+.18,3.66,.14,2.64,0x374944);
   }
   slab(63.94,4.65,105.22,17.55,gardenLevel+3.48,{mat:0x8c8c84,under:0x8b877d,thick:.29,walk:false});
+  zone('경부선 동측 주차빌딩','4F','정원 쪽 상점 · 회랑',64.4,5,104.78,17.55,gardenLevel,gardenLevel+3.47,2);
   box(84.55,17.56,gardenLevel+3.22,41.28,.14,.28,0xc1bba9,{solid:false});
 
   // Clear access in the south arcade and west/east ends; no continuous ground-level fence.

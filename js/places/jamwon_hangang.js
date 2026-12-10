@@ -29,7 +29,7 @@ export function build(K){
   // Night: a drawn lamp head lights nothing until it is registered (K.streetLight). The light table is made once after the build,
   // so a lamp inside a lazy K.detail passes light 0 and is registered at build time beside its detail instead.
   const posts=[],lit=[];
-  function lamp(x,z,banner=false,y=0,light=.45){K.cyl({x,y,z,r:.075,h:4.8,mat:C.dark,seg:6});box(x,y+4.75,z,.85,.12,.4,C.white);box(x,y+4.7,z,.7,.03,.3,'emit');if(light){K.streetLight?.(x,y+4.68,z,light);posts.push([x,z]);}if(banner)sign(['잠원한강공원','함께 걷는 한강'],x+.43,y+3.35,z,.8,1.4,0,'#305b87','#f4e8bc');}
+  function lamp(x,z,banner=false,y=0,light=.45,h=4.8){const t=y+h-4.8;K.cyl({x,y,z,r:.075,h,mat:C.dark,seg:6});box(x,t+4.75,z,.85,.12,.4,C.white);box(x,t+4.7,z,.7,.03,.3,'emit');if(light){K.streetLight?.(x,t+4.68,z,light);posts.push([x,z]);}if(banner)sign(['잠원한강공원','함께 걷는 한강'],x+.43,y+3.35,z,.8,1.4,0,'#305b87','#f4e8bc');}
   function chair(x,y,z,a=0,col=C.yellow){const P=frame(x,z,a);box(x,y+.43,z,.46,.07,.46,col,false,a);const q=P(0,.22);box(q[0],y+.5,q[1],.46,.42,.05,col,false,a);for(const u of[-.18,.18])for(const v of[-.18,.18]){const p=P(u,v);box(p[0],y,p[1],.035,.43,.035,col);}}
   function table(x,y,z){box(x,y+.71,z,1.1,.07,.8,'wood',true);for(const dx of[-.43,.43])for(const dz of[-.28,.28])box(x+dx,y,z+dz,.045,.71,.045,C.dark);}
   function cone(x,z,y=0){box(x,y,z,.42,.06,.42,0x373c3d);box(x,y+.06,z,.24,.51,.24,0xed6e36);box(x,y+.34,z,.25,.12,.25,C.white);}
@@ -272,7 +272,8 @@ export function build(K){
     });
   }
   zone('잠원한강공원',park,0,'1F','한강 산책로 · 잔디 쉼터',12);
-  const manual=new Set([1497710475,1497710499,1497710500,949348575,949348576,408858834]);
+  // 892370127 is a 20 m footway stub whose east end joins nothing in OSM: left out.
+  const manual=new Set([1497710475,1497710499,1497710500,949348575,949348576,408858834,892370127]);
   for(const id of PATHS)if(!manual.has(id))for(const r of road(id))for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],cy=r.hw==='cycleway',w=cy?Math.max(2,r.width):Math.max(2.5,r.width);strip(a,b,w,.065,cy?0x777c78:'sidewalk');paths.push([a,b,w]);if(i>1)elbow(r.pts[i-2],a,b,w,.065,cy?0x777c78:'sidewalk');if(cy){const L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<L-.5;s+=6)paint(mix(a,b,s/L),mix(a,b,Math.min(L,s+2)/L),.09,.074,0xffe5a3);}}
   // Lamp runs: [a,b,verge offset from the axis,ya,yb,land side only]. The posts are set out after every path and facility exists.
   for(const id of PATHS)if(!manual.has(id))for(const r of road(id))for(let i=1;i<r.pts.length;i++)lit.push([r.pts[i-1],r.pts[i],Math.max(r.hw==='cycleway'?2:2.5,r.width)/2+.8]);
@@ -286,8 +287,8 @@ export function build(K){
     const p=band(a,b,3.8);paint(p[1],p[2],.12,.081);
   }
   // HF_130: the zebra lies on a transverse service road, not on orange paving.
-  strip([247.5,-1373.2],[270.5,-1397.4],5.8,.086,{tex:'jamwon_wet_path',gloss:.3});
-  strip([270.5,-1397.4],[288,-1402],5.8,.086,{tex:'jamwon_wet_path',gloss:.3});
+  // It serves the fitness ground (OSM 1532626249) and ends at that ground's north corner, not out in the lawn.
+  strip([247.5,-1373.2],[265.4,-1392.05],5.8,.086,{tex:'jamwon_wet_path',gloss:.3});
   const crossingA=[259.74,-1376.82],crossingB=[251.9,-1384.26];
   slab(band(crossingA,crossingB,1.85,2.85),.091,{tex:'jamwon_walk_orange',gloss:.3});
   {const q=band(crossingA,crossingB,3.8);paint(q[1],q[2],.12,.102);}
@@ -376,8 +377,9 @@ export function build(K){
   });
   // Complete ways above preserve the three western paths across the Banpo edge.
   strip([226.35,-1384.83],[238.65,-1389.18],3,.065,{tex:'jamwon_orange',gloss:.3});strip([222.75,-1391.13],[238.65,-1389.18],2,.066,{tex:'jamwon_orange',gloss:.3});
-  // The grey cycleways meet these connectors at an angle: pave the outside of each bend.
-  elbow([217.47,-1387.02],[222.75,-1391.13],[238.65,-1389.18],2,.066,{tex:'jamwon_orange',gloss:.3});elbow([220.21,-1384.2],[226.35,-1384.83],[238.65,-1389.18],3,.065,{tex:'jamwon_orange',gloss:.3});
+  // The grey cycleways meet these connectors at about 45 degrees: a round orange pad as wide as the connector
+  // covers both the outside notch and the square grey end at each joint.
+  for(const[x,z,w,y]of[[222.75,-1391.13,2,.067],[226.35,-1384.83,3,.067]])K.hpoly({tex:'jamwon_orange',gloss:.3},Array.from({length:16},(_,i)=>[x+Math.cos(i*Math.PI/8)*w/2,z+Math.sin(i*Math.PI/8)*w/2]),y);
   // JW-L6: source GPS is unknown. Match the view downstream of the actual
   // pool, retaining all its canopies at their research pin behind the camera.
   const popView=[307,-1547],popYaw=152.2*Math.PI/180,popF=[-Math.sin(popYaw),-Math.cos(popYaw)],popLeft=[-Math.cos(popYaw),Math.sin(popYaw)];
@@ -469,6 +471,8 @@ export function build(K){
   K.wall(...riverA,...riverB,.065,1.18,{mat:0x293938,thick:.055,openings:[{at:30,w:61,y0:.18,y1:1.09}]});
   for(let i=0;i<=25;i++){const p=mix(riverA,riverB,i/25);beam([p[0],.065,p[1]],[p[0],1.24,p[1]],.028,0x293938);}
   for(const y of[.23,.64,1.18])beam([riverA[0],y,riverA[1]],[riverB[0],y,riverB[1]],.025,0x293938);
+  // Two posts on the land edge of this paved riverside terrace (it had none, and the park lamps 20 m inland left it black at night).
+  {const e=band(riverA,riverB,0,4.4);for(const t of[.15,.62]){const p=mix(e[0],e[2],t);lamp(p[0],p[1],false,.065,.6,6.2);}}
   K.detail({name:'잠원 수변 산책 쉼터',floor:'1F',rect:[50,-1390,112,-1373],y0:0,y1:4},()=>{
     for(let i=0;i<7;i++){const p=mix(riverA,riverB,.16+i*.095);K.person(p[0],.065,p[1]+.9+(i%2)*1.3,{rotY:i%2?Math.PI:0,shirt:[0xb5d1d4,0xf0d0a2,0xcf713d,0xd5cec2][i%4],pants:0x344345});}
     bicycle(74,-1382,.7,.065);bicycle(88,-1383,-.4,.065,0x626b70);
@@ -518,10 +522,16 @@ export function build(K){
   ground(park,.012,LAWN);
   // City carriageways cross the park (잠원로): a scattered tree that lands on one is left out; the random sequence is kept.
   const carWays=K.osm.roads.filter(r=>/^(residential|service|unclassified|living_street|tertiary|secondary|primary|trunk|motorway)/.test(r.hw)&&!r.tunnel&&!(r.layer<0)).flatMap(r=>r.pts.slice(1).map((b,i)=>[r.pts[i],b,r.width]));
-  for(let n=0,g=0;n<155&&g<5000;g++){const x=-45+rnd()*975,z=-1110-rnd()*990;if(!K.pointInPoly(x,z,park)||park.some((a,i)=>dist(x,z,a,park[(i+1)%park.length])<7)||paths.some(([a,b,w])=>dist(x,z,a,b)<w/2+6)||cutouts.some(p=>K.pointInPoly(x,z,p))||reserved.some(p=>K.pointInPoly(x,z,p))||K.pointInPoly(x,z,fitness))continue;const h=5+rnd()*5,clear=!carWays.some(([a,b,w])=>dist(x,z,a,b)<w/2+1.5);if(clear)K.tree(x,z,{h,kind:n%5===0?'ginkgo':'zelkova'});n++;if(clear&&n%10===0){bench(x+2,z+2);lamp(x+4,z+3,true);}}
+  // Night: a banner post on the lawn within 70 m of 올림픽대로 stands lower than the expressway on its embankment. Registered, it is the
+  // lowest lamp of the light tiles there, the lamp table splits them into two levels at the road's height, and the road and the lawn
+  // below that height lose the expressway lamps along a straight tile edge. These posts (on open lawn, away from the paths) stay unlit.
+  const trunk=K.osm.roads.filter(r=>r.hw==='trunk').flatMap(r=>r.pts.slice(1).map((b,i)=>[r.pts[i],b]));
+  for(let n=0,g=0;n<155&&g<5000;g++){const x=-45+rnd()*975,z=-1110-rnd()*990;if(!K.pointInPoly(x,z,park)||park.some((a,i)=>dist(x,z,a,park[(i+1)%park.length])<7)||paths.some(([a,b,w])=>dist(x,z,a,b)<w/2+6)||cutouts.some(p=>K.pointInPoly(x,z,p))||reserved.some(p=>K.pointInPoly(x,z,p))||K.pointInPoly(x,z,fitness))continue;const h=5+rnd()*5,clear=!carWays.some(([a,b,w])=>dist(x,z,a,b)<w/2+1.5);if(clear)K.tree(x,z,{h,kind:n%5===0?'ginkgo':'zelkova'});n++;if(clear&&n%10===0){bench(x+2,z+2);lamp(x+4,z+3,true,0,trunk.some(([a,b])=>dist(x+4,z+3,a,b)<70)?0:.45);}}
   // A post low on the river bank (head below the grass under Hannam bridge) near the deck's under-panels is unlit: registered, it split
   // the underpass tiles into two levels and left a straight dark seam on the lower grass. Its neighbours still light the path.
   // Path lamps: one post about every 28 m on the verge of the paved walks and cycleways, as along the real riverside paths.
+  // On the low river terrace (grade below -3) the posts are 6.2 m tall: with 4.8 m posts their heads stood lower than the bank-top lamps'
+  // ground, the lamp table split the bank tiles into two levels, and the lawn on the slope went dark along a straight tile edge.
   // A post never stands on a path, a carriageway, a facility, the water side, under a roof or bridge, or within 20 m of another lamp.
   {const own=new Set(lit.map(l=>l[0])),hanA=[993,-2110],hanB=[881,-2365];let last=null,s=0;
     const free=(x,z,y,open)=>(open||K.pointInPoly(x,z,park)&&!park.some((a,i)=>dist(x,z,a,park[(i+1)%park.length])<1.5))
@@ -531,7 +541,7 @@ export function build(K){
     for(const[a,b,off,ya=0,yb=0,land=false]of lit){
       const L=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;if(last!==a)s=14;
       for(;s<L;s+=28){const q=mix(a,b,s/L),y=ya+(yb-ya)*s/L;for(const side of land?[1]:[1,-1]){const x=q[0]+nx*off*side,z=q[1]+nz*off*side;
-        if(posts.some(p=>Math.hypot(p[0]-x,p[1]-z)<20))break;if(free(x,z,y,land&&a[0]>780)){lamp(x,z,false,y,Math.hypot(x-945,z+2175)<50?0:.45);break;}}}
+        if(posts.some(p=>Math.hypot(p[0]-x,p[1]-z)<20))break;if(free(x,z,y,land&&a[0]>780)){const low=relief(x,z)<-3;lamp(x,z,false,y,Math.hypot(x-945,z+2175)<50?0:low?.6:.45,low?6.2:4.8);break;}}}
       s-=L;last=b;}}
   function buildFacilities(){
     // One vessel: Seoul Wave's 2020 exterior, Marebo's 2025 2F/3F fit-out.
@@ -670,7 +680,9 @@ export function build(K){
     // Public pin anchors the rental area; racks sit to its east so the through
     // promenade, store entrance and rooftop staircase stay unobstructed.
     box(1121,0,-2364,6,2.8,3.8,0x9ca99d,true);sign('자전거 대여소',1121,2.3,-2361.9,5,.65);box(1121,1.0,-2362.08,4.4,.9,.04,0x405650);box(1121,.95,-2361.9,4.6,.05,.4,0x6f7a70);box(1121,2.8,-2364,6.4,.2,4.4,0x456962);box(1124.02,0,-2364,.04,2.1,.95,0x405650);
-    K.detail({name:'잠원 자전거 대여소',floor:'1F',rect:[1090,-2374,1145,-2324],y0:0,y1:5},()=>{for(let row=0;row<2;row++)for(let i=0;i<15;i++)bicycle(1129+i*.7,-2366+row*3,Math.PI/2,.02,[0x9ba66c,0x5b8191,0xc78359][i%3]);});
+    // Paved forecourt under kiosk and racks, linked north to the riverside promenade.
+    slab(rect(1116,-2369,1141,-2359),.03,'jamwon_wet_path');strip([1117.5,-2368],[1106.5,-2395],3,.04,'jamwon_wet_path');paths.push([[1117.5,-2368],[1106.5,-2395],4]);
+    K.detail({name:'잠원 자전거 대여소',floor:'1F',rect:[1090,-2374,1145,-2324],y0:0,y1:5},()=>{for(let row=0;row<2;row++)for(let i=0;i<15;i++)bicycle(1129+i*.7,-2366+row*3,Math.PI/2,.05,[0x9ba66c,0x5b8191,0xc78359][i%3]);});
     for(let i=0;i<11;i++){const x=918+i*18,z=-2180-i*17;if(i!==1&&i!==2)K.tree(x,z,{h:7+(i%3),kind:i%2?'ginkgo':'zelkova'});if(i%3===0){bench(x+3,z-2);lamp(x+4,z,true,0,i?.45:0);}}
     // The first banner post stands on the low bank (grade about -3) within 30 m of the deck panels: registered, its head lay below the grass
     // under the deck, the lamp table split the underpass tiles into two levels and the lower grass lost the panels along a tile edge.
@@ -843,7 +855,8 @@ export function build(K){
         K.stairs(157.8,-1535.8,157.8,-1545,{w:2.6,ya:3.92,yb:top,mat:'concrete',rails:true});
       }else{K.stairs(157.8,-1523,157.8,-1545,{w:2.6,ya:y,yb:top,mat:{tex:'concrete',color:0xc7c8bb},rails:true});rail([159.4,-1545],[159.4,-1522.6],y);rail([156.2,-1545],[156.2,-1522.6],y);}
       K.slab(rect(156.2,-1523,160,-1520),y,{mat:marble,thick:.16});
-      K.slab(rect(156.2,-1547,161,-1545),top,{mat:marble,thick:.16});
+      // On the roof the head landing lies in the deck plane: give it the deck finish so the two faces cannot flicker.
+      K.slab(rect(156.2,-1547,161,-1545),top,{mat:f===2?{tex:'wood',color:0xbaa58a}:marble,thick:.16});
       K.wall(161,-1546,161,-1525,y,top-.2,{mat:0xd6d6cb,thick:.12,openings:f?[]:[{at:11.4,w:2.4,y0:3.92,y1:6.72}]});
       K.wall(166,-1523,191,-1523,y,top-.2,{mat:f===0?'glass':f===1?0x393b32:0xe7e5da,thick:.12,openings:[{at:12,w:4.4,y0:y,y1:y+3.2},{at:1.8,w:2,y0:y,y1:y+2.6}]});
       const floor=(f+1)+'F',sub=f===0?'스타벅스 · 전시공간':f===1?'마레보 인 웨이브 · 벨라홀':'마레보 인 웨이브 · 루체홀';
@@ -1388,6 +1401,12 @@ export function build(K){
     K.stairs(...stairs[0],...stairs[1],{ya:8.4,yb:4.2,w:2.7,rails:true,mat:'concrete'});deckSlab(rect(958.6,-2161,981.5,-2159),4.2,'sidewalk');K.stairs(...stairs[2],...stairs[3],{ya:4.2,yb:.025,w:2.7,rails:true,mat:'concrete'});strip(stairs[3],[985,-2145.9],3,.025,'sidewalk');
     // Forecourt outer edges (it projects west of the deck) and the middle landing: guarded everywhere except the stair mouths.
     rail([958.6,-2161],[981.5,-2161],4.2);rail([958.6,-2161],[958.6,-2159],4.2);rail([981.5,-2161],[981.5,-2159],4.2);rail([961.75,-2159],[978.6,-2159],4.2);
+    // Night: the bridge stair had no light of its own. The lamp table counts the treads below the deck top with the under-deck panels,
+    // so the stair's lights must stay below the deck top + 0.3 m, and more than 1.2 m off the flight and the landing (a light counted on
+    // them would split the parking-lot tiles at the landing's height): a soffit panel like the others under the deck west of the lower
+    // flight, and two low step lights on the deck 1.4 m east of the hole's rail for the upper flight.
+    onDeck(()=>box(957.35,7.1,-2157.5,.3,.08,1.25,'emit',false,axis));light(957.35,7.05,-2157.5,.5);
+    for(const z of[-2149,-2153]){onDeck(()=>{box(963.5,8.4,z,.25,.16,.5,C.dark);box(963.37,8.44,z,.02,.08,.4,'emit');});light(963.5,8.5,z,.5);}
     K.elevator({name:'한남대교 공원 승강기',x:966,z:-2147,w:2.2,d:2.2,rotY:Math.PI/2,floors:[{label:'1F',y:.025,name:'제4주차장'},{label:'2F',y:8.4+lift(966,-2147),name:'한남대교 보도'}]});slab(rect(962.5,-2150,978,-2144),.025,'sidewalk');
     zone('한남대교 보도',rect(955,-2151,973,-2140),8.4,'2F','공원 내려가는 계단',4);
     // Upper-mouth walls follow the descent: they never cap the stair opening.

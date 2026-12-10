@@ -3456,11 +3456,16 @@ function buildPlace(K) {
     },[3.04,1.9]);
     // A dedicated flat brick panel is in front of the shop jambs, rather than
     // hanging a directory through an existing pier at t=-44.
-    lbox(187.58,-41.5,.18,3.65,.35,2.75,'ccFamBrick',{solid:false});
+    lbox(187.58,-41.5,.18,3.65,.35,2.75,'ccFamBrick');
     lbox(187.71,-41.5,.12,3.2,.62,2.06,0x282522,{solid:false});
     const da=P(187.78,-43.02),db=P(187.78,-39.98);
     K.quad('ccFamDirectory17',[[da[0],.7,da[1]],[db[0],.7,db[1]],[db[0],2.6,db[1]],[da[0],2.6,da[1]]],[AX,0,AZ]);
     lsign('파미에스테이션',187.79,-41.5,2.89,2.1,.25,'S',{bg:'#332b25',fg:'#c9b08b'});
+    // Two-sided stand: the hall-side face carries the same directory.
+    lbox(187.45,-41.5,.12,3.2,.62,2.06,0x282522,{solid:false});
+    const ea=P(187.38,-43.02),eb=P(187.38,-39.98);
+    K.quad('ccFamDirectory17',[[eb[0],.7,eb[1]],[ea[0],.7,ea[1]],[ea[0],2.6,ea[1]],[eb[0],2.6,eb[1]]],[-AX,0,-AZ]);
+    lsign('파미에스테이션',187.37,-41.5,2.89,2.1,.25,'N',{bg:'#332b25',fg:'#c9b08b'});
   });
   // Round14: the official 2F main plate, numbered cells 1..13, retains each
   // shop's row/side and the octagonal core gap. Distances are a regional fit;
@@ -3975,6 +3980,8 @@ function buildPlace(K) {
   // the roof stair above the east one went black. Light the plates up to the roof slab (C2: nothing reaches the car deck), and the stair house above the east one.
   K.coveredLightWell?.(RECT(-18,23,61.5,38.7),Y2,C2);
   K.coveredLightWell?.(RECT(138.5,23,151,38.7),Y2,C2);
+  // Night: the room-light cells just past the west wall (open deck) were dark and blended the inner NW corner of the stair house to black. Light that strip from 1.2 m above the deck up, so the walls inside and outside read lit while the deck floor stays as it was.
+  K.coveredLightWell?.(RECT(138.5,30.5,144,38),YR+1.2,YR+3.75);
   stairHouseWell(141.2,31.5,150.7,37.4,[0,0,0,0]); // plain corners: ears on the south corners drew saw-tooth points on the deck strip at the parapet; the back wall stands against the lit hotel podium and the well stops short of it
   // Shop ceilings also stop explicitly at the HOS court rather than an edge-touching hole.
   for(const poly of [RECT(-18,28,61.5,38.2),RECT(138.5,28,151,38.2)])
@@ -4064,8 +4071,6 @@ function buildPlace(K) {
     for(const t of [-80.2,-59.4])yardLamp(169.3,t,[[1,0]],{y0:YR,h:YR+6,strength:.8}); // behind the west row, arm over the stalls
     // Small parking directory at the stair core; omit unverified tall floodlight towers.
     lsign('옥상 주차장',138,29,YR+1.8,3,0.55,'N',{bg:'#354c43',fg:'#ffffff',twoSided:true});
-    // rooftop equipment on the south block
-    for (const t of [-70]) lbox(200, t, 3, 6, YR, 2.4, 0xb8bcc0, { top: 0x8f969c });
     lbox(62, 24.7, 2.6, 2.6, YR + 3.2, 0.3, 0xbab6ae, { solid: false });
     lsign('엘리베이터  1F · 2F · B1', 60.6, 24.7, YR + 2.7, 2.4, 0.35, 'N', { bg: '#1d3557', fg: '#fff' });
     // Layer-1 way 593858534 joins the terminal roof to the raised garden
@@ -4140,6 +4145,8 @@ function buildPlace(K) {
         }
       }
       for (let k = 6; k < L - 3; k += 12) K.cyl({ x: ax + (bx - ax) * k / L, z: az + (bz - az) * k / L, y: 0, r: 0.3, h: y - .65, mat: 0xa9aaa4, seg: 12 });
+      // Night: an open deck gets no room light, so the bridge went black. One low lamp per ~20 m on the centreline.
+      for (let n = Math.max(1, Math.round(L / 20)), j = 0; j < n; j++) K.streetLight?.(ax + (bx - ax) * (j + .5) / n, y + 3, az + (bz - az) * (j + .5) / n, .3);
     }
   };
   bridge([[-136.4, 6.9], [-159, 15], [-172.6, 19.6]], 6.4, YR + 0.01, { side: 1, p: [-159.16, 14.99], r: 3.6 });
@@ -4193,6 +4200,11 @@ function buildPlace(K) {
         K.cyl({ x: p[0], z: p[1], y: 0, r: .28, h: y - .45, mat: 0xa9aaa4, seg: 12 });
         k += 8;
       }
+    }
+    // Night: the open footbridge gets no room light; one low lamp per ~20 m on the centreline.
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l > 5) for (let n = Math.max(1, Math.round(l / 20)), j = 0; j < n; j++) K.streetLight?.(a[0] + (b[0] - a[0]) * (j + .5) / n, y + 3, a[1] + (b[1] - a[1]) * (j + .5) / n, .3);
     }
     K.zone({ name: '센트럴시티 보행 육교', floor: 'R', sub: '타워주차장 연결교 ↔ 터미널 옥상', poly: [...L, ...Rr.slice().reverse()], y0: y - .3, y1: y + 3, priority: 2 });
   }
@@ -4546,6 +4558,19 @@ function buildPlace(K) {
       lbox(s,t+1.4,.45,.8,6.32,.14,0x35463b,{solid:false});
       lbox(s,t+1.4,.36,.65,6.30,.025,{tex:'emit',color:0xffe4ae},{solid:false});
       {const [hx,hz]=P(s,t+1.4);K.streetLight?.(hx,6.3,hz);} // a drawn head lights nothing at night until it is registered
+    }
+    // Night: the posts above stand on the lot's edges only, so the inner aisles were black. More posts, about 20 m apart,
+    // stand on stall dividers (between parked cars) at least 1.5 m clear of the drive lanes and the public walk.
+    for(const [s,t] of [[225,-106.25],[256,-101.25],[253.5,-78.75],[256,-61.25],[248.5,-41.25],[249.5,-26.25],[266,-23.75],
+      [251,3.75],[251.5,18.75],[277,-61.25],[273,-41.25],[235,-13.75],
+      [235,-98.75],[210,-96.25],[212,-88.75]]){ // the last three: west corner of the lot, on both sides of the drive lane past subway exit 4
+      const q=P(s,t);
+      if(!K.pointInPoly(...q,LOT)||nearRoad(q,.7)||rearWalkSegments.some(([a,b])=>segDistance(q,a,b)<1.5))continue;
+      lcyl(s,t,0,.09,6.4,0x525b56);
+      entryTube([s,t,6.1],[s,t+1.4,6.4],.07,0x525b56);
+      lbox(s,t+1.4,.45,.8,6.32,.14,0x35463b,{solid:false});
+      lbox(s,t+1.4,.36,.65,6.30,.025,{tex:'emit',color:0xffe4ae},{solid:false});
+      {const [hx,hz]=P(s,t+1.4);K.streetLight?.(hx,6.3,hz);}
     }
     K.zone({name:'파미에 주차장',floor:'1F',sub:'반포천 복개주차장 · 파미에스테이션 후문',poly:LOT,y0:-.2,y1:5,priority:3});
     K.spawn({name:'파미에 주차장 · 후문 보행로',x:P(218,-81)[0],z:P(218,-81)[1],y:.06,yaw:R});

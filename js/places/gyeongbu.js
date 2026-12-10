@@ -1144,6 +1144,8 @@ export function build(K) {
         lwall(a,10.4,b,10.4,0,3.6,{mat:0xe3dfd4,thick:.14});for(const uu of [a,b])lwall(uu,10.4,uu,22,0,3.6,{mat:0xe3dfd4,thick:.14,...(uu>=102.8&&uu<=118?{openings:[{at:6.98,w:8.45,y0:0,y1:3.3}]}:{})});
         // Units 38 and 39 stand over the B1 escalator well: no shop floor, front or stock there.
         if(unit===38||unit===39)return;
+        // The westmost short unit's side faces the open hall: give it the same dark fascia and name as its front.
+        if(a===86)furnish(()=>{lbox(a-.09,16,2.5,.04,11.4,.8,0x3a3634,{solid:false});lsign(name,a-.12,16,2.9,8,.5,'-u',{bg:null,fg:'#fff',pxPerM:160});});
         furnish(() => {
         lbox(u,21.9,2.5,step-.08,.25,.8,0x3a3634,{solid:false});lbox(u,22,3.25,step,.4,.15,0xd9531e,{solid:false});
         });
@@ -2820,7 +2822,6 @@ export function build(K) {
     K.zone({name:'북측 동 옥상 주차장',floor:'옥상',sub:'승용차 주차',poly:NORTH,y0:NORTH_ROOF,y1:12,priority:2});
     // Known use only; no invented CCTV centres, dispatch rooms, canteens or tenant offices upstairs.
     lsign('입점 준비 중',43,62,23.2,5,.55,'+v',{bg:'#e4e0d6',fg:'#3b3b38'});
-    for(const [u,v] of [[30,88],[46,110]])lbox(u,v,20.5,3,1,0.74,0xcac2b3);
     // gb_flower 01–22, round 7: continuous narrow market aisles, photographed
     // stock profiles, suspended shop signs, and a separate tiled entrance lobby.
     const fy=11,fc=13.8,fp=floorPoly(2),cp=floorPoly(3);
@@ -4838,6 +4839,10 @@ export function build(K) {
     }
     K.hpoly(0xe4dfd3,insetPoly(track.poly,.54),.044,true,[insetPoly(track.poly,.66)]);
     buildForecourt();
+    // Night: three spots the masts above did not reach. One on the stall line behind the first two cars of the
+    // plaza car park's north row, one beside the arch walkway on the forecourt brick (clear of its 8 m paving),
+    // and one on the east kerb of the north coach lot, behind the row of coaches at u329.
+    lamp(233.4,-25.4);lamp(158.2,-24);lamp(343.6,-18);
     // Central OSM roof356129682: cars, four longitudinal banks and two open drive aisles.
     const deck=K.osmBuilding(356129682)[0].poly;
     K.slab(deck,6,{mat:asphalt,under:'concrete',thick:.4});
