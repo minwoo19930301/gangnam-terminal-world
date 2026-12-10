@@ -1164,9 +1164,12 @@ export function build(K) {
       // Guardrail webs follow the ramp heights; collision comes from the slope rails.
       for(const [s0,s1] of rail)slopeRail(at(s0,side*12.5),at(s1,side*12.5),yAt(s0)+.13,yAt(s1)+.13);
       for(let s=0;s<L;s+=2.5) {if(!on(rail,s))continue;const t=s/L,x=a[0]+ux*s+nx*side*12.5,z=a[1]+uz*s+nz*side*12.5,y=a[2]+(b[2]-a[2])*t;box(x,y,z,.075,1.35,.075,metal);}
-      for(let s=12;s<L;s+=34){
-        if(!on(kerb,s))continue;
-        const [x,z]=at(s,side*11.9),y=yAt(s);lamp(x,z,y,7.5,false);deckLampAt.push([x,z]);
+      // The upper half of the south ramp gets one more lamp pair halfway between the pairs (s 97). The night tiles
+      // light the ramp with its upper lamps only above the lowest deck lamp floor near the tile, and with 34 m
+      // between pairs the deck below that floor stayed black in square wedges.
+      for(let s=12;s<L;s+=surface===southTie?17:34){
+        if(!on(kerb,s)||(s-12)%34&&s<80)continue;
+        const [x,z]=at(s,side*11.9),y=yAt(s);lamp(x,z,y,7.5,false);if((s-12)%34===0)deckLampAt.push([x,z]);
         // The deck is built on `surface`, not on the terrain that K.streetLight adds. The light leaves the road
         // end of the head, and one lamp per 34 m of a 25 m deck needs twice a street lamp's strength.
         K.streetLight?.(x-nx*side*.35,y+7.42+(typeof surface==='number'?surface:surface(x,z))-relief(x,z),z-nz*side*.35,2);
@@ -1186,6 +1189,10 @@ export function build(K) {
     // cylinders at +/-5.6m wrongly stood inside the walking/cycle lanes.
     for(let s=45;s<L;s+=110){const t=s/L;K.vehicle({x:a[0]+ux*s+nx*4.8,y:a[2]+(b[2]-a[2])*t,z:a[1]+uz*s+nz*4.8,rotY:rot,kind:'car',solid:true});}
   }
+  // A park lamp on the paving between the lawn and the road beside the bridge's south ramp. The tall street lamp
+  // there reaches above the ramp floor, so the night tiles give its light to the deck and not to this paving.
+  // Its low head also lets the ramp's own lamps light the deck in the tiles around it.
+  lamp(-567.6,-541.5);
   for(let i=1;i<bridge.length;i++) {
     const surface = i===1 ? southTie : i===bridge.length-1 ? northTie : spanDatum;
     K.withTerrainSurface(surface,() => bridgeSection(bridge[i-1],bridge[i],surface));

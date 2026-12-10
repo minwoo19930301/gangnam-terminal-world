@@ -4647,8 +4647,9 @@ export function build(K) {
     const apron=[[75.7,23],[97.4,23],[97.7,30.3],[353,30.3],[354,146],[196,146],[92,147],[76,155]].map(q=>W(...q));
     K.hpoly(aisle,apron,.014);
     // The lanes between the apron's north-east edge and the two outer coach lots: same surface, so no bare ground shows in the wedges.
-    // It runs east up to the 잠원로 footway (road centre u413.5, 14 m wide), so no light strip is left between the lots.
-    K.hpoly(aisle,[[352,39],[362,39],[365,99],[389,99],[406,98],[406,127],[389,126],[352,128]].map(q=>W(...q)),.012);
+    // It runs east up to the 잠원로 footway (road centre u410-413.5, 14 m wide) along the whole east side of the north lot too,
+    // so no light strip is left between the lots and the footway.
+    K.hpoly(aisle,[[352,39],[402.8,39],[405.6,86.7],[406,98],[406,127],[389,126],[352,128]].map(q=>W(...q)),.012);
     // Retain claimed ground service roads at their real polylines, below parking paint.
     for(const r of K.osm.roads.filter(r=>meta.claimRoads.includes(r.id)&&!r.layer)){
       for(let i=1;i<r.pts.length;i++)K.ramp(...r.pts[i-1],...r.pts[i],{w:r.width||5,ya:.018,yb:.018,mat:aisle,rails:false});

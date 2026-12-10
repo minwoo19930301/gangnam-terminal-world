@@ -1043,7 +1043,8 @@ export function build(K) {
       sign(`반포쇼핑타운 ${n}동`, entryU, 3.18, front + 0.565, 2.9, 0.34, '#d1cec1', { fg: '#575349', offset: 0.01 });
     }
     // The entrance canopy is lit at night: register it so the doorstep and forecourt are not black.
-    { const [lx, lz] = P(entryU, front + 0.9); K.streetLight?.(lx, 3.2, lz, 1); }
+    // Kept 2 m out and soft, so the door jambs beside it do not burn white and the lit patch fades out.
+    { const [lx, lz] = P(entryU, front + 2.0); K.streetLight?.(lx, 3.2, lz, 0.45); }
     sign(['지하상가', '식당가 ↓'], entryU - 2.05, 1.66, front + 0.18, 0.92, 0.82, '#efe8ce', { fg: '#7a3b30', offset: 0.02 });
     // Furniture is at the shop edge, wholly on our north-side forecourt.
     const benchU = Math.max(-W / 2 + (n === 1 ? 9 : 1.8), -12);
@@ -1408,7 +1409,7 @@ export function build(K) {
           const dirNames = n === 4 ? ['동해횟집', '4동노래방', '장터순대국', '5092호프', '반포교집', '담은', '하얀집', '하림', '반포갈비'] : n === 6 ? ['아리수포차', '그집', '기린부동산', '아리수포차', '싼타페', '미용실'] : n === 5 ? ['노래방', '하트타임', '숙이네', '우고집', '서래곱창', '터미널포차', '일번지'] : (m => [...m, ...Array.from({ length: Math.max(0, 6 - m.length) }, (_, k) => `지하${m.length + k + 1}호`)])(PHOTO_B1[n].map(t => t.replace(' 원조골뱅이', '')));
           // At the stair turn, panels face the descending flight. The wall is 4.25m wide.
           sign('지하상가 안내', 4.37, -0.95, -4.12, 4.1, 0.28, '#b65340', { rotY: angle - PI / 2 });
-          const panels = n === 4 || PHOTO_B1[n].length < 5 ? dirNames : [...dirNames, ...dirNames].slice(0, n === 6 ? 7 : 12);
+          const panels = dirNames; // each name once: repeating the list showed every shop twice
           panels.forEach((text, j) => sign(Array.from(text), 4.37, -1.68, -6.12 + (j + 0.5) * 4 / panels.length, 4 / panels.length - 0.015, 1.12, '#f6f3e9', { fg: ['#a9332e', '#233d71', '#285a42'][j % 3], rotY: angle - PI / 2 }));
           sign('← 나가는 곳', 4.35, -2.62, -4.15, 1.1, 0.22, '#28795d', { rotY: angle - PI / 2 });
           // Additional low arrival directory gives each basement an identifiable landing.
