@@ -149,6 +149,22 @@ function buildPlace(K) {
   const AX = Math.sin(R), AZ = Math.cos(R), EX = Math.cos(R), EZ = -Math.sin(R);
   const [OX,OZ] = terminalOrigin;
   const RECT = (s0, t0, s1, t1) => [P(s0, t0), P(s1, t0), P(s1, t1), P(s0, t1)];
+  // Night: room light of a roof stair house. The room-light grid is 2 m, turned 21 degrees against this building: it lets the
+  // light run about half a metre past a room's outline, wavers by a few decimetres along a wall and rounds corners by about a
+  // metre. A well drawn on the walls put pale bands on the dark car deck; a plainly inset one left the corners and the door
+  // wall black. So the well ends inside the wall lines (the stair-house walls are 0.4-0.5 m thick for this) and each corner on
+  // open deck is drawn out to a point, ears = [t0/s0, t0/s1, t1/s1, t1/s0] in metres (0: plain corner). The insets and ears at
+  // the two calls were tuned against the grid; the top lies between the lid's underside and its upper face.
+  const stairHouseWell = (s0, t0, s1, t1, ears) => {
+    const L = 1.2, at = [[s0, t0, -1, -1], [s1, t0, 1, -1], [s1, t1, 1, 1], [s0, t1, -1, 1]], pts = [];
+    at.forEach(([s, t, ds, dt], n) => {
+      const e = ears[n];
+      if (!e) pts.push([s, t]);
+      else if (n % 2) pts.push([s - ds * L, t], [s + ds * e, t + dt * e], [s, t - dt * L]);
+      else pts.push([s, t - dt * L], [s + ds * e, t + dt * e], [s - ds * L, t]);
+    });
+    K.coveredLightWell?.(pts.map(q => P(q[0], q[1])), YR, YR + 3.75);
+  };
   const F = { S: R, N: R + PI, E: R + PI / 2, W: R - PI / 2 };
   const lbox = (s, t, ds, dt, y, h, mat, o = {}) => { const [x, z] = P(s, t); return K.box({ x, z, y, h, w: dt, d: ds, rotY: R, mat, ...o }); };
   const lsign = (text, s, t, y, w, h, face, o = {}) => { const [x, z] = P(s, t); sign(text, { x, z, y, w, h, rotY: F[face], ...o }); };
@@ -592,9 +608,12 @@ function buildPlace(K) {
   // The complete B1/1F/1M/R bank now occupies a wall-side niche north of the passage.
   lsign('엘리베이터 · 전층 안내',14.5,35.4,3.2,3.6,.45,'W',{bg:'#403b33',fg:'#fff5df'});
   // stair house + elevator penthouse on the roof
-  lwall(140.6, 30.8, 151.4, 30.8, YR, YR + 3, { mat: 0xd0ccc4 }); lwall(140.6, 37.4, 151.4, 37.4, YR, YR + 3, { mat: 0xd0ccc4 });
-  lwall(140.6, 30.8, 140.6, 37.4, YR, YR + 3, { mat: 0xd0ccc4 }); lwall(151.4, 30.8, 151.4, 37.4, YR, YR + 3, { mat: 0xd0ccc4, openings: [{ at: 1.9, w: 2.4, y0: YR, y1: YR + 2.4 }] });
-  lbox(146, 34.1, 11, 6.8, YR + 3, 0.25, 0xbab6ae, { solid: false });
+  // Outer faces stay at s 140.5 / 151.5 and t 30.7. The walls are 0.4-0.5 m thick inwards so that the night room light can end
+  // inside them (stairHouseWell), and the back wall stands on the deck edge (t 38.3): the 0.8 m dead strip that used to lie
+  // between it and the hotel podium was too narrow for the light grid to keep dark.
+  lwall(140.5, 30.9, 151.5, 30.9, YR, YR + 3, { mat: 0xd0ccc4, thick: 0.4 }); lwall(140.5, 38.1, 151.5, 38.1, YR, YR + 3, { mat: 0xd0ccc4, thick: 0.4 });
+  lwall(140.75, 31.1, 140.75, 37.9, YR, YR + 3, { mat: 0xd0ccc4, thick: 0.5 }); lwall(151.25, 31.1, 151.25, 37.9, YR, YR + 3, { mat: 0xd0ccc4, thick: 0.5, openings: [{ at: 1.6, w: 2.4, y0: YR, y1: YR + 2.4 }] });
+  lbox(146, 34.5, 11, 7.6, YR + 3, 0.25, 0xbab6ae, { solid: false });
   lsign('계단 · 1F 터미널 · B1', 151.5, 34.1, YR + 2.65, 3.6, 0.45, 'S', { bg: '#1d3557', fg: '#fff' });
 
   // ---- 2026 cc_hall 01–16: red gate drums, clock/LED heads and the lived-in waiting hall.
@@ -720,6 +739,22 @@ function buildPlace(K) {
     }
     K.hpoly(M.asphalt,RECT(-12,-18.3,151,0),.012,true);
   }
+  // Night: the open bus lane and yard get light only from registered luminaires (K.streetLight).
+  // heads: [ds,dt] unit directions of the arms; post:false hangs the head from a roof edge or deck face.
+  const yardLamp=(s,t,heads,{h=9,post=true,reach=1.5,strength=1,y0=0}={})=>{
+    if(post){lcyl(s,t,y0,.11,h-y0,0x565c5e);lcyl(s,t,y0,.2,.4,0x565c5e,{solid:false});}
+    for(const [ds,dt] of heads){
+      const hs=s+ds*reach,ht=t+dt*reach;
+      entryTube([s,t,h-.12],[hs,ht,h],.09,0x565c5e);
+      lbox(hs,ht,ds?.78:.36,dt?.78:.36,h-.07,.13,0x3c4144,{solid:false});
+      lbox(hs,ht,ds?.66:.28,dt?.66:.28,h-.095,.025,{tex:'emit',color:0xffe9bd},{solid:false});
+    }
+    const [x,z]=P(s+heads[0][0]*reach*(heads.length>1?0:1),t+heads[0][1]*reach*(heads.length>1?0:1));
+    K.streetLight?.(x,h-.1,z,strength); // one entry per lamp leaves room for neighbours in the same 10 m tile
+  };
+  // Twin-head masts on the line between the through lane and the yard row, floods under the platform eave between bays.
+  for(let s=-4;s<147;s+=18.75)yardLamp(s,-18.1,[[0,1],[0,-1]]);
+  for(const s of [3,27,56,80,104,128])yardLamp(s,-1.5,[[0,-1]],{h:5.12,post:false,reach:.55,strength:.7});
   // Round20: the complete ticket-counter ensemble is relocated by honamR20().
   // ---- 05/06/15: long granite seating ledges, dense planted beds and hanging bell lanterns.
   const hallLamp=(s,t)=>{
@@ -2137,9 +2172,14 @@ function buildPlace(K) {
   flight(173, 179.7, -94.6, Y2, YR, 'rf');
 
   rail(173, -95.8, 179.7, -95.8, YR); rail(173, -93.4, 179.7, -93.4, YR); rail(173, -95.8, 173, -93.4, YR);
-  lwall(170.8, -97.4, 182.2, -97.4, YR, YR + 3, { mat: 0xd0ccc4 }); lwall(170.8, -89.4, 182.2, -89.4, YR, YR + 3, { mat: 0xd0ccc4 });
-  lwall(170.8, -97.4, 170.8, -89.4, YR, YR + 3, { mat: 0xd0ccc4 }); lwall(182.2, -97.4, 182.2, -89.4, YR, YR + 3, { mat: 0xd0ccc4, openings: [{ at: 4, w: 2.4, y0: YR, y1: YR + 2.4 }] });
+  // Outer faces as before; walls 0.5 m thick inwards so the night room light can end inside them (stairHouseWell).
+  lwall(170.7, -97.25, 182.3, -97.25, YR, YR + 3, { mat: 0xd0ccc4, thick: 0.5 }); lwall(170.7, -89.55, 182.3, -89.55, YR, YR + 3, { mat: 0xd0ccc4, thick: 0.5 });
+  lwall(170.95, -97, 170.95, -89.8, YR, YR + 3, { mat: 0xd0ccc4, thick: 0.5 }); lwall(182.05, -97, 182.05, -89.8, YR, YR + 3, { mat: 0xd0ccc4, thick: 0.5, openings: [{ at: 3.6, w: 2.4, y0: YR, y1: YR + 2.4 }] });
   lbox(176.5, -93.4, 11.4, 8, YR + 3, 0.25, 0xbab6ae, { solid: false });
+  // Night: the stair hole and this stair house stand above the 2F room light, so they went black.
+  // The hole is lit up to the roof slab only; above it the stair-house well takes over.
+  K.coveredLightWell?.(RECT(173,-95.8,179.7,-93.4),Y2,C2);
+  stairHouseWell(171.6,-96.8,181.5,-90.1,[1.6,1.4,1.2,1.1]);
   const SOUTH_FLOORS = [{ label: 'B1', y: YB1, name: '지하철 7호선 연결통로' }, { label: '1F', y: Y1, name: '파미에스테이션 · 하차장' }, { label: '2F', y: Y2, name: '파미에스테이션 2층 식당가 · 중층 식당 연결' }, { label: 'R', y: YR, name: '옥상 주차장' }];
   elev('파미에스테이션 엘리베이터', 160, -6, 'S', SOUTH_FLOORS, ['b1', 'f1', 'f2', 'rf']);
   // Round 10 replaces the guessed Famille 1F bay sequence with the official numbered plan below.
@@ -3315,7 +3355,13 @@ function buildPlace(K) {
         if(ss<190&&tt>-45&&tt<-35)continue; // HgbY_36 open plaza, without a pier through its centre.
         if(ss>190&&Math.abs(tt+68.4)<1.1)continue; // keep the 와필레 doorway clear of the decorative pier
         lbox(ss,tt,.42,.5,0,4.3,'ccFamBuffBrick');lbox(ss,tt,.65,.7,4.3,.22,0xe6dcc8,{solid:false});
-        for(let j=0;j<12;j++){const a=j*PI/12,b=(j+1)*PI/12;beam([ss,tt+3.2*Math.cos(a),5.4+1.6*Math.sin(a)],[ss,tt+3.2*Math.cos(b),5.4+1.6*Math.sin(b)],.15,0xe9dec8);}
+        // The ribs rise above the 2F floor, so they stay inside the 2F void (s 187.8..191.1): at the pier
+        // lines they arched over the 2F walkways. None over the 2F crossing (t 22.1..26.5) or past the
+        // void end (t 34), which the last two bays would reach.
+        // Planes 0.6 m inside the void edge, so the feet clear the 2F glass railing on that edge.
+        const rs=ss<190?188.4:190.5;
+        if(tt>24)continue;
+        for(let j=0;j<12;j++){const a=j*PI/12,b=(j+1)*PI/12;beam([rs,tt+3.2*Math.cos(a),5.4+1.6*Math.sin(a)],[rs,tt+3.2*Math.cos(b),5.4+1.6*Math.sin(b)],.15,0xe9dec8);}
       }
       lbox(189.45,tt,4.4,5.6,8.2,.06,{tex:'emit',color:0xf2eddc},{solid:false});
       lbox(189.45,tt,.08,5.8,8.1,.12,0x9c8d73,{solid:false});
@@ -3580,6 +3626,10 @@ function buildPlace(K) {
     lsign(label,167+side*.015,21.8,3.77,4.7,.5,face,{bg:'#302d26',fg:'#f7d66a'});
   }
   buildGardenGallery(K,{P,RECT,lbox,lwall,lcyl,lsign,lzone,beam,y:Y2});
+  // Night: the garden landing under the glass canopy has no collision roof, and the flight and the upper terrace are open.
+  // The canopy counts as the landing's roof; one lamp on the facade beside the middle of the flight lights the flight and the terrace.
+  K.coveredLightWell?.(RECT(202.6,19,206.05,37.05),Y2,8.4);
+  {const [x,z]=P(209.6,30.5);K.streetLight?.(x,11.8,z,.5);}
 
   // Official Famille M1F drawing: Outback long west bar and DimDimSum east corner, not1F shops.
   officialShop('아웃백',193,-48,202,-5,'N','food',5,{receptionWidth:8});
@@ -3921,6 +3971,11 @@ function buildPlace(K) {
   // Glass balustrades on the 2F edges that overlook the high concourse.
   rail(138.5,23,151,23,Y2);rail(138.5,23,138.5,38.3,Y2);rail(151,.2,151,23,Y2);
   rail(-18,23,3,23,Y2);rail(3,21.36,3,23,Y2);rail(-18,23,-18,38.3,Y2);
+  // Night: the hall zone's room light stops under the shop-row ceiling (4.7), so both balcony plates and
+  // the roof stair above the east one went black. Light the plates up to the roof slab (C2: nothing reaches the car deck), and the stair house above the east one.
+  K.coveredLightWell?.(RECT(-18,23,61.5,38.7),Y2,C2);
+  K.coveredLightWell?.(RECT(138.5,23,151,38.7),Y2,C2);
+  stairHouseWell(141.2,31.5,150.7,37.4,[0,0,0,0]); // plain corners: ears on the south corners drew saw-tooth points on the deck strip at the parapet; the back wall stands against the lit hotel podium and the well stops short of it
   // Shop ceilings also stop explicitly at the HOS court rather than an edge-touching hole.
   for(const poly of [RECT(-18,28,61.5,38.2),RECT(138.5,28,151,38.2)])
     for(const piece of subtractFloorRects(poly,H.f2))K.hpoly(M.ceil,piece,4.68,false);
@@ -4000,6 +4055,13 @@ function buildPlace(K) {
       const a = P(s0, t), b = P(s1, t); K.quad(0xf4f4f4, [[a[0] - EX * 0.06, yr, a[1] - EZ * 0.06], [a[0] + EX * 0.06, yr, a[1] + EZ * 0.06], [b[0] + EX * 0.06, yr, b[1] + EZ * 0.06], [b[0] - EX * 0.06, yr, b[1] - EZ * 0.06]], [0, 1, 0]);
       if (rnd() < 0.45) { const [x, z] = P((s0 + s1) / 2, t + 1.3); K.vehicle({ x, z, y: YR, rotY: rot, kind: 'car' }); }
     }
+    // Night: the open deck is no room, so it was black. Ordinary twin-head car park masts (not floodlight
+    // towers) stand on the median between the two lanes and on the line between back-to-back stall rows.
+    for(const s of [0,21,42,63,84,105,126,147])yardLamp(s,16,[[0,1],[0,-1]],{y0:YR,h:YR+6});
+    yardLamp(166,14,[[0,1],[0,-1]],{y0:YR,h:YR+6});
+    for(const t of [-36.2,-15.4,5.4,26.2])yardLamp(187,t,[[1,0],[-1,0]],{y0:YR,h:YR+6,strength:.8});
+    for(const t of [-82.8,-64.6])yardLamp(189.2,t,[[1,0],[-1,0]],{y0:YR,h:YR+6,strength:.8});
+    for(const t of [-80.2,-59.4])yardLamp(169.3,t,[[1,0]],{y0:YR,h:YR+6,strength:.8}); // behind the west row, arm over the stalls
     // Small parking directory at the stair core; omit unverified tall floodlight towers.
     lsign('옥상 주차장',138,29,YR+1.8,3,0.55,'N',{bg:'#354c43',fg:'#ffffff',twoSided:true});
     // rooftop equipment on the south block
@@ -4159,6 +4221,13 @@ function buildPlace(K) {
     }
     // Clear central approach and south turning space; aerial shows paved service circulation.
     for(let ss=49;ss<146;ss+=10) lbox(ss,-93,3.6,0.12,0.026,0.006,0xd7c66b,{solid:false});
+    // Night light for the open yard: masts on the west edge, floods on the car deck's outer faces.
+    for(let ss=48;ss<146;ss+=19) yardLamp(ss,-93.8-.0293*(ss-40.9),[[0,1]]);
+    // The deck outline is not parallel to the local axes: each arm root follows its face (0.12 m outside the outline, on the wall face).
+    for(const ss of [57,76,95,114]) yardLamp(ss,-62.63-.02025*(ss-48.49)-.12,[[0,-1]],{h:8.5,post:false,reach:.9});
+    for(const t of [-37,-55]) yardLamp(119.59+.01141*(t+64.07)+.12,t,[[1,0]],{h:8.5,post:false,reach:.9});
+    for(const t of [-40,-56]) yardLamp(48.49+.02107*(t+62.63)-.12,t,[[-1,0]],{h:8.5,post:false,reach:.9});
+    yardLamp(148.8,-46,[[-1,0]]); // south turning space, between the two row ends
     K.zone({ name: '호남선 버스 주차장', floor: '1F', sub: '고속버스 대기 주차 · 회차로', poly: YARD, y0: -0.5, y1: 4.2, priority: 0 });
   }
   if (DECK) {
@@ -4470,12 +4539,13 @@ function buildPlace(K) {
       lbox(s,t,1.05,5.25,.47,.48,0x536849,{solid:false});
       K.tree(...P(s,t),{y:.5,h:5.8,kind:'pine'});
     }
-    for(const [s,t] of [[225,-90],[225,-72],[225,-38],[230,-17],[268,-94],[268,-69]]){
+    for(const [s,t] of [[225,-90],[225,-72],[225,-38],[230,-17],[268,-94],[268,-69],[246,6.5],[250,22]]){
       const q=P(s,t);if(nearRoad(q,.7))continue;
       lcyl(s,t,0,.09,6.4,0x525b56);
       entryTube([s,t,6.1],[s,t+1.4,6.4],.07,0x525b56);
       lbox(s,t+1.4,.45,.8,6.32,.14,0x35463b,{solid:false});
       lbox(s,t+1.4,.36,.65,6.30,.025,{tex:'emit',color:0xffe4ae},{solid:false});
+      {const [hx,hz]=P(s,t+1.4);K.streetLight?.(hx,6.3,hz);} // a drawn head lights nothing at night until it is registered
     }
     K.zone({name:'파미에 주차장',floor:'1F',sub:'반포천 복개주차장 · 파미에스테이션 후문',poly:LOT,y0:-.2,y1:5,priority:3});
     K.spawn({name:'파미에 주차장 · 후문 보행로',x:P(218,-81)[0],z:P(218,-81)[1],y:.06,yaw:R});

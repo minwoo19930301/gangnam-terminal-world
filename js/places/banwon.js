@@ -304,6 +304,10 @@ export function build(K) {
   zone('감미옥 야장','1F',W,24,W+3.5,35,G,G+3.1,'참숯돼지갈비 · 야외 좌석',26);
   zone('한신치킨 야장','1F',24,-3.5,W+3.5,0,G,G+3.1,'북측 천막 · 공원 가장자리',26);
   zone('한신치킨 야장','1F',W,0,W+3.5,16,G,G+3.1,'동측 천막',26);
+  // Night light for the awning tubes drawn below (every second tube); the terraces have no ceiling, so no room light.
+  for(const [u,v] of [[W+1.8,24.9],[W+1.8,29.2],[W+1.8,33.5],[W+1.8,1.7],[W+1.8,8.2],[W+1.8,15],[25.8,-1.55],[32.3,-1.55],[39,-1.55]]){
+    const [x,z]=P(u,v);K.streetLight?.(x,G+2.3,z,.23);
+  }
   sign('반원식당',28.7,G+2.95,-.13,10.4,.9,north);
   sign('한신 치킨호프',38.7,G+2.95,-.14,8.2,.9,north,'#a34030','#e9d486');
   sign('반원 칼국수',W+.13,G+2.95,4.6,8.4,.9,east,'#e5dbbf','#773630');

@@ -307,7 +307,7 @@ export function build(K) {
   // is cut out of the sidewalk paving and the kerb, like the claimed ones that the proximity test skips.
   // Only the three 신반포로 mouths beside the terminal (x 110, 181, 255): farther mouths carry other paving
   // layers and paired junctions that this cut would leave as islands, so they keep their sidewalk band.
-  const sideMouthIds=new Set([413372926,913695003,913695004]);
+  const sideMouthIds=new Set([413372926,913695003,913695004,418110858,215040178]); // + 잠원로 mouths 신반포로33길, 잠원로8길
   const sideCuts=roadNetwork.filter(r=>sideMouthIds.has(r.id)&&!owned.has(r.id)&&['tertiary','residential','unclassified'].includes(r.hw))
     .flatMap(r=>r.pts.slice(1).map((b,i)=>[r.pts[i],b,r.width])).filter(([a,b])=>[a,b].some(e=>{const n=nearest(...e,surfaceRoads.filter(major)),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return n.d<45&&Math.abs(n.u*(b[0]-a[0])+n.v*(b[1]-a[1]))/L<.8;}))
     .map(([a,b,w])=>{const poly=stripPoly(a,b,w);return {poly,bb:K.polyBBox(poly)};});
@@ -515,7 +515,9 @@ export function build(K) {
     const r=byId.get(674432580),e=r.pts.at(-1),q=r.pts.at(-2),L=Math.hypot(e[0]-q[0],e[1]-q[1]),u=[(e[0]-q[0])/L,(e[1]-q[1])/L];
     const P=(t,v=.5)=>[e[0]+u[0]*v-u[1]*t,e[1]+u[1]*v+u[0]*t],mid=P(-8),deck=K.phys.support(...mid,60).y;
     if(deck>8){
-      const a=P(-20.3),b=P(4.15),c=P(10.2,.2),conc={tex:'concrete',color:0xc2c2b8};
+      const a=P(-20.3),b=P(4.15),c=P(14.1,.2),conc={tex:'concrete',color:0xc2c2b8}; // the barrier also closes the east sidewalk
+      flat(P(12,-3.7),P(12,.2),3.7,WALK,'streets-pavers',true); // the sidewalk band stopped 3.6 m short of the road end
+      K.wall(...P(10.18,-3.7),...P(10.18,.2),ROAD,WALK,{thick:.28,mat:0xbfc1ba,solid:false});
       const base=Math.min(...[a,mid,b,c].map(p=>relief(...p)))-.6,top=relief(...mid)+deck-.3;
       K.withTerrainSurface(0,()=>{
         K.wall(...a,...b,base,top,{thick:1,mat:conc});
@@ -537,7 +539,8 @@ export function build(K) {
   function inBuilding(x,z,ignoreUnderground=false) {return bboxes.some(({b,bb})=>(!ignoreUnderground||Number(b.layer||0)>=0)&&x>bb[0]-1&&x<bb[2]+1&&z>bb[1]-1&&z<bb[3]+1&&K.pointInPoly(x,z,b.poly));}
   const flyRoads=[...flyIds].map(id=>byId.get(id)).filter(Boolean);
   function clearFurniture(x,z) {return nearest(x,z,flyRoads).d>10&&!inG13(x,z)&&!inCut(x,z)&&!inBuilding(x,z)&&!inWestCanopy(x,z)&&!inTaxiStand(x,z)&&!indexedMasks.some(m=>K.pointInPoly(x,z,m.poly))&&!stops.some(p=>Math.hypot(p.x-x,p.z-z)<10)&&!exits.some(p=>Math.hypot(p.x-x,p.z-z)<5)&&!crossings.some(r=>nearest(x,z,[r]).d<4);}
-  const furniture=[];
+  const furniture=[],farLamps=[];
+  const overWalks=K.osm.roads.filter(r=>r.layer>=0&&!r.tunnel&&(r.hw==='steps'||(foot(r)&&r.bridge))); // stair flights and footbridge decks: no far lamp comes up through them
   const gyeseongLanding=gyeseongNorthLanding(byId.get(gyeseongCrossing));
   function lamp(x,z,rot,y=WALK,surveyed=false) {
     if(y===WALK&&x>89&&x<106&&z>234.8&&z<238.2)return; // the footbridge's south flight (steps 301889787) stands here
@@ -694,6 +697,11 @@ export function build(K) {
         if(furniture.length%2===0){const l=at(p,s+5,side*(r.width/2+.7));if(!nearSideCut(l.x,l.z))lamp(l.x,l.z,q.rot+side*PI/2);}
         if(furniture.length%4===0){const m=at(p,s+2.4,side*(r.width/2+2.5));if(!inBuilding(m.x,m.z)&&!inCut(m.x,m.z))K.person(m.x,WALK,m.z);} // beside the tree pit, not on its grate
         });
+      }else if(!(Math.abs(q.x)<650&&q.z>-750&&q.z<650)&&clearFurniture(q.x,q.z)&&farLamps.every(a=>Math.hypot(a[0]-q.x,a[1]-q.z)>(a[2]===side?34:16))){
+        // Night sweep N048/N049: beyond the tree-lined core the kerbs had no lamp at all. Lamps only (no rnd()),
+        // every 34 m on each kerb (the core's spacing), so the tree and traffic sequence stays as it was.
+        const l=at(p,s+5,side*(r.width/2+.7));
+        if(!nearSideCut(l.x,l.z)&&!inBuilding(l.x,l.z)&&!inCut(l.x,l.z)&&!overWalks.some(o=>nearest(l.x,l.z,[o]).d<o.width/2+1.5)){farLamps.push([q.x,q.z,side]);onKerbLevel(r,side,()=>lamp(l.x,l.z,q.rot+side*PI/2));}
       }
     }
   }
@@ -711,6 +719,9 @@ export function build(K) {
     for(const side of [-1,1]){
       const off=side*(r.width/2+2),offN=side*(next.width/2+2),m=at(p,p.L,off);
       if(inG13(m.x,m.z)||onTerminalMedian(m.x,m.z)||inBuilding(m.x,m.z)||inCut(m.x,m.z))continue;
+      // Inner edge of a paired carriageway (same test as the 7 m pieces above): no paving island on the centre line.
+      const nb=nearest(m.x,m.z,surfaceRoads.filter(o=>o!==r&&o!==next&&major(o)&&o.oneway&&o.name===r.name));
+      if(nb.r&&nb.d<nb.r.width/2+1.5)continue;
       const a=at(p,from,off),b=at(p,p.L,off),c=at(pn,0,offN),d=at(pn,.4,offN);
       const polys=[stripPoly([a.x,a.z],[b.x,b.z],3.7),stripPoly([c.x,c.z],[d.x,d.z],3.7)];
       const kb=at(p,p.L,side*(r.width/2+.18)),kc=at(pn,0,side*(next.width/2+.18));
@@ -791,6 +802,9 @@ export function build(K) {
   for(let off=14.5;off<24;off+=1)
     terminalStrip(141.5,148.5,off,.5,poly=>K.hpoly(C.white,poly,WALK+.012));
   for(const [x,z] of [[114.2336,-130.6556],[184.344,-157.296]])lamp(x,z,PI+.365);
+  // Night sweep N051: no kerb run passes the 사평대로 pedestrian island (footway 1232132177), so its two
+  // crossings were unlit. One mast per crossing head, arm along the crossing.
+  lamp(456,25,.45);lamp(452,16,-2.1);
   // sr-03: single swept arm immediately east of the butterfly arch.
   {
     const x=151,z=-145,y=WALK,col=0x8d9396;
@@ -1432,6 +1446,11 @@ export function build(K) {
         K.quad(conc,[[aa.x,top,aa.z],[bb.x,top,bb.z],[bo.x,top,bo.z],[ao.x,top,ao.z]],[0,1,0]);
         if(s===0||s===east)K.quad(conc,[[aa.x,-.5,aa.z],[ao.x,-.5,ao.z],[ao.x,top,ao.z],[aa.x,top,aa.z]],[-a.u,0,-a.v]);
         if(e===west||e===tp.L)K.quad(conc,[[bb.x,-.5,bb.z],[bo.x,-.5,bo.z],[bo.x,top,bo.z],[bb.x,top,bb.z]],[a.u,0,a.v]);
+        // The cut is 0.5 m wider than the lanes: without collision on the drawn outer face and end faces a walker
+        // from the surface road stepped into that slot behind the parapet and fell out of the world.
+        K.phys.addWall(ao.x,ao.z,bo.x,bo.z,-.5,top,.15,'streets');
+        if(s===0||s===east)K.phys.addWall(aa.x,aa.z,ao.x,ao.z,-.5,top,.15,'streets');
+        if(e===west||e===tp.L)K.phys.addWall(bb.x,bb.z,bo.x,bo.z,-.5,top,.15,'streets');
       }
       if(covered&&s%4===0){const p=at(tp,s,side*7.7);K.box({x:p.x,z:p.z,y:-1.55,w:.24,h:.045,d:1.5,rotY:p.rot,mat:emit(0xffedca),solid:false});}
     }
@@ -1450,6 +1469,9 @@ export function build(K) {
   // Short fans make the original west OSM endpoints reachable without a cliff.
   for(const [a,b] of [[[-447.72,471.65],[-433.45,473.1]],[[-419.18,474.56],[-433.45,473.1]]])flat(a,b,12,ROAD,'asphalt',true);
   K.zone({name:'사평지하차도',floor:'지하차도',sub:'사평대로 · 콘크리트 지하 통과 구간',poly:tunnelOutline,y0:-7,y1:-.25,priority:8});
+  // The roofed length is a zone of its own: night lighting treats a street zone as a lit room only where a roof
+  // covers most of it, and the open ramps make up three quarters of the outline above.
+  K.zone({name:'사평지하차도',floor:'지하차도',sub:'사평대로 · 콘크리트 지하 통과 구간',poly:[left[2],left[3],right[3],right[2]],y0:-7,y1:soffit,priority:9});
   // Raised maintenance ledge; road ramps provide the continuous walking route.
   const maint=at(tp,east-9,7.65);K.box({x:maint.x,z:maint.z,y:-6,w:.8,h:.15,d:3,mat:'concrete'});
 
@@ -1466,6 +1488,25 @@ export function build(K) {
   // height the deck climbed that step like a wall. The span hangs at the height of its north end instead;
   // deckY is the same deck in relative metres at a point (for the stair, the lift and the things on the deck).
   const deckLift=relief(...fr.pts[2]),level=fn=>K.withTerrainSurface(deckLift,fn),deckY=(x,z)=>BRIDGE+deckLift-relief(x,z);
+  // The glowing edge strips are the footbridge's only lighting, and a drawn strip lights nothing at night.
+  // Each station gets one luminaire 3 m beside the walk, over the ground where it can: on alternate sides,
+  // but always on the road side of the south flight, whose other side is the unlit hospital forecourt.
+  // All of them hang at ONE height, 3.2 m over the level span, also beside the stair and the spiral, and shine
+  // stronger the further the walk lies below them, up to a quarter of a roadside lamp (from that height more
+  // lays a street-lamp pool on the ground around the stair and under the spiral). Lower lamps or lamps over the walk itself do not work:
+  // the night lighting takes the floor under every lamp that lies higher than the lowest lamp head around for
+  // an upper level, and then drops the roadside lamps from 사평대로 and its sidewalks in whole 10 m tiles.
+  const walkLamps=[];
+  function lightWalks(){
+    const top=BRIDGE+deckLift+3.2;
+    const over=(x,z,y)=>Math.max(...[[0,0],[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]].map(([dx,dz])=>K.phys.support(x+dx,z+dz,y-.3).y));
+    walkLamps.forEach(([x,z,h,nx,nz,south],n)=>{
+      const drop=top-h-relief(x,z);
+      const sites=[1,-1].map(side=>{const s=south?(nz<0?side:-side):n%2?-side:side,lx=x+nx*3*s,lz=z+nz*3*s,ly=top-relief(lx,lz);return [lx,ly,lz,over(lx,lz,ly)];});
+      const site=sites.find(q=>q[3]<q[1]-4.5)||sites.sort((p,q)=>p[3]-q[3])[0];
+      K.streetLight?.(site[0],site[1],site[2],Math.min(.26,.5*(9+drop*drop)**1.5/(50*drop)));
+    });
+  }
   function walkSpan(p,H,w,steps=false,trim=false) {
     for(let i=1;i<p.pts.length;i++){
       if(p===fp&&i<=2)level(()=>piece(i));else piece(i);
@@ -1476,6 +1517,14 @@ export function build(K) {
       if(steps&&Math.abs(ya-yb)>.02)K.stairs(...a,...b,{w,ya,yb,rails:false,mat:{tex:'darkstone',color:0xe5e0d3},sideMat:0x8a999e});
       else K.ramp(...a,...b,{w,ya,yb,rails:false,mat:'streets-pavers',under:0x7a979d});
       for(const side of [-1,1]){const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,aa=[a[0]-dz*side*w/2,a[1]+dx*side*w/2],bb=[b[0]-dz*side*w/2,b[1]+dx*side*w/2];if(trim){const pad=Math.min(1.45,L*.4),t0=pad/L,t1=1-t0;rail([mix(aa[0],bb[0],t0),mix(aa[1],bb[1],t0)],[mix(aa[0],bb[0],t1),mix(aa[1],bb[1],t1)],mix(ya,yb,t0),mix(ya,yb,t1),'bridge');}else if(i===1&&p===fp&&side===-1){const t=Math.min(.08,2/L);rail([mix(aa[0],bb[0],t),mix(aa[1],bb[1],t)],bb,mix(ya,yb,t),yb,'bridge');}else rail(aa,bb,ya,yb,'bridge');beam([aa[0],ya+.13,aa[1]],[bb[0],yb+.13,bb[1]],.035,emit(0xf2d7a2));}
+      // Stations for the night lighting of the walk, every 10 m along it (registered by lightWalks). At 5 m more
+      // lamps reached one 10 m tile than the night lighting keeps for it, and the ground showed tile edges.
+      // Heights count from the relief under the point; the level span counts from the relief of its north end.
+      const flat=p===fp&&i<=2,ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L;
+      for(let s=Math.ceil((p.cum[i-1]-5)/10)*10+5;s<p.cum[i];s+=10){
+        const t=(s-p.cum[i-1])/L,x=mix(a[0],b[0],t),z=mix(a[1],b[1],t);
+        walkLamps.push([x,z,mix(ya,yb,t)+(flat?deckLift-relief(x,z):0),-uz,ux,p!==fp]);
+      }
     }
   }
   walkSpan(fp,fh,2.5,true);
@@ -1498,6 +1547,7 @@ export function build(K) {
   for(const [x,z,y] of [[72.92,167.76,northLanding],[90.19,236.92,WALK]]){
     K.slab(rect(x,z,2.5,2.5),y,{mat:'streets-pavers',thick:.18});
   }
+  lightWalks();
   for(const s of [0,22,55]){
     const q=at(fp,s), base=K.phys.support(q.x,q.z,13).y;
     K.cyl({x:q.x,z:q.z,y:base,r:.38,h:deckY(q.x,q.z)-base-.25,seg:12,mat:0x8a9d9e});
@@ -1515,6 +1565,8 @@ export function build(K) {
   else K.sign(['서리풀공원 산책길','미도산  →'],{x:101.2,z:235.12,y:1.9,w:2.4,h:.8,rotY:PI,bg:'#375f46',fg:'#fff',box:.1}); // on the kerb-side flank of the flight
   K.sign(['고속터미널역  ←','센트럴시티 · 신세계'],{x:74,z:177,y:northLanding+2.4,w:2.9,h:.8,rotY:.4,bg:'#273e54',fg:'#fff',box:.1});
   const led=at(fp,5,1.35);K.sign(['센트럴씨티보도육교','서초구 · 함께 걷는 거리'],{x:led.x,z:led.z,y:deckY(led.x,led.z)+1.7,w:3.8,h:.65,rotY:led.rot+PI/2,bg:'#12282a',fg:'#8ddfda',box:.14});
+  // Its back faces 사평대로: the same two lines there, instead of a blank black slab over the carriageway.
+  K.sign(['센트럴씨티보도육교','서초구 · 함께 걷는 거리'],{x:led.x-Math.sin(led.rot+PI/2)*.14,z:led.z-Math.cos(led.rot+PI/2)*.14,y:deckY(led.x,led.z)+1.7,w:3.8,h:.65,rotY:led.rot-PI/2,bg:'#12282a',fg:'#8ddfda'});
   // The board stands on two posts bracketed to the deck edge (it hung in the air outside the railing).
   for(const ds of [-1.8,1.8]){const q=at(fp,5+ds,1.42),e=at(fp,5+ds,1.25),y=deckY(q.x,q.z);beam([q.x,y-.12,q.z],[q.x,y+1.4,q.z],.04);beam([e.x,y-.12,e.z],[q.x,y-.12,q.z],.04);}
   // Existing accessible circulation is a guess: lift existence unresolved.
@@ -1595,6 +1647,14 @@ function buildG13Street(K, {beam, flat, clipped, rect, terminalStrip, streetSlab
     const P=(u,v)=>[-53.94+.936*u+.349*v,-86.72-.351*u+.938*v];
     const exit8Apron=[P(-1,0),P(1.5,-1.9),P(10.2,-1.9),P(11.6,-.5),P(11.6,5.2),P(-1,5.2)];
     for(const p of clipped(exit8Apron))K.slab(p,WALK,{mat:'streets-pavers',thick:.15,ceil:false});
+  }
+  // G1 stands on the 반포대로 kerb line: the east half of its stair mouth and its east glass wall met the
+  // cycleway band and the carriageway, and the crossing ended on the glass. Same kind of apron (u along the
+  // stair from its north end, v across it towards the road), tapered back into the sidewalk at both ends.
+  {
+    const P=(u,v)=>[-347.22+.351*u+.938*v,36.19+.936*u-.349*v];
+    const g1Apron=[P(-1,-.4),P(-1,3.7),P(.7,5.4),P(11.6,5.4),P(13.3,3.7),P(13.3,-.4)];
+    for(const p of clipped(g1Apron))K.slab(p,WALK,{mat:'streets-pavers',thick:.15,ceil:false});
   }
   // The exit mouth at x330 has no transverse wall, post or rail. Dimensions
   // are fitted to the approved landing; the broader review bbox was approximate.
@@ -1753,7 +1813,7 @@ function buildRoadviewBuildings(K) {
     }
   }
   for(const b of K.osmBuilding(431589113)){
-    K.prism(b.poly,0,16.8,{side:{tex:'streets-xi-plaza-glass',gloss:.5},top:0xb5b6ac,bottom:0x9eaaa7});
+    K.prism(b.poly,0,16.8,{side:{tex:'streets-xi-plaza-glass'},top:0xb5b6ac,bottom:0x9eaaa7});
     for(let i=0;i<b.poly.length;i++){
       const a=b.poly[i],c=b.poly[(i+1)%b.poly.length];
       for(const y of [.25,4.2,8.4,12.6,16.55])K.wall(...a,...c,y,y+.22,{mat:0xd2d8d5,thick:.17,solid:false});
@@ -2426,6 +2486,47 @@ function buildHotelDrive(K,clipPavement) {
   buildGardenTerrain(K);
   buildGardenFrontage(K, road);
   buildGardenPublicFork(K);
+  {
+    // Along the retaining face on the parking side the grass is drawn up to the face, but its last strip stops
+    // 0.1 to 0.4 m short of it: one dropped into that slot behind the face and stood under the grass. Short
+    // strips along the face fill the slot, each 4 cm under the grass beside it. The collision of the face
+    // itself stopped 0.42 m under the grass, so somebody dropping past it outside still got in over its top:
+    // it now reaches the grass.
+    const face=[[441.6,-39],[438,-33],[435.9,-23.5],gardenPoint(396.5,20)];
+    for(let i=1;i<face.length;i++){
+      const [ax,az]=face[i-1], [bx,bz]=face[i], L=Math.hypot(bx-ax,bz-az), ux=(bx-ax)/L, uz=(bz-az)/L;
+      const nx=uz, nz=-ux, grass=t=>{ // the grass lies east of the face
+        for(let d=.1;d<.75;d+=.05){const r=K.phys.support(ax+ux*t+nx*d,az+uz*t+nz*d,14);if(r.y>=1&&r.s?.tag==='streets')return r.y;}
+        return 0;
+      };
+      for(let t=0;t<L;t+=.25){
+        const u=Math.min(L,t+.25), ya=grass(t), yb=grass(u);
+        if(!ya||!yb||Math.abs(ya-yb)>.3)continue;
+        K.phys.addRamp(ax+ux*(t-.03)+nx*.22,az+uz*(t-.03)+nz*.22,ax+ux*(u+.03)+nx*.22,az+uz*(u+.03)+nz*.22,.25,ya-.04,yb-.04,{tag:'streets'});
+        K.phys.addWall(ax+ux*t,az+uz*t,ax+ux*u,az+uz*u,Math.min(ya,yb)-.9,Math.min(ya,yb)-.04,.04,'streets');
+      }
+    }
+  }
+  // The railed footway runs on for 2 m under the last planted quad of the tip and ends there over bare ground,
+  // and the grass of the planter beside it overhangs its kerb by a hand. Stepping down off the grass one landed
+  // right on the small face pieces above, which pushed one along and in under the grass, where the footway ends
+  // and the planter is hollow. Here one thick wall does their work: behind the drawn kerb face along the
+  // footway (t along it, o across it towards the road), and across the footway under the grass edge up to
+  // where the grass is low enough to step onto. Whoever lands at its foot is pushed back out onto the footway.
+  {
+    const P=(t,o)=>[437.58+.2626*t+.9649*o,-20.66+.9649*t-.2626*o], a=[439.85,-10.32], b=[441.29,-9.98];
+    for(let i=0;i<8;i++){
+      const px=a[0]+(b[0]-a[0])*i/8, pz=a[1]+(b[1]-a[1])*i/8, qx=a[0]+(b[0]-a[0])*(i+1)/8, qz=a[1]+(b[1]-a[1])*(i+1)/8;
+      const top=K.phys.support((px+qx)/2,(pz+qz)/2,14);
+      if(top.y>1.2&&top.s?.tag==='streets')K.phys.addWall(px,pz,qx,qz,.7,top.y,.3,'streets');
+    }
+    for(let t=-.2;t<10.55;t+=.3){
+      const p=P(t,-.85), q=P(t+.3,-.85), m=P(t+.15,-.85), f=P(t+.15,.3);
+      const top=K.phys.support(m[0],m[1],14), foot=K.phys.support(f[0],f[1],14);
+      if(top.s?.tag==='streets'&&foot.s?.tag==='streets'&&foot.y>.5&&top.y>foot.y+.3)
+        K.phys.addWall(...p,...q,foot.y-.3,Math.min(top.y,foot.y+.8),.3,'streets');
+    }
+  }
   buildParkingFlyover(K);
   buildRearParking(K);
   buildYardWall(K);
@@ -2652,15 +2753,17 @@ function buildGardenTerrain(K) {
   };
   // Follow the crossfall of each rendered quad. A single ramp along the
   // road centre gives both kerbs its centre height and creates steps at bends.
-  function supportPatch(outline,lift=0) {
+  function supportPatch(outline,lift=0,contour=false) {
     let [a,b,c,d]=outline;
     const mix=(p,q,u)=>[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u];
     const dist=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1]);
     const rise=(p,q)=>Math.abs(worldHeight(...p)-worldHeight(...q));
     // Orient the support along the greater slope. Limit the height error
     // across each strip on diagonal turns and cambered lanes.
-    if (rise(a,b)+rise(d,c)>rise(a,d)+rise(b,c)) [a,b,c,d]=[a,d,c,b];
-    const slices=Math.max(1,Math.ceil(Math.max(dist(a,b),dist(c,d))/1.5),
+    // `contour` lays thin strips along the band instead. The bands of the nose run askew to the stations:
+    // strips across them stood a metre apart in height on the stone face, with no floor between.
+    if (contour || rise(a,b)+rise(d,c)>rise(a,d)+rise(b,c)) [a,b,c,d]=[a,d,c,b];
+    const slices=Math.max(1,Math.ceil(Math.max(dist(a,b),dist(c,d))/(contour?.3:1.5)),
       Math.ceil(Math.max(rise(a,b),rise(c,d))/.1));
     for(let i=0;i<slices;i++){
       const f=(i+.5)/slices, from=mix(a,b,f), to=mix(d,c,f);
@@ -2671,7 +2774,11 @@ function buildGardenTerrain(K) {
       const half=Math.max(normalWidth(a,b),normalWidth(d,c))/(2*slices)+.035;
       const left=worldHeight(...a)+(worldHeight(...b)-worldHeight(...a))*f;
       const right=worldHeight(...d)+(worldHeight(...c)-worldHeight(...d))*f;
-      K.withTerrainSurface(0,()=>K.phys.addRamp(...P(...from),...P(...to),half,left+lift,right+lift,{tag:'streets'}));
+      // A contour strip ends square to its own run, askew to the station line where two pieces meet, so every
+      // joint was a row of saw-teeth without floor. Each strip runs 0.15 m on past both ends, on its own slope.
+      const over=contour?.15/width:0;
+      K.withTerrainSurface(0,()=>K.phys.addRamp(...P(...mix(from,to,-over)),...P(...mix(from,to,1+over)),half,
+        left-(right-left)*over+lift,right+(right-left)*over+lift,{tag:'streets'}));
     }
   }
   const patch=(s0,v0,s1,v1,mat,lift)=>surface([[s0,v0],[s1,v0],[s1,v1],[s0,v1]],mat,lift);
@@ -2681,11 +2788,15 @@ function buildGardenTerrain(K) {
       [b[0],yb,b[1]],[a[0],ya,a[1]]],[0,0,-1]);
     // On a sloping end face the collision follows the drawn face in short
     // pieces; one wall at the lowest height lets people in under the bank.
-    const pieces=Math.abs(ya-yb)>.3?Math.ceil(Math.hypot(t-s,w-v)):1;
+    // The pieces are 0.25 m long and reach the surface itself. Metre pieces at their lowest end less 0.14 m
+    // stood up to 0.4 m under the grass: from the lower verge outside one stepped over the wall, could not
+    // step up onto the grass, and dropped through the end face into the hollow.
+    const pieces=Math.abs(ya-yb)>.3?Math.ceil(Math.hypot(t-s,w-v)*4):1;
     for(let i=0;i<pieces;i++){
       const f=i/pieces, g=(i+1)/pieces, mid=(p,q,u)=>p+(q-p)*u;
+      const yf=H(mid(s,t,f),mid(v,w,f)), yg=H(mid(s,t,g),mid(v,w,g));
       K.phys.addWall(...P(mid(s,t,f),mid(v,w,f)),...P(mid(s,t,g),mid(v,w,g)),-.08,
-        Math.min(H(mid(s,t,f),mid(v,w,f)),H(mid(s,t,g),mid(v,w,g)))-.14,.06,'streets');
+        pieces>1?Math.max(yf,yg):Math.min(yf,yg)-.14,.06,'streets');
     }
   };
   // Keep the ground against the back of the parking structure. The north
@@ -2746,8 +2857,11 @@ function buildGardenTerrain(K) {
             if(part[1][0]-part[0][0]>.01)surface(part,mat);
         }else
         surface(outline,mat);
-        if (Math.abs(worldHeight(s,V)-worldHeight(s,v))>.12 || Math.abs(worldHeight(t,W)-worldHeight(t,w))>.12) {
-          supportPatch(outline);
+        // On the nose the deck band (j 0) narrows eastwards. One strip about its tilted centre line left a wedge
+        // of drawn paving without floor at each end: people fell 9 m into the hollow. It is laid in contour
+        // strips like the bands below it, which follow both edges of the band.
+        if (nose || Math.abs(worldHeight(s,V)-worldHeight(s,v))>.12 || Math.abs(worldHeight(t,W)-worldHeight(t,w))>.12) {
+          supportPatch(outline,0,nose);
         } else {
           K.withTerrainSurface(0,()=>K.phys.addRamp(...P(s,va),...P(t,vb),Math.max(V-v,W-w)/2+.025,
             worldHeight(s,va),worldHeight(t,vb),{tag:'streets'}));
@@ -2770,6 +2884,27 @@ function buildGardenTerrain(K) {
   rim(291.6,-3.9,291.6,-1.4);
   rim(291.6,17,291.6,19);
   rim(396.5,19,396.5,outer(396.5));
+  // The paved deck band (offset 19..23) ends on that face 6 m above the planted strip, with nothing along the
+  // edge: a post-and-rail guard like the one on the footway below, with collision.
+  {
+    const s=396.42, a=P(s,19), b=P(s,23), ya=H(s,19), yb=H(s,23), L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const n=[(b[1]-a[1])/L,0,(a[0]-b[0])/L];
+    for(let i=0;i<=4;i++){const v=19+i, [x,z]=P(s,v);K.box({x,z,y:H(s,v),w:.065,d:.065,h:1.1,mat:0x7f8787,solid:false});}
+    for(const h of [.52,1.05]){
+      const bar=[[a[0],ya+h,a[1]],[b[0],yb+h,b[1]],[b[0],yb+h+.055,b[1]],[a[0],ya+h+.055,a[1]]];
+      K.quad(0x929999,bar,n); K.quad(0x929999,[...bar].reverse(),n.map(c=>-c));
+    }
+    K.phys.addWall(...a,...b,Math.min(ya,yb),Math.max(ya,yb)+1.1,.05,'streets');
+    // Round the last post one slid down the stone face (offset 23..24.4) and off its end, 4 m above the grass:
+    // the end of that face is closed the same height, without a rail on the stonework.
+    for(let v=23;v<24.39;v+=.2)K.phys.addWall(...P(s,v),...P(s,v+.2),H(s,v+.2),H(s,v)+1.1,.05,'streets');
+  }
+  // The stone face of the nose is a retaining wall. Under the deck edge at its top it had no collision, so
+  // from the grass below one walked in under the paving and dropped into the closed hollow beneath the deck.
+  for(let s=373.5;s<396.5;s++){
+    const t=Math.min(s+1,396.5), ledge=u=>35-12*(u-373.5)/23;
+    K.phys.addWall(...P(s,ledge(s)),...P(t,ledge(t)),-.08,Math.min(H(s,ledge(s)),H(t,ledge(t)))-.14,.06,'streets');
+  }
   // The parking floors under the deck end at station 196 on the Famille side and at offset 17 on the
   // east side. Past them the deck stands 10 m over bare ground. Close both ends from the ground to the
   // deck, faced on both sides, so nobody walks or falls into that hollow from any parking floor. The

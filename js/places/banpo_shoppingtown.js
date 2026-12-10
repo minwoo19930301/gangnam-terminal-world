@@ -883,7 +883,8 @@ export function build(K) {
     const floorYs = [K.LEVELS.B1, 0, 4, 7.5, 11, 14.5], roof = 18;
     const labels = ['B1', '1F', '2F', '3F', '4F', '5F'];
     const uses = ['식당가', '생활상가', '미용실 · 사무실', '의원 · 사무실', '학원 · 사무실', n === 4 ? '의원 · 상담실' : n === 8 ? '학원 · 학습실' : '학원 · 업무시설'];
-    const stairHole = rect(-3.65, -6.35, 4.5, -1.85);
+    // The well reaches the inner faces of the stair-core walls (v -6.49, u 4.66), so no slab ledge shows along them.
+    const stairHole = rect(-3.65, -6.49, 4.66, -1.85);
     K.groundHole(stairHole);
 
     function seat(u, y, v, col = 0x584639, face = 1) {
@@ -953,7 +954,7 @@ export function build(K) {
           seat(q - 1.05, y, centerV + 1.2, 0x7c9b90);
           box(q - 1.05, y + 0.42, centerV + 0.35, 0.65, 0.07, 0.6, 0xc6b496);
         } else box(q - 0.9, y + 0.55, centerV, 0.6, 0.2, 1.75, 0xb0cbc3);
-        sign('접수 · 진료 안내', mid, y + 2.05, va + 0.12, Math.min(2.5, q - a - 0.5), 0.45, '#f0eee4', { fg: '#48615e' });
+        sign('접수 · 진료 안내', mid, y + 0.45, va + 1.49, Math.min(2.5, q - a - 0.9), 0.45, '#f0eee4', { fg: '#48615e' });
         box(a + 0.55, y, va + 0.5, 0.45, 1.05, 0.4, 0xe5e6dd);
         box(a + 0.55, y + 1.05, va + 0.5, 0.23, 0.4, 0.24, { tex: 'glass', color: 0xb6d7e3 }, { solid: false });
         // Flat on the consultation-room partition above its door (not mirrored by side), facing reception.
@@ -1041,6 +1042,8 @@ export function build(K) {
       box(entryU, 2.93, front + 0.26, 3.1, 0.50, 0.58, 0xbdbcb3, { solid: false });
       sign(`반포쇼핑타운 ${n}동`, entryU, 3.18, front + 0.565, 2.9, 0.34, '#d1cec1', { fg: '#575349', offset: 0.01 });
     }
+    // The entrance canopy is lit at night: register it so the doorstep and forecourt are not black.
+    { const [lx, lz] = P(entryU, front + 0.9); K.streetLight?.(lx, 3.2, lz, 1); }
     sign(['지하상가', '식당가 ↓'], entryU - 2.05, 1.66, front + 0.18, 0.92, 0.82, '#efe8ce', { fg: '#7a3b30', offset: 0.02 });
     // Furniture is at the shop edge, wholly on our north-side forecourt.
     const benchU = Math.max(-W / 2 + (n === 1 ? 9 : 1.8), -12);
@@ -1084,6 +1087,8 @@ export function build(K) {
       if (f === 0 || f >= 2) K.hpoly('banpo-acoustic', poly, ceiling, false, [stairHole]);
       const names = f === 0 ? (PHOTO_B1[n] || tenant.b) : f === 1 ? tenant.g : f === 2 ? (n === 4 ? ['장솔학원', '표준수학', ...tenant.h] : tenant.h) : f === 3 && tenant.clinic ? [tenant.clinic] : f === 4 ? tenant.fourth || [] : f === 5 ? tenant.fifth || [] : [];
       K.zone({ name: `반포쇼핑타운 ${n}동`, floor: labels[f], sub: [...names, uses[f]].join(' · '), poly, y0: y, y1: next - 0.03, priority: 2 });
+      // Night room light is sampled on a coarse grid; reach one cell past the facade so rooms beside the windows stay lit.
+      if (f >= 2) K.coveredLightWell(rect(-W / 2 - 1.5, back - 1.5, W / 2 + 1.5, front + 1.5), y, ceiling);
 
       const openings = [];
       if (f === 1) for (const v of [front, back]) { const p = P(v === front ? entryU : -1.5, v); openings.push({ x: p[0], z: p[1], w: 2.6, y0: y, y1: y + 2.9 }); }
@@ -1207,15 +1212,14 @@ export function build(K) {
       }
       // Structural cores, partitions and guarded wells exist before lazy furnishing.
       if (f > 0) {
-        wall(-3.65, -1.82, 4.55, -1.82, y, y + 1.05, { thick: 0.055, mat: 0xa2a4a2 });
-        wall(4.55, -6.35, 4.55, -1.82, y, y + 1.05, { thick: 0.055, mat: 0xa2a4a2 });
+        wall(-3.65, -1.82, 4.66, -1.82, y, y + 1.05, { thick: 0.055, mat: 0xa2a4a2 });
         // Close the slot between the two flights; the top floor has no upward flight, so its mouth is guarded too.
         wall(-3.65, -4.35, -3.65, f === floorYs.length - 1 ? -1.82 : -3.8, y, y + 1.05, { thick: 0.055, mat: 0xa2a4a2 });
       }
       // Bulkhead from the dropped ceiling up to the slab above, on the two open sides of the stair well.
       if (f === 0 || f >= 2) {
-        wall(-3.65, -1.85, 4.5, -1.85, ceiling, next - 0.24, { mat: 0xe8e6df, thick: 0.06, solid: false });
-        wall(-3.65, -6.35, -3.65, -1.85, ceiling, next - 0.24, { mat: 0xe8e6df, thick: 0.06, solid: false });
+        wall(-3.65, -1.85, 4.66, -1.85, ceiling, next - 0.24, { mat: 0xe8e6df, thick: 0.06, solid: false });
+        wall(-3.65, -6.49, -3.65, -1.85, ceiling, next - 0.24, { mat: 0xe8e6df, thick: 0.06, solid: false });
       }
       wall(-5.75, -6.55, 4.7, -6.55, y, next, { mat: 0xf0efea, thick: 0.12 });
       wall(4.72, -6.55, 4.72, -1.8, y, next, { mat: 0xf0efea, thick: 0.12 });
@@ -1401,10 +1405,10 @@ export function build(K) {
           // Keep all directory panels and fittings. The old generic list copied
           // 우고집 into 1/2/3/7/8동 despite its photo-confirmed 5동 assignment;
           // only that stale label becomes a generic use, not a new tenant.
-          const dirNames = n === 4 ? ['동해횟집', '4동노래방', '장터순대국', '5092호프', '반포교집', '담은', '하얀집', '하림', '반포갈비'] : n === 6 ? ['아리수포차', '그집', '기린부동산', '아리수포차', '싼타페', '미용실'] : n === 5 ? ['노래방', '하트타임', '숙이네', '우고집', '서래곱창', '터미널포차', '일번지'] : ['충무할매김밥', '만끽치킨', '배부장찌개', '온유월식당', '식당', '반포대교', '명불허전'];
+          const dirNames = n === 4 ? ['동해횟집', '4동노래방', '장터순대국', '5092호프', '반포교집', '담은', '하얀집', '하림', '반포갈비'] : n === 6 ? ['아리수포차', '그집', '기린부동산', '아리수포차', '싼타페', '미용실'] : n === 5 ? ['노래방', '하트타임', '숙이네', '우고집', '서래곱창', '터미널포차', '일번지'] : (m => [...m, ...Array.from({ length: Math.max(0, 6 - m.length) }, (_, k) => `지하${m.length + k + 1}호`)])(PHOTO_B1[n].map(t => t.replace(' 원조골뱅이', '')));
           // At the stair turn, panels face the descending flight. The wall is 4.25m wide.
           sign('지하상가 안내', 4.37, -0.95, -4.12, 4.1, 0.28, '#b65340', { rotY: angle - PI / 2 });
-          const panels = n === 4 ? dirNames : [...dirNames, ...dirNames].slice(0, n === 6 ? 7 : 12);
+          const panels = n === 4 || PHOTO_B1[n].length < 5 ? dirNames : [...dirNames, ...dirNames].slice(0, n === 6 ? 7 : 12);
           panels.forEach((text, j) => sign(Array.from(text), 4.37, -1.68, -6.12 + (j + 0.5) * 4 / panels.length, 4 / panels.length - 0.015, 1.12, '#f6f3e9', { fg: ['#a9332e', '#233d71', '#285a42'][j % 3], rotY: angle - PI / 2 }));
           sign('← 나가는 곳', 4.35, -2.62, -4.15, 1.1, 0.22, '#28795d', { rotY: angle - PI / 2 });
           // Additional low arrival directory gives each basement an identifiable landing.
@@ -1451,6 +1455,9 @@ export function build(K) {
       K.stairs(...a, ...b, { ya: y, yb: half, w: 1.8, mat: 'banpo-terrazzo' });
       K.slab(rect(2.5, -6.2, 4.48, -1.95), half, { mat: 'banpo-terrazzo', thick: 0.15 });
       K.stairs(...d, ...e, { ya: half, yb: next, w: 1.8, mat: 'banpo-terrazzo' });
+      // Night room light: the storey zones stop at each suspended ceiling, so the stair core between them is
+      // declared as a covered well, in layers, because the flights above each layer count as its ceiling.
+      for (let yy = y; yy < next - 0.6; yy += 1.2) K.coveredLightWell(rect(-5.3, -7.9, 6.1, -0.5), yy, next);
       for (const [ua, ub, v, ya, yb] of [[-3.8, 2.55, -2.9, y, half], [2.55, -3.8, -5.25, half, next]]) {
         const steps = Math.ceil((yb - ya) / 0.17);
         for (let k = 1; k <= steps; k++) box(ua + (ub - ua) * k / steps, ya + (yb - ya) * k / steps + 0.005, v, 0.045, 0.012, 1.77, 0x34393a, { solid: false });

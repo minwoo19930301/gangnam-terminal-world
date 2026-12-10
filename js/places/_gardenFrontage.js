@@ -97,7 +97,7 @@ export function buildGardenFrontage(K, road) {
   // height; it used to start under the band on the falling ground and cut a saw-tooth line through the paving.
   // (On the very edge the 2 m bank beside the collector at s 60..66 came out steeper than 1:1.) Where the
   // ground does not fall the toe stays on its old line. The skin starts at the kerb.
-  const bandEdge=edgeAt([498559932],-1,3.55),bandKerb=edgeAt([498559932],-1,.15);
+  const bandEdge=edgeAt([498559932],-1,3.85),bandKerb=edgeAt([498559932],-1,.15);
   const climbOut=[gardenStation(91.4,214.52),gardenStation(148.78,185.23)].sort((a,b)=>a-b);
   const skinKerb=edgeAt([473798788,498559932,691602197,218870945],-1,0);
   const slipKerb=edgeAt([498559930],-1,0);
@@ -139,7 +139,7 @@ export function buildGardenFrontage(K, road) {
     // 0 where the ground under the band does not fall (the toe stays where it was), 1 where it falls 0.3 m or more.
     const fall=(kerbV,edgeV)=>Math.max(0,Math.min(1,(relief(...gardenPoint(s,kerbV))-relief(...gardenPoint(s,edgeV)))/.3));
     const bKerb=bandKerb(s),aKerb=s>=climbOut[0]&&s<=climbOut[1]?cutKerb(s,.15):undefined,cut0=cutKerb(s);
-    const bV=bKerb===undefined?arterialV:arterialV+(bandEdge(s)-arterialV)*fall(bKerb,bandEdge(s));
+    const bV=bKerb===undefined?arterialV:bandEdge(s); // C089: always on the band's outer part, so the grass edge runs parallel to the kerb
     const cV=aKerb===undefined?cut0:cut0+(cutKerb(s,3.55)-cut0)*fall(aKerb,cutKerb(s,3.55));
     const toeV=Math.min(bV,slipKerb(s)??Infinity,cV??Infinity);
     const kerbV=toeV===cV?aKerb:toeV===bV?bKerb:undefined;
