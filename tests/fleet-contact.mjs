@@ -3,13 +3,14 @@
 import assert from 'node:assert/strict';
 import initJolt from 'jolt-physics';
 import { vehicles } from '../assets/models/fleet/meshes.js';
-import { vehicleContacts } from '../js/fleet.js';
+import { vehicleContacts, isCarBody } from '../js/fleet.js';
 
 const Jolt = await initJolt();
 const origin = new Jolt.RVec3(0,0,0), rotation = new Jolt.Quat(0,0,0,1), scale = new Jolt.Vec3(1,1,1);
 const rayFrom = new Jolt.RVec3(0,0,0), upwards = new Jolt.Vec3(0,.5,0);
 let count=0, maxError=0;
-for (const [kind,{mm,faces}] of Object.entries(vehicles)) {
+// (car and taxi are drawn with the procedural bodies of js/cars/ now; tests/car-bodies.mjs checks their contacts)
+for (const [kind,{mm,faces}] of Object.entries(vehicles).filter(([kind]) => !isCarBody(kind))) {
   const triangles = new Jolt.TriangleList();
   triangles.reserve(faces.length/4);
   const vertex = i => new Jolt.Vec3(mm[i*3]/1000,mm[i*3+1]/1000,mm[i*3+2]/1000);
