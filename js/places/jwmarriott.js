@@ -1882,7 +1882,10 @@ export function build(K) {
     roofSurface('정원 산책로',{ tex: 'darkstone', color: 0xc9bfae }, [-23.6, 5.5, -17.4, 57], gy + 0.005);
     // Night: the garden has no roof, so only registered lamps light it. Slim post lamps stand in the
     // lawn kerbs beside the promenade and the perimeter paving (positions are inferred, not surveyed).
-    for (const [u, v] of [[-31, 8], [-31, 24], [-31, 40], [-31, 56], [-24, 8], [-24, 24], [-24, 40], [-24, 56], [-17, 16], [-17, 32], [-17, 48], [-12, 8], [-12, 24], [-12, 40], [-12, 56]]) {
+    // The two posts on the south perimeter paving stand clear of the kerbs: over the street lamps below,
+    // the night light gives a surface only the lamps whose foot is on its own level, and a lamp on a
+    // kerb counts as standing on the kerb top, so without them the paving and lawns there stay black.
+    for (const [u, v] of [[-31, 8], [-31, 24], [-31, 40], [-31, 56], [-24, 8], [-24, 24], [-24, 40], [-24, 56], [-17, 16], [-17, 32], [-17, 48], [-12, 8], [-12, 24], [-12, 40], [-12, 56], [-28, 58.5], [-14.5, 58.5]]) {
       CY(u, v, y, 0.05, 4, 0x3b302a, { seg: 6, solid: false });
       CY(u, v, y + 4, 0.16, 0.18, { tex: 'emit', color: 0xfff0d0 }, { seg: 8, solid: false });
       const [lx, lz] = P(u, v); baseKit.streetLight?.(lx, y + 4.05, lz, .23);
@@ -2387,7 +2390,7 @@ export function build(K) {
     HP({ tex: 'wood', color: 0x9c7a58 }, [-7.85, 39.6, 15.85, 57.9], y + 0.01);
     SLAB([6, 39.65, 15.85, 57.9], ym, { mat: { tex: 'carpet', color: 0xb8a68c }, thick: 0.25, holes: [] });
     STR(-2, 56.6, 6, 56.6, y, ym, 1.5);
-    RAIL(6, 39.7, 6, 55.7, ym); RAIL(6, 57.5, 6, 57.85, ym);
+    RAIL(6, 39.7, 6, 55.7, ym); RAIL(6, 57.35, 6, 57.9, ym);
     for (const [u, v, f] of [[-5.5, 50, 'S'], [-1.5, 53.5, 'W'], [-5.5, 54, 'N']]) SOFA(u, v, y, 3.2, f, 0xe8e0d2);
     TABLE(-4, 52, y, { r: 0.7, chairs: 0, h: 0.42, top: 0x2b2b2b });
     B({ u: 2.5, v: 50.5, y: y + 0.65, w: 1.5, d: 2.2, h: 0.35, mat: 0x0f0f10 });

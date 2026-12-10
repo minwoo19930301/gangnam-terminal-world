@@ -1175,6 +1175,8 @@ export function build(K) {
   K.stairs(...P(4.35,113.20),...P(4.35,119.20),{ya:9.4,yb:11.8,w:1.4,mat:0x4b3d37,sideMat:0xe9e4dc,railMat:0x8a7756});
   K.slab(rect(1.65,112.45,5.15,113.75),9.4,{mat:0x5a4c45,thick:.15,under:false,ceil:false,edge:false});
   for(const [a,b,c,d] of [[1.65,112.5,1.65,119.2],[5.15,112.5,5.15,119.2],[1.65,112.5,5.15,112.5],[1.65,119.2,3.55,119.2]])wall(a,b,c,d,11.8,12.8,{mat:0x4b4944,thick:.05});
+  // The 2F outline stops at the recessed glazing: close the 1F/1M ceiling under that band with a stone ledge.
+  K.slab(rect(23, 0, 44, BAY_BACK), LV['2F'], { mat: 'ssg_granite', thick: TH['2F'], under: CEIL, walk: false, edge: false });
   // Continue the annex landing and its public connection on the upper levels.
   for(const id of ['6F','7F','8F','9F','10F','11F']){
     const y=LV[id], bounds=[0,VD,UW,145.3];
@@ -1989,6 +1991,14 @@ export function build(K) {
       const [v0, v1] = lane === 0 ? [vA, vB] : [vB, vA];
       const a = P(u, v0), b = P(u, v1);
       K.stairs(a[0], a[1], b[0], b[1], { w: 1.6, ya, yb, mat: { tex: 'darkstone', color: 0xb0aaa2 }, railMat: 0x5c6166 });
+      // The drawn stair block is solid: keep visitors from walking into the space under the flight.
+      const n = 8, dv = (v1 - v0) / n;
+      for (let i = 1; i < n; i++) for (const du of [-.8, .8]) {
+        const p = P(u + du, v0 + dv * i), q = P(u + du, v0 + dv * (i + 1));
+        K.phys.addWall(p[0], p[1], q[0], q[1], ya, ya + (yb - ya) * i / n - .02, .05, 'shinsegae');
+      }
+      const e0 = P(u - .8, v1), e1 = P(u + .8, v1);
+      K.phys.addWall(e0[0], e0[1], e1[0], e1[1], ya, yb - .05, .05, 'shinsegae');
     }
     // guards around each floor's stair hole
     for (let s = Math.max(1,first); s <= top; s++) {
@@ -14660,7 +14670,7 @@ export function build(K) {
         if(W>2.2&&D>1.8)fsign('금강',W/2,D-.48,y+2.55,Math.min(1.7,W-.5),.25,{bg:null,fg:'#393a38',twoSided:true});
       }
       if(id==='4F'&&/캐주얼 슈즈|컨템포러리 슈즈|국내 슈즈|컴포트 슈즈/.test(name))
-        B(W/2,D-.42,Math.min(W-.5,5.0),.08,.52,1.75,{tex:'emit',color:0x80b8e0});
+        B(W/2,D-.42,Math.min(W-.5,5.0),.08,.52,1.75,{tex:'emit',color:0xeee6d4});
       if(id==='4F'&&name.startsWith('분더샵 슈')&&W>8&&D>3){
         // The 2026-11-10 Gangnam directory lists René Caovilla, Saint Laurent
         // and Balenciaga together in this shared concession. The directory

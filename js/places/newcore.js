@@ -762,7 +762,8 @@ function retail(F, number) {
   const { K, L, W, B, S, wall, person } = F;
   const names = number === 1 ? ['OLIVE YOUNG', '아웃도어', '우리은행'] : ['DESIGNERS', 'luxury gallery', 'Black&White', 'FRANGERIE', '하나은행'];
   const span = (L - 8) / names.length, depth = 12.5;
-  for (let i = 0; i <= names.length; i++) { const u = -L / 2 + 4 + i * span; wall(u, 1, u, depth, 0, 3.45, { mat: 0xe6dfd3, thick: 0.12 }); }
+  // In 1관 the south end wall (with its street door) closes the bank bay; a last partition would leave a 4 m blank strip.
+  for (let i = 0; i <= names.length; i++) { if (number === 1 && i === names.length) continue; const u = -L / 2 + 4 + i * span; wall(u, 1, u, depth, 0, 3.45, { mat: 0xe6dfd3, thick: 0.12 }); }
   for (let u = -L / 2 + 15; u < L / 2 - 5; u += 14) B(u, 0, depth + 6, 0.62, 4.8, 0.62, 0xe4ddce);
   K.detail({ name: number + '관 1층 매장', floor: '1F', poly: F.p, y0: 0, y1: 5 }, () => {
     names.forEach((name, i) => {
@@ -1365,7 +1366,10 @@ function upperSalesFloor(F, num, floor, top) {
       const bayWidth = span - 1.35;
       B(u, y + .015, front - inset * depth / 2, bayWidth, .018, depth, side ? 0xd8d1c3 : 0xe9dece, { solid:false });
       B(u, y, back, bayWidth, 3.58, .16, wall);
-      B(u - bayWidth / 2, y, front - inset * depth / 2, .15, 3.58, depth, wall);
+      // Solid side piers fill the 1.35 m between neighbouring bays, so no blank slot opens between shops.
+      const pier = (span - bayWidth) / 2;
+      B(u - bayWidth / 2 - pier / 2 + .075, y, front - inset * depth / 2, pier + .15, 3.58, depth, wall);
+      B(u + bayWidth / 2 + pier / 2, y, front - inset * depth / 2, pier, 3.58, depth, wall);
       for (const sign of [-1, 1]) B(u + sign * (bayWidth / 2 - .25), y, front, .31, 3.12, .32, accent);
       if(yucheon){
         // Retain the department fascia either side of the photographed open restaurant portal.

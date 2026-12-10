@@ -866,7 +866,7 @@ export function build(K) {
       if(fit.lobby){
         K.slab(frame([P(12.1,0),P(18.1,0)]).poly(-3,3),B1,{mat:'station-granite'});
         K.slab(frame([P(13.5,0),P(16.7,0)]).poly(-3.1,3.1),B1+2.9,{mat:'concrete',under:'station-grid',walk:false,thick:.08});
-        hall([P(15.1,pair*3),P(15.1,pair*(3+fit.stub)),...(fit.route||[]),target],6,B1,{label:'7호선 타는 곳 ↓',openings:ops});
+        hall([P(15.1,pair*3),P(15.1,pair*(3+fit.stub)),...(fit.route||[]),target],6,B1,{floor:'B1',name:'고속터미널역 '+number+'번 출구 통로',sub:dest,label:'7호선 타는 곳 ↓',openings:ops});
       }
     }else{
     // Exit 3 joins through the open hall end; a side cut at its stair landing
@@ -886,12 +886,13 @@ export function build(K) {
       if(Math.abs(K.polyArea([bot,C,L]))>.1)K.slab([bot,C,L],B1,{mat:'station-granite'});
       for(const [p,q] of [[S,L],[L,C]])if(Math.hypot(q[0]-p[0],q[1]-p[1])>=.2)K.wall(...p,...q,B1,B1+2.9,{mat:'station-panels',thick:.18});
     }
-    hall([bot,target],6,B1,{label:'7호선 타는 곳 ↓',openings:ops});
+    hall([bot,target],6,B1,{floor:'B1',name:'고속터미널역 '+number+'번 출구 통로',sub:dest,label:'7호선 타는 곳 ↓',openings:ops});
     }
     for(const v of [-2.9,2.9]){
       const l=P(0,v),r=P(pair?end:14.6,v);
       const open=number==='4'?[{at:5,w:10,y0:B1,y1:B1+3.2}]:pair&&Math.sign(v)===pair?[{at:13.6,w:3,y0:B1,y1:B1+2.9}]:[];
-      K.wall(...l,...r,B1,1,{mat:0xa7adb0,thick:.22,openings:open});
+      // Exit 4's stair walls also stand inside the B1 hall: tile them like the hall, not bare grey.
+      K.wall(...l,...r,B1,1,{mat:number==='4'?'station-ceramic':0xa7adb0,thick:.22,openings:open});
       K.wall(...l,...r,.25,1.15,{mat:'glass',thick:.04});
       for(const s of [0,4.8,9.6,14.3]){const p=P(s,v);K.cyl({x:p[0],z:p[1],y:.15,r:.065,h:2.9,mat:'metal',seg:8});}
       beam([l[0],3.1,l[1]],[r[0],3.1,r[1]],.1,0x6d7d83);
@@ -1082,6 +1083,8 @@ export function build(K) {
       const wallTaken=a=>{
         for(let s=14;s<f.length-6;s+=31)if(Math.abs(a-s)<5.3&&hasName(s))return true;
         for(let s=31;s<f.length+1;s+=43)if(Math.abs(a-(s+.7))<3.1&&hasFacilities(s))return true;
+        // The navy exit guide board (built further down at s=line board+10 on the west/negative wall).
+        if(side===-1&&Math.abs(a-({3:115,7:108,9:105})[line])<4.5)return true;
         return false;
       };
       for(let s=14;s<f.length-6;s+=31){
@@ -1401,6 +1404,8 @@ export function build(K) {
   core(19,162,B1,B2);core(-124,250,B1,B2);
   // Skirts round the two B2 ceiling holes, up to the B1 floor, so the outside does not show beside the flights.
   for(const r of b1Voids)K.polyWalls(rect(...r),B2+2.9,B1,{mat:'station-panels',inner:'station-panels',thick:.12});
+  // North of the B1 hall's wall the east void has no room above it: roof that strip at B1 so the stair does not look into black.
+  K.slab([[17,145],[25,145],[25,150.46],[17,153.66]],B1,{mat:'concrete',under:'station-grid',thick:.08,walk:false});
   // The west landing and its short hall sit south of the B1 hall: enclose them and roof the landing.
   for(const [ax,az,bx,bz] of [[-114.11,240.37,-112.23,241.15],[-112.23,241.15,-117.23,253.15],[-117.23,253.15,-118,254],[-118,254,-126,254],[-126,254,-126,246.1]])K.wall(ax,az,bx,bz,B1,B1+2.9,{mat:'station-ceramic',thick:.18});
   cutSlab(rect(-126,246,-117,254.2),B1+2.9,[],{mat:'concrete',under:'station-grid',thick:.08,walk:false});

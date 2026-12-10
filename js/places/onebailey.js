@@ -101,7 +101,9 @@ export function build(K){
   wall(48,39,48,40,F,1.15,'ob-court-stone');wall(80,29,80,40,F,1.15,'concrete');
   K.groundHole(R(48,7.2,80,40));
   // Broad stone seating and a separate walking stair both reach the open-air upper landing.
-  for(let i=0;i<15;i++)box(61.75,17+(i+.5)*1.4,F,1.4,(i+1)*.4,27.5,floor,true);
+  for(let i=0;i<15;i++)box(61.55,17+(i+.5)*1.4,F,1.4,(i+1)*.4,27.1,floor,true);
+  // Stone cheek wall between the seat steps and the walking stair, so their step edges do not zigzag.
+  for(let i=0;i<15;i++)wall(75.3,17+i*1.4,75.3,17+(i+1)*1.4,F,F+(i+1)*.4+.05,'ob-court-stone',{thick:.4});
   K.stairs(...P(77.75,17),...P(77.75,38),{w:4.5,ya:F,yb:0,mat:floor,rails:true});
   K.slab(R(48,38,80,42),0,{mat:floor});
   // Covered side of the asymmetric court: _35 has a dark overhang at camera-right.

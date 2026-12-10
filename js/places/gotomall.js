@@ -560,7 +560,9 @@ export function build(K) {
   const JUNC = [{ id: 'J1', p: [-70, -89], to: '신세계백화점 강남점 B1 · 식품관' }, { id: 'J2', p: [120, -159], to: '경부선 터미널 B1 · 한가람문구 · 다이소 1번 출입구' }, { id: 'J3', p: [-150, -57.5], to: '센트럴시티 B1 · 호남선' }];
   for (const J of JUNC) {
     const [u] = UV(J.p[0], J.p[1]); const e = vS(u); J.u = u; J.e = e;
-    const [ox, oz] = P(u, e); envOpen.push({ x: ox, z: oz, w: 8.4, y0: FL, y1: -3.0 });
+    // J2: widen 0.68 m to the west so our perimeter ends flush on gyeongbu's corridor wall (x 116), not as a loose stub inside it
+    const jw = J.id === 'J2' ? 0.68 : 0;
+    const [ox, oz] = P(u - jw / 2, e); envOpen.push({ x: ox, z: oz, w: 8.4 + jw, y0: FL, y1: -3.0 });
     addKeep(RUV(u - 4.8, e - 6.5, u + 4.8, e + 0.5), 'junc:' + J.id);
   }
   // Round 20: user walk #177–188 overrides the old u145 indoor connection.
@@ -1392,7 +1394,10 @@ export function build(K) {
       const key = S.line + ':' + a.toFixed(2);
       if (parts.has(key)) continue; parts.add(key);
       const p = Lp(loc, aw, 0), q = Lp(loc, aw, depthAt(aw));
-      wl(p[0], p[1], q[0], q[1], FL, CY, { mat: M.part, thick: 0.1 });
+      // Row A ends at u -6.2 against the 9호선 gate hall: its end partition faces the public hall, so that
+      // side (+u, drawn by `mat` because the wall runs toward -v) takes the mall wall finish, not the bare shop panel.
+      const hallEnd = S.line === 'A' && aw === W && Math.abs(S.a1 + 6.224) < 0.05;
+      wl(p[0], p[1], q[0], q[1], FL, CY, { mat: hallEnd ? M.wall : M.part, mat2: M.part, thick: 0.1 });
     }
     // 13–17: warm shop floors, pale ceilings, black spot tracks; no entrance doors.
     lquadH(loc, 0.05, W - 0.05, 0.02, D - 0.05, FL + 0.006, info.floor ?? (info.fx === 'clothes' ? (r < 0.5 ? { tex: 'wood', color: 0xc6b18e } : M.apparelFloor) : M.floor), true);
@@ -2999,6 +3004,9 @@ export function build(K) {
     // of -0.6 keeps the glass enclosure (y 1.03+) dark while the stair stays lit to the mouth.
     const zx = K.zone({ name: metro ? `고속터미널역 ${title}` : `고투몰 ${title}`, floor: 'B1', sub: `${X.gate ? X.gate + ' · ' : ''}${X.dest}`, poly: polyOf(ext), y0: FL - 0.5, y1: 0, priority: 3 });
     zx.roofLimit = -0.6;
+    // G3's 3.7 m strip falls between the coarse light-grid cells, so its landing ceiling and upper walls went black
+    // at night. A light well 1.2 m wider on each side, up to the pavement, lights the stair core and landing.
+    if (X.id === 'G3') K.coveredLightWell(polyOf([ext[0] - 1.2, ext[1] - 1.2, ext[2] + 1.2, ext[3] + 1.2]), FL - 0.5, 0);
     if (pv1 - pv0 > 0.7) K.zone({ name: metro ? `${title} 연결통로` : `${title} 연결통로`, floor: 'B1', sub: X.dest, poly: R(pu0, pv0, pu1, pv1), y0: FL - 0.5, y1: CY, priority: 3 });
   }
 
@@ -3006,7 +3014,8 @@ export function build(K) {
   for (const J of JUNC) {
     const Ly = lay(J.u);
     // short jamb returns outside the opening so the seam to the owner's (8 m) corridor never shows the void
-    for (const sg2 of [-1, 1]) wallV(J.u + sg2 * 4.3, J.e + 0.12, J.e + 1.4, FL, CY + 0.3, { mat: M.wall, thick: 0.2 });
+    // J2: gyeongbu's corridor wall (x 116) already meets our perimeter; a west return would stand loose inside its corridor
+    for (const sg2 of [-1, 1]) if (!(J.id === 'J2' && sg2 < 0)) wallV(J.u + sg2 * 4.3, J.e + 0.12, J.e + 1.4, FL, CY + 0.3, { mat: M.wall, thick: 0.2 });
     K.zone({ name: `${J.to.split(' · ')[0]} 연결통로`, floor: 'B1', sub: `${J.id} · ${J.to}`, poly: R(J.u - 4.2, J.e - 6.5, J.u + 4.2, J.e), y0: FL - 0.5, y1: CY, priority: 3 });
     sg(J.to.split(' · ')[0] + ' ↑', J.u, Ly.fD - 0.06, FL + 2.46, 3.6, 0.45, '-v', { bg: '#252627', fg: '#ffd84a', sub: J.to + ' · 연결통로' });
     sg('GOTO MALL 고투몰', J.u, Ly.fD + 0.06, FL + 2.46, 3.6, 0.45, '+v', { bg: '#252627', fg: '#ffffff', sub: '← WEST ZONE · 3호선    EAST ZONE · 9호선 →' });
