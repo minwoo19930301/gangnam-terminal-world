@@ -285,7 +285,7 @@ async function boot() {
   // People walk and shift their weight. Screenshots and automated test pages keep a
   // still crowd so pixel probes repeat; ?peds=1 forces it on, ?peds=0 off.
   const crowdMotion = Q.has('peds') ? Q.get('peds') !== '0' : !SHOT && !navigator.webdriver;
-  const pedestrians = crowdMotion ? createPedestrians({ THREE, scene, phys, osm, count: LOW ? 50 : 120 }) : null;
+  const pedestrians = crowdMotion ? createPedestrians({ THREE, scene, phys, osm, count: LOW ? 50 : 120, relief }) : null;
 
   // ---- virtual doors: every way into another page is a visible door with a sign (js/places/_meta.json entrances/junctions) ----
   // Walking through one reloads straight into the page behind it (no waiting). Outdoors: a door at every building entrance

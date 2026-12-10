@@ -1,10 +1,14 @@
 // Ambient pedestrians around the player, in the manner of an open-world game:
 // a fixed pool walks the floor the player is on, turns at walls, kerbs and
 // drops, keeps off the carriageway outdoors, and is recycled ahead of the
-// player once it falls far behind. One instanced draw per character model.
+// player once it falls far behind. The people are those of js/crowd.js (Seoul in December, js/people-look.js):
+// within FAR_LOD metres of the camera the full skinned mesh, beyond it the simplified one (the source's near and
+// far crowd, with its 46 / 41 m hysteresis); two instanced draws per person model, packed every frame with the
+// walkers in view only.
 // A car the player drives or left in their way: they step aside or stop (carThreat below).
-import { crowdBatch, crowdModels } from './crowd.js';
+import { crowdBatch, crowdModels, lookOf, FAR_LOD } from './crowd.js';
 import { visitorScale } from './visitors.js';
+import { heightFor } from './people-look.js';
 
 const CAR = new Set(['motorway','trunk','trunk_link','primary','primary_link','secondary','secondary_link',
   'tertiary','tertiary_link','residential','unclassified','service','busway','living_street']);
@@ -35,22 +39,64 @@ function carriageways(osm) {
   };
 }
 
-export function createPedestrians({ THREE, scene, phys, osm, count = 120 }) {
+export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief = () => 0 }) {
   const onRoad = carriageways(osm);
-  const batches = crowdModels.map((m, i) => {
-    const b = crowdBatch(THREE, i, Math.ceil(count/crowdModels.length));
-    b.mesh.name = 'Pedestrians ' + m.name;
-    b.mesh.frustumCulled = false;
+  const per = Math.ceil(count/crowdModels.length);
+  // per model: a near and a far batch, each filled from slot 0 with the walkers in view at that level
+  const batches = crowdModels.map((m, i) => [false, true].map(far => {
+    const b = crowdBatch(THREE, i, per, { far });
+    b.mesh.name = 'Pedestrians ' + m.name + (far ? ' far' : '');
+    b.mesh.frustumCulled = false; b.mesh.count = 0;
     scene.add(b.mesh);
     return b;
-  });
+  }));
   const matrix = new THREE.Matrix4(), rotation = new THREE.Quaternion(), up = new THREE.Vector3(0,1,0);
-  const point = new THREE.Vector3(), scale = new THREE.Vector3(), hidden = new THREE.Matrix4().makeScale(0,0,0);
-  const forward = new THREE.Vector3();
+  const point = new THREE.Vector3(), scale = new THREE.Vector3();
+  const forward = new THREE.Vector3(), frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 1.2);
   const walkers = [];
-  for (const b of batches) for (let j = 0; j < b.mesh.count; j++) {
-    b.mesh.setMatrixAt(j, hidden);
-    walkers.push({ b, j, alive: false, wait: Math.random()*2 });
+  crowdModels.forEach((model, mi) => { for (let j = 0; j < per; j++)
+    walkers.push({ mi, model, alive: false, wait: Math.random()*2, far: false, anim: [0, 0, 0, 0], look: 0, top: [0, 0, 0], bottom: [0, 0, 0], m: new Float32Array(16) }); });
+  // the clip a walker plays: as js/crowd.js play(), kept on the walker until it is packed into a batch
+  function play(w, clip, phase, pace = 1) {
+    const c = w.model.clips[clip]; w.anim[0] = c.start * 100 + c.frames; w.anim[2] = phase; w.anim[3] = pace / c.duration;
+  }
+  const color = new THREE.Color();
+  function dress(w, hash) {
+    const { row, look } = lookOf(w.mi, hash); w.look = row;
+    color.setHex(look.top); w.top[0] = color.r; w.top[1] = color.g; w.top[2] = color.b;
+    color.setHex(look.legs); w.bottom[0] = color.r; w.bottom[1] = color.g; w.bottom[2] = color.b;
+    w.lookInfo = look;
+  }
+  const stat = { near: 0, far: 0, out: 0 };
+  // every walker in view into its level's batch, from slot 0
+  function pack(camera) {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const cx = camera.position.x, cz = camera.position.z;
+    for (const pair of batches) for (const b of pair) b.mesh.count = 0;
+    stat.near = stat.far = stat.out = 0;
+    for (const w of walkers) {
+      if (!w.alive) continue;
+      const d = Math.hypot(w.x - cx, w.z - cz);
+      // the source's hysteresis: far beyond FAR_LOD + 1 m, near again inside FAR_LOD - 4 m
+      if (!w.far && d > FAR_LOD + 1) w.far = true; else if (w.far && d < FAR_LOD - 4) w.far = false;
+      sphere.center.set(w.x, w.y + relief(w.x, w.z) + .9, w.z);
+      if (d > 3 && !frustum.intersectsSphere(sphere)) { stat.out++; continue; }
+      const b = batches[w.mi][w.far ? 1 : 0], k = b.mesh.count++;
+      b.mesh.instanceMatrix.array.set(w.m, k * 16);
+      b.anim.array.set(w.anim, k * 4); b.look.array[k] = w.look;
+      b.tints[0].array.set(w.top, k * 3); b.tints[1].array.set(w.bottom, k * 3);
+      w.far ? stat.far++ : stat.near++;
+    }
+    for (const pair of batches) for (const b of pair) {
+      b.mesh.visible = b.mesh.count > 0;   // (an empty instanced mesh still costs a draw call's set-up)
+      if (!b.mesh.count) continue;
+      b.mesh.instanceMatrix.needsUpdate = b.anim.needsUpdate = b.look.needsUpdate = b.tints[0].needsUpdate = b.tints[1].needsUpdate = true;
+    }
+  }
+  function place(w) {
+    matrix.compose(point.set(w.x, w.y, w.z), rotation.setFromAxisAngle(up, w.facing), visitorScale(w.hash, w.height, scale, w.model.height));
+    matrix.toArray(w.m);
   }
   const probe = { x: 0, z: 0 };
   function clear(x, y, z) {
@@ -76,13 +122,13 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120 }) {
       const y = ground(x, z, player.y);
       if (y === null || !clear(x, y, z)) continue;
       const hash = (Math.random()*4294967296) >>> 0;
-      // The clip's own pace is a brisk stride: slow it to a city stroll and keep the feet planted.
-      const pace = .74 + Math.random()*.16;
-      Object.assign(w, { alive: true, x, y, z, heading: Math.random()*Math.PI*2,
-        speed: w.b.model.speed*pace, height: 1.66 + Math.random()*.16, hash, wander: 2 + Math.random()*5 });
+      // A city stroll, 1.0 to 1.3 m/s: the clip is baked at the model's speed; pace and height scale it, so the feet stay planted.
+      const pace = .8 + Math.random()*.2, height = heightFor(w.model, hash);
+      Object.assign(w, { alive: true, x, y, z, heading: Math.random()*Math.PI*2, far: false,
+        speed: w.model.speed*pace*height/w.model.height, height, hash, wander: 2 + Math.random()*5 });
       w.facing = w.heading;
-      w.b.dress(w.j, hash);
-      w.b.play(w.j, 'walk', Math.random(), pace); w.pace = pace; w.clip = 'walk';
+      dress(w, hash);
+      play(w, 'walk', Math.random(), pace); w.pace = pace; w.clip = 'walk';
       return true;
     }
     return false;
@@ -112,7 +158,7 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120 }) {
         spawned++;
         if (!spawn(w, player, camera)) { w.wait = .5; continue; }
       } else if (Math.hypot(w.x-player.x, w.z-player.z) > LOSE || Math.abs(w.y-player.y) > 3) {
-        w.alive = false; w.wait = Math.random(); w.b.mesh.setMatrixAt(w.j, hidden); continue;
+        w.alive = false; w.wait = Math.random(); continue;
       }
       const threat = cars?.length ? carThreat(w, cars) : null;
       if (threat?.dodge) {
@@ -122,19 +168,18 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120 }) {
         if (y !== null && clear(nx, y, nz)) { w.x = nx; w.z = nz; w.y += (y - w.y)*Math.min(1, dt*12); }
         else { const bx = w.x - (o.sh*(o.fwd ?? 1))*DODGE*dt, bz = w.z - (o.ch*(o.fwd ?? 1))*DODGE*dt, by = ground(bx, bz, w.y); if (by !== null && clear(bx, by, bz)) { w.x = bx; w.z = bz; } }
         w.heading = Math.atan2(dx, dz); w.dodged = (w.dodged || 0) + dt; w.waitCar = .8;
-        if (w.clip !== 'dodge') { w.b.play(w.j, 'walk', Math.random(), 1.35); w.clip = 'dodge'; }
+        if (w.clip !== 'dodge') { play(w, 'walk', Math.random(), 1.35); w.clip = 'dodge'; }
       } else if (threat || (w.waitCar ??= 0) > 0) {
         w.waitCar = threat ? .8 : w.waitCar - dt;   // stand and let it pass
         if (threat) w.stopped = (w.stopped || 0) + dt;
-        if (w.clip !== 'idle') { w.b.play(w.j, 'idle', Math.random(), 1); w.clip = 'idle'; }
+        if (w.clip !== 'idle') { play(w, 'idle', Math.random(), 1); w.clip = 'idle'; }
       }
       if (threat || w.waitCar > 0) {
         let d = w.heading - w.facing; d = Math.atan2(Math.sin(d), Math.cos(d)); w.facing += d*Math.min(1, dt*8);
-        matrix.compose(point.set(w.x, w.y, w.z), rotation.setFromAxisAngle(up, w.facing), visitorScale(w.hash, w.height, scale));
-        w.b.mesh.setMatrixAt(w.j, matrix);
+        place(w);
         continue;
       }
-      if (w.clip !== 'walk') { w.b.play(w.j, 'walk', Math.random(), w.pace || .8); w.clip = 'walk'; }
+      if (w.clip !== 'walk') { play(w, 'walk', Math.random(), w.pace || .9); w.clip = 'walk'; }
       if ((w.wander -= dt) < 0) { w.heading += (Math.random()-.5)*1.2; w.wander = 3 + Math.random()*6; }
       const sx = Math.sin(w.heading), sz = Math.cos(w.heading);
       const ahead = ground(w.x + sx*.7, w.z + sz*.7, w.y);
@@ -148,10 +193,9 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120 }) {
       // Ease the body round instead of snapping to the new heading.
       let d = w.heading - w.facing; d = Math.atan2(Math.sin(d), Math.cos(d));
       w.facing += d*Math.min(1, dt*5);
-      matrix.compose(point.set(w.x, w.y, w.z), rotation.setFromAxisAngle(up, w.facing), visitorScale(w.hash, w.height, scale));
-      w.b.mesh.setMatrixAt(w.j, matrix);
+      place(w);
     }
-    for (const b of batches) b.mesh.instanceMatrix.needsUpdate = true;
+    pack(camera);
   }
-  return { update, walkers };
+  return { update, walkers, batches, stats: () => ({ ...stat, alive: walkers.filter(w => w.alive).length }) };
 }
