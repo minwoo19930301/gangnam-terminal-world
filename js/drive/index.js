@@ -210,6 +210,7 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
   }
   return {
     cars, update, keepOut, prompt, pressF, mouseMove, leave, snapshot, resume, sys,
+    doorSpot: exitSpot,   // where the walker stands beside a car's driver's door (js/main.js walks the character there)
     get active() { return !!st.car; },
     get car() { return st.car; },
     get near() { return st.near; },

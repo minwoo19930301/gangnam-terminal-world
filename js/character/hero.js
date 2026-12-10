@@ -1,0 +1,114 @@
+// Adapted from GTA-Times-Square by Patrick Sun (MIT)
+// Source: src/characters/hero.js (loadHeroes, makeHero). Licence: LICENSES/GTA-Times-Square-MIT.txt
+//
+// The player character at modern detail: a MakeHuman-based model (CC0, MakeHuman through MPFB 2.0.18, fitted,
+// dressed and reduced in Blender by the source's tools/blender/hero.py; assets/characters/hero/). Several skinned
+// meshes bound to the skeleton of ./rig.js: the skin of the head (a blink morph), the skin of the body, the clothes,
+// a leather jacket (off by default), hair cards with lashes and brows, fur shells for short hair, the eyes; at three
+// levels of detail (about 30k, 7k and 2.7k triangles).
+// Life: blinks at irregular intervals, eyes that look at the camera when it is near and in front (with small saccades)
+// or straight ahead, and breathing that quickens after a run.
+// Changes for this repo: loaded from assets/characters/hero/ with the r160 GLTFLoader of the importmap; the source's
+// other leads (the scanned lead3 surface, its fitted finger joints, the expression morph) and the second hero are left out.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { BONE_INDEX, REST } from './rig.js';
+import { heroMaterials, eyeMaterial } from './hero-mat.js';
+
+export const HERO_URL = 'assets/characters/hero/';
+const LOD_IN = [9, 24], LOD_HYST = 1.5;     // metres: full detail within 9 m, the middle model to 24 m, then the far one
+
+// -> { key, lods: [{ part: geometry }], tex, mats, info } or null
+export async function loadHero(key = 'kofi', { url = HERO_URL, fade = { value: 1 } } = {}) {
+  const man = await fetch(url + 'hero.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  const info = man?.[key]; if (!info) return null;
+  const loader = new GLTFLoader(), tl = new THREE.TextureLoader(), T = {}, cache = {};
+  const [g] = await Promise.all([loader.loadAsync(url + key + '.glb'), ...Object.entries(info.tex).map(async ([n, f]) => { T[n] = await (cache[f] ??= tl.loadAsync(url + f)); })]);
+  const lods = [{}, {}, {}];
+  g.scene.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const m = /^([a-z0-9]+)_([a-z]+)(?:_(\d))?/.exec(o.name.replace(/\.\d+$/, '')); if (!m) return;
+    const geo = o.geometry, bones = o.skeleton.bones, map = bones.map((b) => BONE_INDEX[b.name] ?? 0);
+    const si = geo.attributes.skinIndex, n = si.count, arr = new Uint16Array(n * 4);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) arr[i * 4 + j] = map[si.getComponent(i, j)];
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(arr, 4));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.2);
+    geo.boundingBox = new THREE.Box3(new THREE.Vector3(-2, -0.2, -2), new THREE.Vector3(2, 2.4, 2));
+    geo.userData.morphs = o.morphTargetDictionary ? { ...o.morphTargetDictionary } : null;
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    lods[m[3] ? +m[3] : 0][m[2]] = geo;
+  });
+  return { key, lods, tex: T, mats: heroMaterials(T, key, fade), info, fade };
+}
+
+const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+export function heroTris(H, lod = 0, jacket = false) {
+  let s = 0; for (const [k, g] of Object.entries(H.lods[lod])) if (k !== 'jacket' || jacket || H.info.always_jacket) s += tri(g); return s;
+}
+
+const NO_SHADOW = ['eyes', 'lashes', 'brows'];
+// Builds the meshes of the hero on a skeleton (inside mdlG) and returns its controller. c: { bones, speed } (speed: m/s
+// over the ground, for the breathing)
+export function makeHero(H, c, mdlG, skeleton, IDENT) {
+  const eyeMat = eyeMaterial(H.tex, H.key, Object.assign(H.info.eyes.map((e) => e.slice()), { r: H.info.eye_r }), H.fade);
+  const levels = H.lods.map((parts, li) => {
+    const g = new THREE.Group(); g.name = 'hero_lod' + li; const meshes = {};
+    for (const [part, geo] of Object.entries(parts)) {
+      const mat = part === 'eyes' ? eyeMat : H.mats[part]; if (!mat) continue;
+      const m = new THREE.SkinnedMesh(geo, mat); m.name = 'hero_' + part; m.bind(skeleton, IDENT);
+      m.castShadow = !NO_SHADOW.includes(part) && part !== 'hair'; m.receiveShadow = true;
+      m.frustumCulled = false;   // (the bounds are of the rest pose; the group is small and always near the camera)
+      if (part === 'jacket' && !H.info.always_jacket) m.visible = false;
+      meshes[part] = m; g.add(m);
+    }
+    g.visible = li === 0; mdlG.add(g);
+    return { g, meshes };
+  });
+  const morphMeshes = Object.values(levels[0].meshes).filter((m) => m.geometry.userData.morphs);
+  const head = c.bones.head, eyeC = H.info.eyes.map((e) => new THREE.Vector3(...e));
+  const st = { lod: 0, blinkT: 2 + Math.random() * 2, blink: 0, sacT: 0.6, sac: new THREE.Vector2(), gz: [new THREE.Vector2(), new THREE.Vector2()], breathP: Math.random() * 6, breathRate: 0.24, jacket: !!H.info.always_jacket, t: 0 };
+  const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _e = new THREE.Euler(), _cam = new THREE.Vector3(), _hp = new THREE.Vector3();
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  return {
+    levels, meshes: levels[0].meshes, eyeMat,
+    tris: () => heroTris(H, st.lod, st.jacket),
+    setJacket(on) { st.jacket = !!on || !!H.info.always_jacket; for (const L of levels) if (L.meshes.jacket) L.meshes.jacket.visible = st.jacket; },
+    get jacket() { return st.jacket; },
+    get lod() { return st.lod; },
+    // cam: the camera position in the world; dist: metres from it
+    update(dt, cam, dist) {
+      st.t += dt;
+      // level of detail
+      let li = st.lod; const want = dist < LOD_IN[0] ? 0 : dist < LOD_IN[1] ? 1 : 2;
+      if (want < li && dist < LOD_IN[want] - LOD_HYST) li = want; else if (want > li) li = want;
+      if (li !== st.lod) { levels[st.lod].g.visible = false; levels[li].g.visible = true; st.lod = li; }
+      if (li > 0) return;
+      // blink: every 2 to 6 s, now and then a double blink
+      st.blinkT -= dt;
+      if (st.blinkT <= 0 && st.blink <= 0) { st.blink = 0.0001; st.blinkT = 1.8 + rnd() * 4.2; if (rnd() < 0.12) st.blinkT = 0.32; }
+      let bw = 0;
+      if (st.blink > 0) { st.blink += dt; const b = st.blink; bw = b < 0.06 ? b / 0.06 : b < 0.1 ? 1 : b < 0.22 ? 1 - (b - 0.1) / 0.12 : 0; if (b >= 0.22) st.blink = 0; }
+      // breathing: slower at rest, quicker and deeper after running
+      const spd = Math.abs(c.speed || 0); st.breathRate += ((spd > 3 ? 0.55 : spd > 1 ? 0.33 : 0.24) - st.breathRate) * (1 - Math.exp(-dt * 0.4));
+      st.breathP += dt * st.breathRate * Math.PI * 2;
+      const br = (0.5 + 0.5 * Math.sin(st.breathP)) * (0.75 + 1.1 * (st.breathRate - 0.24));
+      for (const m of morphMeshes) { const d = m.geometry.userData.morphs; if (d.blink !== undefined) m.morphTargetInfluences[d.blink] = bw; }
+      H.mats.breath.value = br;
+      // gaze: at the camera when it is near and in front of the face, otherwise ahead; small saccades
+      st.sacT -= dt; if (st.sacT <= 0) { st.sacT = 0.35 + rnd() * 1.9; st.sac.set((rnd() - 0.5) * 0.09, (rnd() - 0.5) * 0.05); }
+      head.updateWorldMatrix(true, false); _m4.copy(head.matrixWorld).invert();
+      _cam.copy(cam).applyMatrix4(_m4);                        // the camera in the head's frame (rest: +Z forward)
+      _hp.set(0, 0.04, 0.08);
+      const toCam = _v.copy(_cam).sub(_hp), dcam = toCam.length(); toCam.normalize();
+      const look = dcam < 4.5 && toCam.z > 0.55;
+      for (let i = 0; i < 2; i++) {
+        let yaw = st.sac.x, pitch = st.sac.y;
+        if (look) { _v.copy(_cam).sub(_hp.set(eyeC[i].x - REST.head.x, eyeC[i].y - REST.head.y, eyeC[i].z - REST.head.z)).normalize(); yaw += Math.atan2(_v.x, _v.z); pitch += Math.asin(THREE.MathUtils.clamp(_v.y, -1, 1)); }
+        yaw = THREE.MathUtils.clamp(yaw, -0.45, 0.45); pitch = THREE.MathUtils.clamp(pitch, -0.3, 0.25);
+        const k = 1 - Math.exp(-dt * 28); st.gz[i].x += (yaw - st.gz[i].x) * k; st.gz[i].y += (pitch - st.gz[i].y) * k;
+        _q.setFromEuler(_e.set(-st.gz[i].y, st.gz[i].x, 0, 'YXZ')); _m4.makeRotationFromQuaternion(_q);
+        (i === 0 ? eyeMat.userData.eye.uGazeL : eyeMat.userData.eye.uGazeR).value.setFromMatrix4(_m4);
+      }
+    },
+  };
+}

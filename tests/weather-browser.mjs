@@ -75,10 +75,10 @@ const rainLow = await dropPixels('rain');
 assert.ok(rainLow > 1000, 'rain shows in front of the street, not only against the sky: ' + rainLow);
 assert.ok(rainOpen > 0.005, 'the rain bed is heard: ' + rainOpen);
 await shot('2-rain');
-// V mutes everything, V again brings it back
-await page.keyboard.press('KeyV'); await page.waitForTimeout(600);
-s = await S(); assert.ok(s.sound.rms < 0.001, 'muted: ' + s.sound.rms); assert.match(s.hud, /소리 꺼짐 · V/);
-await page.keyboard.press('KeyV'); await page.waitForTimeout(600);
+// K mutes everything, K again brings it back (V is the camera view since the third-person character)
+await page.keyboard.press('KeyK'); await page.waitForTimeout(600);
+s = await S(); assert.ok(s.sound.rms < 0.001, 'muted: ' + s.sound.rms); assert.match(s.hud, /소리 꺼짐 · K/);
+await page.keyboard.press('KeyK'); await page.waitForTimeout(600);
 s = await S(); assert.ok(s.sound.rms > 0.005, 'unmuted: ' + s.sound.rms);
 lines.push(`outdoors: rain on, road wet ${s.gWet.toFixed(2)}, grip ${s.grip.toFixed(2)}, sound rms ${rainOpen.toFixed(4)} (muted < 0.001)`);
 

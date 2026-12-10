@@ -19,6 +19,7 @@ import { pickReModels, reModelStandIns, loadReModels } from './remodels.js';
 import { createPedestrians } from './pedestrians.js';
 import { visitorClock } from './visitors.js';
 import { createDriving } from './drive/index.js';
+import { makeCamCollide } from './drive/camera-collide.js';
 import { driveWorldOptions } from './drive/world.js';
 import { createEngineSound } from './drive/engine-sound.js';
 import { createWeatherSystem, shelterAt, WEATHERS } from './weather/index.js';
@@ -466,6 +467,8 @@ async function boot() {
     if (e.target.matches?.('input, select')) return;
     keys[e.code] = true;
     if (menuOpen) { if (/^Digit\d$|^Numpad\d$/.test(e.code)) pickFloorByKey(e.code); if (e.code === 'Escape' || e.code === 'KeyE') closeMenu(); return; }
+    if (e.code === 'KeyF' && !e.repeat && boarding) return;
+    if (e.code === 'KeyF' && !e.repeat && startBoarding()) return;
     if (e.code === 'KeyF' && !e.repeat && drive?.pressF()) return;
     if (drive?.active && ['KeyF', 'KeyE', 'KeyR'].includes(e.code)) return;
     if (e.code === 'KeyF' && !e.repeat) { player.fly = !player.fly; player.vy = 0; toast(player.fly ? '비행 모드 (Space 위 / C 아래)' : '걷기 모드'); }
@@ -476,7 +479,8 @@ async function boot() {
     }
     if (e.code === 'KeyH') $('help').classList.toggle('hidden');
     if (e.code === 'KeyY' && !e.repeat) toast('날씨 · ' + WEATHER_TEXT[weather.state.next()]);
-    if (e.code === 'KeyV' && !e.repeat && sound) toast(sound.toggleMute() ? '소리 끔 (V 켜기)' : `소리 켬 · 음량 ${Math.round(sound.volume * 100)}%`);
+    if (e.code === 'KeyK' && !e.repeat && sound) toast(sound.toggleMute() ? '소리 끔 (K 켜기)' : `소리 켬 · 음량 ${Math.round(sound.volume * 100)}%`);
+    if (e.code === 'KeyV' && !e.repeat) setView(view === 3 ? 1 : 3);
     if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && sound) toast(`음량 ${Math.round(sound.setVolume(sound.volume + (e.code === 'BracketRight' ? 0.1 : -0.1)) * 100)}%`);
     if (e.code === 'KeyR') { const r = player.respawn; player.teleport(r.x, r.y, r.z, r.yaw); }
   });
@@ -720,6 +724,83 @@ async function boot() {
     const key = zn && zn.place ? `${zn.place}/${zn.floor || '1F'}` : (player.y < -2 ? 'underground' : 'street');
     reloadAt(key, player.x, player.y, player.z, player.yaw * 180 / Math.PI, areaName(id, META));
   }
+  // ---- the player's character in third person (js/character/): V switches the view. First person stays the default:
+  // the interiors are built for it (narrow shops, stairs, lifts), and a boom pressed against a wall there would put the
+  // camera in the character's head. In third person the boom is pulled in front of walls; shorter than 1 m, the
+  // character is hidden and the view is the walker's own. The model (about 6 MB) loads on the first V (or ?view=3).
+  let view = 1, avatar = null, avatarP = null, boarding = null, avatarPin = null, camBlend = null;
+  const tpCC = makeCamCollide(phys, relief), tpPivot = new THREE.Vector3(), tpDir = new THREE.Vector3(), tpPos = new THREE.Vector3();
+  const WALK_RUN = player.run;
+  async function ensureAvatar() {
+    if (avatar?.loaded) return true;
+    avatarP ??= import('./character/index.js').then(async ({ createAvatar }) => {
+      avatar = createAvatar({ THREE, scene, relief });
+      return avatar.load();
+    }).catch(e => { console.warn('[character]', e); return false; });
+    return avatarP;
+  }
+  async function setView(v) {
+    if (v === 3 && !avatar?.loaded) {
+      toast('3인칭 캐릭터 불러오는 중…');
+      if (!(await ensureAvatar())) { toast('캐릭터를 불러오지 못했어요'); return; }
+    }
+    view = v;
+    // the walker's sprint (11 m/s) is faster than anyone runs; a third-person character sprints at 7 m/s
+    player.run = view === 3 ? 7 : WALK_RUN;
+    if (view === 3) { avatar.fadeTo(1, 0); tpCC.reset(); camBlend = null; avatarFrame.face = player.yaw + Math.PI; }   // facing the way the view looks
+    toast(view === 3 ? '3인칭 시점 · V 1인칭' : '1인칭 시점 · V 3인칭');
+  }
+  const TP_BOOM = 3.2, TP_SIDE = 0.45, TP_HEAD = 1.55;
+  // the camera behind the character's right shoulder, looking where the walker looks; returns the boom length
+  function thirdPersonCamera(dt) {
+    const yaw = player.yaw, pitch = Math.max(-1.1, Math.min(0.85, player.pitch));
+    tpPivot.set(player.x, player.y + relief(player.x, player.z) + TP_HEAD, player.z);
+    // back along the view, up as it pitches down, and a little to the right (right: (cos yaw, -sin yaw))
+    tpDir.set(Math.sin(yaw) * Math.cos(pitch) * TP_BOOM + Math.cos(yaw) * TP_SIDE, -Math.sin(pitch) * TP_BOOM, Math.cos(yaw) * Math.cos(pitch) * TP_BOOM - Math.sin(yaw) * TP_SIDE);
+    const full = tpDir.length(); tpDir.multiplyScalar(1 / full);
+    const len = tpCC.placeOutside(tpPivot, tpDir, full, 0.2, dt);
+    tpPos.copy(tpPivot).addScaledVector(tpDir, len);
+    // just out of the car: from the chase camera to the shoulder in half a second
+    if (camBlend) { camBlend.t += dt / 0.5; const k = Math.min(1, camBlend.t), e = k * k * (3 - 2 * k); tpPos.lerpVectors(camBlend.from, tpPos, e); if (k >= 1) camBlend = null; }
+    camera.position.copy(tpPos);
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    avatarFrame.boom = len;
+    return len;
+  }
+  // F beside a car in third person: the character walks to the driver's door first, then gets in (and dissolves)
+  function startBoarding() {
+    if (view !== 3 || !avatar?.loaded || !drive || drive.active || !drive.near || player.fly) return false;
+    const car = drive.near, door = drive.doorSpot(car);
+    boarding = { car, t: 0, to: door, face: Math.atan2(car.pos.x - door.x, car.pos.z - door.z) };
+    return true;
+  }
+  function boardStep(dt) {
+    const b = boarding; b.t += dt;
+    const dx = b.to.x - player.x, dz = b.to.z - player.z, d = Math.hypot(dx, dz), step = 2.6 * dt;
+    if (d > step && b.t < 1.4) { player.x += dx / d * step; player.z += dz / d * step; return; }
+    player.x = b.to.x; player.z = b.to.z;
+    // at the door: in, and the character dissolves where it stood
+    avatarPin = { x: player.x, y: player.y, z: player.z, face: b.face };
+    boarding = null;
+    if (drive.pressF()) avatar.fadeTo(0, 0.35); else avatarPin = null;
+  }
+  let wasDriving = false;
+  function avatarFrame(dt, driving, input, moveDt = dt) {
+    if (!avatar?.loaded) return;
+    if (wasDriving && !driving && view === 3) {   // just got out: appear at the door, facing the way the car faces
+      avatarPin = null; avatar.fadeTo(0, 0); avatar.fadeTo(1, 0.4);
+      avatarFrame.face = player.yaw + Math.PI; camBlend = { t: 0, from: camera.position.clone() };
+      thirdPersonCamera(0);
+    }
+    wasDriving = driving;
+    if (avatarPin && avatar.fade <= 0.001) avatarPin = null;
+    const at = avatarPin || player, near = (avatarFrame.boom ?? TP_BOOM) > 1;
+    const intent = boarding ? 2.6 : Math.hypot(input.f, input.s) > 0.1 ? (input.run ? player.run : player.speed) : 0;
+    avatar.update(dt, { x: at.x, y: at.y, z: at.z, intent, camera, moveDt, visible: view === 3 && near && !player.fly && (!driving || !!avatarPin),
+      face: avatarPin ? avatarPin.face : boarding && Math.hypot(boarding.to.x - player.x, boarding.to.z - player.z) < 0.3 ? boarding.face : avatarFrame.face, snap: avatarFrame.face !== undefined });
+    avatarFrame.face = undefined;
+  }
+  if (Q.get('view') === '3') setView(3);
   // ---- the city traffic reacts to the player (js/traffic-react.js): the player's cars, and the walker when
   // standing on the street level, are boxes the cars near the player stop for; the city cars near the player
   // are boxes the driven car collides with (a hit stops that car for a few seconds and it honks)
@@ -777,13 +858,19 @@ async function boot() {
     const startX = player.x, startZ = player.z;
     drive?.setGrip(weather.state.gripAt(shelter));   // a wet or snowy road (a roof keeps it dry)
     drive?.sys.setDynamic(traffic?.near);
+    if (boarding) { input.f = input.s = 0; input.jump = input.up = false; }
     const driving = drive ? drive.update(movementTime, { f: input.f, s: input.s, hb: keys.Space }) : false;
     if (!driving) {
-      for (let i = 0; i < movementSteps; i++) player.update(movementTime / movementSteps, input);
+      if (boarding) boardStep(dt);
+      else for (let i = 0; i < movementSteps; i++) player.update(movementTime / movementSteps, input);
       drive?.keepOut();
-      camera.position.set(player.x, player.y + player.eye + relief(player.x, player.z), player.z);
-      camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+      if (view === 3 && avatar?.loaded) thirdPersonCamera(dt);
+      else {
+        camera.position.set(player.x, player.y + player.eye + relief(player.x, player.z), player.z);
+        camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+      }
     }
+    avatarFrame(dt, driving, input, movementTime);
     daylight.sky.position.copy(camera.position);
     daylight.sync();
     for (const f of K._.frameFns) { try { f(dt, t, player); } catch (e) { } }
@@ -806,7 +893,7 @@ async function boot() {
       sound.update(dt, { rain: W.rain, snow: W.snow, wet: W.wet, shelter, inCar: driving });
       if (driving) sound.car(drive.car, { wet: W.wet, cover: W.cover });
     }
-    updateText(hudWeather, `날씨 ${WEATHER_TEXT[weather.state.name]} · Y` + (sound?.muted ? ' · 소리 꺼짐 · V' : ''));
+    updateText(hudWeather, `날씨 ${WEATHER_TEXT[weather.state.name]} · Y` + (sound?.muted ? ' · 소리 꺼짐 · K' : ''));
     reLive?.update(camera, performance.now());
     const zname = currentZone ? currentZone.name : (player.y < -2 ? '지하' : '거리');
     updateText(hudZone, zname + (currentZone?.floor ? ` · ${currentZone.floor}` : ''));
@@ -867,7 +954,8 @@ async function boot() {
   $('loading').classList.add('hidden');
   mark('ready');
   const reLive = reModels.length ? loadReModels({THREE, scene, models:reModels, stand:reStand, renderer, terrain:exteriorTerrain}) : null;
-  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound, traffic, pedestrians });
+  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound, traffic, pedestrians,
+    character: { get avatar() { return avatar; }, get view() { return view; }, get boarding() { return !!boarding; }, setView } });
   frame();
 }
 boot().catch(e => { fail('boot', e); status('오류: ' + e.message); });

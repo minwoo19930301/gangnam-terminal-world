@@ -1,0 +1,107 @@
+// Adapted from GTA-Times-Square by Patrick Sun (MIT)
+// Source: the lead's assembly in src/characters/index.js (spawn: the model group on the rig, the finger poses) and the
+// motion-capture branch of animate() in src/characters/anim.js. Licence: LICENSES/GTA-Times-Square-MIT.txt
+//
+// The player's own character, seen in third person (V in js/main.js). Only the player uses it; the people on the
+// streets stay with js/pedestrians.js. The walking controller of js/physics.js (createPlayer) keeps the position: this
+// character stands where the walker is, turns to the way the walker moves, and plays the motion-capture clips by the
+// walker's speed over the ground (./lead-pose.js: idle, walk, jog, run, sprint, starts, stops, turns on the spot), with
+// its feet held where they touch the ground.
+// Changes for this repo: no weapons, holds, aiming, guards, throws or props (the source's anim.js layers for them are not
+// carried over); the clips run on the walker's motion instead of the source's character controller; a dissolve for
+// getting into and out of the car.
+import { makeRig } from './rig.js';
+import { fingerQuats, fingerBoneName } from './fingers.js';
+import { leadPose, leadFeet, restPose, MOCAP_READY } from './lead-pose.js';
+
+const TURN = 9;   // rad/s the body turns toward the way it walks
+
+// THREE, scene, relief(x, z). Returns the controller; load() fetches the model (about 6 MB, first use only).
+export function createAvatar({ THREE, scene, relief = () => 0 }) {
+  const IDENT = new THREE.Matrix4();
+  const group = new THREE.Group(); group.name = 'player character'; group.visible = false;
+  const mdlG = new THREE.Group(); group.add(mdlG);
+  const rig = makeRig(); mdlG.add(rig.root);
+  const fade = { value: 0 };
+  // the character the pose code reads (ch) and its animation state (s), as in the source
+  const ch = { heading: 0, faceYaw: 0, spec: { build: { height: 1 } }, speed: 0, bones: rig.bones };
+  const s = { phase: 0, seed: 0.37, tread: false };
+  const fingers = { L: [], R: [] };
+  for (const n of ['L', 'R']) for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) fingers[n].push(rig.bones[fingerBoneName(n, i, k)]);
+  const relaxed = { L: fingerQuats('relaxed', 1), R: fingerQuats('relaxed', -1) };
+  const seen = {};   // frames of each transition clip played (start, stop, turn), for tests
+  const st = { loaded: false, loading: null, hero: null, last: null, face: 0, fadeT: 0, fadeTo: 0, fadeRate: 3, shown: false, intent: 0 };
+  scene.add(group);
+
+  async function load() {
+    if (st.loaded) return true;
+    st.loading ??= (async () => {
+      const { loadHero, makeHero } = await import('./hero.js');
+      const H = await loadHero('kofi', { fade });
+      if (!H) return false;
+      st.hero = makeHero(H, ch, mdlG, rig.skeleton, IDENT);
+      st.loaded = true;
+      return true;
+    })().catch(e => { console.warn('[character] could not load', e); return false; });
+    return st.loading;
+  }
+
+  // dissolve in (1) or out (0) over `seconds`
+  function fadeTo(v, seconds = 0.35) { st.fadeTo = v; st.fadeRate = 1 / Math.max(0.01, seconds); if (seconds <= 0) fade.value = v; }
+
+  // every frame. p: { x, y (storey height of the feet), z, intent (the speed the keys ask for, m/s), visible, camera,
+  // face (optional: the way to face), snap (turn at once) }
+  function update(dt, p) {
+    if (!st.loaded) { group.visible = false; return; }
+    // fade
+    if (fade.value !== st.fadeTo) {
+      const d = st.fadeTo - fade.value, k = st.fadeRate * dt;
+      fade.value = Math.abs(d) <= k ? st.fadeTo : fade.value + Math.sign(d) * k;
+    }
+    const show = p.visible && fade.value > 0.001;
+    group.visible = show;
+    // the walker's motion over the ground (teleports and car seats are not walking)
+    const last = st.last ??= { x: p.x, z: p.z };
+    let dx = p.x - last.x, dz = p.z - last.z; last.x = p.x; last.z = p.z;
+    const jump = Math.hypot(dx, dz);
+    if (dt <= 0 || jump > 3) { dx = dz = 0; }
+    const mt = p.moveDt ?? dt, v = mt > 0 ? Math.hypot(dx, dz) / mt : 0;   // (the walker moves by the frame's own time, which dt caps)
+    // the walker starts and stops dead (js/physics.js has no acceleration); the clips are eased into a little slower,
+    // so a start clip plays from standing and a stop clip when the keys are let go
+    const was = ch.speed, intent = p.intent ?? (p.moving ? 1.5 : 0);
+    ch.speed += (v - ch.speed) * (1 - Math.exp(-dt * (v > ch.speed ? 5 : 6)));
+    // the first frame of a walk from standing (whatever the frame time): slow enough for the start clip to be chosen
+    if (intent > 0.3 && st.intent < 0.05 && was < 0.2) ch.speed = Math.min(ch.speed, 0.1);
+    if (v > 0.3) st.face = Math.atan2(dx, dz);
+    if (p.face !== undefined) st.face = p.face;   // (set from outside: the car door, the start of the view)
+    // the body turns toward the way it walks
+    let dh = st.face - group.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    const turn = jump > 3 || p.snap ? dh : Math.max(-TURN * dt, Math.min(TURN * dt, dh));
+    group.rotation.y += turn;
+    // the way he should face: a jump of it while he stands asks lead-pose.js for a turn on the spot (the clip turns the
+    // body; the group's own turn is taken out of the hips meanwhile)
+    ch.heading = ch.faceYaw = st.face;
+    group.position.set(p.x, p.y + relief(p.x, p.z), p.z);
+    st.intent = intent;
+    if (!show) return;
+    // the pose: the clips by speed, relaxed hands, the feet held on the ground
+    ch.moveIntent = intent;
+    restPose(rig.list);
+    if (MOCAP_READY) leadPose(ch, s, rig.bones, { dt, g: group, sc: 1, spd: ch.speed, dirA: 0, intent });
+    if (s.mo?.tr) seen[s.mo.tr.kind] = (seen[s.mo.tr.kind] || 0) + 1;
+    for (const n of ['L', 'R']) for (let i = 0; i < 15; i++) fingers[n][i].quaternion.copy(relaxed[n][i]);
+    group.updateMatrixWorld(true);
+    leadFeet(ch, s, rig.bones, group, dt, 1);
+    group.updateMatrixWorld(true);
+    const cam = p.camera.position;
+    st.hero.update(dt, cam, cam.distanceTo(group.position));
+  }
+  return {
+    group, load, update, fadeTo, rig, ch,
+    get loaded() { return st.loaded; },
+    get fade() { return fade.value; },
+    get hero() { return st.hero; },
+    // the clip mix for tests: the speed it plays at and whether a start, stop or turn is laid over the loops
+    get state() { return { speed: ch.speed, transition: s.mo?.tr?.kind ?? null, standing: !!s.mo?.standing, lod: st.hero?.lod ?? -1, fade: fade.value, heading: group.rotation.y, seen: { ...seen } }; },
+  };
+}
