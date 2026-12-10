@@ -28,7 +28,11 @@ Blender에서는 도시 전경을 열어 건물 외관·도로 선형·표고·�
 
 WASD로 걷고 마우스로 시점을 돌립니다. Shift는 달리기, E는 엘리베이터, M은 지도, F는 비행입니다.
 
+신반포로 고속터미널 버스정류장 옆에 세워 둔 빨간 차에 다가가 F를 누르면 탑니다. W 가속, S 브레이크와 후진, A/D 핸들, Space 핸드브레이크이고, 마우스로 카메라를 돌립니다. 멈춘 뒤 F를 누르면 내려서 다시 걷습니다.
+
 하늘은 서울의 현재 날짜와 시각을 따릅니다. 시간 선택기로 아침·낮·노을·밤을 미리 볼 수 있습니다. N은 밤·낮을 전환하고 Shift+N은 서울 실시간으로 돌아갑니다. 아침에는 푸른 하늘에 옅은 금빛이 돌고, 저녁에는 서쪽 지평선이 주황빛을 띱니다. 밤에는 실내 전등과 아파트 창문에 불이 들어오고 가로등 주변 나무에는 잎과 줄기에 빛이 닿습니다. [신반포로와 터미널에서 본 조명 변화](docs/map-audit/terminal-lighting.jpg)
+
+운전 물리, 추격 카메라, 엔진 소리 합성 코드는 Patrick Sun의 GTA-Times-Square(MIT)를 이 저장소에 맞게 옮긴 것입니다. 원본 저작권 표시와 라이선스 전문은 [LICENSES/GTA-Times-Square-MIT.txt](LICENSES/GTA-Times-Square-MIT.txt)에 있습니다. 원본의 그림·사진·로고는 가져오지 않았습니다.
 
 지도 데이터 © OpenStreetMap contributors (ODbL). 단지 안 녹지와 수목은 Copernicus Sentinel-2와 Meta·WRI의 수관 높이 자료를 가공했습니다. [녹지·수목 자료 출처와 이용 조건](data/research/parcel-cover.md)
 
@@ -37,6 +41,7 @@ WASD로 걷고 마우스로 시점을 돌립니다. Shift는 달리기, E는 엘
 ## 검사
 
 - `node tests/smoke.mjs --city`: 모든 장소 모듈과 도시를 WebGL 없이 지어 계약(스폰·존·엘리베이터·연결점)을 확인합니다.
+- `node tests/drive.mjs`: 운전 물리를 1/120초 단위로 돌려 가속·제동·조향·핸드브레이크와 건물 충돌을 확인합니다. `node tests/drive-browser.mjs`는 실제 페이지에서 키를 눌러 타고 달리고 내린 뒤 `shots/drive/`에 화면을 남깁니다.
 - `node tests/walk.mjs`: 연결 통로, 엘리베이터 각 층 출입, 스폰, 지하상가 장거리 경로를 실제로 걸어서(경로 탐색) 확인합니다.
 - `node tests/shot.mjs --gpu --out shots/x --views "이름:x,y,z,yaw,pitch"`: 1인칭 스크린샷을 찍습니다.
 - 디버그: `tests/floormap.mjs`(층 평면 통행 지도), `tests/walls_near.mjs`(어떤 코드가 벽을 세웠는지), `tests/atlas_stats.mjs`(간판 텍스처 사용량).

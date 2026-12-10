@@ -13,3 +13,13 @@ Rules for a module task:
 - Must pass: `node tests/smoke.mjs <id>` (prints OK). Also run it together with neighbours you connect to, e.g. `node tests/smoke.mjs gotomall shinsegae`.
 - Look at your work: `node tests/shot.mjs --places <id> --city 0 --out shots/<id> --views "name:x,y,z,yawDeg,pitchDeg;…"` then open the PNGs (yaw 0 = north, 90 = west, 180 = south, 270 = east).
 - All in-world text Korean (and brand names as written on real signs). Use real tenant/brand names from research.
+
+## Driving engine (`js/drive/`)
+
+Code adapted from GTA-Times-Square by Patrick Sun (MIT, `LICENSES/GTA-Times-Square-MIT.txt`). Every file there starts with that credit line; keep it.
+- `physics.js` (bicycle tyre model, fixed 1/120 s step), `world.js` (cars collide with the same walls and floors as walking, through `phys.resolve` / `phys.support`), `specs.js`, `vehicle.js` (drawn with the fleet meshes of `js/fleet.js`), `chasecam.js`, `camera-collide.js`, `engine-sound.js` (WebAudio synthesis, no recordings), `index.js` (F in/out, controls, camera; `DRIVE_SPOTS` lists the parked drivable cars).
+- Walking stays in `js/physics.js` `createPlayer`. Do not move walking into `js/drive/`.
+- `car.pos.y` is the local storey height; add `relief(x, z)` only for the mesh and the camera.
+- No three.js in `physics.js`, `world.js`, `specs.js`: `node tests/drive.mjs` steps them headless. Run it, and `node tests/drive-browser.mjs` (real page, real keys, screenshots in `shots/drive/`), after any change here.
+- Do not bring weapons, police, phone control, the source's artwork, or the source's name into UI text or file names.
+- Place-module tasks still must not edit `js/drive/`.
