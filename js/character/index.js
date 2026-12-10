@@ -15,6 +15,7 @@ import { fingerQuats, fingerBoneName } from './fingers.js';
 import { leadPose, leadFeet, restPose, MOCAP_READY } from './lead-pose.js';
 
 const TURN = 9;   // rad/s the body turns toward the way it walks
+export const PLAYER_LOOK = { skin: 0xdfb593, top: 0x2b2d31, jacket: true };   // (js/character/hero-mat.js recolours skin and top)
 
 // THREE, scene, relief(x, z). Returns the controller; load() fetches the model (about 6 MB, first use only).
 export function createAvatar({ THREE, scene, relief = () => 0 }) {
@@ -37,9 +38,11 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
     if (st.loaded) return true;
     st.loading ??= (async () => {
       const { loadHero, makeHero } = await import('./hero.js');
-      const H = await loadHero('kofi', { fade });
+      // a Korean look for this repo: the skin repainted to a light warm tone, the leather jacket on for December
+      const H = await loadHero('kofi', { fade, look: PLAYER_LOOK });
       if (!H) return false;
       st.hero = makeHero(H, ch, mdlG, rig.skeleton, IDENT);
+      st.hero.setJacket(PLAYER_LOOK.jacket);
       st.loaded = true;
       return true;
     })().catch(e => { console.warn('[character] could not load', e); return false; });

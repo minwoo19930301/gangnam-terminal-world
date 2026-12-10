@@ -66,6 +66,7 @@ export function hook(m, kind, extra = {}) {
     }
     sh.fragmentShader = fs;
     let vert = extra.vert || '', vertPars = extra.vertPars || '';
+    if (extra.inflate) vert += `transformed += objectNormal * ${f3(extra.inflate)};`;   // (worn over other clothes: a little proud of them)
     if (extra.breath) {   // breathing: the chest and upper back rise and widen (bind-space position = the character's rest frame)
       sh.uniforms.uBreath = extra.breath; vertPars += '\nuniform float uBreath;';
       vert += `{ float hk = exp( -pow( ( position.y - 1.29 ) / 0.12, 2.0 ) ) * ( 1.0 - smoothstep( 0.17, 0.21, abs( position.x ) ) ) * ( position.z > 0.0 ? 1.0 : 0.45 );
@@ -81,23 +82,50 @@ export function hook(m, kind, extra = {}) {
   return m;
 }
 
+// the mean colour (linear) of the skin in an albedo image: its middle half, leaving out the dark (hair, shadow) texels
+function meanColour(img) {
+  const c = new THREE.Color(0x593b2b);
+  if (!img || typeof document === 'undefined') return c;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d', { willReadFrequently: true });
+  g.drawImage(img, 0, 0, 64, 64); const d = g.getImageData(16, 16, 32, 32).data; let r = 0, gg = 0, b = 0, n = 0;
+  const sums = []; for (let i = 0; i < d.length; i += 4) sums.push(d[i] + d[i + 1] + d[i + 2]);
+  const med = sums.slice().sort((x, y) => x - y)[sums.length >> 1];
+  for (let i = 0; i < d.length; i += 4) { if (sums[i / 4] < Math.max(40, med * 0.6)) continue; r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
+  if (n) c.setRGB(r / n / 255, gg / n / 255, b / n / 255, THREE.SRGBColorSpace);
+  return c;
+}
+
 function tex(t, srgb) { if (!t) return null; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; }
 
 // T: the textures of the hero (hero.js loads them): head_albedo, head_normal, head_rough, body_*, cloth_*, jacket_*, hair, fur, eye
 // fade: a shared { value } uniform, 1 shown, 0 gone (./index.js eases it getting in and out of the car)
-export function heroMaterials(T, key, fade) {
+// look (optional): { skin: 0xrrggbb } repaints the skin toward that tone (this repo: a Korean skin for the player).
+// The albedo is divided by its own mean colour and raised to a power below one before it is multiplied by the new
+// tone, so the pores and lines stay but the deep brown's contrast is softened.
+export function heroMaterials(T, key, fade, look = null) {
   // deep brown skin: no grey sheen lobe and less of the (blue) sky in its reflection, which read as an ashy cast
-  const dark = key === 'kofi';
+  const dark = key === 'kofi' && !look?.skin;
+  const recolour = look?.skin ? (a) => {
+    const from = meanColour(a?.image), to = new THREE.Color(look.skin);
+    return { uniforms: { uSkinFrom: { value: from }, uSkinTo: { value: to } }, fragPars: 'uniform vec3 uSkinFrom;\nuniform vec3 uSkinTo;',
+      // (the dark scalp under the short hair and the brows' shadow stay dark: below half the mean the curve steepens)
+      fragMap: '{ vec3 hR = max( diffuseColor.rgb / uSkinFrom, vec3( 0.0 ) ); float hL = dot( hR, vec3( 0.2126, 0.7152, 0.0722 ) );\n' +
+        '  diffuseColor.rgb = uSkinTo * pow( hR, vec3( mix( 2.2, 0.62, smoothstep( 0.3, 0.75, hL ) ) ) ); }' };
+  } : () => ({});
   const N = (n) => { n.name = 'ch_hero_' + key + '_' + n.name; return n; };
   const breath = { value: 0 };
   const skin = (a, n, r, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
     map: tex(a, true), normalMap: tex(n), normalScale: new THREE.Vector2(1.4, -1.4), roughnessMap: tex(r), aoMap: r, aoMapIntensity: 0.65, roughness: 1, metalness: 0,
     specularIntensity: 0.6, sheen: dark ? 0 : 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.22, 0.2),
-  }), { name })), 'skin', { breath, fade, env: dark ? 0.28 : 0.45, sss: [0.32, 0.1, 0.04], amb: dark ? 2.3 : 1.5 });
+  }), { name })), 'skin', { breath, fade, env: dark ? 0.28 : 0.45, sss: [0.32, 0.1, 0.04], amb: dark ? 2.3 : 1.5, ...recolour(a) });
+  // look.top: the white rib tank under the jacket becomes a knit of that colour (white texels of the clothes' albedo)
+  const top = look?.top != null && !look.keepTop ? { uniforms: { uTopTo: { value: new THREE.Color(look.top) } }, fragPars: 'uniform vec3 uTopTo;',
+    fragMap: '{ vec3 c = diffuseColor.rgb; float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ), s = max( c.r, max( c.g, c.b ) ) - min( c.r, min( c.g, c.b ) );\n' +
+      '  diffuseColor.rgb = mix( c, uTopTo * ( 0.55 + 0.6 * l ), smoothstep( 0.3, 0.55, l ) * ( 1.0 - smoothstep( 0.1, 0.25, s ) ) ); }' } : {};
   const cloth = (a, n, orm, name, leather) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
     map: tex(a, true), normalMap: tex(n), normalScale: new THREE.Vector2(1, -1), roughnessMap: tex(orm), metalnessMap: orm, aoMap: orm, aoMapIntensity: 1, roughness: 1, metalness: 1,
     side: THREE.DoubleSide, sheen: leather ? 0 : 0.12, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.3, 0.3, 0.31), clearcoat: leather ? 0.15 : 0, clearcoatRoughness: 0.5,
-  }), { name })), leather ? 'leather' : 'cloth', { breath, fade, env: leather ? 0.45 : 0.25 });
+  }), { name })), leather ? 'leather' : 'cloth', { breath, fade, env: leather ? 0.45 : 0.25, ...(leather ? { inflate: look?.jacket ? 0.012 : 0 } : top) });
   const mats = {
     head: skin(T.head_albedo, T.head_normal, T.head_rough, 'head'),
     body: skin(T.body_albedo, T.body_normal, T.body_rough, 'body'),

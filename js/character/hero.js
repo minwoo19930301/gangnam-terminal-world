@@ -19,7 +19,7 @@ export const HERO_URL = 'assets/characters/hero/';
 const LOD_IN = [9, 24], LOD_HYST = 1.5;     // metres: full detail within 9 m, the middle model to 24 m, then the far one
 
 // -> { key, lods: [{ part: geometry }], tex, mats, info } or null
-export async function loadHero(key = 'kofi', { url = HERO_URL, fade = { value: 1 } } = {}) {
+export async function loadHero(key = 'kofi', { url = HERO_URL, fade = { value: 1 }, look = null } = {}) {
   const man = await fetch(url + 'hero.json').then(r => r.ok ? r.json() : null).catch(() => null);
   const info = man?.[key]; if (!info) return null;
   const loader = new GLTFLoader(), tl = new THREE.TextureLoader(), T = {}, cache = {};
@@ -38,7 +38,7 @@ export async function loadHero(key = 'kofi', { url = HERO_URL, fade = { value: 1
     if (!geo.attributes.normal) geo.computeVertexNormals();
     lods[m[3] ? +m[3] : 0][m[2]] = geo;
   });
-  return { key, lods, tex: T, mats: heroMaterials(T, key, fade), info, fade };
+  return { key, lods, tex: T, mats: heroMaterials(T, key, fade, look), info, fade };
 }
 
 const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
