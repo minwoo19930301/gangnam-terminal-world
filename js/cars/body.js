@@ -296,6 +296,8 @@ export function bodyKit(THREE) {
         const a = i * NR + j, b = a + 1, c = a + NR, d = c + 1;
         const wall = PZ[i + 1] - PZ[i] < 1e-6;
         const dr = isDoor(i, j), pre = dr ? (side > 0 ? 'dL:' : 'dR:') : '';
+        // (the flat underside is never seen from the street: kept on the full-detail car only)
+        if (!hi && j < 2 && !wall) continue;
         const zm = (PZ[i] + PZ[i + 1]) / 2; let c0 = wall ? 'dark' : cat(i, j);
         if (s.partAt && !wall) { c0 = s.partAt(zm, j, c0, rowK); if (!c0) continue; }   // (null: a hole in the shell, e.g. behind a lamp cover)
         const geo = parts.get(pre + (c0 === 'dark' ? 'matte' : c0));

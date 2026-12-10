@@ -8,7 +8,7 @@ import { makeStep, drawStepRails } from '../assets/models/staircase/render.js';
 import { createEscalatorRenderer } from '../assets/models/escalator/render.js';
 import { treeInstances } from './streetscape.js';
 import { createRiverWater } from './river-water.js';
-import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_BODY_LOD } from './fleet.js';
+import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty } from './fleet.js';
 import { relief, terrainPieces } from './banpo_relief.js';
 import { wheelContacts } from './vehicle_ground.js';
 // K = construction kit handed to every place module.  See docs/PLACE_API.md for the contract.
@@ -1008,16 +1008,18 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     // Share visibility across each car's parts. Track its tire LOD even while
     // hidden so a camera turn preserves the original distance hysteresis.
     for (const group of wheelBatches) {
-      const {paint,trim,near,far,source,vehicles,close,farPaint,farTrim,bodyClose,plates} = group;
+      const {paint,trim,near,far,source,vehicles,close,bodies,bodyLevel,plates} = group;
       if (frustum && !group.bounds) prepareParkedBounds(group);
       let changed = false, bodyChanged = false;
       for (let i=0;i<vehicles.length;i++) {
         const car = vehicles[i], dx = car.x-x, dz = car.z-z;
-        const nearWheel = Number(dx*dx+dz*dz < (close[i] === 1 ? 68 : 62)**2);
+        const nearWheel = Number(dx*dx+dz*dz < (near.userData.lodDistance ?? 65)**2*(close[i] === 1 ? 1.094 : .91));
         if (close[i] !== nearWheel) { close[i] = nearWheel; changed = true; }
-        if (bodyClose) {
-          const nearBody = Number(dx*dx+dz*dz < (CAR_BODY_LOD*(bodyClose[i] === 1 ? 1.08 : .92))**2);
-          if (bodyClose[i] !== nearBody) { bodyClose[i] = nearBody; bodyChanged = changed = true; }
+        if (bodyLevel) {
+          // 0 near, 1 far, 2 farther (a little hysteresis at both steps)
+          const d = Math.sqrt(dx*dx+dz*dz), was = bodyLevel[i];
+          const lvl = d < CAR_BODY_LOD*(was === 0 ? 1.08 : .92) ? 0 : d < CAR_FAR2_LOD*(was <= 1 ? 1.05 : .95) ? 1 : 2;
+          if (was !== lvl) { bodyLevel[i] = lvl; bodyChanged = changed = true; }
         }
         if (group.shown) {
           const bounds = group.bounds[i];
@@ -1027,12 +1029,12 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       }
       if (!changed) continue;
       near.count = far.count = 0;
-      if (bodyChanged) { paint.count = trim.count = 0; if (farPaint) farPaint.count = farTrim.count = 0; }
+      if (bodyChanged) { paint.count = trim.count = 0; if (bodies) for (const [p, t] of bodies) p.count = t.count = 0; }
       for (let i=0;i<vehicles.length;i++) {
         if (group.shown && !group.shown[i]) continue;
         if (bodyChanged) {
           const matrix = group.bodyMatrices.subarray(16*i, 16*(i+1));
-          const [bp, bt] = bodyClose && !bodyClose[i] ? [farPaint, farTrim] : [paint, trim];
+          const [bp, bt] = bodies ? bodies[bodyLevel[i]] : [paint, trim];
           bp.instanceMatrix.array.set(matrix, 16*bp.count);
           bt.instanceMatrix.array.set(matrix, 16*bt.count);
           bp.instanceColor.array.set(group.bodyColors.subarray(3*i, 3*(i+1)), 3*bp.count);
@@ -1040,13 +1042,14 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
           bp.count++;
           bt.count++;
         }
+        if (bodyLevel && bodyLevel[i] === 2) continue;   // (the far body carries its own wheels)
         const batch = close[i] ? near : far;
         batch.instanceMatrix.array.set(source.subarray(64*i,64*(i+1)),16*batch.count);
         batch.count += 4;
       }
       near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true;
       if (bodyChanged) {
-        for (const m of [paint, trim, farPaint, farTrim]) {
+        for (const m of bodies ? bodies.flat() : [paint, trim]) {
           if (!m) continue;
           m.instanceMatrix.needsUpdate = true;
           if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -1413,8 +1416,9 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
           const [paint,trim,tires] = meshes;
           tires.name = kind + ' wheels';
           // car bodies: a coarser body beyond CAR_BODY_LOD (updateParkedFleet swaps them per car)
-          const farBody = isCarBody(kind) ? fleetInstances(THREE, kind, list.length, {separateWheels:true, level:CAR_FAR_LEVEL}).slice(0,2) : null;
-          if (farBody) { farBody[0].name = kind + ' distant paint'; farBody[1].name = kind + ' distant trim'; }
+          // and beyond CAR_FAR2_LOD a welded one with its wheels in it
+          const farBody = isCarBody(kind) ? [...fleetInstances(THREE, kind, list.length, {separateWheels:true, level:CAR_FAR_LEVEL}).slice(0,2), ...fleetInstances(THREE, kind, list.length, {level:CAR_FAR2_LEVEL})] : null;
+          if (farBody) for (const [k, n] of ['distant paint','distant trim','far paint','far trim'].entries()) farBody[k].name = kind + ' ' + n;
           const plate = new THREE.Color();
           const [halfTrack,halfAxle] = vehicleContacts(kind);
           const hubTurn = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI);
@@ -1442,6 +1446,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
             track(mesh, group.cell);
             if (mesh === tires) {
               const far = new THREE.InstancedMesh(mesh.userData.lod[1],mesh.material,mesh.count);
+              if (farBody) hideWhenEmpty(far);
               far.name = kind + ' distant wheels';
               far.userData.parkedFleet = far.userData.split = true;
               far.instanceMatrix.array.set(mesh.instanceMatrix.array);
@@ -1458,10 +1463,10 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
                   scene.add(m);
                   track(m, group.cell);
                 }
-                farBody[0].instanceColor.array.set(paint.instanceColor.array);
-                farBody[1].instanceColor.array.set(trim.instanceColor.array);
-                batch.farPaint = farBody[0]; batch.farTrim = farBody[1];
-                batch.bodyClose = new Uint8Array(list.length).fill(1);
+                for (const k of [0, 2]) farBody[k].instanceColor.array.set(paint.instanceColor.array);
+                for (const k of [1, 3]) farBody[k].instanceColor.array.set(trim.instanceColor.array);
+                batch.bodies = [[paint, trim], [farBody[0], farBody[1]], [farBody[2], farBody[3]]];
+                batch.bodyLevel = new Uint8Array(list.length).fill(0);
               }
               wheelBatches.push(batch);
             }

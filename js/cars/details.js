@@ -24,11 +24,12 @@ export function carBuilder(THREE) {
   const cyl = (r0, r1, h, seg = 16) => new THREE.CylinderGeometry(r0, r1, h, seg);
 
   // ---- wheels: axis along X, outer face toward +X, centred on the origin ---------------------------
-  function buildWheel(s, lvl) {
+  // seg: the tyre's segments round, when not the level's own (the city cars' near wheel is a lighter level 1)
+  function buildWheel(s, lvl, segN) {
     const hi = lvl === 2;
     const tyre = new Geo(), rim = new Geo();
     const R = s.wr, tw = s.tw, Rr = R * (s.rimK || (s.rim === 'alloy' ? 0.66 : 0.6)), sw = R - Rr, h = tw / 2;
-    const seg = [10, 24, 80][lvl];
+    const seg = segN ?? [10, 24, 80][lvl];
     // tyre section (radius, axial): bead, bulged sidewall, shoulder, grooved tread, and back
     const prof = [];
     const side = (sg) => [[Rr - 0.004, sg * (h - 0.022)], [Rr + 0.012, sg * (h - 0.004)], [Rr + sw * 0.2, sg * (h + 0.001)], [Rr + sw * 0.24, sg * (h + 0.006)], [Rr + sw * 0.34, sg * (h + 0.007)], [Rr + sw * 0.38, sg * (h + 0.004)], [Rr + sw * 0.62, sg * (h + 0.005)], [R - 0.022, sg * (h - 0.003)], [R - 0.006, sg * (h - 0.018)]];

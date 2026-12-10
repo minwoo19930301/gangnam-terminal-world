@@ -5,7 +5,7 @@
 // No three.js import here: THREE comes in as an argument (js/drive/specs.js reads the sizes headless).
 import { emission, palette, vehicles } from '../assets/models/fleet/meshes.js';
 import { CAR_SPECS, carSize, carContacts, seoulPaint, seoulBody } from './cars/specs.js';
-import { carGeometries } from './cars/bake.js';
+import { carGeometries, concat } from './cars/bake.js';
 import { makeCarMaterials, ATLAS } from './cars/materials.js';
 
 export { seoulPaint, seoulBody };
@@ -99,23 +99,38 @@ export function carMaterials(THREE) {
   return m;
 }
 
-// Bodies: level 1 near, level 0 far (the body's own level of detail, js/cars/body.js); 2 is the player's car.
-export const CAR_NEAR_LEVEL = 1, CAR_FAR_LEVEL = 0;
-// metres beyond which a car body is drawn at CAR_FAR_LEVEL
-export const CAR_BODY_LOD = 30;
+// Bodies: level 1 near, level 0 far (the body's own level of detail, js/cars/body.js), level -1 farther still
+// (welded, wheels inside, js/cars/bake.js bakeDistant); 2 is the player's car.
+export const CAR_NEAR_LEVEL = 1, CAR_FAR_LEVEL = 0, CAR_FAR2_LEVEL = -1;
+// metres beyond which a car body is drawn at CAR_FAR_LEVEL, and at CAR_FAR2_LEVEL (no wheel instances then)
+export const CAR_BODY_LOD = 30, CAR_FAR2_LOD = 110;
+
+// An instanced mesh with no instances is still set up for drawing by three.js (program, uniforms) before the
+// draw is skipped; with a batch per cell, kind and level of detail most car meshes are empty at any moment, and
+// that set-up alone cost about 1.5 ms a frame. Such a mesh reads as hidden while its count is 0; whatever sets
+// `visible` (the cell culling of js/kit.js) keeps its own say through the setter.
+export function hideWhenEmpty(mesh) {
+  let shown = mesh.visible;
+  Object.defineProperty(mesh, 'visible', { get() { return shown && this.count > 0; }, set(v) { shown = v; }, configurable: true });
+  return mesh;
+}
 
 function carInstances(THREE, kind, count, separateWheels, level) {
   const g = carGeometries(THREE, kind, level), M = carMaterials(THREE);
   const out = [];
   const paint = new THREE.InstancedMesh(g.paint, M.paint, count);
   paint.name = kind + ' paint'; out.push(paint);
-  if (separateWheels) {
+  if (level === CAR_FAR2_LEVEL) {
+    // (its wheels are in its trim)
+    const trim = new THREE.InstancedMesh(g.trim, M.trim, count);
+    trim.name = kind + ' trim'; out.push(trim);
+  } else if (separateWheels) {
     const trim = new THREE.InstancedMesh(g.trim, M.trim, count);
     trim.name = kind + ' trim';
     const wheels = new THREE.InstancedMesh(g.wheel, M.trim, count*4);
     wheels.name = kind + ' wheels';
     wheels.userData.lod = [g.wheel, g.farWheel];
-    wheels.userData.lodDistance = 65;
+    wheels.userData.lodDistance = CAR_BODY_LOD;   // (the distant wheel goes with the distant body)
     out.push(trim, wheels);
   } else {
     // one mesh with the four wheels in it (the wheel origin is its tread contact)
@@ -127,7 +142,7 @@ function carInstances(THREE, kind, count, separateWheels, level) {
   // the trim's instance colour is the plate number; start every car on its own plate
   const C = new THREE.Color(), white = new THREE.Color(1, 1, 1);
   for (let i = 0; i < count; i++) { paint.setColorAt(i, white); out[1].setColorAt(i, plateColor(kind, i + 1, C)); }
-  for (const mesh of out) mesh.userData.carBody = kind;
+  for (const mesh of out) { mesh.userData.carBody = kind; hideWhenEmpty(mesh); }
   return out;
 }
 function mergeWheels(THREE, g, [halfTrack, halfBase]) {
@@ -135,19 +150,9 @@ function mergeWheels(THREE, g, [halfTrack, halfBase]) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     const w = g.wheel.clone();
     if (x < 0) w.rotateY(Math.PI);
-    w.translate(x * halfTrack, 0, z * halfBase);
-    parts.push(w);
+    parts.push(w.translate(x * halfTrack, 0, z * halfBase));
   }
-  const names = ['position','normal','color','uv','aMat','lampRadiance'], out = new THREE.BufferGeometry();
-  for (const n of names) {
-    const size = g.trim.getAttribute(n).itemSize, arr = [];
-    for (const p of parts) arr.push(...p.getAttribute(n).array);
-    out.setAttribute(n, new THREE.Float32BufferAttribute(arr, size));
-  }
-  const idx = []; let base = 0;
-  for (const p of parts) { for (const i of p.index.array) idx.push(base + i); base += p.getAttribute('position').count; }
-  out.setIndex(idx); out.computeBoundingBox(); out.computeBoundingSphere();
-  return out;
+  return concat(THREE, parts);
 }
 
 function buildGeometries(THREE, vehicle, colors, separateWheels) {

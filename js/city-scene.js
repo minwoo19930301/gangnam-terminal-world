@@ -8,7 +8,7 @@ import { drawBlenderBuilding } from './blender-buildings.js';
 import { addStreetLamps } from './streetscape.js';
 import { withJamwonInlet } from './river-water.js';
 import { height as perstigeHeight, panels as perstigePanels } from '../assets/models/perstige/panels.js';
-import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_BODY_LOD } from './fleet.js';
+import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty } from './fleet.js';
 // Generic city layer from OpenStreetMap: everything not claimed by a detailed place module.
 import { pointInPoly, polyBBox, polyArea } from './physics.js';
 import { maxReliefInBounds, relief } from './banpo_relief.js';
@@ -1155,18 +1155,22 @@ export function createTraffic(K, roadsInfo, n = 160) {
     }
     const farWheels = new THREE.InstancedMesh(meshes[2].userData.lod[1],meshes[2].material,list.length*4);
     farWheels.name = 'traffic-' + model + '-distant-wheels';
+    if (isCarBody(model)) hideWhenEmpty(farWheels);
     meshes.push(farWheels);
     // the car bodies have a body of their own level of detail beyond CAR_BODY_LOD (js/cars/body.js level 0)
     if (isCarBody(model)) {
       const [farPaint, farTrim] = fleetInstances(THREE, model, list.length, {separateWheels:true, level:CAR_FAR_LEVEL});
       farPaint.name = 'traffic-' + model + '-distant-paint'; farTrim.name = 'traffic-' + model + '-distant-trim';
-      meshes.push(farPaint, farTrim);
+      // and beyond CAR_FAR2_LOD a welded body with its wheels in it
+      const [far2Paint, far2Trim] = fleetInstances(THREE, model, list.length, {level:CAR_FAR2_LEVEL});
+      far2Paint.name = 'traffic-' + model + '-far-paint'; far2Trim.name = 'traffic-' + model + '-far-trim';
+      meshes.push(farPaint, farTrim, far2Paint, far2Trim);
     }
     list.forEach((c, i) => {
       c.fleet = meshes; c.halfWheelbase = halfWheelbase; c.halfTrack = halfTrack; c.hl = length / 2; c.hw = width / 2;
       c.radius = radius; c.paint = new THREE.Color(c.color);
       c.plate = isCarBody(model) ? plateColor(model, cars.indexOf(c) + 1, new THREE.Color()) : null;
-      c.bodyBounds = body; c.wheelRadius = wheelRadius;
+      c.bodyBounds = body; c.wheelRadius = wheelRadius; c.wheelLod = meshes[2].userData.lodDistance ?? 65;
     });
     meshes.forEach((mesh, i) => {
       if (i === 2) mesh.name = 'traffic-' + model + '-wheels';
@@ -1245,13 +1249,15 @@ export function createTraffic(K, roadsInfo, n = 160) {
         box.max.y = Math.max(bodyInWorld.max.y,Math.max(...contacts)+c.wheelRadius);
         if (deck.hides(box)) continue;
       }
-      const [nearPaint,nearTrim,nearWheels,farWheels,farPaint,farTrim] = c.fleet;
+      const [nearPaint,nearTrim,nearWheels,farWheels,farPaint,farTrim,far2Paint,far2Trim] = c.fleet;
       const eye = camera?.matrixWorld.elements, d2 = eye ? (x-eye[12])**2 + (z-eye[14])**2 : 0;
-      const far = farPaint && d2 > CAR_BODY_LOD**2, paint = far ? farPaint : nearPaint, trim = far ? farTrim : nearTrim;
+      const lod = !farPaint || d2 <= CAR_BODY_LOD**2 ? 0 : d2 <= CAR_FAR2_LOD**2 ? 1 : 2;
+      const paint = [nearPaint, farPaint, far2Paint][lod], trim = [nearTrim, farTrim, far2Trim][lod];
       paint.setColorAt(paint.count,c.paint);
       if (c.plate) trim.setColorAt(trim.count,c.plate);
       paint.setMatrixAt(paint.count++,M); trim.setMatrixAt(trim.count++,M);
-      const distant = d2 > 65**2;
+      if (lod === 2) continue;   // (the far body carries its own wheels)
+      const distant = d2 > c.wheelLod**2;
       const wheels = distant ? farWheels : nearWheels;
       leftWheel.copy(Q).multiply(flipWheel);
       for (let i=0; i<4; i++) {
