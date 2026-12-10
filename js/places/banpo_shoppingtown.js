@@ -619,7 +619,8 @@ function buildPhotoUpper(K, C) {
     // Photos26/27: pale timber cornice and plain white ceiling, wall clock.
     for (const u of [a + 0.04, q - 0.04]) B(u, ceiling - y - 0.15, depth / 2, 0.06, 0.12, depth, 0xc9b79e, { solid: false });
     B(mid, ceiling - y - 0.15, depth - 0.05, width - 0.06, 0.12, 0.06, 0xc9b79e, { solid: false });
-    S('◷', a + 0.43, 2.27, depth - 0.14, 0.31, 0.31, '#f5f4ee', { fg: '#74817e', offset: 0.02 });
+    // On the side partition: the far wall is glazed from 1.0 to 2.5 m, so a clock there hangs on glass.
+    S('◷', a - 0.09, 2.2, depth - 0.9, 0.31, 0.31, '#f5f4ee', { fg: '#74817e', offset: 0.02, rotY: angle + PI / 2 });
     // Paired desks separated by a central walking aisle from the doorway.
     const cols = width >= 4.6 ? 2 : 1, rows = depth >= 5.7 ? 4 : depth >= 4.4 ? 3 : 2;
     const colOffset = Math.min(1.65, width / 2 - 0.9), rowStep = Math.min(1.1, (depth - 2.0) / Math.max(1, rows - 1));
@@ -955,7 +956,8 @@ export function build(K) {
         sign('접수 · 진료 안내', mid, y + 2.05, va + 0.12, Math.min(2.5, q - a - 0.5), 0.45, '#f0eee4', { fg: '#48615e' });
         box(a + 0.55, y, va + 0.5, 0.45, 1.05, 0.4, 0xe5e6dd);
         box(a + 0.55, y + 1.05, va + 0.5, 0.23, 0.4, 0.24, { tex: 'glass', color: 0xb6d7e3 }, { solid: false });
-        sign('진료실', q - 1.25, y + 2.18, va + 1.6, 1.35, 0.35, '#5b7b76');
+        // Flat on the consultation-room partition above its door (not mirrored by side), facing reception.
+        fixtureSign('진료실', q - 1.55, y + 2.42, va + 1.5, 1.1, 0.3, '#5b7b76', { rotY: angle - PI / 2, offset: 0.12 });
       } else if (kind === 'electronics') {
         for (let u = a + 1; u < q - 0.5; u += 1.5) {
           box(u, y, rearV + 0.2, 0.8, 1.9, 0.7, 0xd0d2ce);
@@ -1366,7 +1368,10 @@ export function build(K) {
           if (f !== 0 && kind !== 'classroom') box(mid, ceiling - 0.08, (R.va + R.vb) / 2, 0.8, 0.05, 0.4, { tex: 'emit', color: 0xfff4df }, { solid: false });
         }
         if (f >= 2) {
-          sign([`${f}층 안내`, ...names, '계단 · 승강기'], -2.3, y + 1.65, front - 0.2, 2.4, 1.4, '#f2f0e8', { fg: '#364953', rotY: angle + PI });
+          // The board hangs on the wall between two front windows, never across the glass.
+          const boardU = windowUs.slice(1).map((u, i) => (u + windowUs[i]) / 2).reduce((best, u) => Math.abs(u + 2.3) < Math.abs(best + 2.3) ? u : best);
+          const boardW = Math.min(2.4, pierStep / 2 - (isBrick ? 1.3 : 2.2) - 0.2);
+          sign([`${f}층 안내`, ...names, '계단 · 승강기'], boardU, y + 1.65, front - 0.2, boardW, Math.min(1.4, boardW * 0.9), '#f2f0e8', { fg: '#364953', rotY: angle + PI });
           for (const u of [-4.8, -4.05]) seat(u, y, front - 1.5, 0x696e6a);
           box(-2.3, y, front - 1.4, 1.5, 0.7, 0.55, 0xbca98c);
           for (let j = 0; j < 4; j++) box(-2.8 + j * 0.3, y + 0.7, front - 1.4, 0.23, 0.025, 0.3, [0xc4b088, 0x99acb8][j % 2], { solid: false });

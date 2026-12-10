@@ -12,9 +12,16 @@ const verge = {tex:'grass',color:0xaaba8b};
 
 // Bank and drive share edges. Subdivide across oblique grades so both the
 // player and the visible surface follow the slope through the curved fork.
-function bank(K, a, b, c, d, material) {
+function bank(K, a, b, c, d, material, drape) {
   const vertices=[a,b,c,d].map(([x,y,z])=>[x,y+relief(x,z),z]);
   K.withTerrainSurface(0,()=>bankWorld(K,vertices,material));
+  // The bank is one flat quad per section, and the ground bulges through it at the shoulder of the 사평대로
+  // embankment. A second skin of the same grass lies on the ground itself over the footprint `drape`,
+  // so what shows through the flat quad is grass and not bare terrain.
+  if(drape&&exteriorReliefEnabled()){
+    const skin=drape.map(([x,,z])=>[x,.02,z]);
+    K.quad(material,skin,[0,1,0],skin.map(([x,,z])=>[gardenStation(x,z)/4,vAt(x,z)/4]));
+  }
 }
 function bankWorld(K,vertices,material) {
   const [a,b,c,d]=vertices,mix=(p,q,t)=>p.map((v,j)=>v+(q[j]-v)*t);
@@ -84,6 +91,15 @@ export function buildGardenFrontage(K, road) {
     };
   };
   const arterialKerb=edgeAt([473798788,498559932,691602197,218870945],-1,2.6);
+  // Along 498559932 and the lanes that climb out of the underpass (473798790) the sidewalk band of streets.js
+  // (3.7 m, from 0.15 m outside the carriageway) stays level with its kerb where the terrain under it already
+  // falls. Where it falls, the flat bank begins 0.3 m inside the band's outer edge, under the slab, at that kerb
+  // height; it used to start under the band on the falling ground and cut a saw-tooth line through the paving.
+  // (On the very edge the 2 m bank beside the collector at s 60..66 came out steeper than 1:1.) Where the
+  // ground does not fall the toe stays on its old line. The skin starts at the kerb.
+  const bandEdge=edgeAt([498559932],-1,3.55),bandKerb=edgeAt([498559932],-1,.15);
+  const climbOut=[gardenStation(91.4,214.52),gardenStation(148.78,185.23)].sort((a,b)=>a-b);
+  const skinKerb=edgeAt([473798788,498559932,691602197,218870945],-1,0);
   const slipKerb=edgeAt([498559930],-1,0);
   const linkKerb=edgeAt([498559931],1,0);
   const linkWay=K.osm.roads.find(r=>r.id===498559931).pts;
@@ -94,6 +110,18 @@ export function buildGardenFrontage(K, road) {
   const side=(idx,offset,lift)=>{
     const p=sections[idx](offset);
     return xyz(p,roadWorld[idx]+lift-relief(...p));
+  };
+  // 사평지하차도 open ramp (streets.js `tp`): the verge stops inside its north parapet, which stands 8.5 to 9 m
+  // from this line. Ending it under the cap leaves no open slot between the cut and the wall. East of the
+  // portal it stops at the kerb of the lanes that climb out (OSM way 473798790, 20 m wide). The 8.55 m toe runs
+  // one frontage section past the portal so the last quad of the cut still reaches under the cap.
+  const underpass=[[-79.33,301.845],[74.27,222.13],[85.2,217.68],[91.4,214.52],[148.78,185.23]];
+  const cutKerb=(s,band=0)=>{
+    for(let i=1;i<underpass.length;i++){
+      const a=underpass[i-1],b=underpass[i],sa=gardenStation(...a),sb=gardenStation(...b);
+      if(s<Math.min(sa,sb)||s>Math.max(sa,sb))continue;
+      return vAt(...a)+(vAt(...b)-vAt(...a))*(s-sa)/(sb-sa)-(i<4?8.55:10+band)*Math.hypot(b[0]-a[0],b[1]-a[1])/Math.abs(sb-sa);
+    }
   };
   function outerBank(idx){
     const s=gardenStation(...points[idx]),shoulder=sections[idx](-4.1);
@@ -107,9 +135,17 @@ export function buildGardenFrontage(K, road) {
       const contact=exteriorReliefEnabled()?gardenGrade(s,51.6)+relief(...roadP)+.061:undefined;
       crest=xyz(p,gardenLinkHeight(t,linkCrest,linkFoot,contact)-relief(...p));
     }
-    const toeV=Math.min(arterialV,slipKerb(s)??Infinity);
-    const toe=xyz(gardenPoint(s,toeV),.042);
-    return toeV<=vAt(crest[0],crest[2]) ? [toe,toe]:[crest,toe];
+    const skinV=Math.min(skinKerb(s)??arterialV,slipKerb(s)??Infinity,cutKerb(s)??Infinity);
+    // 0 where the ground under the band does not fall (the toe stays where it was), 1 where it falls 0.3 m or more.
+    const fall=(kerbV,edgeV)=>Math.max(0,Math.min(1,(relief(...gardenPoint(s,kerbV))-relief(...gardenPoint(s,edgeV)))/.3));
+    const bKerb=bandKerb(s),aKerb=s>=climbOut[0]&&s<=climbOut[1]?cutKerb(s,.15):undefined,cut0=cutKerb(s);
+    const bV=bKerb===undefined?arterialV:arterialV+(bandEdge(s)-arterialV)*fall(bKerb,bandEdge(s));
+    const cV=aKerb===undefined?cut0:cut0+(cutKerb(s,3.55)-cut0)*fall(aKerb,cutKerb(s,3.55));
+    const toeV=Math.min(bV,slipKerb(s)??Infinity,cV??Infinity);
+    const kerbV=toeV===cV?aKerb:toeV===bV?bKerb:undefined;
+    const toeP=gardenPoint(s,toeV),skin=xyz(gardenPoint(s,skinV),.042);
+    const toe=xyz(toeP,.042+(kerbV===undefined?0:Math.max(0,relief(...gardenPoint(s,kerbV))-relief(...toeP))));
+    return toeV<=vAt(crest[0],crest[2]) ? [toe,toe,toe]:[crest,toe,skin];
   }
   for(let i=1;i<points.length;i++) {
     const s=gardenStation(...points[i]);
@@ -128,7 +164,7 @@ export function buildGardenFrontage(K, road) {
       bank(K,pair(j,4.1),pair(i,4.1),inside(i),inside(j),s>=198 && s<=373.5?'garden-grey-paving':s>373.5?verge:'sidewalk');
     }
     const prev=outerBank(j),next=outerBank(i);
-    if(prev && next)bank(K,prev[0],next[0],next[1],prev[1],verge);
+    if(prev && next)bank(K,prev[0],next[0],next[1],prev[1],verge,[prev[0],next[0],next[2],prev[2]]);
     if(s>link.at(-1) || heights[i]<1.5) continue;
     const p=sections[j](-4), q=sections[i](-4);
     // The kerb stands over the falling ground beside 사평대로. Draw it at the road's own level so it

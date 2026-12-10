@@ -2282,6 +2282,9 @@ export function build(K) {
     // The west block in zone 1 holds G010, G011 and the L-shaped G012. Across the south side window is
     // a public passage to the WC and G013. Leave the existing G1/G2 landing approaches clear around it.
     placeMadang(K,P,ROT,FL);
+    // The rotated restaurant rooms leave a dead-end wedge against the skewed outer wall. Close its 1.5 m mouth
+    // square to the outer wall, from the 요거트월드 rear corner (world coordinates of that model corner).
+    K.wall(-360.38, 12.87, -361.74, 13.56, FL, CY, { mat: M.wall, thick: 0.14 });
     toilets(-386.0,-380.48,6.80,12.18,'-v',true);
     furnish(-382,()=>tactilePath([[-376.9,5.42],[-382.1,5.42],[-382.1,6.49]]));
     const cols = [];

@@ -56,7 +56,7 @@ const [seatArchitecture, concourseFixtures] = await Promise.all([
 export const meta = {
   id: 'gyeongbu', name: '서울고속버스터미널 (경부·영동선)',
   claims: [309352819, 356129682, 356129683, 1173093435],
-  claimRoads: [356129685, 356129687, 356129690, 356130053, 356130054, 715692653, 660731157, 1259394249, 1259394250, 1259394251, 1259394252, 356129974, 655403255, 1115924614, 715692651, 1132460905],
+  claimRoads: [356129685, 356129687, 356129690, 356130053, 356130054, 715692653, 660731157, 1259394249, 1259394250, 1259394251, 1259394252, 356129974, 655403255, 1065783061, 356129684, 1065783062, 356129689, 1538963199, 1115924614, 715692651, 1132460905],
   claimAreas: [1173093431, 1173093432, 1173093433, 1173093434, 1173096051, 356129681, 14188630, 886400350],
   sources: ['.codex-jobs/evidence/up20_gyeongbu.json', 'refs/user_walk/20261107/manifest.json', 'refs/user_walk/20261107/places.json', '.codex-jobs/evidence/walk_s3_gyeongbu.json', 'refs/walk/s3_gyeongbu/', 'refs/official/gyeongbu/exterminal_directory_parsed.json', 'refs/official/gyeongbu/exterminal_floor/n_floor011.jpg', 'refs/official/gyeongbu/exterminal_floor/n_floorb01.jpg', 'refs/official/gyeongbu/exterminal_floor/n_floorb01_sub.jpg', 'refs/interior/daiso/notes_1.json', '.codex-jobs/evidence/daiso.json', 'refs/interior/gb_hall/notes.json', 'refs/interior/gb_flower/notes.json', 'refs/aerial/gyeongbu_lots.jpg', 'refs/roadview/manifest.json',
     'refs/roadview/gb_01_north_wing_plaza_lot_from_sinbanporo.jpg',
@@ -142,6 +142,7 @@ export function build(K) {
   // Re-register a complete detailed assembly in the photo-walk coordinate frame.
   // This keeps its counters, stock, glazing and visitors together when it moves.
   let activePlacement = null;
+  let b1CeilingVoids = []; // filled by buildBasement, read by b1CeilingGrid callers
   const fixtureKit=K;
   let fixturePoint=null;
   function placeFittedFixture(library,name,point){
@@ -286,11 +287,14 @@ export function build(K) {
   const strip=(a,b)=>clip(clip(lp,0,a,true),0,b,false).map(q=>W(...q));
   const WEST=strip(-1,75.7),NORTH=strip(75.7,317);
   const NORTH_2F=4.2,NORTH_ROOF=8.4,TAN=0xb88f66;
+  // strip() leaves a zero-width spur up the main hall's east wall line (u 75.7, v 22.6-154.4). The walls need it;
+  // a slab triangulated with it spreads far outside the block, so the floors use the outline without the spur.
+  const NORTH_SLAB=NORTH.filter(p=>toL(...p)[1]<31);
   const cafeEnd=99.1,cafeRear=3.70;
   // The two shop fronts have a lower canopy. Keep the parking roof and its
   // guard behind the photographed cornice over just these bays.
-  const northRoof=NORTH.flatMap((p,i)=>{
-    const [u,v]=toL(...p),[nextU,nextV]=toL(...NORTH[(i+1)%NORTH.length]);
+  const northRoof=NORTH_SLAB.flatMap((p,i)=>{
+    const [u,v]=toL(...p),[nextU,nextV]=toL(...NORTH_SLAB[(i+1)%NORTH_SLAB.length]);
     const corner=u<76&&v<.15?W(u,cafeRear):p;
     if(v>=.15||nextV>=.15||(u-cafeEnd)*(nextU-cafeEnd)>=0)return [corner];
     const front=W(cafeEnd,v+(nextV-v)*(cafeEnd-u)/(nextU-u)),rear=W(cafeEnd,cafeRear);
@@ -388,7 +392,7 @@ export function build(K) {
     [[118,16.7],[122,16.7],[122,16.3],[136,16.3],[136,18.3],[140,18.3],[140,30],[118,30]],
     [[168,16.7],[253,16.7],[253,12],[258.4,12],[258.4,20],[258,20],[258,30],[168,30]],
   ].map(outline=>outline.map(point=>W(...point)));
-  K.slab(NORTH,NORTH_2F,{mat:'tile',under:'gb_acoustic',holes:[...holes(NORTH,NORTH_2F),...northDeckVoids]});
+  K.slab(NORTH_SLAB,NORTH_2F,{mat:'tile',under:'gb_acoustic',holes:[...holes(NORTH_SLAB,NORTH_2F),...northDeckVoids]});
   K.slab(northRoof,NORTH_ROOF,{mat:asphalt,under:'gb_acoustic',holes:[...holes(northRoof,NORTH_ROOF),rect(118,16.7,140,30)]});
   // The truss-hall opening stays out of the thick roof slab; a thin deck closes the car park above it.
   K.slab(rect(118,16.7,140,30),NORTH_ROOF,{mat:asphalt,under:false,thick:.1,edge:false,ceil:false});
@@ -594,7 +598,9 @@ export function build(K) {
   }
   K.polyWalls(NORTH,NORTH_2F,NORTH_ROOF,{mat:TAN,inner:CREAM,thick:.25,openings:[
     {x:W(196.2,0)[0],z:W(196.2,0)[1],w:240.8,y0:NORTH_2F,y1:7.5},
-    {x:W((75.75+cafeEnd)/2,0)[0],z:W((75.75+cafeEnd)/2,0)[1],w:cafeEnd-75.75,y0:7.5,y1:NORTH_ROOF}
+    {x:W((75.75+cafeEnd)/2,0)[0],z:W((75.75+cafeEnd)/2,0)[1],w:cafeEnd-75.75,y0:7.5,y1:NORTH_ROOF},
+    // The main building's 2F wall (y 4.2-6) already stands on this shared line for v 0-22.6.
+    {x:W(75.7,11.3)[0],z:W(75.7,11.3)[1],w:22.6,y0:NORTH_2F,y1:6}
   ]});
   // Photos01/08: inclined panels and struts belong only on the west road facade.
   // Photo02: the east yard facade is vertical glazing beneath white parapets.
@@ -604,9 +610,10 @@ export function build(K) {
       openings:[{edge:5,at:77,w:154,y0:y,y1:top}]});
     {
       const a=westInset[i],b=westInset[i+1],n=A.map(v=>-v);
-      lwall(Math.max(a,b)+.12,0,Math.max(a,b)+.12,154,y,top,{mat:CREAM,thick:.2});
+      // Stop inside the upper slab: the wider floor above must not share its top face with this wall.
+      lwall(Math.max(a,b)+.12,0,Math.max(a,b)+.12,154,y,top-.05,{mat:CREAM,thick:.2});
       // The floor's own south-west chamfer stops short of the projecting upper outline.
-      if(i>=2){const q=floorPoly(i);K.wall(q[5][0],q[5][1],q[4][0],q[4][1],y,top,{mat:CREAM,thick:.2});}
+      if(i>=2){const q=floorPoly(i);K.wall(q[5][0],q[5][1],q[4][0],q[4][1],y,top-.05,{mat:CREAM,thick:.2});}
       const at=(t,v)=>{const [x,z]=W(a+(b-a)*t,v);return[x,y+(top-y)*t,z];};
       K.quad(CREAM,[at(0,0),at(0,154),at(1,154),at(1,0)],[n[0],.2,n[1]]);
       // Small windows and short upper groups; cream piers remain between every group.
@@ -1024,7 +1031,8 @@ export function build(K) {
         // Hurato. The photo establishes adjacency, not measured coordinates.
         const moved=['노브랜드 버거','후라토식당','죠 샌드위치'].includes(name)?{from:[61.5,v],to:[60,name==='노브랜드 버거'?59.25:name==='후라토식당'?63.75:68.25],angle:PI,sx:.56,sz:.68}:{to:[-14,v0===23?69:0]};
         placeAssembly(moved,()=>{
-        for(const end of [a,b])lwall(56,end,66.7,end,0,3.3,{mat:0xdcd7c9,thick:.13});
+        // Beside the B1-1F well (v 67-83.8) the partitions start behind the 1F landing (u 47-49 after the 14 m shift).
+        for(const end of [a,b])lwall(v0===73&&end<84?63.1:56,end,66.7,end,0,3.3,{mat:0xdcd7c9,thick:.13});
         lwall(66.65,a,66.65,b,3.4,4.5,{mat:0xd8cdb4,thick:.12,solid:false});
         if(!food&&name!=='DUNKIN’')lwall(66.85,a,66.85,b,0,2.5,{mat:doorGlass,thick:.03,openings:[{at:step/2,w:1.8,y0:0,y1:2.5}]});
         furnish(() => {
@@ -1039,14 +1047,15 @@ export function build(K) {
         // against the shop side so stock does not project above rising riders.
         const besideWell = v0 === 73 && j < 2;
         if(!['죠 샌드위치','앤티앤스','배스킨라빈스'].includes(name)) lbox(besideWell ? 63.6 : 58.5,v,.1,.65,step-.8,2.1,0xe2d9c6,{side:'gb_shelf'});
-        lbox(63,v,3.17,.6,step-.8,.025,'emit',{solid:false});
+        lbox(besideWell?64.6:63,v,3.17,.6,step-.8,.025,'emit',{solid:false});
         if(food){
           lbox(66.65,v,0,.6,step-.35,1,'gb6_countertile');lbox(66.7,v,1,.8,step-.3,.055,0xc9cdcf,{solid:false});
           for(let vv=a+.6;vv<b-.4;vv+=1.05){lbox(67.55,vv,.75,.43,.43,.075,0x886848);for(const du of [-.17,.17])lbox(67.55+du,vv,0,.035,.34,.75,0x3c3a35,{solid:false});lbox(67.77,vv,.82,.045,.4,.36,0x646a67,{solid:false});}
           for(let vv=a+.65;vv<b-.3;vv+=1.1){lsign('',66.56,vv,2.17,.99,.59,'+u',{bg:'#c8102e'});lsign([name,'메뉴 안내'],66.59,vv,2.17,.9,.5,'+u',{bg:'#f8f6ee',fg:'#35312b',offset:.035});}
           for(const end of [a,b]){
             const direction=(end===a?-1:1)*(name==='시그니처랩'?-1:1);
-            lsign(name,62.2,end+direction*.09,2.7,5.2,.5,direction<0?'-v':'+v',{bg:'#3a3634',fg:'#fff'});
+            const short=v0===73&&end<84;
+            lsign(name,short?64.9:62.2,end+direction*.09,2.7,short?3.3:5.2,.5,direction<0?'-v':'+v',{bg:'#3a3634',fg:'#fff'});
           }
         }else if(name==='DUNKIN’'){
           for(let k=0;k<3;k++){const vv=a+1.05+k*1.9;lbox(65.8,vv,.05,.95,1.68,1.95,0xbbbdb5,{side:'gb_shelf'});lbox(66.31,vv,.22,.025,1.55,1.65,doorGlass,{solid:false});for(const y of [.28,.74,1.2,1.66])lbox(66.35,vv,y,.04,1.55,.028,'emit',{solid:false});}
@@ -1308,7 +1317,7 @@ export function build(K) {
     }
     // 01/04/05: wide gold bars, readable from both directions, suspended outside their boxes.
     for(const [u,v,face] of [[71.5,62,'-v'],[71.5,106,'-v'],[118,26,'+u'],[254,26,'-u'],[48,151,'+v']]){
-      const along=face.includes('u'),top=u===48?6.9:along?3.3:4.5;
+      const along=face.includes('u'),top=u===48||along?3.3:4.5;
       for(const s of [-1,1])lbox(u+(along?0:s*2.6),v+(along?s*2.6:0),3.05,.025,.025,top-3.05,0x827968,{solid:false});
       lsign('',u,v,2.78,5.8,.55,face,{bg:'#9a8061',fg:'#fbf7ee',twoSided:true,box:.06,offset:.08,boxMat:0x7a6650});
       const dir=face==='-v'?-1:face==='+u'?1:face==='-u'?-1:1;
@@ -1407,9 +1416,10 @@ export function build(K) {
     // The cafe occupies the two edges of its void; its tables have a real mezzanine floor.
     K.slab(rect(56,54,71.4,58),6,{mat:'tile',under:0xf1ede4,thick:.18});
     K.slab(rect(56,80,71.4,84),6,{mat:'tile',under:0xf1ede4,thick:.18});
-    lwall(56,80,71.4,80,6,7.1,{mat:doorGlass,thick:.08});
+    // A gate at the corridor end (u 56.35-57.7) lets visitors into the west seat strip; the sign band stops beside it.
+    lwall(56,80,71.4,80,6,7.1,{mat:doorGlass,thick:.08,openings:[{at:1.025,w:1.35,y0:6,y1:7.1}]});
     furnish(()=>{
-      lbox(63.7,80,5.95,15.4,.2,.8,0xefe9dc,{solid:false});
+      lbox(64.55,80,5.95,13.7,.2,.8,0xefe9dc,{solid:false});
       lsign('FOOD STATION 2F',63.7,79.84,6.35,8,.7,'-v',{bg:null,fg:'#d63e29'});
       lbox(63.7,83.85,7.1,15.2,.12,2.4,0x333934,{solid:false});
       lsign('HOLLYS COFFEE',63.7,80.05,8.45,10,.65,'-v',{bg:null,fg:'#fff'});
@@ -1433,7 +1443,7 @@ export function build(K) {
 
     // Photo03: glazed cafe, warm pendants and chairs visible above the food sign.
     for(const [v,sgn] of [[58,1],[80,-1]]){
-      lwall(56.2,v,71.2,v,7.1,9.7,{mat:doorGlass,thick:.035,solid:false,...(sgn>0?{openings:[{at:4.66,w:1.85,y0:7.1,y1:9.7}]}:{})});
+      lwall(56.2,v,71.2,v,7.1,9.7,{mat:doorGlass,thick:.035,solid:false,openings:[sgn>0?{at:4.66,w:1.85,y0:7.1,y1:9.7}:{at:.825,w:1.35,y0:7.1,y1:9.7}]});
       for(const u of [56.3,59.3,62.3,65.3,68.3,71.1])lbox(u,v,6.1,.055,.09,3.6,0xb5b6af,{solid:false});
       for(const u of [58,61,64,67,70]){
         if(sgn>0&&u===61)continue;
@@ -1523,7 +1533,7 @@ export function build(K) {
     K.slab(rect(115,12.2,118,17.25),0,{mat:white,thick:.15});
     K.slab(rect(136,15.8,138,18.3),4.2,{mat:0xe8e6df,thick:.15});
     K.slab(rect(168,20,170,22),4.2,{mat:0xe8e6df,thick:.15});
-    for(const v of [68.8,71,80.8,82.5])lesc(32,v,47,v,{ya:-6,yb:0,w:v===68.8?1.3:1.1,dir:v===71||v===82.5?'down':'up'});
+    for(const v of [68.8,71,80.8,82.5])lesc(32,v,47,v,{ya:-6,yb:0,w:v===68.8?1.3:1.1,dir:v===71||v===82.5?'down':'up',sideMat:{tex:'wood',color:0xc9a26b}});
     for(const [a,b] of [[71.9,74.9],[76.4,79.7]])for(let k=0;k<14;k++){
       const u=32+k*15/14,y=-6+(k+1)*6/14;
       rbox(u,a,u+15/14,b,-6,y+6,{tex:'wood',color:0xc9a26b});
@@ -1611,10 +1621,12 @@ export function build(K) {
     lwall(29.8,50,29.8,55,0,3.3,{mat:doorGlass,thick:.04,openings:[{at:2.5,w:1.8,y0:0,y1:2.6}]});
     lsign('PARIS BAGUETTE',29.95,52.5,2.85,4.5,.5,'+u',{bg:'#263b53',fg:'#fff'});
     // Front-facing north facade high cream wall and pavilion roofs.
-    lwall(168,16.7,258,16.7,3.6,7.3,{mat:0xe6dcb4,thick:.18});
+    // The dogleg stair's upper flight (u 256.5-258) passes under this wall: leave it head room.
+    lwall(168,16.7,258,16.7,3.6,7.3,{mat:0xe6dcb4,thick:.18,openings:[{at:89.25,w:1.5,y0:3.6,y1:5.6}]});
     for(let u=169;u<258;u+=6.5)lbox(u,16.88,3.6,.9,.25,3.7,0xeee5c6,{solid:false});
-    for(const [a,b] of [[168,229],[232,253]])K.slab(rect(a,16.7,b,22),3.6,{mat:0xe6dcb4,thick:.12,walk:false,under:0xe9e5db});
-    K.slab(rect(150,16.7,168,30),4.2,{mat:0xe3dfd5,thick:.2,under:0xece9e2});
+    // The Hollys stair (u 169-177, v 20.1-21.7) climbs through this canopy level: keep its run open.
+    for(const [a,b,v=22] of [[168,178,20],[178,229],[232,253]])K.slab(rect(a,16.7,b,v),3.6,{mat:0xe6dcb4,thick:.12,walk:false,under:0xe9e5db});
+    K.slab(rect(150,16.7,168,30),4.18,{mat:0xe3dfd5,thick:.18,under:0xece9e2});
     lwall(168,16.7,168,30,4.4,7.3,{mat:{tex:'gb_door_glass',color:0x333934},thick:.04,openings:[{at:4.2,w:1.6,y0:4.4,y1:6.05}]});
     lbox(168.05,23.35,3.6,.3,13.3,.8,0xf1efea,{solid:false});
     lsign('HOLLYS COFFEE',168.13,23.35,6.4,9.8,.65,'+u',{bg:null,fg:'#fff'});
@@ -1678,7 +1690,7 @@ export function build(K) {
       for(const [u,t]of [[85,'← 승차홈 1~16'],[105,'← 승차홈 1~16'],[158,'← 승차홈 1~16'],[96,'지하철 >']])lsign(t,u,u<118?19.6:25.2,2.6,3.2,.45,'+u',{bg:'#8d7c62',fg:'#fff',twoSided:true,box:.06});
       lsign('승차홈 11~16 ← | 승차홈 1~10 ↑',58,48,2.6,3.6,.45,'-v',{bg:'#8d7c62',fg:'#fff',twoSided:true});
       lsign('B1 식당가 | 쇼핑',48.3,70,2.65,4,.6,'+u',{bg:'#b59a60',fg:'#fff'});
-      lsign('신세계백화점 · 지하철 >',48.3,64.6,2.1,3.8,.45,'+u',{bg:null,fg:'#5d605e'});
+      lsign('신세계백화점 · 지하철 >',48.3,65.9,2.65,3.8,.6,'+u',{bg:'#b59a60',fg:'#fff'});
       lbox(47,62,.25,.24,4,4.5,'gb20_art',{solid:false});lbox(47.4,62,.42,.06,4.2,.06,0xb5bebf,{solid:false});
       lcyl(52,56,0,1.5,1.05,0xeee9df,{seg:24});for(let k=0;k<32;k++){const a=k*PI/16;lbox(52+1.48*Math.cos(a),56+1.48*Math.sin(a),1.05,.06,.06,1.6,0x1e1e1e,{solid:false});}lsign('Lotto',53.55,56,2.5,1.8,.4,'+u',{bg:'#1e1e1e',fg:'#fff'});
       lbox(61.5,29.5,0,.6,1.2,2.1,0x24364d);lsign('종합관광안내',61.17,29.5,1.5,1,.55,'-u',{bg:'#24364d',fg:'#fff'});
@@ -1955,6 +1967,26 @@ export function build(K) {
     });
   }
 
+  // B1 ceiling seams and square LED fittings over one local rect. Lines and fittings stop at the voids
+  // (stair wells, raised plaster, closed-off floor) instead of crossing them. `dark` rects get seams only.
+  function b1CeilingGrid(y,[u0,v0,u1,v1],voids,dark){
+    const cut=(fixed,lo,hi,axis)=>{let segs=[[lo,hi]];
+      for(const p of voids){let a=Infinity,b=-Infinity;
+        for(let i=0;i<p.length;i++){const q=p[i],r=p[(i+1)%p.length],d0=q[axis]-fixed,d1=r[axis]-fixed;
+          if(d0===0){a=Math.min(a,q[1-axis]);b=Math.max(b,q[1-axis]);}
+          else if(d0*d1<0){const w=q[1-axis]+d0/(d0-d1)*(r[1-axis]-q[1-axis]);a=Math.min(a,w);b=Math.max(b,w);}}
+        if(a<b)segs=segs.flatMap(([s,e])=>a>=e||b<=s?[[s,e]]:[[s,Math.min(a,e)],[Math.max(b,s),e]].filter(([m,n])=>n-m>.05));
+      }return segs;};
+    for(let k=Math.ceil(u0/.6);k*.6<u1;k++)for(const [a,b] of cut(k*.6+.006,v0,v1,0))K.hpoly(0xc9c9c3,rect(k*.6,a,k*.6+.012,b),y+2.84,false);
+    for(let k=Math.ceil(v0/.6);k*.6<v1;k++)for(const [a,b] of cut(k*.6+.006,u0,u1,1))K.hpoly(0xc9c9c3,rect(a,k*.6,b,k*.6+.012),y+2.84,false);
+    if(!dark)return;
+    const inside=(u,v,p)=>K.pointInPoly(u,v,p);
+    for(let u=3+3.6*Math.ceil((u0-2.6)/3.6);u<u1-.4;u+=3.6)for(let v=35+3.6*Math.ceil((v0-34.6)/3.6);v<v1-.4;v+=3.6){
+      if(dark.some(r=>u>r[0]&&u<r[2]&&v>r[1]&&v<r[3])||voids.some(p=>[[-.3,-.3],[.3,-.3],[.3,.3],[-.3,.3]].some(([a,b])=>inside(u+a,v+b,p))))continue;
+      for(const du of [-.14,.14])for(const dv of [-.14,.14])lbox(u+du,v+dv,y+2.81,.22,.22,.025,'emit',{solid:false});}
+  }
+  // Voids of the B1 ceiling grid in local metres: the wells cut through the 1F floor, the raised plaster
+  // band and cove, and the floor closed behind the hoardings (south hall, strip south of the factory).
   function buildBasement(){
     // Round 20: the approved private photo walk defines this public B1 plan.
     const y=LEVELS.B1, poly=[[0,0],[137.5,0],[137.5,30],[75.7,30],[75.7,159],[0,159]].map(q=>W(...q));
@@ -1972,6 +2004,7 @@ export function build(K) {
     const cove=Array.from({length:48},(_,k)=>W(10+6*Math.cos(k*PI/24),90+3*Math.sin(k*PI/24)));
     K.hpoly('gb_acoustic',poly,y+2.85,false,[...holes(poly,0),diagonal,cove]);
     K.hpoly(0xf1f0eb,diagonal,y+3.12,false);K.hpoly(0xf4f2ee,cove,y+3.2,false);
+    b1CeilingVoids=[...holes(poly,0),diagonal,cove].map(p=>p.map(q=>toL(...q))).concat([[[0,118],[52,118],[52,159],[0,159]],[[28,112],[52,112],[52,118],[28,118]],[[58,80],[75.7,80],[75.7,112],[58,112]]]);
     // The west connection stays open: the station job owns the hall beyond it.
     K.slab(rect(-2,84,0,92),y,{mat:{tex:'marble',color:0xc9ceca,gloss:.5},under:false});
     for(const v of [84,92]){lbox(-.32,v,y,1.3,.12,2.6,0xc8d0cb);for(let h=.45;h<2.6;h+=.5)lbox(-.32,v-.075,y+h,1.2,.03,.025,0x9daaa7,{solid:false});}
@@ -2048,9 +2081,9 @@ export function build(K) {
       // Main B1 tile rhythm, stone edge bands, tactile spines and square LED fittings.
       for(const r of [[9,46,10,84],[14.5,46,15.5,84],[21,46,22.1,80],[0,94,28,95],[0,40,49,41]])K.hpoly({color:0x6c6d6f,gloss:.5},rect(...r),y+.02);
       for(const r of [[24.6,44,24.9,88],[0,87.8,30,88.1],[11.9,42,12.2,84],[12,43.8,51,44.1],[66,8.8,137.5,9.1]])K.hpoly('gb_tactile',rect(...r),y+.023);
-      for(let u=3;u<46;u+=3.6)for(let v=35;v<116;v+=3.6){if(u>29&&v>66&&v<84)continue;for(const du of [-.14,.14])for(const dv of [-.14,.14])lbox(u+du,v+dv,y+2.81,.22,.22,.025,'emit',{solid:false});}
-      for(let u=0;u<45;u+=.6)K.hpoly(0xc9c9c3,rect(u,33,u+.012,118),y+2.84,false);
-      for(let v=33;v<118;v+=.6)K.hpoly(0xc9c9c3,rect(0,v,45,v+.012),y+2.84,false);
+      // The grid covers the whole main block; the wing keeps its own strip lights (u 68+, v 7.5/10.5).
+      b1CeilingGrid(y,[0,0,75.7,118],b1CeilingVoids,[[66,0,75.7,13.5]]);
+      b1CeilingGrid(y,[75.7,0,137.5,30],b1CeilingVoids);
       for(let k=0;k<48;k++){const a=k*PI/24,b=(k+1)*PI/24;const p=(r,s,t,h)=>{const[x,z]=W(10+r*Math.cos(t),90+s*Math.sin(t));return[x,y+h,z];};K.quad('emit',[p(6,3,a,2.85),p(6,3,b,2.85),p(6,3,b,3.15),p(6,3,a,3.15)],[0,-1,0]);}
       // LED wall is on the island's east face, directly opposite the descending escalator.
       lbox(21.04,69.5,y+.4,.18,7.3,2.6,0x171b1e,{solid:false});lwall(21.15,66,21.15,73,y+.45,y+2.95,{mat:'gb20_b1_ad',thick:.025,solid:false});
@@ -2148,16 +2181,22 @@ export function build(K) {
     // NoBrand's south-west arm and KB inset keep the T-junction fully open.
     lwall(0,40,9,40,y,y+2.8,{mat:doorGlass,thick:.04,openings:[{at:4.5,w:4,y0:y,y1:y+2.5}]});lwall(9,33,9,37,y,y+2.8,{mat:0xf1d330});lwall(14,33,14,41,y,y+2.8,{mat:0xf1d330});
     lwall(9,37,14,37,y,y+2.8,{mat:0xe9e5da});lzone('KB국민은행','B1','KB디지털뱅크 강남터미널점',9,37,14,41,y,y+2.85,6);
+    // The floor south of the food court has had no tenants since restaurants 1-4 moved north, and neither has
+    // the strip south of the factory. Full-height hoardings close both; a 6 m corridor (u 52-58) keeps units 17 and 18 open.
+    // The fourth one stands just behind the factory's south glass (v 80), so the store does not look into the closed strip.
+    // The fifth closes the 1.7 m service gap behind units 17 and 18 (u 74-75.7), which otherwise leads round into the closed strip.
+    for(const [u0,v0,u1,v1] of [[28,112,52,112],[52,112,52,159],[58,80,58,112],[58,80.14,75.7,80.14],[74,156,75.7,156]])lwall(u0,v0,u1,v1,y,y+2.85,{mat:0xe7e2d9,thick:.13});
     // Factory enclosure: a diagonal NW face meets the west entrance at u51/v38.
     const factory=[[51,38],[73,13.5],[75.7,13.5],[75.7,80],[51,80]].map(q=>W(...q));
     K.polyWalls(factory,y,y+2.9,{mat:doorGlass,thick:.08,openings:[{x:W(51,42.5)[0],z:W(51,42.5)[1],w:9,y0:y,y1:y+2.5},{x:W(55,32.8)[0],z:W(55,32.8)[1],w:4,y0:y,y1:y+2.5}]});
-    lwall(51,47,51,80,y,y+2.45,{mat:doorGlass,thick:.035});
-    lwall(51,38,73,13.5,y,y+2.45,{mat:doorGlass,thick:.035,openings:[{at:6.4,w:4,y0:y,y1:y+2.5}]});
+    // One sheet of glass only: a second wall on the same two lines made the store front read as a solid blue-grey block.
     K.zone({name:'신세계 팩토리 스토어',floor:'B1',sub:'의류 · 생활용품 · 식기',poly:factory,y0:y,y1:y+3.05,priority:5});
     // Diagonal NW-side units face SE. Their old detailed interiors rotate with them.
     const diagonal=[{name:'제주스커피',no:27,from:[66,24],to:[44.5,27.5],kind:'food'},{name:'EGGDROP',no:28,from:[66,30],to:[49.5,21],kind:'food'},{name:'이마트24 5호점',no:'29·30',from:[66,36],to:[54.5,14.5],kind:'retail'},{name:'입점 준비 중',no:31,from:[66,42],to:[59,8.5],kind:'retail'}];
     for(const d of diagonal)placeAssembly({from:d.from,to:d.to,angle:-2.486,sx:.65,sz:.83},()=>{const v=d.from[1];shell({name:d.name,no:d.no,r:[58,v-3,74,v+3],face:'-u'});});
     ldetail({floor:'B1',y0:y,y1:y+3.1,poly:rect(0,0,170,159),name:'이동 보존한 본관 식당가 · 팩토리 상품 · 부속상가'},()=>{
+      b1CeilingGrid(y,[52,118,75.7,159],b1CeilingVoids,[]);
+      for(const [u,v,face] of [[40,111.92,'-v'],[57.92,96,'-u'],[52.08,135,'+u']])lsign('입점 준비 중',u,v,y+1.6,3,.5,face,{bg:'#f4eee3',fg:'#46382f'});
       const stock=(name,r,kind)=>{const[a,b,c,d]=r,uc=(a+c)/2,vc=(b+d)/2;
         if(name==='입점 준비 중')return;
         if(kind==='food'){
@@ -2280,8 +2319,10 @@ export function build(K) {
     // Stocked faces are packed per short run so an aisle visit need not construct the full store.
     const banks = new Map();
     function rack(u,v,len,idx,displayEnd=0) {
-      lbox(u,v,y,1.1,len,.13,0xf2f2f2);
-      lbox(u,v,y+.13,.06,len-.05,1.85,0xe8ebea);
+      // The whole shelf blocks, not only its upright: a 13 cm base alone let visitors step up into the stock.
+      lbox(u,v,y,1.1,len,.13,0xf2f2f2,{solid:false});
+      lbox(u,v,y+.13,.06,len-.05,1.85,0xe8ebea,{solid:false});
+      lbox(u,v,y,1.1,len,1.98,0,{skip:['top','bottom','n','s','e','w']});
       const key = Math.floor((u-170)/13.2)+','+Math.floor(v/6);
       if (!banks.has(key)) banks.set(key,[]);
       banks.get(key).push([u,v,len,idx,displayEnd]);
@@ -2509,15 +2550,20 @@ export function build(K) {
     const hallFloor={tex:'gb_b1_granite',color:0x999996,gloss:.5};
     K.slab([[241.4,-171.5],[243.74,-171.56],[249.3,-172.5],[249.3,-165.2],[241.4,-165.2]],y,{mat:hallFloor,under:false});
     K.slab([[241.4,-173.5],[243.5,-173.5],[243.5,-171.5],[241.4,-171.5]],y,{mat:hallFloor,under:false});
-    K.hpoly(0xdcdbd6,hall,y+3,false);
+    // The plaza stair well is open to the sky from its low end: the hall ceiling stops at the well, and the
+    // well is walled from the ceiling (or, east of the hall, from the floor) up to the ground.
+    const [h0,h1,h2,h3]=stairHole,atEast=(p,q)=>[249.3,p[1]+(249.3-p[0])/(q[0]-p[0])*(q[1]-p[1])],wn=atEast(h0,h1),ws=atEast(h3,h2);
+    K.hpoly(0xdcdbd6,[hall[0],hall[1],wn,h0,h3,ws,hall[2],hall[3]],y+3,false);
+    for(const [p,q] of [[h0,wn],[h3,ws],[h0,h3]])K.wall(...p,...q,y+3,0,{mat:granite,thick:.18});
+    for(const [p,q] of [[wn,h1],[ws,h2]])K.wall(...p,...q,y,0,{mat:granite,thick:.18});
     K.wall(241.4,-173.5,241.4,-165.2,y,y+3,{mat:granite,thick:.18,openings:[{at:6.1,w:4.5,y0:y,y1:y+2.7}]});
-    K.wall(249.3,-173.5,249.3,-165.2,y,y+3,{mat:granite,thick:.18,openings:[{at:4.1,w:5.3,y0:y,y1:y+3}]});
+    K.wall(249.3,-173.5,249.3,-165.2,y,y+3,{mat:granite,thick:.18,openings:[{at:(wn[1]+ws[1])/2+173.5,w:ws[1]-wn[1],y0:y,y1:y+3}]});
     K.wall(241.4,-165.2,249.3,-165.2,y,y+3,{mat:granite,thick:.18});
     K.wall(241.4,-173.5,249.3,-173.5,y,y+3,{mat:granite,thick:.18,openings:[{at:4.8,w:6,y0:y,y1:y+3}]});
     K.stairs(247,-168,254.5,-171,{ya:y,yb:0,w:4.5,steps:24,mat:granite,rails:true});
     K.groundHole(stairHole);
     // Plaza parapet on both long sides and the low end of the hole; the top (east) end stays open.
-    {const [h0,h1,h2,h3]=stairHole;for(const [p,q] of [[h0,h1],[h3,h2],[h0,h3]])K.wall(...p,...q,0,1.05,{mat:granite,thick:.18});}
+    for(const [p,q] of [[h0,h1],[h3,h2],[h0,h3]])K.wall(...p,...q,0,1.05,{mat:granite,thick:.18});
     // All handrails and the folded yellow wheelchair lift are outside the clear stair lanes.
     K.stairs(246.5,-172,245.5,-178,{ya:y,yb:-6,w:5.6,steps:13,mat:granite,rails:true});
     const lower=[[242.65,-178],[248.35,-178],[247.65,-183],[241.95,-183]];
@@ -2543,6 +2589,7 @@ export function build(K) {
     K.zone({name:'고투몰 G11 · 다이소 계단',floor:'B1',sub:'다이소가 고투몰보다 한 계단 위',rect:[241,-183,250,-171],y0:-6,y1:-.8,priority:7});
     ldetail({floor:'B1',y0:-6,y1:0,poly:[...hall,...lower],name:'GATE4 화강석 홀 · 계단 안내'},()=>{
       for(let x=242;x<249;x+=.6)for(let z=-173;z<-165.2;z+=.6){
+        {const [s,t]=stairUV([x,z]);if(s>-.4&&Math.abs(t)<2.8)continue;} // no ceiling tiles inside the open stair well
         K.box({x,z,y:y+2.91,w:.57,d:.57,h:.05,mat:0xbfc0bd,solid:false});
         K.box({x,z,y:y+2.95,w:.4,d:.4,h:.04,mat:0xe8e7e1,solid:false});
         if(Math.round((x-242)/.6+ (z+173)/.6)%5===0)K.cyl({x,z,y:y+2.89,r:.075,h:.025,mat:'emit',seg:8,solid:false});
@@ -4792,9 +4839,17 @@ export function build(K) {
     const curve=K.osm.roads.find(r=>r.id===356130054).pts;
     const lengths=curve.slice(1).map((p,i)=>Math.hypot(p[0]-curve[i][0],p[1]-curve[i][1]));
     const total=lengths.reduce((a,b)=>a+b,0);let travelled=0;
+    const bendReach=k=>{
+      if(k<1||k>curve.length-2)return 0;
+      const p=curve[k-1],q=curve[k],r=curve[k+1],turn=Math.atan2((q[0]-p[0])*(r[1]-q[1])-(q[1]-p[1])*(r[0]-q[0]),(q[0]-p[0])*(r[0]-q[0])+(q[1]-p[1])*(r[1]-q[1]));
+      return Math.min(.6,2.5*Math.tan(Math.abs(turn)/2));
+    };
     for(let i=1;i<curve.length;i++){
       const a=curve[i-1],b=curve[i],ya=6+8*travelled/total;travelled+=lengths[i-1];const yb=6+8*travelled/total;
-      K.ramp(...a,...b,{w:5,ya,yb,mat:asphalt,rails:true,railMat:0xaaa89e});
+      // Square-ended pieces leave an open wedge on the outside of every bend. Run each piece on, at its own
+      // slope, to where its outer edge meets the next one's (2.5 m half width x tan of half the turn).
+      const L=lengths[i-1],ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,slope=(yb-ya)/L,e0=bendReach(i-1),e1=bendReach(i);
+      K.ramp(a[0]-ux*e0,a[1]-uz*e0,b[0]+ux*e1,b[1]+uz*e1,{w:5,ya:ya-slope*e0,yb:yb+slope*e1,mat:asphalt,rails:true,railMat:0xaaa89e});
     }
     // Photo06 is accepted provisionally as this annex: four beige-panel storeys and an east glass section.
     // Keep the OSM walls/roof-car outline; the 14 m roof estimate supersedes its old 9 m height tag.
@@ -4828,6 +4883,7 @@ export function build(K) {
       const y=annexFloors[i],next=annexFloors[i+1],mid=(y+next)/2;
       lstairs(95.1,158.4,95.1,151.7,{ya:y,yb:mid,w:1.85,mat:'concrete'});
       K.slab(rect(94.1,150.2,98.3,151.7),mid,{mat:'concrete',thick:.18});
+      for(const [a,b,c,d] of [[94,150.1,94,151.7],[94,150.1,98.4,150.1],[98.4,150.1,98.4,151.7]])lwall(a,b,c,d,mid,mid+1.05,{mat:0x8a9096,thick:.06});
       lstairs(97.3,151.7,97.3,158.4,{ya:mid,yb:next,w:1.85,mat:'concrete'});
     }
     for(const y of annexFloors.slice(1))for(const [a,b,c,d] of [[93.9,150.1,93.9,158.4],[93.9,150.1,98.5,150.1],[98.5,150.1,98.5,158.4]])lwall(a,b,c,d,y,y+1.05,{mat:0x8a9096,thick:.06});

@@ -18,7 +18,7 @@ const LAWNS = [769712603,769712604,769712605,769712606,769712607,919393791];
 const SEORAE_PATHS = [320797964,414267185,414267186,414267187,617417296,617417297,617417300,617417302,617417307,617417308,617417309,617417310,617417311,617417312,320797973,414267183,617417299];
 export const meta = {
   id: 'hangang', name: '반포한강공원 · 세빛섬',
-  claims: [414267182,320797228,320797229,320797969,560449164,1067146733],
+  claims: [414267182,320797228,320797229,320797969,560449164,1067146733,617417304,617417306],
   claimRoads: [...PATHS,...SEORAE_PATHS,37928409,674432572,1091571409,1091571410,596516315,560449165,713327919],
   claimAreas: [418249072,769712608,25979109,...LAWNS,...ISLETS,...PIERS,320797972,320797230,1091571021,1085504592,1538963197],
   sources: [
@@ -194,7 +194,7 @@ export function build(K) {
     for(const [a,b] of [[p[0],p[1]],[p[1],p[2]],[p[3],p[0]]])K.wall(...a,...b,bot,top,{mat:o.mat??0xaebbc1,thick:.15});
     floors.forEach((f,i)=>{
       K.wall(...p[2],...p[3],f.y,i<floors.length-1?floors[i+1].y:top,{mat:0x96a7ad,thick:.15,openings:[{at:w/2,w:Math.min(1.3,w-.3),y0:f.y,y1:f.y+2.3}]});
-      K.slab(p,f.y,{mat:'metal',thick:.05,ceil:false});
+      K.slab(p,f.y+.012,{mat:'metal',thick:.05,ceil:false}); // a hair above the storey slab it stands on
       sign(f.label,x,f.y+2.6,z+d/2+.1,.65,.3,0,'#172b36','#f3c175');
       box(x+w/2+.18,f.y+1.05,z+d/2,.12,.25,.05,dark);
     });
@@ -301,10 +301,39 @@ export function build(K) {
       const cycle=r.hw==='cycleway',w=cycle?4.2:Math.max(3.2,r.width||3.2);
       // These short cross links join the two grey one-way lanes drawn by jamwon_hangang.
       const link=[697678235,697678237,697678238,697678239,697678240].includes(id);
-      strip(a,b,link?2.5:w,link?.067:id===697678251?.062:.065,link?0x777c78:cycle?{tex:'asphalt',color:0xaaa39d}:'sidewalk');parkPaths.push([a,b,w]);
+      strip(a,b,link?2.5:w,link?.067:cycle?.071:id===697678251?.062:.065,link?0x777c78:cycle?{tex:'asphalt',color:0xaaa39d}:'sidewalk');parkPaths.push([a,b,w]);
       if(cycle&&!link) {
         const L=Math.hypot(b[0]-a[0],b[1]-a[1]);
-        for(let s=0;s<L-2;s+=6)strip([a[0]+(b[0]-a[0])*s/L,a[1]+(b[1]-a[1])*s/L],[a[0]+(b[0]-a[0])*(s+2)/L,a[1]+(b[1]-a[1])*(s+2)/L],.1,.071,0xf5e5aa);
+        // The two one-way lanes leave the same node of 815547954 and overlap there: no dash on either yet.
+        const lane=id===919400909||id===919400910,nearFork=s=>Math.hypot(a[0]+(b[0]-a[0])*(s+1)/L+456.19,a[1]+(b[1]-a[1])*(s+1)/L+729.8)<5;
+        for(let s=0;s<L-2;s+=6)if(!(lane&&nearFork(s)))strip([a[0]+(b[0]-a[0])*s/L,a[1]+(b[1]-a[1])*s/L],[a[0]+(b[0]-a[0])*(s+2)/L,a[1]+(b[1]-a[1])*(s+2)/L],.1,.077,0xf5e5aa);
+      }
+    }
+  }
+  // Each segment above is its own rectangle, so every bend leaves an open wedge on its outer side.
+  // Fill it, also where another mapped way of the same kind carries on from an end node.
+  {
+    const links=[697678235,697678237,697678238,697678239,697678240];
+    const ways=PATHS.filter(id=>!links.includes(id)).map(id=>K.osm.roads.find(r=>r.id===id)).filter(Boolean);
+    const look=r=>{const cycle=r.hw==='cycleway';return{cycle,w:cycle?4.2:Math.max(3.2,r.width||3.2),y:cycle?.071:r.id===697678251?.062:.065,mat:cycle?{tex:'asphalt',color:0xaaa39d}:'sidewalk'};};
+    const drawn=(a,b)=>K.pointInPoly((a[0]+b[0])/2,(a[1]+b[1])/2,park);
+    const sameNode=(p,q)=>Math.abs(p[0]-q[0])<.01&&Math.abs(p[1]-q[1])<.01;
+    function bendWedge(a,b,c,w,y,mat) {
+      const l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]);
+      if(!l1||!l2||!drawn(a,b)||!drawn(b,c))return;
+      const d1=[(b[0]-a[0])/l1,(b[1]-a[1])/l1],d2=[(c[0]-b[0])/l2,(c[1]-b[1])/l2],turn=d1[0]*d2[1]-d1[1]*d2[0];
+      if(Math.abs(turn)<.005||d1[0]*d2[0]+d1[1]*d2[1]<.2)return;
+      const h=-Math.sign(turn)*w/2;
+      K.hpoly(mat,[b,[b[0]-d1[1]*h,b[1]+d1[0]*h],[b[0]-d2[1]*h,b[1]+d2[0]*h]],y);
+    }
+    for(const r of ways) {
+      const k=look(r);
+      for(let i=1;i+1<r.pts.length;i++)bendWedge(r.pts[i-1],r.pts[i],r.pts[i+1],k.w,k.y,k.mat);
+      for(const [b,a] of [[r.pts[0],r.pts[1]],[r.pts.at(-1),r.pts.at(-2)]])for(const o of ways) {
+        if(o.id<=r.id||(o.hw==='cycleway')!==k.cycle)continue;
+        const w=Math.min(k.w,look(o).w);
+        if(sameNode(o.pts[0],b))bendWedge(a,b,o.pts[1],w,k.y,k.mat);
+        if(sameNode(o.pts.at(-1),b))bendWedge(a,b,o.pts.at(-2),w,k.y,k.mat);
       }
     }
   }
@@ -418,12 +447,24 @@ export function build(K) {
       if(r.bridge){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/L*2.15,nz=(b[0]-a[0])/L*2.15;for(const s of [-1,1])rail([a[0]+nx*s,a[1]+nz*s],[b[0]+nx*s,b[1]+nz*s],.07);}
     }
   }
+  const srShelters=[617417304,617417306].map(id=>building(id).poly);
   for(let n=0,g=0;n<85&&g<2500;g++) {
     const x=-1605+rnd()*540,z=-495+rnd()*295;
     if(!inside([x,z],sr,4)||srPaths.some(([a,b])=>distSeg(x,z,a,b)<3))continue;
+    // no tree through a shelter: skip the drawing only, so every other tree keeps its place and kind
+    if(srShelters.some(q=>K.pointInPoly(x,z,q)||q.some((p,i)=>distSeg(x,z,p,q[(i+1)%q.length])<2.5))){rnd();n++;continue;}
     K.tree(x,z,{h:3.8+rnd()*3.8,kind:n%3?'ginkgo':'zelkova'});n++;
   }
   for(const [x,z] of [[-1500,-273],[-1415,-311],[-1224,-407],[-1144,-432]])bench(x,z);
+  // The two mapped buildings on the island are rest shelters (amenity=shelter): open pavilions, not blocks.
+  for(const id of [617417304,617417306]) {
+    const q=building(id).poly,cx=(q[0][0]+q[2][0])/2,cz=(q[0][1]+q[2][1])/2;
+    const W=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]),D=Math.hypot(q[2][0]-q[1][0],q[2][1]-q[1][1]),rot=Math.atan2(q[2][0]-q[1][0],q[2][1]-q[1][1]);
+    K.hpoly({tex:'sidewalk',color:0xc1b091},q,.06);
+    for(const [i,j,t] of [[0,3,0],[0,3,.5],[0,3,1],[1,2,0],[1,2,.5],[1,2,1]])K.cyl({x:q[i][0]+(q[j][0]-q[i][0])*t,y:.06,z:q[i][1]+(q[j][1]-q[i][1])*t,r:.08,h:2.5,seg:8,mat:dark,solid:false});
+    box(cx,2.56,cz,W+.9,.14,D+.9,0x8d7a5f,false,rot);
+    box(cx,.06,cz,1.7,.42,D-3,'wood',false,rot);
+  }
   sign('서래섬',-1130,2.2,-409,5,1);
   K.zone({name:'서래섬',floor:'산책로',sub:'한강 수변 · 나무그늘 쉼터',poly:sr,y0:0,y1:8,priority:3});
 
@@ -457,6 +498,11 @@ export function build(K) {
       // Retain only the real branching landing west of the main span.
       K.slab([[-853.01,-708.97],[-854.72,-704.33],[-864.43,-697.86],[-861.24,-692.81],[-851.41,-699.51],[-847.67,-698.39]],0,{mat:0xb48677,thick:.35});
       K.slab([at(35,-3),at(46.85,-3),at(46.85,-5.2),at(35,-5.2)],0,{mat:0xb48677,thick:.35});
+      // East of the landing the deck stopped short of the building: open water between rail end and glass.
+      const skinEnd=[-854.6,-731.0];
+      K.slab([at(L,3),skinEnd,[-856.73,-725.96],b],0,{mat:0xb48677,thick:.35});
+      rail(at(L,3),skinEnd,0,false,0x9da6a4);
+      for(let t=0,G=Math.hypot(skinEnd[0]-at(L,3)[0],skinEnd[1]-at(L,3)[1]);t<G;t+=.16)box(at(L,3)[0]+(skinEnd[0]-at(L,3)[0])*t/G,.15,at(L,3)[1]+(skinEnd[1]-at(L,3)[1])*t/G,.028,.86,.028,0x9da6a4);
       for(const side of[-1,1]){
         const spans=side===-1?[[0,35],[46.85,L]]:[[0,L]];
         for(const [lo,hi] of spans){
@@ -606,6 +652,8 @@ export function build(K) {
         K.stairs(cx+2,cz-7.5,cx+2,cz+7.5,{w:3.6,ya:m,yb:b,mat:'darkstone'});
       }
       sign(['계단 · 승강기',names[i]],cx,ys[i]+2.2,cz+10.7,5,.8);
+      // the roof copy has no ceiling to hang from: stand it on two posts
+      if(i===ys.length-1)for(const s of[-2.55,2.55])K.cyl({x:cx+s,y:ys[i],z:cz+10.7,r:.05,h:2.6,seg:8,mat:metal,solid:false});
     }
     const ex=cx+7.1,ez=cz+4;
     lift({name:'세빛섬 '+names[0]+' 승강기',x:ex,z:ez,w:2.6,d:2.6,floors:ys.map((y,i)=>({label:(i+1)+'층',y,name:names[i]})),mat:0xaebbc1});
@@ -682,7 +730,8 @@ export function build(K) {
     // upper floors/terrace can project outside this glazed crown.
     for(let j=0;j<10;j++){
       const t=j/10,u=(j+1)/10,a0=crown(a,t),a1=crown(a,u),b0=crown(b,t),b1=crown(b,u);
-      K.quad(gGlass,[a0,b0,b1,a1],[n[0],t,n[1]]);
+      // no pane between the roof deck (23m) and head height: people walk between the ribs there
+      if(j<4||j>5)K.quad(gGlass,[a0,b0,b1,a1],[n[0],t,n[1]]);
       rod3(a0,a1,.045,0xa5b5b3);
       if(j%2===1)rod3(a1,b1,.045,0xa5b5b3);
     }
@@ -811,8 +860,9 @@ export function build(K) {
   gp.forEach((a,i)=>rail(a,gp[(i+1)%gp.length],18,true));
   furnishGrid(gp,23,(x,z)=>gc.avoid(x,z)||x>-884||z<-751,'dining',7.5);
   for(const [x,z]of [[-899,-740],[-884,-714],[-861,-761]])planter(x,z,23,2.6);
-  for(const [x,z,rx,rz]of [[-897,-747,7,14],[-887,-720,7,9],[-859,-758,5,9]])K.dome({x,y:23.6,z,rx,ry:3.4,rz,mat:{tex:'glass',color:0xc3d9df},seg:24,rings:6});
+  for(const [x,z,rx,rz]of [[-897,-747,7,14],[-887,-720,7,9],[-859,-758,5,9]])K.dome({x,y:25.4,z,rx,ry:1.6,rz,mat:{tex:'glass',color:0xc3d9df},seg:24,rings:6}); // rims overhead, not across the deck at eye height
   sign('4층 비스타 루프탑 · 한강 전망',-884,25,-727,10,.8);
+  for(const s of[-5.06,5.06])K.cyl({x:-884+s,y:23,z:-727,r:.06,h:2.4,seg:8,mat:metal,solid:false});
   sign('튜브스터',-857,2.1,-704,4.8,.8);sign('골든블루마리나',-917,2.2,-718,6,.8,Math.PI/2);
   for(let i=0;i<5;i++) {
     const x=-913-i*3,z=-686-i*2;
@@ -1011,16 +1061,37 @@ export function build(K) {
     const blend = Math.min(1,Math.max(0,(southDistance-120)/70),Math.max(0,northDistance/50));
     return blend === 1 ? lowSpanDatum : (1-blend)*relief(x,z) + blend*lowSpanDatum;
   }
+  // The two 강변북로 link ramps (drawn by the city layer) join the deck at the north bank. Where a ramp lies on the
+  // deck edge its own outer rail guards the drop, so the deck has no rail, post, lamp or raised kerb strip there.
+  const deckLinks=[1494606035,622707267].map(id=>K.osm.roads.find(r=>r.id===id)).filter(Boolean);
+  const onDeckLink=(x,z)=>deckLinks.some(r=>r.pts.some((p,i)=>{
+    const q=r.pts[i+1];if(!q)return false;
+    const ex=q[0]-p[0],ez=q[1]-p[1],t=((x-p[0])*ex+(z-p[1])*ez)/(ex*ex+ez*ez);
+    if((t<0&&i===0)||(t>1&&i===r.pts.length-2))return false; // not past the ramp's square ends
+    const c=Math.max(0,Math.min(1,t));return Math.hypot(x-p[0]-ex*c,z-p[1]-ez*c)<r.width/2-.15;
+  }));
   function bridgeSection(a,b) {
     const L=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,nx=-uz,nz=ux,rot=Math.atan2(ux,uz);
     K.ramp(...a.slice(0,2),...b.slice(0,2),{w:25,ya:a[2],yb:b[2],mat:{tex:'asphalt',color:0xb4b8b7},under:0xa8a39b,rails:false});
+    const near=deckLinks.some(r=>r.pts.some(p=>distSeg(p[0],p[1],a,b)<16)),at=(s,off)=>[a[0]+ux*s+nx*off,a[1]+uz*s+nz*off],yAt=s=>a[2]+(b[2]-a[2])*s/L;
+    // The stretches of this edge that no link ramp lies on (the whole section anywhere else), sampled every 0.25 m.
+    const clear=(side,offs)=>{
+      if(!near)return[[0,L]];
+      const n=Math.ceil(L*4),out=[];
+      for(let k=0,from=-1;k<=n;k++){
+        const free=k<n&&!offs.some(o=>onDeckLink(...at(L*(k+.5)/n,side*o)));
+        if(free&&from<0)from=k;
+        if(!free&&from>=0){out.push([L*from/n,L*k/n]);from=-1;}
+      }
+      return out;
+    };
     for(const side of [-1,1]) {
-      const off=side*11.4,aa=[a[0]+nx*off,a[1]+nz*off],bb=[b[0]+nx*off,b[1]+nz*off];
-      strip(aa,bb,2.05,a[2]+.13,'concrete',b[2]+.13);
+      const rail=clear(side,[12.5]),kerb=clear(side,[12.5,10.4]),on=(runs,s)=>runs.some(([s0,s1])=>s>=s0&&s<=s1);
+      for(const [s0,s1] of kerb)strip(at(s0,side*11.4),at(s1,side*11.4),2.05,yAt(s0)+.13,'concrete',yAt(s1)+.13);
       // Guardrail webs follow the ramp heights; collision comes from the slope rails.
-      slopeRail([a[0]+nx*side*12.5,a[1]+nz*side*12.5],[b[0]+nx*side*12.5,b[1]+nz*side*12.5],a[2]+.13,b[2]+.13);
-      for(let s=0;s<L;s+=2.5) {const t=s/L,x=a[0]+ux*s+nx*side*12.5,z=a[1]+uz*s+nz*side*12.5,y=a[2]+(b[2]-a[2])*t;box(x,y,z,.075,1.35,.075,metal);}
-      for(let s=12;s<L;s+=34){const t=s/L;lamp(a[0]+ux*s+nx*side*11.9,a[1]+uz*s+nz*side*11.9,a[2]+(b[2]-a[2])*t,7.5);}
+      for(const [s0,s1] of rail)slopeRail(at(s0,side*12.5),at(s1,side*12.5),yAt(s0)+.13,yAt(s1)+.13);
+      for(let s=0;s<L;s+=2.5) {if(!on(rail,s))continue;const t=s/L,x=a[0]+ux*s+nx*side*12.5,z=a[1]+uz*s+nz*side*12.5,y=a[2]+(b[2]-a[2])*t;box(x,y,z,.075,1.35,.075,metal);}
+      for(let s=12;s<L;s+=34){if(!on(kerb,s))continue;const t=s/L;lamp(a[0]+ux*s+nx*side*11.9,a[1]+uz*s+nz*side*11.9,a[2]+(b[2]-a[2])*t,7.5);}
     }
     for(let lane=-3;lane<=3;lane++) {
       const off=lane*3.2;
@@ -1081,6 +1152,17 @@ export function build(K) {
   }
   K.withTerrainSurface(lowDatum,buildLowerDeck);
   function buildLowerDeck() {
+  // The rectangular deck pieces part on the outside of each bend: fill that wedge with deck and its lane finish.
+  for(let i=1;i<lower.length-1;i++) {
+    const P=lower[i],u0=[(P[0]-lower[i-1][0])/lowerLengths[i-1],(P[1]-lower[i-1][1])/lowerLengths[i-1]],u1=[(lower[i+1][0]-P[0])/lowerLengths[i],(lower[i+1][1]-P[1])/lowerLengths[i]];
+    for(const side of [-1,1]) {
+      const at=(u,off)=>[P[0]-u[1]*side*off,P[1]+u[0]*side*off],A=at(u0,9),B=at(u1,9);
+      if((B[0]-A[0])*u0[0]+(B[1]-A[1])*u0[1]<.01)continue;
+      K.slab([[P[0],P[1]],A,B],P[2],{mat:concrete,under:0x566160,edge:false});
+      if(side>0)K.hpoly('hangang_red_lane',[at(u0,4.25),at(u0,7.75),at(u1,7.75),at(u1,4.25)],P[2]+.015);
+      else if(lowerStarts[i]>180)K.hpoly('hangang_grey_pavers',[at(u0,4.375),at(u0,8.725),at(u1,8.725),at(u1,4.375)],P[2]+.014);
+    }
+  }
   for(let i=1;i<lower.length;i++) {
     const a=lower[i-1],b=lower[i],L=lowerLengths[i-1],start=lowerStarts[i-1],nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;
     const point=(s,off=0)=>[a[0]+(b[0]-a[0])*s/L+nx*off,a[1]+(b[1]-a[1])*s/L+nz*off];
@@ -1220,8 +1302,15 @@ export function build(K) {
   sign(['잠원한강공원 · 서울웨이브 →','강변 산책로'], -579,2,-800,5.6,1.0,Math.PI/2);
   K.withTerrainSurface(spanDatum,() => {
     sign(['반포대교','용산 · 녹사평 방면'], -621,19,-737,9,1.8,.37,'#18734c');
-    K.zone({name:'반포대교',floor:'상층',sub:'달빛무지개분수 · 용산 방면',poly:area(1085504592).poly,y0:12,y1:25,priority:3});
   });
+  // The deck comes down to the land roads at both ends: measure the zone from the deck itself,
+  // so the ground under the approaches is no longer called the upper deck.
+  const tieShare=(x,z,road,end)=>Math.min(1,Math.max(0,chainPosition(x,z,road,end))/Math.hypot(end[0]-road[0],end[1]-road[1]));
+  const deckTop=(x,z)=>{
+    const tn=tieShare(x,z,north,northSpan);if(tn<1)return northTie(x,z)+15*tn;
+    const ts=tieShare(x,z,south,southSpan);return ts<1?southTie(x,z)+15*ts:spanDatum+15;
+  };
+  K.withTerrainSurface(deckTop,()=>K.zone({name:'반포대교',floor:'상층',sub:'달빛무지개분수 · 용산 방면',poly:area(1085504592).poly,y0:0,y1:10,priority:3}));
   K.withTerrainSurface(lowDatum,() => {
   K.floorText('보행로',{x:-700,y:1.64,z:-924,w:2.5,h:3.5,rotY:-.37,fg:'#fff4d7'});
   K.zone({name:'잠수교',floor:'하층',sub:'보행전용교 공사 중 · 보행·자전거 통행',poly:area(1091571021).poly,y0:0,y1:7,priority:4});
