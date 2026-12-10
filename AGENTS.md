@@ -20,6 +20,7 @@ Code adapted from GTA-Times-Square by Patrick Sun (MIT, `LICENSES/GTA-Times-Squa
 - `physics.js` (bicycle tyre model, fixed 1/120 s step), `world.js` (cars collide with the same walls and floors as walking, through `phys.resolve` / `phys.support`), `specs.js`, `vehicle.js` (drawn with the fleet meshes of `js/fleet.js`), `chasecam.js`, `camera-collide.js`, `engine-sound.js` (WebAudio synthesis, no recordings), `index.js` (F in/out, controls, camera; `DRIVE_SPOTS` lists the parked drivable cars).
 - Walking stays in `js/physics.js` `createPlayer`. Do not move walking into `js/drive/`.
 - `car.pos.y` is the local storey height; add `relief(x, z)` only for the mesh and the camera.
-- No three.js in `physics.js`, `world.js`, `specs.js`: `node tests/drive.mjs` steps them headless. Run it, and `node tests/drive-browser.mjs` (real page, real keys, screenshots in `shots/drive/`), after any change here.
-- Do not bring weapons, police, phone control, the source's artwork, or the source's name into UI text or file names.
+- `physics.js`, `world.js`, `specs.js` import no three.js module, directly or through `js/fleet.js` (which takes THREE as an argument): `node tests/drive.mjs` steps them headless. Run it, and `node tests/drive-browser.mjs` (real page, real keys, screenshots in `shots/drive/`), after any change here.
+- Do not bring weapons, police, phone control, the source's artwork, or the source's name into UI text or file names. The one exception is the licence file `LICENSES/GTA-Times-Square-MIT.txt`, which is named after the source on purpose.
+- The car collides as 3 circles on its centre line plus 8 small ones at the corners and sides (`sideCircles` in `physics.js`); a body corner can overlap a building outline by up to about 0.15 m. `tests/drive.mjs` checks this.
 - Place-module tasks still must not edit `js/drive/`.

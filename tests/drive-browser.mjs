@@ -69,9 +69,12 @@ assert.ok(s.near, 'the walker reached the car: ' + JSON.stringify(s.player));
 // the walker is kept out of the car's body: keep walking into it for a second
 await page.keyboard.down('KeyW'); await page.waitForTimeout(1000); await page.keyboard.up('KeyW');
 s = await W();
-{ const sh = Math.sin(s.car.h), ch = Math.cos(s.car.h), dx = s.player.x - s.car.x, dz = s.player.z - s.car.z;
+{ // the walker's circle stays outside the car's rectangle (keepOut rounds the corners by the walker's radius)
+  const { L, W, r } = await page.evaluate(() => { const w = window.__world; return { L: w.drive.cars[0].spec.L, W: w.drive.cars[0].spec.W, r: w.player.r }; });
+  const sh = Math.sin(s.car.h), ch = Math.cos(s.car.h), dx = s.player.x - s.car.x, dz = s.player.z - s.car.z;
   const along = Math.abs(dx * sh + dz * ch), across = Math.abs(dx * ch - dz * sh);
-  assert.ok(along > 2.35 + 0.3 || across > 0.925 + 0.3, `walked into the car body: along ${along} across ${across}`);
+  const gap = Math.hypot(Math.max(0, along - L / 2), Math.max(0, across - W / 2));
+  assert.ok(gap > r - 0.02, `walked into the car body: ${gap.toFixed(3)} m from it, walker radius ${r}`);
   assert.ok(s.near, 'still near the car'); }
 assert.equal(s.prompt, 'F · 타기');
 const walked = Math.hypot(s.player.x - start[0], s.player.z - start[2]);
@@ -83,13 +86,27 @@ await page.keyboard.press('KeyF'); await frames(3);
 s = await W(); assert.ok(s.active, 'in the car after F');
 assert.equal(s.prompt, 'F · 내리기');
 // a parked car stands in the kerb lane further on: pull out one lane to the left first
+// waits on the car's state, not the clock: a loaded machine runs the physics in slow motion
+const until = async (test, ms = 60000) => { const t = Date.now(); while (!test(s = await W()) && Date.now() - t < ms) await page.waitForTimeout(50); if (process.env.DEBUG) console.log('until', test.toString(), JSON.stringify({ car: s.car, gone: gone(s.car) })); return s; };
+const LANE = 2.8;   // metres left of the kerb lane: a parked car stands in it further on
+const gone = c => Math.hypot(c.x - car0.x, c.z - car0.z);
 await page.keyboard.down('KeyW');
-await page.waitForTimeout(1000);
-await page.keyboard.down('KeyA'); await page.waitForTimeout(350); await page.keyboard.up('KeyA');
-await page.keyboard.down('KeyD'); await page.waitForTimeout(350); await page.keyboard.up('KeyD');
-await page.waitForTimeout(800);
-await shot('2-chase-accelerate');
-await page.waitForTimeout(1500);
+await until(s => gone(s.car) > 3);
+// a lane to the left, steered with A/D against the lateral offset from the kerb lane
+{
+  const lat = c => (c.x - car0.x) * Math.cos(car0.h) - (c.z - car0.z) * Math.sin(car0.h);
+  let held = null, shotTaken = false; const t = Date.now();
+  const hold = async k => { if (held === k) return; if (held) await page.keyboard.up(held); held = k; if (k) await page.keyboard.down(k); };
+  while (!(gone(s.car) > 45 && s.car.kmh > 40) && Date.now() - t < 90000) {
+    s = await W();
+    const want = car0.h + Math.max(-0.12, Math.min(0.12, 0.06 * (LANE - lat(s.car))));
+    await hold(s.car.h < want - 0.015 ? 'KeyA' : s.car.h > want + 0.015 ? 'KeyD' : null);
+    if (!shotTaken && gone(s.car) > 20) { shotTaken = true; await shot('2-chase-accelerate'); }
+    await page.waitForTimeout(30);
+  }
+  await hold(null);
+  if (process.env.DEBUG) console.log('lane', lat(s.car).toFixed(2), JSON.stringify(s.car));
+}
 await page.keyboard.up('KeyW');
 s = await W();
 await shot('3-chase-driving');
@@ -100,12 +117,10 @@ const camGap = Math.hypot(s.cam[0] - s.car.x, s.cam[2] - s.car.z);
 assert.ok(camGap > 3 && camGap < 10, 'chase camera behind the car: ' + camGap);
 console.log(`drove ${moved.toFixed(1)} m, ${s.car.kmh.toFixed(0)} km/h, camera ${camGap.toFixed(1)} m behind, fov ${s.fov.toFixed(1)}`);
 
-// 3) brake to a stop, F: out
-await page.keyboard.down('KeyS');
-const t1 = Date.now();
-while ((s = await W()).car.kmh > 0.5 && Date.now() - t1 < 15000) await page.waitForTimeout(100);
-await page.keyboard.up('KeyS');
-await page.keyboard.press('KeyF'); await frames(3);
+// 3) F while moving: the car brakes itself to a stop and the driver gets out (S held past the stop would reverse)
+await page.keyboard.press('KeyF');
+await page.waitForFunction(() => !window.__world.drive.active, null, { timeout: 60000 }).catch(() => { });
+await frames(3);
 s = await W();
 assert.ok(!s.active, 'out of the car after F');
 assert.ok(!s.player.fly, 'F got out of the car, it did not switch flying on');
