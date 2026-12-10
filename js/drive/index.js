@@ -6,7 +6,7 @@
 // player sits in a car does this module take over: it steps the car, pins the walker to it (so streaming,
 // culling and the address bar follow the car) and places the camera behind it. F gets in near a car and
 // gets out again; the caller keeps F for flying everywhere else.
-import { createDriveWorld } from './world.js';
+import { createDriveWorld, carBlockers } from './world.js';
 import { createDriveCar } from './vehicle.js';
 import { makeChaseCam } from './chasecam.js';
 import { makeCamCollide } from './camera-collide.js';
@@ -21,9 +21,11 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ENTER_R = 3.4;           // from the car's centre, metres
 const EXIT_KMH = 15;           // getting out above this asks to slow down first
 
-export function createDriving({ THREE, scene, camera, phys, relief, player, bounds = null, spots = DRIVE_SPOTS, notice = () => { }, audio = null, walkFov = camera.fov }) {
-  const sys = createDriveWorld(phys, { bounds });
-  const cars = spots.map((s, i) => createDriveCar({ THREE, scene, phys, relief, sys, ...s, name: '차 ' + (i + 1) }));
+export function createDriving({ THREE, scene, camera, phys, relief, player, osm = null, bounds = null, areaBox = null, spots = DRIVE_SPOTS, notice = () => { }, audio = null, walkFov = camera.fov }) {
+  const sys = createDriveWorld(phys, { bounds, blockers: osm ? carBlockers(osm) : [] });
+  // only the cars whose spot lies inside the loaded district ([west, north, east, south])
+  const here = s => !areaBox || (s.x > areaBox[0] && s.x < areaBox[2] && s.z > areaBox[1] && s.z < areaBox[3]);
+  const cars = spots.filter(here).map((s, i) => createDriveCar({ THREE, scene, phys, relief, sys, ...s, name: '차 ' + (i + 1) }));
   const chase = makeChaseCam(), CC = makeCamCollide(phys, relief);
   const mouse = { orbit: 0, pitch: 0, orbitIdle: 9 };
   const st = { car: null, near: null, steer: 0, autoStop: false, carOff: null };

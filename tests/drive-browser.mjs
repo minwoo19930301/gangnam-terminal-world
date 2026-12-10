@@ -28,6 +28,35 @@ const frames = (n = 2) => page.evaluate(n => new Promise(r => { let k = 0; const
 let s = await W();
 assert.equal(s.area, 'out:core'); assert.deepEqual(s.errors, []);
 const car0 = s.car;
+// every street-level OSM building within 500 m stops the car: march a car-sized circle into each side
+{
+  const r = await page.evaluate(async () => {
+    const { createDriveWorld, carBlockers } = await import('/js/drive/world.js');
+    const { pointInPoly, distanceToPolygonSq } = await import('/js/physics.js');
+    const osm = await fetch('/data/osm.json').then(r => r.json());
+    const phys = window.__world.phys, blockers = new Set(carBlockers(osm)), sys = createDriveWorld(phys, { blockers: [...blockers] });
+    const leaks = []; let sides = 0, buildings = 0;
+    for (const b of osm.buildings) {
+      if (!blockers.has(b.poly)) continue;
+      const c = b.poly.reduce((a, p) => [a[0] + p[0] / b.poly.length, a[1] + p[1] / b.poly.length], [0, 0]);
+      if (Math.hypot(c[0] - 30, c[1] + 120) > 500) continue;
+      buildings++;
+      for (let i = 0; i < b.poly.length; i++) {
+        const a = b.poly[i], e = b.poly[(i + 1) % b.poly.length], len = Math.hypot(e[0] - a[0], e[1] - a[1]);
+        if (len < 3) continue;
+        let nx = (e[1] - a[1]) / len, nz = -(e[0] - a[0]) / len; const m = [(a[0] + e[0]) / 2, (a[1] + e[1]) / 2];
+        if (pointInPoly(m[0] + nx * 0.5, m[1] + nz * 0.5, b.poly)) { nx = -nx; nz = -nz; }
+        const q = { x: m[0] + nx * 3, z: m[1] + nz * 3 }, s = phys.support(q.x, q.z, 1), y = Number.isFinite(s.y) ? s.y : 0;
+        if (distanceToPolygonSq(q.x, q.z, b.poly) < 1) continue;   // a notch too shallow for a car to stand in front of
+        for (let k = 0; k < 30; k++) { q.x -= nx * 0.3; q.z -= nz * 0.3; sys.collision.resolveCircle(q, 0.955, y); }
+        sides++; if (pointInPoly(q.x, q.z, b.poly)) leaks.push(b.id + ' ' + (b.name || ''));
+      }
+    }
+    return { buildings, sides, leaks };
+  });
+  assert.deepEqual(r.leaks, [], 'the car got into a building');
+  console.log(`building audit: ${r.buildings} OSM buildings within 500 m, ${r.sides} sides, none let the car in`);
+}
 console.log('car parked at', car0);
 
 // 1) walk up to the car: face it and hold W until the "F · 타기" prompt shows

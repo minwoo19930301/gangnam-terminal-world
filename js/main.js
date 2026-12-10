@@ -389,7 +389,7 @@ async function boot() {
   // while driving would leave the car behind, so area changes wait until the player gets out.
   const driveBounds = AREA.box ? { minX: AREA.box[0] - 150, minZ: AREA.box[1] - 150, maxX: AREA.box[2] + 150, maxZ: AREA.box[3] + 150 } : null;
   const drive = (!SHOT || Q.has('drive')) && (AREA.id === 'all' || AREA.id.startsWith('out:')) && Q.get('drive') !== '0'
-    ? createDriving({ THREE, scene, camera, phys, relief, player, bounds: driveBounds, notice: t => toast(t), audio: createEngineSound(), walkFov: camera.fov })
+    ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, notice: t => toast(t), audio: createEngineSound(), walkFov: camera.fov })
     : null;
 
   // ---- HUD / input ----

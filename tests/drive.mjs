@@ -11,7 +11,7 @@ const ctx = new Proxy({}, { get: (t, k) => k === 'measureText' ? (s => ({ width:
 globalThis.__makeCanvas = (w, h) => ({ width: w, height: h, getContext: () => ctx, style: {} });
 const { createPhysics, pointInPoly, distanceToPolygonSq } = await import('../js/physics.js');
 const { initPhysics, H_STEP } = await import('../js/drive/physics.js');
-const { createDriveWorld } = await import('../js/drive/world.js');
+const { createDriveWorld, carBlockers } = await import('../js/drive/world.js');
 const { driveSpec } = await import('../js/drive/specs.js');
 
 const kmh = v => Math.abs(v.speed) * 3.6;
@@ -130,6 +130,23 @@ function intoBuilding(phys, poly, start, heading, runUp, label, { glance = false
   const thin = [[-30, -0.05], [30, -0.05], [30, 0.05], [-30, 0.05]];
   const p2 = createPhysics(); p2.addPolyWalls(thin, 0, 3);
   intoBuilding(p2, thin, [0, 0, 400], Math.PI, 16, 'thin wall from 400 m');
+}
+
+// ---- an OSM outline with no walls at all (far massing): the outline itself stops the car ----------------
+{
+  const poly = [[-10, -10], [10, -10], [10, 10], [-10, 10]];
+  const osm = { roads: [{ hw: 'secondary', pts: [[200, -50], [200, 50]] }], buildings: [
+    { id: 1, type: 'yes', layer: 0, poly },
+    { id: 2, type: 'no', layer: -1, poly: [[100, -10], [120, -10], [120, 10], [100, 10]] },          // underground mall outline
+    { id: 3, type: 'yes', layer: 0, poly: [[190, -10], [210, -10], [210, 10], [190, 10]] },          // a road runs through it
+  ] };
+  const blockers = carBlockers(osm);
+  assert.deepEqual(blockers, [poly], 'only the street-level building outline blocks');
+  const phys = createPhysics(), sys = createDriveWorld(phys, { blockers }), v = car(0, 0, Math.PI);
+  v.pos.z = 120; run(sys, v, 9, { throttle: 1 });
+  const front = v.pos.z - v.ph.offs[0];
+  assert.ok(front > 10 && front < 10 + v.ph.rad + 0.2 && kmh(v) < 6, 'stopped at the outline: ' + front);
+  lines.push(`OSM outline without walls: stopped ${(front - 10 - v.ph.rad).toFixed(2)} m from it; underground and road-spanning outlines stay open`);
 }
 
 // ---- camera boom against a wall: the lens stops in front of it and eases back out --------------------------
