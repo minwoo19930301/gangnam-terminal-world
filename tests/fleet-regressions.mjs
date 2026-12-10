@@ -11,7 +11,7 @@ const ctx = new Proxy({}, { get: (_, key) => key === 'measureText' ? text => ({w
 globalThis.__makeCanvas = (width, height) => ({ width, height, getContext: () => ctx });
 const scene = new THREE.Scene(), phys = createPhysics();
 const kit = createKit(THREE, scene, { osm: {}, phys });
-for (const kind of ['car','taxi','van','truck','bus','cityBus','minibus']) {
+for (const kind of ['car','suv','hatch','taxi','taxiPrivate','van','truck','bus','cityBus','minibus']) {
   for (const mesh of fleetInstances(THREE, kind, 1)) {
     const g = mesh.geometry;
     assert.ok(g.getAttribute('position').count > 0);
@@ -22,13 +22,15 @@ for (const kind of ['car','taxi','van','truck','bus','cityBus','minibus']) {
   }
 }
 kit._.setCurrent('gyeongbu');
-kit.withTerrainSurface(4.2, () => kit.vehicle({ x: 30, y: 1, z: 20, rotY: .35, color: 0xf0a438 }));
+kit.withTerrainSurface(4.2, () => kit.vehicle({ x: 30, y: 1, z: 20, rotY: .35, color: 0xf0a438, body: 'car' }));
 const traffic = createTraffic(kit, { roads: [{hw:'primary',width:15,pts:[[0,0],[350,0]]}] }, 120);
-const cityPaint = scene.children.find(m => m.name === 'car paint');
-assert.ok(cityPaint.count >= 64);
+// the city cars are saloons, SUVs, hatchbacks and taxis (js/cars/), one paint batch per body
+const cityPaints = scene.children.filter(m => m.userData.dynamic && / paint$/.test(m.name));
+assert.ok(cityPaints.reduce((n, m) => n + m.count, 0) >= 64);
+const cityPaint = cityPaints.find(m => m.name === 'car paint');
 const start = cityPaint.instanceMatrix.array.slice();
 kit._.finalize();
-assert.ok(scene.children.includes(cityPaint), 'city fleet detached on flush');
+assert.ok(cityPaints.every(m => scene.children.includes(m)), 'city fleet detached on flush');
 traffic.update(.25);
 assert.notDeepEqual(cityPaint.instanceMatrix.array, start);
 const parked = scene.children.find(m => m.name === 'car paint' && !m.userData.dynamic);
@@ -55,7 +57,7 @@ kit._.cull(30,2,20,true);
 assert.equal(wheel.geometry,nearWheel);
 assert.equal(wheel.count,4);
 assert.equal(distant.count,0);
-console.log('OK — 7 Blender models, 120 moving vehicles, colour, parked collision and anchored height');
+console.log('OK — 5 car bodies and 5 Blender models, 120 moving vehicles, colour, parked collision and anchored height');
 
 // One garage batch spans both sides of a covered underground viewer. A camera
 // turn without a step must restore its other car, colour and all four wheels.
@@ -65,7 +67,7 @@ basement._.setCurrent('gyeongbu');
 basement.zone({name:'basement', floor:'B1', rect:[35,25,70,75], y0:-4, y1:0});
 const opening = [[57,47],[63,47],[63,53],[57,53]];
 basement.slab([[35,25],[70,25],[70,75],[35,75]], 0, {holes:[opening]});
-for (const [z,color] of [[35,0xe04937],[65,0x52a978]]) basement.vehicle({x:50,y:0,z,color});
+for (const [z,color] of [[35,0xe04937],[65,0x52a978]]) basement.vehicle({x:50,y:0,z,color,body:'car'});
 basement._.finalize();
 const parkedPart = name => basementScene.children.find(m => m.userData.parkedFleet && m.name === name);
 const paint = parkedPart('car paint'), trim = parkedPart('car trim'), tires = parkedPart('car wheels');

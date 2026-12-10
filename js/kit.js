@@ -8,7 +8,7 @@ import { makeStep, drawStepRails } from '../assets/models/staircase/render.js';
 import { createEscalatorRenderer } from '../assets/models/escalator/render.js';
 import { treeInstances } from './streetscape.js';
 import { createRiverWater } from './river-water.js';
-import { fleetInstances, vehicleContacts, vehicleSize } from './fleet.js';
+import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_BODY_LOD } from './fleet.js';
 import { relief, terrainPieces } from './banpo_relief.js';
 import { wheelContacts } from './vehicle_ground.js';
 // K = construction kit handed to every place module.  See docs/PLACE_API.md for the contract.
@@ -828,12 +828,18 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   }
   function person(x, y, z, o = {}) { if (keep && !keep(current, x, y, z, 1)) return; people.push({ place: current, x, y:y + (anchorHeight===null ? 0 : terrainAt(anchorHeight,x,z)-relief(x,z)), z, rotY: o.rotY ?? ((x * 7 + z * 3) % 6.28), shirt: o.shirt, pants: o.pants, h: o.h ?? (1.6 + ((x * 31 + z * 17) % 0.25)), sit: !!o.sit, browse: !o.sit && (o.browse ?? o.rotY === undefined) }); }
   function crowd(poly, y, n, o = {}) { const rnd = rand(o.seed ?? (poly[0][0] * 1000 + poly[0][1])); const bb = polyBBox(poly); let k = 0, guard = 0; while (k < n && guard++ < n * 30) { const x = bb[0] + rnd() * (bb[2] - bb[0]), z = bb[1] + rnd() * (bb[3] - bb[1]); if (pointInPoly(x, z, poly)) { person(x, y, z, { rotY: rnd() * 6.28, browse: true }); k++; } } }
-  // Parked vehicles share the traffic meshes. kind: car|taxi|bus|cityBus|truck|van
+  // Parked vehicles share the traffic meshes. kind: car|suv|hatch|taxi|taxiPrivate|bus|cityBus|truck|van
+  // A plain 'car' is a saloon, an SUV or a hatchback as on a Seoul street (o.body picks one); a 'taxi' given a
+  // light colour is a private cab (white with the 개인 roof sign), otherwise the orange company cab.
   function vehicle(o) {
-    const { x = 0, y = 0, z = 0, rotY = 0, kind = 'car' } = o;
+    const { x = 0, y = 0, z = 0, rotY = 0 } = o;
+    const u = (k) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+    let kind = o.kind ?? 'car';
+    if (kind === 'car') kind = o.body ?? seoulBody(u(1));
+    if (kind === 'taxi' && o.color !== undefined) { const r = (o.color >> 16) & 255, g = (o.color >> 8) & 255, b = o.color & 255; if (Math.min(r, g, b) > 150) kind = 'taxiPrivate'; }
     const [w, h, d] = vehicleSize(kind), [halfTrack, halfAxle] = vehicleContacts(kind);
     const c = Math.cos(rotY), s = Math.sin(rotY);
-    const color = o.color ?? ({ taxi: 0xf2a33a, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? [0xf2f2f2, 0x1c1c1c, 0x8a9096, 0x24324a, 0x9b1b1b, 0xd9d9d9][Math.abs(Math.round(x * 3 + z * 7)) % 6]);
+    const color = o.color ?? ({ taxi: 0xdc8a3e, taxiPrivate: 0xeceeea, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? seoulPaint(u(2)));
     return withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
       let pose;
       if (!keep || keep(current, x, y + h / 2, z, 0)) {
@@ -979,8 +985,8 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   // per-car visibility. Include all four separately levelled wheel transforms.
   function prepareParkedBounds(group) {
     const {paint, trim, near, far, source, vehicles} = group;
-    group.bodyMatrices = paint.instanceMatrix.array.slice();
-    group.bodyColors = paint.instanceColor.array.slice();
+    group.bodyMatrices ??= paint.instanceMatrix.array.slice();
+    group.bodyColors ??= paint.instanceColor.array.slice();
     group.shown = new Uint8Array(vehicles.length).fill(1);
     const body = new THREE.Box3(), wheel = new THREE.Box3();
     for (const [mesh, shape] of [[paint,body], [trim,body], [near,wheel], [far,wheel]]) {
@@ -1002,13 +1008,17 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     // Share visibility across each car's parts. Track its tire LOD even while
     // hidden so a camera turn preserves the original distance hysteresis.
     for (const group of wheelBatches) {
-      const {paint,trim,near,far,source,vehicles,close} = group;
+      const {paint,trim,near,far,source,vehicles,close,farPaint,farTrim,bodyClose,plates} = group;
       if (frustum && !group.bounds) prepareParkedBounds(group);
       let changed = false, bodyChanged = false;
       for (let i=0;i<vehicles.length;i++) {
         const car = vehicles[i], dx = car.x-x, dz = car.z-z;
         const nearWheel = Number(dx*dx+dz*dz < (close[i] === 1 ? 68 : 62)**2);
         if (close[i] !== nearWheel) { close[i] = nearWheel; changed = true; }
+        if (bodyClose) {
+          const nearBody = Number(dx*dx+dz*dz < (CAR_BODY_LOD*(bodyClose[i] === 1 ? 1.08 : .92))**2);
+          if (bodyClose[i] !== nearBody) { bodyClose[i] = nearBody; bodyChanged = changed = true; }
+        }
         if (group.shown) {
           const bounds = group.bounds[i];
           const shown = Number(!frustum || (frustum.intersectsBox(bounds) && !(deckVisibility?.active && deckVisibility.hides(bounds))));
@@ -1017,16 +1027,18 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       }
       if (!changed) continue;
       near.count = far.count = 0;
-      if (bodyChanged) paint.count = trim.count = 0;
+      if (bodyChanged) { paint.count = trim.count = 0; if (farPaint) farPaint.count = farTrim.count = 0; }
       for (let i=0;i<vehicles.length;i++) {
         if (group.shown && !group.shown[i]) continue;
         if (bodyChanged) {
           const matrix = group.bodyMatrices.subarray(16*i, 16*(i+1));
-          paint.instanceMatrix.array.set(matrix, 16*paint.count);
-          trim.instanceMatrix.array.set(matrix, 16*trim.count);
-          paint.instanceColor.array.set(group.bodyColors.subarray(3*i, 3*(i+1)), 3*paint.count);
-          paint.count++;
-          trim.count++;
+          const [bp, bt] = bodyClose && !bodyClose[i] ? [farPaint, farTrim] : [paint, trim];
+          bp.instanceMatrix.array.set(matrix, 16*bp.count);
+          bt.instanceMatrix.array.set(matrix, 16*bt.count);
+          bp.instanceColor.array.set(group.bodyColors.subarray(3*i, 3*(i+1)), 3*bp.count);
+          if (plates) bt.instanceColor.array.set(plates.subarray(3*i, 3*(i+1)), 3*bt.count);
+          bp.count++;
+          bt.count++;
         }
         const batch = close[i] ? near : far;
         batch.instanceMatrix.array.set(source.subarray(64*i,64*(i+1)),16*batch.count);
@@ -1034,8 +1046,11 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       }
       near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true;
       if (bodyChanged) {
-        paint.instanceMatrix.needsUpdate = trim.instanceMatrix.needsUpdate = true;
-        paint.instanceColor.needsUpdate = true;
+        for (const m of [paint, trim, farPaint, farTrim]) {
+          if (!m) continue;
+          m.instanceMatrix.needsUpdate = true;
+          if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        }
       }
     }
   }
@@ -1397,6 +1412,10 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
           const meshes = fleetInstances(THREE, kind, list.length, {separateWheels:true});
           const [paint,trim,tires] = meshes;
           tires.name = kind + ' wheels';
+          // car bodies: a coarser body beyond CAR_BODY_LOD (updateParkedFleet swaps them per car)
+          const farBody = isCarBody(kind) ? fleetInstances(THREE, kind, list.length, {separateWheels:true, level:CAR_FAR_LEVEL}).slice(0,2) : null;
+          if (farBody) { farBody[0].name = kind + ' distant paint'; farBody[1].name = kind + ' distant trim'; }
+          const plate = new THREE.Color();
           const [halfTrack,halfAxle] = vehicleContacts(kind);
           const hubTurn = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI);
           const leftFacing = new THREE.Quaternion();
@@ -1406,6 +1425,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
             M.compose(V.set(v.x,v.wheels.height,v.z),Q,S);
             paint.setMatrixAt(i,M); trim.setMatrixAt(i,M);
             paint.setColorAt(i,C.setHex(v.color));
+            if (farBody) trim.setColorAt(i,plateColor(kind,v.x*7.31+v.z*3.17,plate));   // its own number plate
             leftFacing.copy(Q).multiply(hubTurn);
             const sin=Math.sin(v.rotY), cos=Math.cos(v.rotY);
             for (let j=0; j<4; j++) {
@@ -1428,7 +1448,22 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
               scene.add(far);
               track(far,group.cell);
               far.count = 0;
-              wheelBatches.push({paint,trim,near:mesh,far,source:mesh.instanceMatrix.array.slice(),vehicles:list,close:new Uint8Array(list.length).fill(255)});
+              const batch = {paint,trim,near:mesh,far,source:mesh.instanceMatrix.array.slice(),vehicles:list,close:new Uint8Array(list.length).fill(255),
+                bodyMatrices:paint.instanceMatrix.array.slice(),bodyColors:paint.instanceColor.array.slice(),plates:trim.instanceColor?.array.slice()};
+              if (farBody) {
+                for (const m of farBody) {
+                  m.instanceMatrix.array.set(paint.instanceMatrix.array);
+                  m.userData.parkedFleet = m.userData.split = true;
+                  m.count = 0;
+                  scene.add(m);
+                  track(m, group.cell);
+                }
+                farBody[0].instanceColor.array.set(paint.instanceColor.array);
+                farBody[1].instanceColor.array.set(trim.instanceColor.array);
+                batch.farPaint = farBody[0]; batch.farTrim = farBody[1];
+                batch.bodyClose = new Uint8Array(list.length).fill(1);
+              }
+              wheelBatches.push(batch);
             }
           }
         }

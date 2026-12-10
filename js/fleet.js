@@ -1,12 +1,32 @@
-// Both parked vehicles and moving traffic share the Blender library in metres.
+// Both parked vehicles and moving traffic share one library in metres. The everyday cars (saloon `car`,
+// `suv`, `hatch` and the two Seoul taxis `taxi`, `taxiPrivate`) are the procedural lofted bodies of js/cars/
+// (adapted from GTA-Times-Square, MIT); vans, trucks and buses stay the Blender meshes of assets/models/fleet.
+// Every kind is drawn as the same three instanced meshes: [paint, trim, wheels].
+// No three.js import here: THREE comes in as an argument (js/drive/specs.js reads the sizes headless).
 import { emission, palette, vehicles } from '../assets/models/fleet/meshes.js';
+import { CAR_SPECS, carSize, carContacts, seoulPaint, seoulBody } from './cars/specs.js';
+import { carGeometries } from './cars/bake.js';
+import { makeCarMaterials, ATLAS } from './cars/materials.js';
+
+export { seoulPaint, seoulBody };
+// kinds drawn with the procedural car bodies
+export const isCarBody = kind => !!CAR_SPECS[kind];
 
 export function vehicleSize(kind) {
-  return (vehicles[kind] || vehicles.car).size;
+  return CAR_SPECS[kind] ? carSize(kind) : (vehicles[kind] || vehicles.car).size;
 }
 
 export function vehicleContacts(kind) {
-  return (vehicles[kind] || vehicles.car).contacts;
+  return CAR_SPECS[kind] ? carContacts(kind) : (vehicles[kind] || vehicles.car).contacts;
+}
+
+// The plate a car carries: an index into the car atlas (js/cars/materials.js), passed to the trim mesh as the red
+// channel of its instance colour (the trim shader moves the plate's uv to that cell). seed: any number for the car.
+export function plateColor(kind, seed, color = {r:0, g:0, b:0}) {
+  const n = CAR_SPECS[kind]?.taxiPlate ? ATLAS.taxiPlates : ATLAS.privatePlates;
+  const h = Math.abs(Math.floor(Math.sin(seed * 12.9898 + 78.233) * 43758.5453)) % n;
+  color.r = h / 255; color.g = 0; color.b = 0;
+  return color;
 }
 
 const caches = new WeakMap();
@@ -58,10 +78,76 @@ function applySheen(library) {
   if (library.backlitTrim) library.backlitTrim.reflectivity = trim.reflectivity;
 }
 // altitude: solar elevation in degrees.
+let solarAltitude = 30;
 export function setFleetDaylight(THREE, altitude) {
   daylight = Math.max(.1, Math.min(1, (altitude+6)/12));
+  solarAltitude = altitude;
   const library = caches.get(THREE);
   if (library) applySheen(library);
+  carMaterialCache.get(THREE)?.setDaylight(daylight, altitude);
+}
+
+// The car bodies' two materials (js/cars/materials.js), one set per THREE.
+const carMaterialCache = new WeakMap();
+export function carMaterials(THREE) {
+  let m = carMaterialCache.get(THREE);
+  if (!m) {
+    m = makeCarMaterials(THREE, vehicleEnv(THREE));
+    m.setDaylight(daylight, solarAltitude);
+    carMaterialCache.set(THREE, m);
+  }
+  return m;
+}
+
+// Bodies: level 1 near, level 0 far (the body's own level of detail, js/cars/body.js); 2 is the player's car.
+export const CAR_NEAR_LEVEL = 1, CAR_FAR_LEVEL = 0;
+// metres beyond which a car body is drawn at CAR_FAR_LEVEL
+export const CAR_BODY_LOD = 30;
+
+function carInstances(THREE, kind, count, separateWheels, level) {
+  const g = carGeometries(THREE, kind, level), M = carMaterials(THREE);
+  const out = [];
+  const paint = new THREE.InstancedMesh(g.paint, M.paint, count);
+  paint.name = kind + ' paint'; out.push(paint);
+  if (separateWheels) {
+    const trim = new THREE.InstancedMesh(g.trim, M.trim, count);
+    trim.name = kind + ' trim';
+    const wheels = new THREE.InstancedMesh(g.wheel, M.trim, count*4);
+    wheels.name = kind + ' wheels';
+    wheels.userData.lod = [g.wheel, g.farWheel];
+    wheels.userData.lodDistance = 65;
+    out.push(trim, wheels);
+  } else {
+    // one mesh with the four wheels in it (the wheel origin is its tread contact)
+    const key = 'complete/' + level;
+    g[key] ??= mergeWheels(THREE, g, carContacts(kind));
+    const trim = new THREE.InstancedMesh(g[key], M.trim, count);
+    trim.name = kind + ' trim'; out.push(trim);
+  }
+  // the trim's instance colour is the plate number; start every car on its own plate
+  const C = new THREE.Color(), white = new THREE.Color(1, 1, 1);
+  for (let i = 0; i < count; i++) { paint.setColorAt(i, white); out[1].setColorAt(i, plateColor(kind, i + 1, C)); }
+  for (const mesh of out) mesh.userData.carBody = kind;
+  return out;
+}
+function mergeWheels(THREE, g, [halfTrack, halfBase]) {
+  const parts = [g.trim];
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    const w = g.wheel.clone();
+    if (x < 0) w.rotateY(Math.PI);
+    w.translate(x * halfTrack, 0, z * halfBase);
+    parts.push(w);
+  }
+  const names = ['position','normal','color','uv','aMat','lampRadiance'], out = new THREE.BufferGeometry();
+  for (const n of names) {
+    const size = g.trim.getAttribute(n).itemSize, arr = [];
+    for (const p of parts) arr.push(...p.getAttribute(n).array);
+    out.setAttribute(n, new THREE.Float32BufferAttribute(arr, size));
+  }
+  const idx = []; let base = 0;
+  for (const p of parts) { for (const i of p.index.array) idx.push(base + i); base += p.getAttribute('position').count; }
+  out.setIndex(idx); out.computeBoundingBox(); out.computeBoundingSphere();
+  return out;
 }
 
 function buildGeometries(THREE, vehicle, colors, separateWheels) {
@@ -154,7 +240,9 @@ function backlitTrim(trim) {
   return material;
 }
 
-export function fleetInstances(THREE, kind, count, {separateWheels=false} = {}) {
+// level: for the car bodies only, js/cars/ level of detail (CAR_NEAR_LEVEL by default)
+export function fleetInstances(THREE, kind, count, {separateWheels=false, level=CAR_NEAR_LEVEL} = {}) {
+  if (CAR_SPECS[kind]) return carInstances(THREE, kind, count, separateWheels, level);
   let library = caches.get(THREE);
   if (!library) {
     const env = vehicleEnv(THREE);

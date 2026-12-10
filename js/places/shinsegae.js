@@ -901,7 +901,9 @@ export function build(K) {
       }
     }
   }
-  parkSedanTrim(K, curbSedans, rect(65, -20, 95, 61));
+  // (the close-range trim of assets/models/sedan-curb was cut for the old Blender saloon; the parked cars are now the
+  // procedural bodies of js/cars/, which carry their own lamps, plates and wipers, so it is no longer laid on them)
+  void parkSedanTrim, void curbSedans;
   // ssg_04 shows compact payment/barrier equipment at the north end of the lot.
   // Keep it on the building-side apron; the shared service-road aisle stays clear.
   for (const u of [71.2, 74.8]) {

@@ -8,7 +8,7 @@ import { drawBlenderBuilding } from './blender-buildings.js';
 import { addStreetLamps } from './streetscape.js';
 import { withJamwonInlet } from './river-water.js';
 import { height as perstigeHeight, panels as perstigePanels } from '../assets/models/perstige/panels.js';
-import { fleetInstances, vehicleContacts, vehicleSize } from './fleet.js';
+import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_BODY_LOD } from './fleet.js';
 // Generic city layer from OpenStreetMap: everything not claimed by a detailed place module.
 import { pointInPoly, polyBBox, polyArea } from './physics.js';
 import { maxReliefInBounds, relief } from './banpo_relief.js';
@@ -1067,11 +1067,14 @@ export function createTraffic(K, roadsInfo, n = 160) {
     for (let s = 2; s <= departure; s += 2) pts.push(lanePoint(b, s, true, lane));
     return { ...path(pts), entry, exit };
   }
-  const palette = [0xf2f2f2, 0x20242a, 0x89919a, 0x263a50, 0x982f32, 0xd9d9d9];
+  // Seoul street mix (js/cars/specs.js): saloons, SUVs and a few hatchbacks in white, black, grey and silver;
+  // taxis are the orange company cab or, more often, the white private cab. body: the fleet kind drawn.
+  const look = K.rand(4111);
   function add(route, t, speed, kind, junction = false) {
     if (cars.length >= n) return;
-    const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? (counts.taxis % 2 ? 0xf6f4e9 : 0xed862c) : palette[cars.length % palette.length];
-    cars.push({ route, t, speed, v: speed, cruise: speed, kind, color, lat: 0, latT: 0, stun: 0, wait: 0 });
+    const body = kind === 'bus' ? 'cityBus' : kind === 'minibus' ? 'minibus' : kind === 'taxi' ? (look() < 0.4 ? 'taxi' : 'taxiPrivate') : seoulBody(look());
+    const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? (body === 'taxi' ? 0xdc8a3e : 0xeceeea) : seoulPaint(look());
+    cars.push({ route, t, speed, v: speed, cruise: speed, kind, body, color, lat: 0, latT: 0, stun: 0, wait: 0 });
     counts[kind === 'bus' ? 'cityBuses' : kind === 'minibus' ? 'villageBuses' : kind === 'taxi' ? 'taxis' : 'cars']++;
     if (junction) counts.junctionVehicles++;
   }
@@ -1133,9 +1136,8 @@ export function createTraffic(K, roadsInfo, n = 160) {
   if (!cars.length) return null;
 
   const fleets = [], deck = K._?.deckVisibility;
-  for (const kind of ['car', 'taxi', 'bus', 'minibus']) {
-    const list = cars.filter(c => c.kind === kind); if (!list.length) continue;
-    const model = kind === 'bus' ? 'cityBus' : kind;
+  for (const model of [...new Set(cars.map(c => c.body))]) {
+    const list = cars.filter(c => c.body === model); if (!list.length) continue;
     const [halfTrack, halfWheelbase] = vehicleContacts(model);
     const meshes = fleetInstances(THREE, model, list.length, {separateWheels:true});
     const [width,height,length] = vehicleSize(model);
@@ -1152,15 +1154,22 @@ export function createTraffic(K, roadsInfo, n = 160) {
       }));
     }
     const farWheels = new THREE.InstancedMesh(meshes[2].userData.lod[1],meshes[2].material,list.length*4);
-    farWheels.name = 'traffic-' + kind + '-distant-wheels';
+    farWheels.name = 'traffic-' + model + '-distant-wheels';
     meshes.push(farWheels);
-    for (const c of list) {
+    // the car bodies have a body of their own level of detail beyond CAR_BODY_LOD (js/cars/body.js level 0)
+    if (isCarBody(model)) {
+      const [farPaint, farTrim] = fleetInstances(THREE, model, list.length, {separateWheels:true, level:CAR_FAR_LEVEL});
+      farPaint.name = 'traffic-' + model + '-distant-paint'; farTrim.name = 'traffic-' + model + '-distant-trim';
+      meshes.push(farPaint, farTrim);
+    }
+    list.forEach((c, i) => {
       c.fleet = meshes; c.halfWheelbase = halfWheelbase; c.halfTrack = halfTrack; c.hl = length / 2; c.hw = width / 2;
       c.radius = radius; c.paint = new THREE.Color(c.color);
+      c.plate = isCarBody(model) ? plateColor(model, cars.indexOf(c) + 1, new THREE.Color()) : null;
       c.bodyBounds = body; c.wheelRadius = wheelRadius;
-    }
+    });
     meshes.forEach((mesh, i) => {
-      if (i === 2) mesh.name = 'traffic-' + kind + '-wheels';
+      if (i === 2) mesh.name = 'traffic-' + model + '-wheels';
       mesh.userData.dynamic = true; // Lazy detail loads must keep the live instance matrices.
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
@@ -1236,11 +1245,13 @@ export function createTraffic(K, roadsInfo, n = 160) {
         box.max.y = Math.max(bodyInWorld.max.y,Math.max(...contacts)+c.wheelRadius);
         if (deck.hides(box)) continue;
       }
-      const [paint,trim,nearWheels,farWheels] = c.fleet;
+      const [nearPaint,nearTrim,nearWheels,farWheels,farPaint,farTrim] = c.fleet;
+      const eye = camera?.matrixWorld.elements, d2 = eye ? (x-eye[12])**2 + (z-eye[14])**2 : 0;
+      const far = farPaint && d2 > CAR_BODY_LOD**2, paint = far ? farPaint : nearPaint, trim = far ? farTrim : nearTrim;
       paint.setColorAt(paint.count,c.paint);
+      if (c.plate) trim.setColorAt(trim.count,c.plate);
       paint.setMatrixAt(paint.count++,M); trim.setMatrixAt(trim.count++,M);
-      const eye = camera?.matrixWorld.elements;
-      const distant = eye && (x-eye[12])**2 + (z-eye[14])**2 > 65**2;
+      const distant = d2 > 65**2;
       const wheels = distant ? farWheels : nearWheels;
       leftWheel.copy(Q).multiply(flipWheel);
       for (let i=0; i<4; i++) {
@@ -1249,14 +1260,14 @@ export function createTraffic(K, roadsInfo, n = 160) {
         wheels.setMatrixAt(wheels.count++, M);
       }
     }
-    for (const meshes of fleets) {
-      meshes[0].instanceColor.needsUpdate = true;
-      for (const mesh of meshes) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
+    for (const meshes of fleets) for (const mesh of meshes) {
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
     }
     const swap = lastNear; lastNear = nearBoxes; nearBoxes = swap;
   }
   update(0);
-  for (const meshes of fleets) meshes[0].instanceColor.setUsage(THREE.DynamicDrawUsage);
+  for (const meshes of fleets) for (const mesh of meshes) mesh.instanceColor?.setUsage(THREE.DynamicDrawUsage);
   // the player's car ran into city car c: it stops where it is for a few seconds and honks
   api.hit = c => { if (!c || c.stun > 0) return; c.stun = STUN; c.honked = false; c.v = Math.min(c.v, 0.5); };
   return api;

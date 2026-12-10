@@ -29,7 +29,7 @@ export function initPhysics(v) {
   v.heading ??= 0; v.speed ??= 0;
   v.ph = {
     gripK: sc ? 1.5 : 1.12, brakeK: sc ? 1.2 : 1,
-    m: s.mass, a: s.wb * (sc ? 0.53 : 0.47), b: s.wb * (sc ? 0.47 : 0.53), izz: s.mass * (s.L * s.L + s.W * s.W) / 12 * 1.05, hcg: 0.52 + (s.H - 1.45) * 0.5,
+    m: s.mass, a: s.wb * (sc ? 0.53 : 0.47), b: s.wb * (sc ? 0.47 : 0.53), izz: s.izz ?? s.mass * (s.L * s.L + s.W * s.W) / 12 * 1.05, hcg: 0.52 + (s.H - 1.45) * 0.5,
     a0: sc ? 9.4 : s.style === 'suv' ? 4.3 : s.style === 'hatch' ? 4.5 : 4.6,
     pw: s.pw ?? (sc ? 330 : s.style === 'suv' ? 100 : s.style === 'hatch' ? 92 : 100),
     cdA: s.cdA ?? (sc ? 0.00045 : s.style === 'suv' ? 0.00068 : 0.0006),

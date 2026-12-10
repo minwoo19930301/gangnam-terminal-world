@@ -1,19 +1,28 @@
 // Adapted from GTA-Times-Square by Patrick Sun (MIT): the driven-car object of src/vehicles/vehicle.js
 // (pose, controls, fixed-step clock, wheel spin and steer). Licence: LICENSES/GTA-Times-Square-MIT.txt
 //
-// The body is this repo's Blender fleet mesh (js/fleet.js), the same one the city traffic draws, so the
-// drivable car looks like every other car on the street. Ground contact uses js/vehicle_ground.js, so
-// the body pitches and rolls on the surveyed terrain exactly like the traffic does.
+// The body is the fleet's procedural car (js/fleet.js, js/cars/), the same design the city traffic draws, here at
+// full detail: doors, cabin and seats behind see-through glass, the brake and reversing lamps follow the pedals,
+// and after dusk the headlamps light a pool of road ahead (a glow on the ground, no scene light: adding a light
+// would recompile every material). Ground contact uses js/vehicle_ground.js, so the body pitches and rolls on
+// the surveyed terrain exactly like the traffic does.
 // Heights: car.pos.y is the local storey height of js/physics.js; the mesh and the camera add relief(x, z).
-import { fleetInstances } from '../fleet.js';
+import { fleetInstances, isCarBody, carMaterials } from '../fleet.js';
+import { carGeometries } from '../cars/bake.js';
 import { wheelContacts } from '../vehicle_ground.js';
 import { initPhysics, H_STEP } from './physics.js';
 import { driveSpec } from './specs.js';
 
 export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', color = 0xb0202a, x, y = 0, z, heading = 0, name = '차' }) {
   const spec = driveSpec(kind);
-  const meshes = fleetInstances(THREE, kind, 1, { separateWheels: true });
+  const meshes = fleetInstances(THREE, kind, 1, { separateWheels: true, level: 2 });
   const [paint, trim, wheels] = meshes;
+  const body = isCarBody(kind) ? carGeometries(THREE, kind, 2) : null, lamps = body ? carMaterials(THREE).ownTrim() : null;
+  if (body) {
+    trim.material = wheels.material = lamps;
+    const glass = new THREE.InstancedMesh(body.glass, carMaterials(THREE).glass, 1);
+    glass.name = kind + ' glass'; glass.renderOrder = 2; meshes.push(glass);
+  }
   wheels.count = 4;
   const wheelGeo = wheels.geometry; wheelGeo.computeBoundingBox();
   spec.wr = (wheelGeo.boundingBox.max.y - wheelGeo.boundingBox.min.y) / 2 || spec.wr;
@@ -27,6 +36,8 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
     m.userData.lod = undefined;   // always the near wheels: the camera is a few metres away
     group.add(m);
   }
+  const beam = body ? headlampGlow(THREE, body, carMaterials(THREE)) : null;
+  if (beam) group.add(beam);
   scene.add(group);
 
   const v = {
@@ -41,6 +52,7 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
   // advance the fixed-step physics by a frame's dt (a parked, stopped car is not stepped)
   v.update = (dt, driven) => {
     const moving = Math.abs(v.ph.vx) > 1e-3 || Math.abs(v.ph.vy) > 1e-3 || Math.abs(v.ph.r) > 1e-4;
+    v.driven = driven;
     if (!driven && !moving) { v.acc = 0; return; }
     v.acc += Math.min(dt, 0.1);
     let n = 0;
@@ -72,8 +84,56 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
       wheels.setMatrixAt(i, W);
     }
     wheels.instanceMatrix.needsUpdate = true;
+    if (lamps) {
+      const L = lamps.userData.lamps, c = v.controls, vx = v.ph.vx;
+      L.uBrake.value = v.driven && (c.brake > 0.05 || (c.throttle < 0 && vx > 0.6)) ? 1 : 0;
+      L.uReverse.value = v.driven && vx < -0.2 ? 1 : 0;
+    }
+    if (beam) { const n = carMaterials(THREE).night.value; beam.visible = n > 0.02; beam.material.opacity = 0.55 * n; beam.userData.glare.opacity = n; }
   };
   v.render();
   v.dispose = () => { scene.remove(group); };
   return v;
+}
+
+// The road lit by the headlamps: a soft fan of light on the ground ahead of the car, added on top of the road
+// (additive, no depth write), plus a small glare disc on each lamp. Shown after dusk only (render()).
+function headlampGlow(THREE, body, mats) {
+  const doc = globalThis.document;
+  if (!doc) return null;
+  const c = doc.createElement('canvas'); c.width = 128; c.height = 256;
+  const g = c.getContext('2d');
+  // the fan: bright near the car, widening and fading toward the far end (v = 1 is the far end)
+  for (let y = 0; y < 256; y++) {
+    const t = 1 - y / 255, w = 0.35 + 0.65 * Math.min(1, t * 1.6), a = Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.5), 0.6) * Math.pow(1 - t, 1.3);
+    const grad = g.createLinearGradient(0, 0, 128, 0), m = 64 * w;
+    grad.addColorStop(0, 'rgba(255,240,215,0)'); grad.addColorStop(Math.max(0, 0.5 - m / 128), 'rgba(255,240,215,0)');
+    grad.addColorStop(0.5, `rgba(255,240,215,${a.toFixed(3)})`);
+    grad.addColorStop(Math.min(1, 0.5 + m / 128), 'rgba(255,240,215,0)'); grad.addColorStop(1, 'rgba(255,240,215,0)');
+    g.fillStyle = grad; g.fillRect(0, y, 128, 1);
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff, fog: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  mat.defines = { BANPO_RIGID: 1 };   // the group already stands on the terrain
+  const L = 13, W = 6.5, zF = body.anchors.zF;
+  const geo = new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2).translate(0, 0.06, zF + L / 2 - 0.3);
+  const fan = new THREE.Mesh(geo, mat);
+  fan.name = 'headlamp glow'; fan.renderOrder = 3; fan.frustumCulled = false;
+  // the glare on each lamp: a disc facing ahead, just in front of the lens (a Sprite would take the terrain twice:
+  // js/banpo_relief.js lifts every sprite by the relief, and this group already stands on it)
+  const gc = doc.createElement('canvas'); gc.width = gc.height = 64;
+  const gg = gc.getContext('2d'), rg = gg.createRadialGradient(32, 32, 0, 32, 32, 32);
+  rg.addColorStop(0, 'rgba(255,250,240,1)'); rg.addColorStop(0.15, 'rgba(255,245,225,0.55)'); rg.addColorStop(0.5, 'rgba(255,235,210,0.08)'); rg.addColorStop(1, 'rgba(255,235,210,0)');
+  gg.fillStyle = rg; gg.fillRect(0, 0, 64, 64);
+  const gtex = new THREE.CanvasTexture(gc); gtex.colorSpace = THREE.SRGBColorSpace;
+  const gm = new THREE.MeshBasicMaterial({ map: gtex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  gm.defines = { BANPO_RIGID: 1 };
+  const disc = new THREE.PlaneGeometry(0.75, 0.75);
+  for (const h of body.anchors.head) {
+    const m = new THREE.Mesh(disc, gm); m.position.set(h[0], h[1], h[2] - 0.1); m.name = 'headlamp glare'; m.renderOrder = 3;
+    fan.add(m);
+  }
+  fan.userData.glare = gm;
+  return fan;
 }
