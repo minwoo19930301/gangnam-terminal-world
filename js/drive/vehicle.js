@@ -85,11 +85,13 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
     }
     wheels.instanceMatrix.needsUpdate = true;
     if (lamps) {
+      // a car nobody drives has its lamps off (the player's car parked at night)
       const L = lamps.userData.lamps, c = v.controls, vx = v.ph.vx;
+      L.uLampsOn.value = v.driven ? 1 : 0;
       L.uBrake.value = v.driven && (c.brake > 0.05 || (c.throttle < 0 && vx > 0.6)) ? 1 : 0;
       L.uReverse.value = v.driven && vx < -0.2 ? 1 : 0;
     }
-    if (beam) { const n = carMaterials(THREE).night.value; beam.visible = n > 0.02; beam.material.opacity = 0.55 * n; beam.userData.glare.opacity = n; }
+    if (beam) { const n = v.driven ? carMaterials(THREE).night.value : 0; beam.visible = n > 0.02; beam.material.opacity = 0.85 * n; beam.userData.glare.opacity = n; }
   };
   v.render();
   v.dispose = () => { scene.remove(group); };
@@ -103,9 +105,10 @@ function headlampGlow(THREE, body, mats) {
   if (!doc) return null;
   const c = doc.createElement('canvas'); c.width = 128; c.height = 256;
   const g = c.getContext('2d');
-  // the fan: bright near the car, widening and fading toward the far end (v = 1 is the far end)
+  // the fan: canvas row 0 lies at the nose (the texture is flipped onto the plane); it brightens just ahead of the
+  // bumper, widens from the car's width to the plane's and fades toward the far end
   for (let y = 0; y < 256; y++) {
-    const t = 1 - y / 255, w = 0.35 + 0.65 * Math.min(1, t * 1.6), a = Math.pow(Math.sin(Math.min(1, t * 1.15) * Math.PI * 0.5), 0.6) * Math.pow(1 - t, 1.3);
+    const t = y / 255, w = 0.32 + 0.68 * Math.min(1, t * 1.5), r = Math.min(1, t / 0.1), a = r * r * (3 - 2 * r) * Math.pow(1 - t, 1.5);
     const grad = g.createLinearGradient(0, 0, 128, 0), m = 64 * w;
     grad.addColorStop(0, 'rgba(255,240,215,0)'); grad.addColorStop(Math.max(0, 0.5 - m / 128), 'rgba(255,240,215,0)');
     grad.addColorStop(0.5, `rgba(255,240,215,${a.toFixed(3)})`);
@@ -117,7 +120,7 @@ function headlampGlow(THREE, body, mats) {
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   mat.defines = { BANPO_RIGID: 1 };   // the group already stands on the terrain
   const L = 13, W = 6.5, zF = body.anchors.zF;
-  const geo = new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2).translate(0, 0.06, zF + L / 2 - 0.3);
+  const geo = new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2).translate(0, 0.14, zF + L / 2 - 0.3);
   const fan = new THREE.Mesh(geo, mat);
   fan.name = 'headlamp glow'; fan.renderOrder = 3; fan.frustumCulled = false;
   // the glare on each lamp: a disc facing ahead, just in front of the lens (a Sprite would take the terrain twice:

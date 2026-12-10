@@ -420,6 +420,9 @@ export function bodyKit(THREE) {
     // r0/r1 may be functions of the 0..1 position along z, for slanted lamp shapes.
     function patch(geo, z0, z1, r0, r1, nz, nr, off, col, side, uvRect) {
       const p = new THREE.Vector3(), n = new THREE.Vector3(), ids = [];
+      // (the patch follows the exact surface, the shell its coarser facets: lift it clear of them below full detail,
+      // or the shell's flat facets cut through it seen from a few metres)
+      off *= [4, 3, 1][lvl];
       for (let a = 0; a <= nz; a++) {
         const ta = a / nz, z = lerp(z0, z1, ta), ra = typeof r0 === 'function' ? r0(ta) : r0, rb = typeof r1 === 'function' ? r1(ta) : r1;
         for (let b = 0; b <= nr; b++) {

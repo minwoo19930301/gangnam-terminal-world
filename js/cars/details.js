@@ -149,8 +149,8 @@ export function carBuilder(THREE) {
       k.surf(zr0, tT, p); const ty1 = p.y;
       let tB = jC0 + NS * 0.4; if (!s.bed) tB = k.rowAtY(zr0, ty1 - (tall ? 0.21 : 0.175));
       k.surf(zr0, tB, p); const ty0 = p.y, ty = (f) => lerp(ty0, ty1, f), tr = (f) => lerp(tB, tT, f);
-      k.patch(lens, zr0, zr1, (t) => lerp(tB, tr(0.45), s.bed ? 0 : t * t), tT, hi ? 8 : 2, 3, 0.003, LENSR, side);
-      k.patch(parts.get('lamp_tail'), zr0, zr1 - 0.02, tr(0.74), tr(0.9), hi ? 8 : 2, 1, 0.0045, W, side);
+      k.patch(lens, zr0, zr1, (t) => lerp(tB, tr(0.45), s.bed ? 0 : t * t), tT, [2, 6, 8][k.lvl], 3, 0.003, LENSR, side);
+      k.patch(parts.get('lamp_tail'), zr0, zr1 - 0.02, tr(0.74), tr(0.9), [2, 6, 8][k.lvl], 1, 0.0045, W, side);
       k.patch(parts.get('lamp_tail'), zr0, zr0 + (s.bed ? 0.07 : 0.11), tr(0.1), tr(0.25), 2, 1, 0.0045, W, side);
       const rc = k.caps[-1], rxo = Math.min(rc.xe(ty0), rc.xe(ty1)) - 0.004, rxi = rxo - (s.bed ? 0.1 : 0.34), rw = rxo - rxi;
       // black surround behind the lens, then the lens; the lit signature is a closed loop (top blade,

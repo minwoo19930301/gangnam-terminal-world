@@ -96,7 +96,7 @@ export function carAtlas(THREE) {
 // Lamp kinds (aMat.z): 0 off, 1 on after dusk (head, tail, plate lamp, roof sign), 2 brake, 3 reversing, 4 always (DRL)
 // Texture flag (aMat.w): 0 none, 1 plate (shifted to the instance's plate cell), 2 lit lettering (glows with its texture)
 const lampGLSL = /* glsl */`
-  float lampK = vMat.z < 0.5 ? 0.0 : vMat.z < 1.5 ? uNight : vMat.z < 2.5 ? max(uBrake, uNight * 0.3) : vMat.z < 3.5 ? uReverse : 1.0;
+  float lampK = uLampsOn * (vMat.z < 0.5 ? 0.0 : vMat.z < 1.5 ? uNight : vMat.z < 2.5 ? max(uBrake, uNight * 0.3) : vMat.z < 3.5 ? uReverse : 1.0);
   vec3 lampC = vLamp * lampK;
   #ifdef USE_MAP
   if (vMat.w > 1.5) lampC *= texture2D(map, vMapUv).rgb;
@@ -127,7 +127,7 @@ vMat = aMat; vLamp = lampRadiance;
   if (aMat.w > 0.5 && aMat.w < 1.5) { float pid = floor(instanceColor.r * 255.0 + 0.5); vMapUv += vec2(mod(pid, 8.0) / 8.0, -floor(pid / 8.0) / 8.0); }
 #endif`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uBrake; uniform float uReverse; varying vec4 vMat; varying vec3 vLamp;')
+        .replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uBrake; uniform float uReverse; uniform float uLampsOn; varying vec4 vMat; varying vec3 vLamp;')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vMat.x;')
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = vMat.y;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + lampGLSL);
@@ -136,22 +136,26 @@ vMat = aMat; vLamp = lampRadiance;
     m.name = 'car trim';
     return m;
   };
-  const shared = { uNight: night, uBrake: { value: 0 }, uReverse: { value: 0 } };
+  const shared = { uNight: night, uBrake: { value: 0 }, uReverse: { value: 0 }, uLampsOn: { value: 1 } };
   const trim = trimFor(shared);
+  // parked cars: the same trim with every lamp off (the roof sign of a parked taxi too)
+  const parked = trimFor({ ...shared, uLampsOn: { value: 0 } });
+  parked.name = 'car trim (parked)';
   // the driven car's glass: tinted and see-through, so its cabin shows
   const glass = rigid(new THREE.MeshPhysicalMaterial({ color: 0x0a1012, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.5, depthWrite: false, envMap: env, specularIntensity: 1, ior: 1.6 }));
   glass.name = 'car glass';
-  const all = [paint, trim, glass];
+  const all = [paint, trim, parked, glass];
   const M = {
-    paint, trim, glass, night,
+    paint, trim, parked, glass, night,
     // a trim of its own for one car (the player's): its brake and reversing lamps follow its pedals
-    ownTrim() { const u = { uNight: night, uBrake: { value: 0 }, uReverse: { value: 0 } }, m = trimFor(u); m.userData.lamps = u; all.push(m); M.setDaylight(M.daylight); return m; },
+    ownTrim() { const u = { uNight: night, uBrake: { value: 0 }, uReverse: { value: 0 }, uLampsOn: { value: 1 } }, m = trimFor(u); m.userData.lamps = u; all.push(m); M.setDaylight(M.daylight); return m; },
     daylight: 1,
     // altitude: solar elevation in degrees. Reflections follow the sky; lamps come on from about sunset.
     setDaylight(day, altitude = 30) {
       M.daylight = day;
       night.value = Math.min(1, Math.max(0, (6 - altitude) / 10));
-      for (const m of all) m.envMapIntensity = 0.15 + 0.85 * day;
+      // (the cube is a daytime sky: after dark a white car must not mirror it, day runs 0.1 at night .. 1)
+      for (const m of all) m.envMapIntensity = 0.04 + 0.96 * Math.max(0, (day - 0.1) / 0.9);
     },
   };
   M.setDaylight(1);

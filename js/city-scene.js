@@ -1073,7 +1073,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
   function add(route, t, speed, kind, junction = false) {
     if (cars.length >= n) return;
     const body = kind === 'bus' ? 'cityBus' : kind === 'minibus' ? 'minibus' : kind === 'taxi' ? (look() < 0.4 ? 'taxi' : 'taxiPrivate') : seoulBody(look());
-    const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? (body === 'taxi' ? 0xdc8a3e : 0xeceeea) : seoulPaint(look());
+    const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? (body === 'taxi' ? 0xd8742a : 0xeceeea) : seoulPaint(look());
     cars.push({ route, t, speed, v: speed, cruise: speed, kind, body, color, lat: 0, latT: 0, stun: 0, wait: 0 });
     counts[kind === 'bus' ? 'cityBuses' : kind === 'minibus' ? 'villageBuses' : kind === 'taxi' ? 'taxis' : 'cars']++;
     if (junction) counts.junctionVehicles++;
