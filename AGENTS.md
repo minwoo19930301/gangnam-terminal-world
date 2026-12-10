@@ -24,3 +24,13 @@ Code adapted from GTA-Times-Square by Patrick Sun (MIT, `LICENSES/GTA-Times-Squa
 - Do not bring weapons, police, phone control, the source's artwork, or the source's name into UI text or file names. The one exception is the licence file `LICENSES/GTA-Times-Square-MIT.txt`, which is named after the source on purpose.
 - The car collides as 3 circles on its centre line plus 8 small ones at the corners and sides (`sideCircles` in `physics.js`); a body corner can overlap a building outline by up to about 0.15 m. `tests/drive.mjs` checks this.
 - Place-module tasks still must not edit `js/drive/`.
+
+## Weather and sound (`js/weather/`, `js/sound/`)
+
+Also adapted from GTA-Times-Square (MIT), same credit line on every file.
+- `js/weather/state.js`: 맑음 / 비 / 눈 (Y cycles; `?weather=rain|snow` starts there at full strength). Every value eases on the frame clock: rain and snow in ~6 s, wet ground ~25 s, snow cover ~60 s. No three.js import, so `node tests/weather.mjs` steps it headless. `shelterAt` sorts the viewer into open / cover / indoor / under from `phys.ceilingAbove`, the zone's place and `OUTDOOR`; `y` is the local storey height.
+- `js/weather/precip.js`: one instanced draw per kind (rain streaks or snowflakes) in three layers that wrap round the camera; hidden indoors and underground, near layer hidden under a canopy.
+- `js/weather/index.js` feeds the ground uniforms (`K._.ground` in `js/kit.js`: wet darkening, puddle sheen, snow on up-facing outdoor paving; the material list is `WET_TEX` / `COVER_TEX`) and `scene.userData.weatherCloudiness` / `weatherHaze`, which `js/daylight.js` reads. The sun position stays `js/daylight.js`'s. Indoors and underground the ground uniforms ease to dry, because the same paving textures are used on indoor floors.
+- Car grip: `drive.setGrip(weather.state.gripAt(shelter))` every frame, into `sys.grip` of `js/drive/physics.js`. `WET_GRIP` 0.65 and `SNOW_GRIP` 0.45; at 60 km/h the stop goes from about 10 m dry to 12 m wet and 16 m on snow (`tests/weather.mjs`).
+- `js/sound/`: WebAudio synthesis only, no recordings. `city-sound.js` owns the one AudioContext, created in the first keydown or pointerdown (never before a gesture); the engine (`js/drive/engine-sound.js`) plugs into its `sfx` bus. Beds: city ambience and rain, muffled in the car, indoors and underground. One-shots: tyre squeal on handbrake or slides, crash scaled by the wall-hit speed (`onHit` of `createDriving`). V mutes, [ ] sets the volume (kept in localStorage `gtw.sound`). No sound with `?shot`.
+- After a change here run `node tests/weather.mjs` and `node tests/weather-browser.mjs` (screenshots in `shots/weather/`, frame time with clear, rain and snow).

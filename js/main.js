@@ -20,6 +20,8 @@ import { createPedestrians } from './pedestrians.js';
 import { visitorClock } from './visitors.js';
 import { createDriving } from './drive/index.js';
 import { createEngineSound } from './drive/engine-sound.js';
+import { createWeatherSystem, shelterAt, WEATHERS } from './weather/index.js';
+import { createCitySound } from './sound/city-sound.js';
 
 import { installRelief, relief } from './banpo_relief.js';
 import { jamwonRiverExtension } from './banpo_dem.js';
@@ -388,13 +390,21 @@ async function boot() {
   // The car stays inside the loaded district (plus a margin of the street kept around it): a reload
   // while driving would leave the car behind, so area changes wait until the player gets out.
   const driveBounds = AREA.box ? { minX: AREA.box[0] - 150, minZ: AREA.box[1] - 150, maxX: AREA.box[2] + 150, maxZ: AREA.box[3] + 150 } : null;
+  // ---- weather (js/weather/) and sound (js/sound/): Y cycles 맑음/비/눈, V mutes, [ ] sets the volume.
+  // The sound starts only inside the first key or pointer press (browsers allow audio after a gesture).
+  const weather = createWeatherSystem({ THREE, scene, ground: K._.ground, start: WEATHERS.includes(Q.get('weather')) ? Q.get('weather') : 'clear' });
+  const sound = SHOT ? null : createCitySound();
+  let shelter = 'open';
   const drive = (!SHOT || Q.has('drive')) && (AREA.id === 'all' || AREA.id.startsWith('out:')) && Q.get('drive') !== '0'
-    ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, notice: t => toast(t), audio: createEngineSound(), walkFov: camera.fov })
+    ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, notice: t => toast(t), audio: createEngineSound({ mixer: sound }), walkFov: camera.fov,
+      onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); } })
     : null;
+  if (sound) for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.unlock(), true);
 
   // ---- HUD / input ----
   const keys = {};
-  const hudZone = $('zone'), hudSub = $('zone-sub'), hudPrompt = $('prompt'), hudCoord = $('coord');
+  const hudZone = $('zone'), hudSub = $('zone-sub'), hudPrompt = $('prompt'), hudCoord = $('coord'), hudWeather = $('weather');
+  const WEATHER_TEXT = { clear: '맑음', rain: '비', snow: '눈' };
   function updateText(node, value) {
     if (node.textContent !== value) node.textContent = value;
   }
@@ -456,6 +466,9 @@ async function boot() {
       if (e.shiftKey) setTimeMode('live'); else setNight(!daylight.state.night);
     }
     if (e.code === 'KeyH') $('help').classList.toggle('hidden');
+    if (e.code === 'KeyY' && !e.repeat) toast('날씨 · ' + WEATHER_TEXT[weather.state.next()]);
+    if (e.code === 'KeyV' && !e.repeat && sound) toast(sound.toggleMute() ? '소리 끔 (V 켜기)' : `소리 켬 · 음량 ${Math.round(sound.volume * 100)}%`);
+    if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && sound) toast(`음량 ${Math.round(sound.setVolume(sound.volume + (e.code === 'BracketRight' ? 0.1 : -0.1)) * 100)}%`);
     if (e.code === 'KeyR') { const r = player.respawn; player.teleport(r.x, r.y, r.z, r.yaw); }
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
@@ -712,6 +725,7 @@ async function boot() {
     const movementSteps = Math.max(1, Math.ceil(movementTime / 0.05));
     // Map arrivals and floor changes happen between frames. Only sweep the actual walking step.
     const startX = player.x, startZ = player.z;
+    drive?.setGrip(weather.state.gripAt(shelter));   // a wet or snowy road (a roof keeps it dry)
     const driving = drive ? drive.update(movementTime, { f: input.f, s: input.s, hb: keys.Space }) : false;
     if (!driving) {
       for (let i = 0; i < movementSteps; i++) player.update(movementTime / movementSteps, input);
@@ -731,6 +745,15 @@ async function boot() {
     if (!leaving) route.update(currentZone);
     if (!driving) { areaWatch(currentZone); portalCheck(startX, startZ); }
     pinUpdate();
+    // the weather around the viewer: nothing falls indoors or underground (player.y is the local storey height)
+    shelter = shelterAt(phys, player.x, player.y, player.z, currentZone, OUTDOOR);
+    weather.update(dt, { shelter, camera, height: renderer.domElement.height });
+    if (sound) {
+      const W = weather.state;
+      sound.update(dt, { rain: W.rain, snow: W.snow, wet: W.wet, shelter, inCar: driving });
+      if (driving) sound.car(drive.car, { wet: W.wet, cover: W.cover });
+    }
+    updateText(hudWeather, `날씨 ${WEATHER_TEXT[weather.state.name]} · Y` + (sound?.muted ? ' · 소리 꺼짐 · V' : ''));
     reLive?.update(camera, performance.now());
     const zname = currentZone ? currentZone.name : (player.y < -2 ? '지하' : '거리');
     updateText(hudZone, zname + (currentZone?.floor ? ` · ${currentZone.floor}` : ''));
@@ -791,7 +814,7 @@ async function boot() {
   $('loading').classList.add('hidden');
   mark('ready');
   const reLive = reModels.length ? loadReModels({THREE, scene, models:reModels, stand:reStand, renderer, terrain:exteriorTerrain}) : null;
-  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive });
+  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound });
   frame();
 }
 boot().catch(e => { fail('boot', e); status('오류: ' + e.message); });

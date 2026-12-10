@@ -6,7 +6,8 @@
 // The driven car's engine, synthesised in code (no recordings): two looped firing cycles, a low one for
 // idle and a bright one for high revs, crossfaded and pitched by revs, through a soft clipper and a tone
 // filter that opens with throttle, with intake noise and an idle lope. Only the player's car makes a sound.
-// The rest of the source's mixer (reverb, buses, positional one-shots, tyres, sirens) is not carried over.
+// The rest of the source's mixer (reverb, buses, positional one-shots, sirens) is not carried over; the tyre
+// squeal, crashes, rain and the city bed are in js/sound/city-sound.js.
 
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -86,7 +87,9 @@ export function engineRate(speed, throttle) {
   return Math.min(1, 0.12 + 0.72 * (s / GEARS[i]) + 0.12 * th);
 }
 
-export function createEngineSound({ volume = 0.35 } = {}) {
+// mixer: the page's shared sound (js/sound/city-sound.js): one AudioContext and one master, so mute and volume
+// reach the engine too. Without it the engine makes its own context.
+export function createEngineSound({ volume = 0.35, mixer = null } = {}) {
   let ctx = null, master = null, eng = null, rate = 0.06, load = 0.3, lastR = -1, lastL = -1;
   const buffers = {};
   function buffer(key, make) {
@@ -134,6 +137,7 @@ export function createEngineSound({ volume = 0.35 } = {}) {
     // called from the F key press, so the browser allows the audio to start
     start() {
       try {
+        if (!ctx && mixer) { ctx = mixer.unlock(); if (!ctx) return; master = ctx.createGain(); master.gain.value = 0; master.connect(mixer.sfx); }
         if (!ctx) { const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; ctx = new AC(); master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination); }
         ctx.resume?.();
         if (!eng) { eng = build(); eng.out.connect(master); lastR = lastL = -1; }

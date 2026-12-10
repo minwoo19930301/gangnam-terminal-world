@@ -55,13 +55,14 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     else if (key.startsWith('arr:')) {
       m = new THREE.MeshLambertMaterial({ map: dummyMap, vertexColors: true });
       m.userData.arr = texArrays[+key.slice(4)];
+      groundMask(m, null, m.userData.arr.userData.groundLayers);
       addBounce(m, '', true);
       const layer=m.userData.arr.userData.apartmentLayer;
       if(layer!==undefined) lightApartmentWindows(m,apartmentNight(K),'paint',layer);
       materials.set(key, m); return m;
     }
-    else if (key.startsWith('tex:')) { const s = T.surface(key.slice(4)); m = new THREE.MeshLambertMaterial({ map: s.tex, vertexColors: true }); }
-    else if (key.startsWith('ctex:')) { const s = customTex.get(key.slice(5)); m = new THREE.MeshLambertMaterial({ map: s.tex, vertexColors: true, transparent: !!s.transparent, alphaTest: s.transparent ? 0.3 : 0, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide }); }
+    else if (key.startsWith('tex:')) { const s = T.surface(key.slice(4)); m = new THREE.MeshLambertMaterial({ map: s.tex, vertexColors: true }); groundMask(m, key); }
+    else if (key.startsWith('ctex:')) { const s = customTex.get(key.slice(5)); m = new THREE.MeshLambertMaterial({ map: s.tex, vertexColors: true, transparent: !!s.transparent, alphaTest: s.transparent ? 0.3 : 0, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide }); if (!s.transparent) groundMask(m, key); }
     else if (/^gl\d+:/.test(key)) { // polished surface: the base material plus a blurred warm-interior reflection
       const i = key.indexOf(':'), g = +key.slice(2, i) / 10, base = key.slice(i + 1);
       if (base === 'vc') m = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -109,9 +110,55 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   vec4 sampledDiffuseColor = texture(uTexArr, vec3(vMapUv, vLayer));
   diffuseColor *= sampledDiffuseColor;
 #endif`;
+  // Weather on the outdoor ground (js/weather/): wet asphalt and paving go darker with a sky sheen at grazing
+  // angles, snow lies on up-facing outdoor surfaces. Only the materials (or texture-array layers) named in
+  // WET_TEX / COVER_TEX, and only faces that look up; at wet 0 and cover 0 the output is unchanged.
+  const ground = { wet: { value: 0 }, cover: { value: 0 }, sky: { value: new THREE.Color() } };
+  const WET_TEX = { asphalt: 1, sidewalk: 0.85, 'streets-pavers': 0.85, concrete: 0.7 }, COVER_TEX = { asphalt: 0.55, sidewalk: 0.9, 'streets-pavers': 0.9, concrete: 0.85, grass: 0.95, roofgravel: 1 };
+  const groundName = key => key.replace(/^c?tex:/, '');
+  function groundMask(m, key, layers) {
+    const name = key ? groundName(key) : null;
+    const expr = (table) => {
+      if (name) return table[name] ? table[name].toFixed(2) : '';
+      const terms = Object.entries(table).filter(([n]) => layers?.[n] !== undefined).map(([n, w]) => `(abs(vLayer - ${layers[n].toFixed(1)}) < 0.5 ? ${w.toFixed(2)} : 0.0)`);
+      return terms.join(' + ');
+    };
+    const wet = expr(WET_TEX), cover = expr(COVER_TEX);
+    if (wet || cover) m.userData.groundWeather = { wet: wet || '0.0', cover: cover || '0.0' };
+  }
+  // gN: a world-space value noise (from the view position, no extra varying) for puddles and patchy snow
+  const GROUND_PARS = `
+uniform float uGroundWet, uGroundCover;
+uniform vec3 uGroundSky;
+float gHash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y); }`;
+  const GROUND_COLOR = (g) => `
+  float gUp = smoothstep(0.75, 0.95, -vDown);
+  float gWet = uGroundWet * (${g.wet}) * gUp, gCover = uGroundCover * (${g.cover}) * gUp, gPud = 0.0;
+  if (gWet + gCover > 0.0) {
+    vec3 gW = cameraPosition + transpose(mat3(viewMatrix)) * (-vViewPosition);
+    float gN = gNoise(gW.xz * 0.31) * 0.65 + gNoise(gW.xz * 1.9) * 0.35;
+    gPud = smoothstep(0.52, 0.7, gN) * uGroundWet;
+    gCover *= smoothstep(0.15, 0.55, gN + uGroundCover * 0.45 - 0.2);
+    diffuseColor.rgb *= 1.0 - (0.38 + 0.22 * gPud) * gWet;
+    vec3 gSnow = vec3(0.86, 0.88, 0.93) * (0.82 + 0.5 * dot(diffuseColor.rgb, vec3(0.333)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, gSnow, gCover * (1.0 - 0.5 * gWet));
+  }`;
+  const GROUND_SHEEN = `
+  if (gWet > 0.0) { vec3 gV = normalize(vViewPosition); float gF = 0.03 + 0.97 * pow(1.0 - clamp(dot(normal, gV), 0.0, 1.0), 5.0);
+    outgoingLight += uGroundSky * gF * gWet * (0.45 + 0.6 * gPud); }
+`;
   function addBounce(m, extra = '', isAtlas = false) {
+    const gw = m.userData.groundWeather;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uBounce = bounce;
+      if (gw) {
+        Object.assign(sh.uniforms, { uGroundWet: ground.wet, uGroundCover: ground.cover, uGroundSky: ground.sky });
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + GROUND_PARS)
+          .replace('#include <color_fragment>', '#include <color_fragment>' + GROUND_COLOR(gw))
+          .replace('#include <opaque_fragment>', GROUND_SHEEN + '#include <opaque_fragment>');
+      }
       if (isAtlas) {
         sh.uniforms.uTexArr = { value: m.userData.arr };
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float layer;\nvarying float vLayer;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvLayer = layer;');
@@ -122,7 +169,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDown;\nuniform float uBounce;')
         .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uBounce * smoothstep(0.35, 0.95, vDown);\n' + extra + '#include <opaque_fragment>');
     };
-    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '');
+    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? 'w' + gw.wet + '|' + gw.cover : '');
   }
   const customTex = new Map();
   const customMats = new Map();
@@ -1084,6 +1131,8 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       const t = new THREE.DataArrayTexture(data, w, h, list.length);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
       t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+      t.userData.layerKeys=list.map(entry=>entry.k);
+      t.userData.groundLayers=Object.fromEntries(list.map((entry,i)=>[groundName(entry.k),i]).filter(([n])=>n in COVER_TEX));
       const apartmentLayer=list.findIndex(entry=>entry.k==='tex:apt');
       if(apartmentLayer>=0)t.userData.apartmentLayer=apartmentLayer;
       texArrays.push(t);
@@ -1592,7 +1641,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     // own buildings and of the buildings drawn on a street page.
     areaMayKeep: (x0, z0, x1, z1, y0 = -Infinity, y1 = Infinity) => !keep || !mayKeep || !canSkip?.(current) || mayKeep(current, x0, z0, x1, z1, y0, y1, sharedShell),
     // internals for engine
-    _: { bounce, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
+    _: { bounce, ground, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
   };
   return K;
 }

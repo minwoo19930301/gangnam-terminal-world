@@ -66,7 +66,7 @@ export function stepVehicle(v, h, sys) {
   // axle loads with longitudinal transfer
   const L = p.a + p.b, dF = clamp((p.m * p.ax * p.hcg) / L, -0.35 * p.m * G_ACC, 0.35 * p.m * G_ACC);
   const fzf = (p.m * G_ACC * p.b) / L - dF, fzr = (p.m * G_ACC * p.a) / L + dF;
-  // road grip: 1 dry (a later weather phase can lower it, the source used 0.85 for a soaked road)
+  // road grip: 1 dry, lower on a wet or snowy road (js/weather/state.js gripAt, set through createDriving's setGrip)
   const wg = sys.grip ?? 1;
   const muF = 1.16 * p.gripK * wg, muR = hb ? 0.4 * p.gripK * wg : 1.24 * p.gripK * wg;
 

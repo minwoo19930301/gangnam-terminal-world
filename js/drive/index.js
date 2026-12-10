@@ -21,8 +21,9 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ENTER_R = 3.4;           // from the car's centre, metres
 const EXIT_KMH = 15;           // getting out above this asks to slow down first
 
-export function createDriving({ THREE, scene, camera, phys, relief, player, osm = null, bounds = null, areaBox = null, spots = DRIVE_SPOTS, notice = () => { }, audio = null, walkFov = camera.fov }) {
-  const sys = createDriveWorld(phys, { bounds, blockers: osm ? carBlockers(osm) : [] });
+// onHit({vehicle, speed, nx, nz, x, z, tag}): the driven or a parked car hit a wall (speed: m/s into it).
+export function createDriving({ THREE, scene, camera, phys, relief, player, osm = null, bounds = null, areaBox = null, spots = DRIVE_SPOTS, notice = () => { }, audio = null, walkFov = camera.fov, onHit = null }) {
+  const sys = createDriveWorld(phys, { bounds, blockers: osm ? carBlockers(osm) : [], onHit });
   // only the cars whose spot lies inside the loaded district ([west, north, east, south])
   const here = s => !areaBox || (s.x > areaBox[0] && s.x < areaBox[2] && s.z > areaBox[1] && s.z < areaBox[3]);
   const cars = spots.filter(here).map((s, i) => createDriveCar({ THREE, scene, phys, relief, sys, ...s, name: '차 ' + (i + 1) }));
@@ -190,5 +191,8 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     get car() { return st.car; },
     get near() { return st.near; },
     kmh: () => (st.car ? Math.abs(st.car.speed) * 3.6 : 0),
+    // road grip for every car (1 dry; js/weather/state.js gripAt lowers it on a wet or snowy road)
+    get grip() { return sys.grip; },
+    setGrip(g) { sys.grip = Math.min(1, Math.max(0.2, +g || 1)); },
   };
 }
