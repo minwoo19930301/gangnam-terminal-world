@@ -17,6 +17,7 @@ const LAYERS = { rain: [700, 6500, 5500], snow: [700, 5000, 4000] };
 const VERT = /* glsl */`
   attribute vec4 aSeed; attribute float aKind;
   uniform float uTime, uAmount, uNear, uPixel; uniform vec3 uFall;
+  uniform float uCover[8];   // under a cover: the roof's reach from the camera in eight directions (0 in the open)
   varying vec2 vQ; varying float vAlpha;
   #include <common>
   #include <fog_pars_vertex>
@@ -34,6 +35,12 @@ const VERT = /* glsl */`
     // flakes drift as they fall, each on its own slow clock
     xz += vec2(sin(uTime * 0.83 + aSeed.z * 41.0), cos(uTime * 0.61 + aSeed.x * 29.0)) * (0.25 + 0.3 * aSeed.y);
   #endif
+    // under a deck or a canopy: nothing falls inside the roof's outline round the camera
+    if (uNear < 0.5) {
+      vec2 d = xz - cameraPosition.xz;
+      float f = mod(atan(d.y, d.x), 6.2831853) / 0.78539816; int i = int(f) % 8;
+      if (length(d) < mix(uCover[i], uCover[(i + 1) % 8], fract(f))) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    }
     // falling: uFall.y is negative, so the phase decreases with time (drops fall, they do not rise)
     float y = cameraPosition.y - Hh * 0.3 + Hh * fract(aSeed.z + uTime * uFall.y / Hh);
     vec3 c = vec3(xz.x, y, xz.y);
@@ -104,7 +111,7 @@ function makeLayer(THREE, kindName, seed) {
   geo.setAttribute('aKind', new THREE.InstancedBufferAttribute(kinds, 1));
   geo.instanceCount = total;
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-    uTime: { value: 0 }, uAmount: { value: 0 }, uNear: { value: 1 }, uPixel: { value: 0.001 },
+    uTime: { value: 0 }, uAmount: { value: 0 }, uNear: { value: 1 }, uPixel: { value: 0.001 }, uCover: { value: new Array(8).fill(0) },
     uFall: { value: kindName === 'snow' ? new THREE.Vector3(0.25, -1.1, 0.12) : new THREE.Vector3(0.22, -8.5, 0.12) },
     uLit: { value: new THREE.Color(0.6, 0.62, 0.66) },
   }]);
@@ -119,23 +126,28 @@ function makeLayer(THREE, kindName, seed) {
 
 // scene: where the meshes go. update(dt, {rain, snow, shelter, camera, height}) once a frame:
 //   shelter: 'open' | 'cover' | 'indoor' | 'under' (js/weather/state.js shelterAt); nothing falls indoors or underground,
-//   and under a canopy or a deck only the mid and far layers show (the drops beside the cover, not on the lens).
+//   and under a canopy or a deck only the mid and far layers show, outside the roof's outline (reach).
 export function createPrecipitation(THREE, scene) {
   const rain = makeLayer(THREE, 'rain', 0x5eed), snow = makeLayer(THREE, 'snow', 0x5e0f);
   scene.add(rain.mesh, snow.mesh);
   const lit = new THREE.Color(), fog = new THREE.Color(0xcfe0ee);
-  let time = 0;
-  function update(dt, { rain: r = 0, snow: s = 0, shelter = 'open', camera, height = 720 }) {
+  let time = 0, outside = 1;
+  // reach: under a cover, the roof's reach in eight directions (./state.js coverReach); none: the open sky
+  function update(dt, { rain: r = 0, snow: s = 0, shelter = 'open', camera, height = 720, reach = null }) {
     time += dt;
+    // through a door the drops thin out over a third of a second instead of vanishing at the threshold
     const inside = shelter === 'indoor' || shelter === 'under';
+    outside = inside ? Math.max(0, outside - dt * 3) : Math.min(1, outside + dt * 3);
     const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) / height;
     // the drops scatter the air's own light: the fog colour, a little lifted (dark at night, grey by day)
     if (scene.fog) fog.copy(scene.fog.color);
-    for (const [L, amt, gain, floor] of [[rain, r, 1.25, 0.05], [snow, s, 1.7, 0.16]]) {
-      L.mesh.visible = amt > 0.003 && !inside;
+    for (const [L, fall, gain, floor] of [[rain, r, 1.25, 0.05], [snow, s, 1.7, 0.16]]) {
+      const amt = fall * outside;
+      L.mesh.visible = amt > 0.003;
       if (!L.mesh.visible) continue;
       const u = L.uniforms;
       u.uTime.value = time; u.uAmount.value = amt; u.uNear.value = shelter === 'open' ? 1 : 0; u.uPixel.value = pixel;
+      for (let k = 0; k < 8; k++) u.uCover.value[k] = shelter === 'cover' && reach ? reach[k] : 0;
       lit.copy(fog).multiplyScalar(gain); u.uLit.value.setRGB(Math.max(floor, lit.r), Math.max(floor, lit.g), Math.max(floor * 1.05, lit.b));
     }
   }

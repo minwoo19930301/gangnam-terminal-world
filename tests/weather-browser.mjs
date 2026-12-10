@@ -1,5 +1,5 @@
 // Weather and sound in the real page: Y cycles 맑음/비/눈 with a HUD label, rain and snow fall outdoors and
-// not indoors or underground, the road goes wet, a car in the rain, a wall hit sounds, the audio starts only
+// not indoors or underground nor under a deck, the rain bed stops after the rain, the road goes wet, a car in the rain, a wall hit sounds, the audio starts only
 // after a key, V mutes. Frame time with clear, rain and snow (vsync off). Screenshots in shots/weather/.
 // usage: node tests/weather-browser.mjs [--out shots/weather] [--channel chrome] [--frames 300]
 import { chromium } from 'playwright';
@@ -81,6 +81,28 @@ s = await S(); assert.ok(s.sound.rms < 0.001, 'muted: ' + s.sound.rms); assert.m
 await page.keyboard.press('KeyK'); await page.waitForTimeout(600);
 s = await S(); assert.ok(s.sound.rms > 0.005, 'unmuted: ' + s.sound.rms);
 lines.push(`outdoors: rain on, road wet ${s.gWet.toFixed(2)}, grip ${s.grip.toFixed(2)}, sound rms ${rainOpen.toFixed(4)} (muted < 0.001)`);
+// the rain stops: the rain bed is let go a few seconds later, and built again when it rains again
+await page.evaluate(() => window.__world.weather.state.set('clear', { instant: true }));
+await page.waitForTimeout(4000);
+s = await S(); assert.equal(s.sound.rain, false, 'the rain bed stopped after the rain: ' + JSON.stringify(s.sound));
+await page.evaluate(() => window.__world.weather.state.set('rain', { instant: true }));
+await page.waitForTimeout(1200);
+s = await S(); assert.ok(s.sound.rain && s.sound.rms > 0.005, 'the rain bed again with the next rain: ' + JSON.stringify(s.sound));
+lines.push(`rain bed: stopped 4 s after the rain, built again with the next (rms ${s.sound.rms.toFixed(4)})`);
+
+// under a deck (the covered forecourt at x -65, z 60, 6.5 m roof): the drops stay outside the roof's outline
+await page.evaluate(() => { const w = window.__world; w.player.teleport(-65, 0.15, 60, Math.PI / 2); w.player.pitch = 0; });
+await page.waitForTimeout(1200); await frames(5);
+const cov = await page.evaluate(() => { const u = window.__world.weather.precip.rain.material.uniforms; return { near: u.uNear.value, reach: [...u.uCover.value] }; });
+s = await S();
+assert.ok(s.rainOn && cov.near === 0, 'under the deck: the near layer off, the others drawn outside the cover: ' + JSON.stringify(cov));
+assert.ok(Math.min(...cov.reach) >= 3, 'the roof outline round the viewer: ' + cov.reach.join(' '));
+const coverLow = await dropPixels('rain');
+assert.ok(coverLow < 150, 'no rain falling under the deck in front of the viewer: ' + coverLow + ' px');
+await shot('2b-rain-under-deck');
+lines.push(`under the deck: roof reach ${cov.reach.map(r => r.toFixed(0)).join('/')} m, drops in the lower half ${coverLow} px (open street ${rainLow} px)`);
+await page.evaluate(() => { const w = window.__world; w.player.teleport(29, 0.15, -116.5, -60 * Math.PI / 180); w.player.pitch = -0.07; });
+await page.waitForTimeout(800);
 
 // 2) get in the parked car in the rain: the rain bed is muffled, a wall hit sounds
 await page.evaluate(() => { const w = window.__world, c = w.drive.cars[0], p = w.player; p.teleport(c.pos.x - 2.6 * Math.cos(c.heading), c.pos.y, c.pos.z + 2.6 * Math.sin(c.heading), 0); });
@@ -112,7 +134,15 @@ assert.ok(skidEnd >= 0, 'the squeal stops once the car stops sliding');
 lines.push(`handbrake at 43 km/h: tyre squeal on (${skid} playing), off ${skidEnd} ms after letting go`);
 await page.evaluate(async () => {
   const w = window.__world, c = w.drive.car, snd = w.sound;
-  window.__hit = null; const orig = snd.hit; snd.hit = sp => { window.__hit ??= sp; return orig(sp); };
+  window.__hit = null; const orig = snd.hit;
+  // the level just before the first hit and its peak over the next 0.4 s (the crash is heard, not only called)
+  snd.hit = sp => {
+    if (window.__hit === null) {
+      window.__hit = sp; window.__hitRms = { before: snd.probe().rms, peak: 0 };
+      const t0 = performance.now(), f = () => { window.__hitRms.peak = Math.max(window.__hitRms.peak, snd.probe().rms); if (performance.now() - t0 < 400) requestAnimationFrame(f); }; requestAnimationFrame(f);
+    }
+    return orig(sp);
+  };
   // turn the car to face the nearest street-level building
   const { carBlockers } = await import('/js/drive/world.js');
   const osm = await fetch('/data/osm.json').then(r => r.json()), bl = new Set(carBlockers(osm));
@@ -124,12 +154,15 @@ await page.keyboard.down('KeyW');
 { const t = Date.now(); while (Date.now() - t < 15000 && await page.evaluate(() => window.__hit === null)) await page.waitForTimeout(50); }
 await page.keyboard.up('KeyW');
 const hit = await page.evaluate(() => window.__hit);
+await page.waitForTimeout(500);
+const hitRms = await page.evaluate(() => window.__hitRms);
 await page.keyboard.press('KeyF');
 await page.waitForFunction(() => !window.__world.drive.active, null, { timeout: 30000 }).catch(() => { });
 await page.waitForTimeout(800);
 s = await S();
 assert.ok(s.sound.state === 'running' && s.sound.rms > 0.003, 'the city and the rain still sound after getting out: ' + JSON.stringify(s.sound));
 assert.ok(hit !== null && hit > 1.2, 'a wall hit by the driven car reached the sound: ' + hit);
+assert.ok(hitRms.peak > hitRms.before * 1.5 && hitRms.peak > 0.02, 'the crash is heard: ' + JSON.stringify(hitRms));
 assert.ok(inCar < rainOpen, `the rain is quieter in the car: ${inCar} vs ${rainOpen}`);
 lines.push(`in the car: rain bed muffled (filter + roof drum), rms ${inCar.toFixed(4)} vs ${rainOpen.toFixed(4)} outside; wall hit ${hit === null ? 'not reached in 6 s' : (hit * 3.6).toFixed(0) + ' km/h into the wall, crash played'}`);
 
@@ -186,6 +219,9 @@ assert.ok((s.sound?.rms ?? 0) < rainOpen * 0.6, 'indoors is quieter than the ope
 await shot('6-rain-indoor');
 lines.push(`1F indoors (파미에): rain hidden, floor dry, sound rms ${(s.sound?.rms ?? 0).toFixed(4)}`);
 
+// loose bounds: the drops are one instanced draw; more than this would be a real regression, not noise
+assert.ok(pRain.frame < pClear.frame + 5 && pSnow.frame < pClear.frame + 5, `frame time with rain or snow within 5 ms of clear: ${JSON.stringify({ pClear, pRain, pSnow })}`);
+lines.push(`crash: rms ${hitRms.before.toFixed(4)} before, peak ${hitRms.peak.toFixed(4)} after`);
 lines.push(`frame time median (vsync off, ${FRAMES} frames, 1280x720): clear ${pClear.frame.toFixed(2)} ms, rain ${pRain.frame.toFixed(2)} ms, snow ${pSnow.frame.toFixed(2)} ms; render+finish clear ${pClear.render.toFixed(2)} ms, rain ${pRain.render.toFixed(2)} ms, snow ${pSnow.render.toFixed(2)} ms`);
 lines.push(`drops alone (render+finish, shown vs hidden): rain ${drops.rain.on.toFixed(2)} vs ${drops.rain.off.toFixed(2)} ms, snow ${drops.snow.on.toFixed(2)} vs ${drops.snow.off.toFixed(2)} ms`);
 const errs = [...new Set(logs)].filter(t => !/favicon/.test(t));

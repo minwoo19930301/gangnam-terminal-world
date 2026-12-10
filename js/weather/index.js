@@ -8,7 +8,7 @@
 import { createWeather } from './state.js';
 import { createPrecipitation } from './precip.js';
 
-export { WEATHERS, WEATHER_LABEL, shelterAt } from './state.js';
+export { WEATHERS, WEATHER_LABEL, shelterAt, coverReach } from './state.js';
 
 export function createWeatherSystem({ THREE, scene, ground = null, start = 'clear' }) {
   const state = createWeather(start);
@@ -18,10 +18,11 @@ export function createWeatherSystem({ THREE, scene, ground = null, start = 'clea
   // textures are used on indoor and underground floors: indoors and underground it eases to dry (the street
   // seen through a door goes dry too, the lesser fault).
   let outside = 1;
-  // once a frame. shelter: where the viewer stands (state.js shelterAt); height: the canvas height in pixels
-  function update(dt, { shelter = 'open', camera, height }) {
+  // once a frame. shelter: where the viewer stands (state.js shelterAt); height: the canvas height in pixels;
+  // reach: under a cover, the roof's reach in eight directions (state.js coverReach)
+  function update(dt, { shelter = 'open', camera, height, reach = null }) {
     state.update(dt);
-    precip.update(dt, { rain: state.rain, snow: state.snow, shelter, camera, height });
+    precip.update(dt, { rain: state.rain, snow: state.snow, shelter, camera, height, reach });
     if (ground) {
       const want = shelter === 'indoor' || shelter === 'under' ? 0 : 1;
       outside += (want - outside) * Math.min(1, dt * 4);

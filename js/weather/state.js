@@ -71,3 +71,17 @@ export function shelterAt(phys, x, y, z, zone, outdoor = new Set()) {
   if (!roof) return 'open';
   return zone && zone.place && !outdoor.has(zone.place) ? 'indoor' : 'cover';
 }
+
+// Under a cover: how far the roof reaches from (x, z) in eight directions (east, then turning toward south: angle
+// k * 45 degrees, dx = cos, dz = sin), in metres, out to 42 m (the far rain layer's reach). The falling drops inside
+// that outline are hidden (./precip.js): under a deck the rain is seen beyond its edge, not under it.
+const REACH_STEPS = [1.5, 3, 4.5, 6, 8, 10, 13, 16, 20, 25, 30, 36, 42];
+export function coverReach(phys, x, y, z, out = new Float32Array(8)) {
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4, dx = Math.cos(a), dz = Math.sin(a);
+    let r = 0;
+    for (const d of REACH_STEPS) { if (phys.ceilingAbove(x + dx * d, z + dz * d, y + 0.5, y + 80) < Infinity) r = d; else break; }
+    out[k] = r;
+  }
+  return out;
+}

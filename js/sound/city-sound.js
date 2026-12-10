@@ -21,7 +21,10 @@ const RAIN = { open: 1, cover: 0.8, indoor: 0.3, under: 0 }, RAIN_OPEN = { open:
 export function createCitySound({ storage = globalThis.localStorage } = {}) {
   let prefs = { volume: 0.7, muted: false };
   try { Object.assign(prefs, JSON.parse(storage?.getItem(PREFS) || '{}')); } catch { /* defaults */ }
-  prefs.volume = clamp(+prefs.volume || 0, 0, 1);
+  // (a stored volume that is not a number falls back to the default rather than to silence)
+  { const v = typeof prefs.volume === 'number' ? prefs.volume : typeof prefs.volume === 'string' && prefs.volume.trim() ? Number(prefs.volume) : NaN;
+    prefs.volume = Number.isFinite(v) ? clamp(v, 0, 1) : 0.7; }
+  prefs.muted = prefs.muted === true;
   let ctx = null, master = null, sfx = null, analyser = null, amb = null, rain = null, ambOut, ambLP, rainOut;
   const cache = new Map(), jobs = [], skids = [];
   let nextSkid = 0;
@@ -35,11 +38,12 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
     if (!b) { const data = make(ctx.sampleRate); b = ctx.createBuffer(1, data.length, ctx.sampleRate); b.copyToChannel(data, 0); cache.set(key, b); }
     return b;
   }
+  let collecting = null;   // while a bed is built: its running sources, so it can be stopped
   const mk = {
     gain(v) { const g = ctx.createGain(); g.gain.value = v; return g; },
     biq(type, f, q = 0.707, dB = 0) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = dB; return b; },
-    src(buf, { rate = 1, offset = 0 } = {}) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(now(), offset); return s; },
-    osc(type, f) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.start(); return o; },
+    src(buf, { rate = 1, offset = 0 } = {}) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = rate; s.start(now(), offset); collecting?.push(s); return s; },
+    osc(type, f) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.start(); collecting?.push(o); return o; },
     lfo(f, depth, param) { const o = mk.osc('sine', f), g = mk.gain(depth); o.connect(g); g.connect(param); return o; },
     pan(v) { const p = ctx.createStereoPanner(); p.pan.value = v; return p; },
     chain(...n) { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n[n.length - 1]; },
@@ -91,6 +95,7 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
   // ---- rain: a broadband hiss of drops on the road, a low wash, ticks on near things, and on a car's roof
   // a dull drumming. open (0..1): how much reaches the ear unmuffled; roof (0..1): sitting in a car ----
   function buildRain() {
+    collecting = [];
     const out = mk.gain(1), lp = mk.biq('lowpass', 9000, 0.5), roof = mk.gain(0);
     const hiss = mk.gain(0.55), wash = mk.gain(0.35);
     mk.chain(mk.src(noiseBuf('pink', 6.1, 41)), mk.biq('highpass', 700, 0.6), mk.biq('peaking', 3800, 0.8, 4), hiss, lp);
@@ -98,9 +103,12 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
     mk.lfo(0.07, 0.08, hiss.gain); mk.lfo(0.031, 0.06, wash.gain);
     mk.chain(mk.src(noiseBuf('pink', 5.7, 43), { offset: 0.7 }), mk.biq('bandpass', 260, 1.4), mk.biq('lowpass', 600, 0.7), roof, out);
     lp.connect(out);
+    const sources = collecting; collecting = null;
     let next = now() + 0.05, open = 1;
     return {
       out,
+      // after the rain: the sources and their LFOs stopped, the bed let go (built again the next time it rains)
+      stop() { for (const n of sources) { try { n.stop(); } catch { /* already stopped */ } } out.disconnect(); },
       set(o, r) { open = clamp(o, 0, 1); target(lp.frequency, 380 + 8600 * open * open, 0.15); target(roof.gain, 0.9 * r, 0.15); },
       schedule(h, amount) {
         if (next < now() - 0.3) next = now() + 0.02;
@@ -176,14 +184,20 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
     target(ambOut.gain, 0.55 * ambK * (inCar ? 0.55 : 1) * (1 - 0.35 * snow), 0.3);   // snow hushes a city
     target(ambLP.frequency, Math.min(AMB_LP[shelter] ?? 14000, inCar ? 1100 : 14000) * (1 - 0.75 * snow), 0.3);
     target(amb.gutter.gain, wet * (shelter === 'open' || shelter === 'cover' ? 1 : 0.15), 0.4);
-    if (!rain && r > 0.01) { rain = buildRain(); rain.out.connect(rainOut); }   // built the first time it rains
+    if (!rain && r > 0.01) { rain = buildRain(); rain.out.connect(rainOut); rainQuiet = 0; }   // built when it starts to rain
     if (rain) {
       target(rainOut.gain, 0.42 * r * (RAIN[shelter] ?? 1) * (inCar ? 0.6 : 1), 0.3);
       rain.set(inCar ? 0 : RAIN_OPEN[shelter] ?? 1, inCar ? 1 : 0);
-      rain.schedule(now() + 0.35, r * (RAIN[shelter] ?? 1));
+      if (!prefs.muted) rain.schedule(now() + 0.35, r * (RAIN[shelter] ?? 1));
+      // three seconds after the rain has stopped (the bed has faded out by then): stopped and dropped
+      rainQuiet = r < 0.01 ? rainQuiet + dt : 0;
+      if (rainQuiet > RAIN_STOP) { rain.stop(); rain = null; }
     }
-    amb.schedule(now() + 0.35, wet * ambK);
+    if (!prefs.muted) amb.schedule(now() + 0.35, wet * ambK);   // (muted: no one-offs queued)
   }
+  let rainQuiet = 0;
+  const RAIN_STOP = 3;
+  function setMuted(m) { prefs.muted = !!m; applyMaster(); return prefs.muted; }
   function applyMaster() { if (master) target(master.gain, prefs.muted ? 0 : prefs.volume, 0.05); save(); }
   return {
     unlock, update, hit, car, horn,
@@ -191,8 +205,8 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
     get sfx() { return sfx; },
     get muted() { return prefs.muted; },
     get volume() { return prefs.volume; },
-    setMuted(m) { prefs.muted = !!m; applyMaster(); return prefs.muted; },
-    toggleMute() { return this.setMuted(!prefs.muted); },
+    setMuted,
+    toggleMute() { return setMuted(!prefs.muted); },
     setVolume(v) { prefs.volume = Math.round(clamp(v, 0, 1) * 10) / 10; if (prefs.volume > 0) prefs.muted = false; applyMaster(); return prefs.volume; },
     // for tests: the context's state and the level after the master (RMS of the last 1024 samples)
     probe() {

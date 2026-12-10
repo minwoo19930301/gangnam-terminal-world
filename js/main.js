@@ -23,7 +23,7 @@ import { createDriving } from './drive/index.js';
 import { makeCamCollide } from './drive/camera-collide.js';
 import { driveWorldOptions } from './drive/world.js';
 import { createEngineSound } from './drive/engine-sound.js';
-import { createWeatherSystem, shelterAt, WEATHERS } from './weather/index.js';
+import { createWeatherSystem, shelterAt, coverReach, WEATHERS } from './weather/index.js';
 import { createCitySound } from './sound/city-sound.js';
 
 import { installRelief, relief } from './banpo_relief.js';
@@ -405,12 +405,14 @@ async function boot() {
   let keptWeather = null; try { keptWeather = sessionStorage.getItem('gtw.weather'); } catch (e) { }
   const weather = createWeatherSystem({ THREE, scene, ground: K._.ground, start: WEATHERS.includes(Q.get('weather')) ? Q.get('weather') : WEATHERS.includes(keptWeather) ? keptWeather : 'clear' });
   const sound = SHOT ? null : createCitySound();
-  let shelter = 'open';
+  let shelter = 'open', coverAt = null;
+  const coverRing = new Float32Array(8);
   const drive = (!SHOT || Q.has('drive')) && (AREA.id === 'all' || AREA.id.startsWith('out:')) && Q.get('drive') !== '0'
     ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, carry: carCarry, notice: t => toast(t), audio: createEngineSound({ mixer: sound }), walkFov: camera.fov,
       onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); if (e.tag === 'car') traffic?.hit(e.ref); } })
     : null;
-  if (sound) for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.unlock(), true);
+  // (a touch's pointerdown is not a user activation in every browser: pointerup and touchend are, so a first tap starts it)
+  if (sound) for (const type of ['keydown', 'pointerdown', 'pointerup', 'touchend']) addEventListener(type, () => sound.unlock(), true);
   if (drive) addEventListener('pagehide', saveCar);
 
   // ---- HUD / input ----
@@ -937,7 +939,11 @@ async function boot() {
     pinUpdate();
     // the weather around the viewer: nothing falls indoors or underground (player.y is the local storey height)
     shelter = shelterAt(phys, player.x, player.y, player.z, currentZone, OUTDOOR);
-    weather.update(dt, { shelter, camera, height: renderer.domElement.height });
+    // under a cover: the roof's outline round the viewer, measured again after a step of a metre or a new storey
+    if (shelter === 'cover' && !(coverAt && Math.hypot(player.x - coverAt.x, player.z - coverAt.z) < 1 && Math.abs(player.y - coverAt.y) < 0.5)) {
+      coverAt = { x: player.x, y: player.y, z: player.z }; coverReach(phys, player.x, player.y, player.z, coverRing);
+    }
+    weather.update(dt, { shelter, camera, height: renderer.domElement.height, reach: coverRing });
     if (sound) {
       const W = weather.state;
       sound.update(dt, { rain: W.rain, snow: W.snow, wet: W.wet, shelter, inCar: driving });
