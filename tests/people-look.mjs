@@ -88,5 +88,17 @@ const drawn = (far) => scene.children.filter((o) => o.isInstancedMesh && o.visib
 assert.equal(drawn(false), alive.length); assert.equal(drawn(true), 0);
 s = at(-20); assert.equal(s.near + s.far, 0, 'behind the camera: nothing drawn'); assert.equal(s.out, alive.length);
 assert.ok(scene.children.filter((o) => o.isInstancedMesh).every((o) => !o.visible), 'empty batches are hidden');
+// the padded jackets: the belly no further forward than the chest (crowd.js flattenBelly)
+for (let mi = 0; mi < crowdModels.length; mi++) {
+  if (crowdModels[mi].top !== 'parka') continue;
+  const g = crowdBatch(THREE, mi, 1).levels[0], P = g.getAttribute('position'), R = g.getAttribute('role');
+  let belly = -1, chest = -1;
+  for (let i = 0; i < P.count; i++) {
+    if (R.getX(i) !== 3 || Math.abs(P.getX(i)) > 0.2) continue;
+    const y = P.getY(i), z = P.getZ(i);
+    if (y > 1.0 && y < 1.12) belly = Math.max(belly, z); else if (y > 1.22 && y < 1.32) chest = Math.max(chest, z);
+  }
+  assert.ok(belly <= chest + 0.005, `${crowdModels[mi].name}: belly ${belly.toFixed(3)} m forward, chest ${chest.toFixed(3)} m`);
+}
 console.log(`walkers: ${alive.length}; near/far switch at ${FAR_LOD + 1} m out and ${FAR_LOD - 4} m back; out of view not drawn`);
 console.log('OK');
