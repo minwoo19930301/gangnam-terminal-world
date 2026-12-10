@@ -400,7 +400,9 @@ async function boot() {
   const saveCar = () => { const c = drive?.snapshot(); if (c) try { sessionStorage.setItem('gtw.car', JSON.stringify({ ...c, t: Date.now() })); } catch (e) { } };
   // ---- weather (js/weather/) and sound (js/sound/): Y cycles 맑음/비/눈, V mutes, [ ] sets the volume.
   // The sound starts only inside the first key or pointer press (browsers allow audio after a gesture).
-  const weather = createWeatherSystem({ THREE, scene, ground: K._.ground, start: WEATHERS.includes(Q.get('weather')) ? Q.get('weather') : 'clear' });
+  // the weather picked with Y stays through area reloads in this tab (sessionStorage gtw.weather); ?weather= wins
+  let keptWeather = null; try { keptWeather = sessionStorage.getItem('gtw.weather'); } catch (e) { }
+  const weather = createWeatherSystem({ THREE, scene, ground: K._.ground, start: WEATHERS.includes(Q.get('weather')) ? Q.get('weather') : WEATHERS.includes(keptWeather) ? keptWeather : 'clear' });
   const sound = SHOT ? null : createCitySound();
   let shelter = 'open';
   const drive = (!SHOT || Q.has('drive')) && (AREA.id === 'all' || AREA.id.startsWith('out:')) && Q.get('drive') !== '0'
@@ -478,7 +480,7 @@ async function boot() {
       if (e.shiftKey) setTimeMode('live'); else setNight(!daylight.state.night);
     }
     if (e.code === 'KeyH') $('help').classList.toggle('hidden');
-    if (e.code === 'KeyY' && !e.repeat) toast('날씨 · ' + WEATHER_TEXT[weather.state.next()]);
+    if (e.code === 'KeyY' && !e.repeat) { const w = weather.state.next(); try { sessionStorage.setItem('gtw.weather', w); } catch (err) { } toast('날씨 · ' + WEATHER_TEXT[w]); }
     if (e.code === 'KeyK' && !e.repeat && sound) toast(sound.toggleMute() ? '소리 끔 (K 켜기)' : `소리 켬 · 음량 ${Math.round(sound.volume * 100)}%`);
     if (e.code === 'KeyV' && !e.repeat) setView(view === 3 ? 1 : 3);
     if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && sound) toast(`음량 ${Math.round(sound.setVolume(sound.volume + (e.code === 'BracketRight' ? 0.1 : -0.1)) * 100)}%`);
@@ -745,6 +747,7 @@ async function boot() {
       if (!(await ensureAvatar())) { toast('캐릭터를 불러오지 못했어요'); return; }
     }
     view = v;
+    try { sessionStorage.setItem('gtw.view', String(view)); } catch (e) { }   // (kept through area reloads in this tab)
     // the walker's sprint (11 m/s) is faster than anyone runs; a third-person character sprints at 7 m/s
     player.run = view === 3 ? 7 : WALK_RUN;
     if (view === 3) { avatar.fadeTo(1, 0); tpCC.reset(); camBlend = null; avatarFrame.face = player.yaw + Math.PI; }   // facing the way the view looks
@@ -800,7 +803,8 @@ async function boot() {
       face: avatarPin ? avatarPin.face : boarding && Math.hypot(boarding.to.x - player.x, boarding.to.z - player.z) < 0.3 ? boarding.face : avatarFrame.face, snap: avatarFrame.face !== undefined });
     avatarFrame.face = undefined;
   }
-  if (Q.get('view') === '3') setView(3);
+  { let kept = null; try { kept = sessionStorage.getItem('gtw.view'); } catch (e) { }
+    if (Q.get('view') === '3' || (Q.get('view') !== '1' && kept === '3')) setView(3); }
   // ---- the city traffic reacts to the player (js/traffic-react.js): the player's cars, and the walker when
   // standing on the street level, are boxes the cars near the player stop for; the city cars near the player
   // are boxes the driven car collides with (a hit stops that car for a few seconds and it honks)

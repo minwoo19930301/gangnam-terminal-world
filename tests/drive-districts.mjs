@@ -1,6 +1,7 @@
 // Driving across a district edge: west on 신반포로 from the 고속터미널 district into 반포, the page reloads
 // at the next district and the player is still in the same car, at the same place, still rolling.
-// Then a long drive on: the autopilot keeps to the westbound carriageway for a few hundred metres.
+// The weather picked with Y and the third-person view go along. Then a long drive on: the autopilot keeps to the
+// westbound carriageway for a few hundred metres.
 // usage: node tests/drive-districts.mjs [--out shots/drive]
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
@@ -31,7 +32,12 @@ await page.evaluate(([[x0, z0], [x1, z1]]) => {
   const l = 3.2; w.player.teleport(x0 + Math.cos(h) * l, 0, z0 - Math.sin(h) * l, h);
 }, ROUTE);
 await page.waitForTimeout(300);
+// rain and the third-person view: both go along with the car to the next district
+await page.keyboard.press('KeyY');
+await page.keyboard.press('KeyV');
+await page.waitForFunction(() => window.__world.character.view === 3, null, { timeout: 120000 });
 await page.keyboard.press('KeyF');
+await page.waitForFunction(() => window.__world.drive.active, null, { timeout: 10000 });
 s = await S(); assert.ok(s.active, 'in the car');
 // autopilot, in the page: follows the westbound axis one lane in from the kerb, and moves a lane over when a
 // stopped car or a bus stop stands in its lane within 30 m (probed against the same walls the car hits)
@@ -75,6 +81,9 @@ await page.waitForFunction(() => window.__world?.area === 'out:banpo' && window.
 console.log(`reloaded into 반포 in ${((Date.now() - reloadAt) / 1000).toFixed(1)} s`);
 s = await S();
 assert.equal(s.area, 'out:banpo');
+await page.waitForFunction(() => window.__world.character.view === 3, null, { timeout: 120000 }).catch(() => { });
+const kept = await page.evaluate(() => ({ weather: window.__world.weather.state.name, view: window.__world.character.view }));
+assert.deepEqual(kept, { weather: 'rain', view: 3 }, 'weather and view kept through the reload');
 assert.ok(s.active, 'still in the car after the district reload');
 assert.ok(s.car.x < -440 && s.car.x > -560, 'the car is where it left the core district: ' + JSON.stringify(s.car));
 assert.ok(s.car.kmh > 10, 'still rolling after the reload: ' + s.car.kmh);
