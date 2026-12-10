@@ -2995,7 +2995,10 @@ export function build(K) {
     }
     // zone for the whole exit (stair + passage)
     const ext = rect(-0.1, END, -1.85, 1.85);
-    K.zone({ name: metro ? `고속터미널역 ${title}` : `고투몰 ${title}`, floor: 'B1', sub: `${X.gate ? X.gate + ' · ' : ''}${X.dest}`, poly: polyOf(ext), y0: FL - 0.5, y1: 3.0, priority: 3 });
+    // Night light: the room-light grid has 1.2 m layers with linear filtering, so a limit
+    // of -0.6 keeps the glass enclosure (y 1.03+) dark while the stair stays lit to the mouth.
+    const zx = K.zone({ name: metro ? `고속터미널역 ${title}` : `고투몰 ${title}`, floor: 'B1', sub: `${X.gate ? X.gate + ' · ' : ''}${X.dest}`, poly: polyOf(ext), y0: FL - 0.5, y1: 0, priority: 3 });
+    zx.roofLimit = -0.6;
     if (pv1 - pv0 > 0.7) K.zone({ name: metro ? `${title} 연결통로` : `${title} 연결통로`, floor: 'B1', sub: X.dest, poly: R(pu0, pv0, pu1, pv1), y0: FL - 0.5, y1: CY, priority: 3 });
   }
 

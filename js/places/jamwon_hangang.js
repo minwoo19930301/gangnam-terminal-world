@@ -519,6 +519,8 @@ export function build(K){
   // City carriageways cross the park (잠원로): a scattered tree that lands on one is left out; the random sequence is kept.
   const carWays=K.osm.roads.filter(r=>/^(residential|service|unclassified|living_street|tertiary|secondary|primary|trunk|motorway)/.test(r.hw)&&!r.tunnel&&!(r.layer<0)).flatMap(r=>r.pts.slice(1).map((b,i)=>[r.pts[i],b,r.width]));
   for(let n=0,g=0;n<155&&g<5000;g++){const x=-45+rnd()*975,z=-1110-rnd()*990;if(!K.pointInPoly(x,z,park)||park.some((a,i)=>dist(x,z,a,park[(i+1)%park.length])<7)||paths.some(([a,b,w])=>dist(x,z,a,b)<w/2+6)||cutouts.some(p=>K.pointInPoly(x,z,p))||reserved.some(p=>K.pointInPoly(x,z,p))||K.pointInPoly(x,z,fitness))continue;const h=5+rnd()*5,clear=!carWays.some(([a,b,w])=>dist(x,z,a,b)<w/2+1.5);if(clear)K.tree(x,z,{h,kind:n%5===0?'ginkgo':'zelkova'});n++;if(clear&&n%10===0){bench(x+2,z+2);lamp(x+4,z+3,true);}}
+  // A post low on the river bank (head below the grass under Hannam bridge) near the deck's under-panels is unlit: registered, it split
+  // the underpass tiles into two levels and left a straight dark seam on the lower grass. Its neighbours still light the path.
   // Path lamps: one post about every 28 m on the verge of the paved walks and cycleways, as along the real riverside paths.
   // A post never stands on a path, a carriageway, a facility, the water side, under a roof or bridge, or within 20 m of another lamp.
   {const own=new Set(lit.map(l=>l[0])),hanA=[993,-2110],hanB=[881,-2365];let last=null,s=0;
@@ -529,7 +531,7 @@ export function build(K){
     for(const[a,b,off,ya=0,yb=0,land=false]of lit){
       const L=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;if(last!==a)s=14;
       for(;s<L;s+=28){const q=mix(a,b,s/L),y=ya+(yb-ya)*s/L;for(const side of land?[1]:[1,-1]){const x=q[0]+nx*off*side,z=q[1]+nz*off*side;
-        if(posts.some(p=>Math.hypot(p[0]-x,p[1]-z)<20))break;if(free(x,z,y,land&&a[0]>780)){lamp(x,z,false,y);break;}}}
+        if(posts.some(p=>Math.hypot(p[0]-x,p[1]-z)<20))break;if(free(x,z,y,land&&a[0]>780)){lamp(x,z,false,y,Math.hypot(x-945,z+2175)<50?0:.45);break;}}}
       s-=L;last=b;}}
   function buildFacilities(){
     // One vessel: Seoul Wave's 2020 exterior, Marebo's 2025 2F/3F fit-out.
@@ -669,7 +671,9 @@ export function build(K){
     // promenade, store entrance and rooftop staircase stay unobstructed.
     box(1121,0,-2364,6,2.8,3.8,0x9ca99d,true);sign('자전거 대여소',1121,2.3,-2361.9,5,.65);box(1121,1.0,-2362.08,4.4,.9,.04,0x405650);box(1121,.95,-2361.9,4.6,.05,.4,0x6f7a70);box(1121,2.8,-2364,6.4,.2,4.4,0x456962);box(1124.02,0,-2364,.04,2.1,.95,0x405650);
     K.detail({name:'잠원 자전거 대여소',floor:'1F',rect:[1090,-2374,1145,-2324],y0:0,y1:5},()=>{for(let row=0;row<2;row++)for(let i=0;i<15;i++)bicycle(1129+i*.7,-2366+row*3,Math.PI/2,.02,[0x9ba66c,0x5b8191,0xc78359][i%3]);});
-    for(let i=0;i<11;i++){const x=918+i*18,z=-2180-i*17;if(i!==1&&i!==2)K.tree(x,z,{h:7+(i%3),kind:i%2?'ginkgo':'zelkova'});if(i%3===0){bench(x+3,z-2);lamp(x+4,z,true);}}
+    for(let i=0;i<11;i++){const x=918+i*18,z=-2180-i*17;if(i!==1&&i!==2)K.tree(x,z,{h:7+(i%3),kind:i%2?'ginkgo':'zelkova'});if(i%3===0){bench(x+3,z-2);lamp(x+4,z,true,0,i?.45:0);}}
+    // The first banner post stands on the low bank (grade about -3) within 30 m of the deck panels: registered, its head lay below the grass
+    // under the deck, the lamp table split the underpass tiles into two levels and the lower grass lost the panels along a tile edge.
     spawn('한남대교 · 분리 자전거길',927,.065,-2225,315);
     spawn('제4주차장 · 한남대교 계단',985,0,-2151,0);
     spawn('세븐일레븐 잠원1호 · 선상 데크',1383.5,.12,-2561,0);
@@ -1246,6 +1250,9 @@ export function build(K){
     for(let i=0;i<7;i++){const u=-32+i*10,a=P(u-4,28),b=P(u+4,28),m=P(u,28);beam([m[0],2.7,m[1]],[m[0],4.45,m[1]],.025,C.white);for(const q of[a,b])beam([q[0],3.85,q[1]],[m[0],4.35,m[1]],.018,C.white);}
     for(const side of[-1,1]){
       const rp=[P(side*34-4,-11),P(side*34+4,-11),P(side*34+4,10),P(side*34-4,10)];K.slab(rp,.035,{mat:'tile'});K.polyWalls(rp,.035,2.8,{mat:0xe6e5d8,inner:'tile',openings:[{x:P(side*34,10)[0],z:P(side*34,10)[1],w:2,y0:.035,y1:2.5}]});K.slab(rp,2.85,{mat:C.white,ceil:false});const p=P(side*34,10.1);sign(side<0?'여자 탈의실':'남자 탈의실',p[0],2.1,p[1],4,.55,.74);zone(side<0?'잠원수영장 여자 탈의실':'잠원수영장 남자 탈의실',rp,0,'1F','보관함 · 샤워실',2.8);
+      // Night: the roof slab keeps ceil:false so the room light does not spill onto the outside walls and ground. A collision ceiling
+      // over the middle of the room (1.5 m inside the walls, above the 2.5 m door) makes the zone count as roofed, so the room itself is lit.
+      K.phys.addCeiling([P(side*34-2.5,-9.5),P(side*34+2.5,-9.5),P(side*34+2.5,8.5),P(side*34-2.5,8.5)],2.8,{});
       K.detail({name:'수영장 탈의실 '+side,floor:'1F',poly:rp,y0:0,y1:2.8},()=>{for(let i=0;i<7;i++){const q=P(side*34-2,-8+i*2.2);box(q[0],0,q[1],1.3,2.1,.55,0x90bfc3,true,.74);for(let j=0;j<2;j++){const p=P(side*34-1.65,-8+i*2.2);box(p[0],.55+j,p[1],.05,.1,.04,C.steel);}}const b=P(side*34+1,0);bench(b[0],b[1],.74);});
     }
     // Permanent ladders retain the dry-basin interpretation of photo18.
