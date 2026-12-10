@@ -190,7 +190,7 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
       if (!ctx) return { state: 'none', rms: 0 };
       analyser.getFloatTimeDomainData(rms);
       let s = 0; for (let i = 0; i < rms.length; i++) s += rms[i] * rms[i];
-      return { state: ctx.state, rms: Math.sqrt(s / rms.length), rain: !!rain, buffers: cache.size };
+      return { state: ctx.state, rms: Math.sqrt(s / rms.length), rain: !!rain, buffers: cache.size, skids: skids.length };
     },
   };
 }

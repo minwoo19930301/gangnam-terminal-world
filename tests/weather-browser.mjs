@@ -38,6 +38,15 @@ const perf = (n) => page.evaluate(async n => {
   return { frame: med(d.slice(10)), render: med(r) };
 }, n);
 const lines = [];
+// pixels the drops change in the lower half of the frame (in front of the street and the buildings, not only the
+// sky): one render with the mesh shown and one hidden, read back at once
+const dropPixels = (n) => page.evaluate(n => {
+  const w = window.__world, gl = w.renderer.getContext(), m = w.weather.precip[n], W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+  const grab = vis => { m.visible = vis; w.renderer.render(w.scene, w.camera); const px = new Uint8Array(W * (H >> 1) * 4); gl.readPixels(0, 0, W, H >> 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+  const a = grab(true), c = grab(false); m.visible = true; let k = 0;
+  for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2]) > 24) k++;
+  return k;
+}, n);
 // a user gesture: the start button when it shows, a harmless key otherwise
 const gesture = async () => { const b = page.getByRole('button', { name: '들어가기' }); if (await b.isVisible().catch(() => false)) await b.click(); else { await page.keyboard.press('KeyH'); await page.keyboard.press('KeyH'); } };
 
@@ -62,6 +71,8 @@ s = await S();
 assert.ok(s.rainOn && s.gWet > 0.99, 'rain falls and the road is wet outdoors: ' + JSON.stringify(s));
 assert.ok(s.grip < 0.7, 'wet grip on the car: ' + s.grip);
 const rainOpen = s.sound.rms;
+const rainLow = await dropPixels('rain');
+assert.ok(rainLow > 1000, 'rain shows in front of the street, not only against the sky: ' + rainLow);
 assert.ok(rainOpen > 0.005, 'the rain bed is heard: ' + rainOpen);
 await shot('2-rain');
 // V mutes everything, V again brings it back
@@ -86,6 +97,19 @@ const inCar = await page.evaluate(() => new Promise(r => setTimeout(() => {
 await page.keyboard.down('KeyW'); await page.waitForTimeout(1200); await page.keyboard.up('KeyW');
 await frames(3); await shot('3-rain-car');
 // a wall hit by the driven car reaches the sound (the onHit hook, not a direct call)
+// handbrake at speed: the tyres squeal while the car slides, and stop when it straightens out
+await page.evaluate(() => { const c = window.__world.drive.car; c.ph.vx = 12; c.speed = 12; });
+await page.keyboard.down('KeyW'); await page.keyboard.down('Space'); await page.keyboard.down('KeyA');
+let skid = 0;
+{ const t = Date.now(); while (Date.now() - t < 3000 && !(skid = (await S()).sound.skids)) await page.waitForTimeout(30); }
+await page.keyboard.up('Space'); await page.keyboard.up('KeyA'); await page.keyboard.up('KeyW');
+assert.ok(skid > 0, 'the handbrake slide squeals');
+await page.keyboard.down('KeyS');
+let skidEnd = -1;
+{ const t = Date.now(); while (Date.now() - t < 6000) { if (!(await S()).sound.skids) { skidEnd = Date.now() - t; break; } await page.waitForTimeout(30); } }
+await page.keyboard.up('KeyS');
+assert.ok(skidEnd >= 0, 'the squeal stops once the car stops sliding');
+lines.push(`handbrake at 43 km/h: tyre squeal on (${skid} playing), off ${skidEnd} ms after letting go`);
 await page.evaluate(async () => {
   const w = window.__world, c = w.drive.car, snd = w.sound;
   window.__hit = null; const orig = snd.hit; snd.hit = sp => { window.__hit ??= sp; return orig(sp); };
@@ -115,6 +139,9 @@ await page.waitForTimeout(1500); await frames(5);
 s = await S();
 assert.ok(s.snowOn && !s.rainOn && s.gCover > 0.99, 'snow falls and lies: ' + JSON.stringify(s));
 assert.match(s.hud, /날씨 눈/);
+const snowLow = await dropPixels('snow');
+assert.ok(snowLow > 2000, 'snow shows in front of the street: ' + snowLow);
+lines.push(`drops in the lower half of the frame: rain ${rainLow} px, snow ${snowLow} px changed`);
 await shot('4-snow');
 // frame time: the same view, each weather at full strength, two rounds, the better median of each
 const P = { clear: [], rain: [], snow: [] };

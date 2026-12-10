@@ -3,7 +3,8 @@
 // whose motion is a closed-form function of time in the vertex shader) and the streak quad of
 // src/fx/shared.js (fxQuad). Licence: LICENSES/GTA-Times-Square-MIT.txt
 //
-// Changes for this repo: three r160 plain ShaderMaterial with the scene's linear fog, tone mapping and colour
+// Changes for this repo: three r160 plain ShaderMaterial with the scene's linear fog, logarithmic depth (the
+// page's renderer uses it: without it the drops lose the depth test against every surface), tone mapping and colour
 // space (this repo renders straight to the canvas, no post pass); the drops are lit by the air (the fog colour),
 // not by a lamp list; no splashes, mist, puddle rings or rainy-hour look (the sky stays js/daylight.js's).
 // Snow is new: the same columns with slow, swaying, round flakes.
@@ -11,7 +12,7 @@
 // Each layer is a column of drops that wraps round the camera (a square of half-size R), so the camera never
 // leaves the rain and nothing is stepped on the CPU. `amount` (0..1) shows that share of the drops.
 
-const LAYERS = { rain: [700, 6500, 5500], snow: [500, 3600, 3000] };
+const LAYERS = { rain: [700, 6500, 5500], snow: [700, 5000, 4000] };
 
 const VERT = /* glsl */`
   attribute vec4 aSeed; attribute float aKind;
@@ -19,6 +20,7 @@ const VERT = /* glsl */`
   varying vec2 vQ; varying float vAlpha;
   #include <common>
   #include <fog_pars_vertex>
+  #include <logdepthbuf_pars_vertex>
   vec2 wrapXZ(vec2 p, float R) { vec2 d = p - cameraPosition.xz; d -= 2.0 * R * floor(d / (2.0 * R) + 0.5); return cameraPosition.xz + d; }
   void main() {
     float kind = aKind;
@@ -44,7 +46,7 @@ const VERT = /* glsl */`
   #ifdef SNOW
     vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
     vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-    float s = kind < 0.5 ? 0.03 : kind < 1.5 ? 0.05 : 0.08;
+    float s = kind < 0.5 ? 0.025 : kind < 1.5 ? 0.045 : 0.08;
     s = max(s * (0.7 + 0.6 * aSeed.y), minW * 1.6);
     wp = c + (right * q.x + up * q.y) * s;
     alpha *= 2.6;
@@ -59,6 +61,7 @@ const VERT = /* glsl */`
     vAlpha = alpha;
     vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
     gl_Position = projectionMatrix * mvPosition;
+    #include <logdepthbuf_vertex>
     #include <fog_vertex>
   }
 `;
@@ -67,7 +70,9 @@ const FRAG = /* glsl */`
   varying vec2 vQ; varying float vAlpha;
   #include <common>
   #include <fog_pars_fragment>
+  #include <logdepthbuf_pars_fragment>
   void main() {
+    #include <logdepthbuf_fragment>
   #ifdef SNOW
     float a = vAlpha * (1.0 - smoothstep(0.3, 1.0, length(vQ)));
   #else
