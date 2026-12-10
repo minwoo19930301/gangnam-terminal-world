@@ -97,9 +97,9 @@ export function createDriveWorld(phys, { bounds = null, grip = 1, onHit = null, 
     stepVehicle(v, h, sys);
     const sh = Math.sin(v.heading), ch = Math.cos(v.heading);
     // the bumpers, not only the circle centres, must stay over the floor
-    const nose = v.spec.L / 2 - 0.1;
+    const floorOffs = p.floorOffs ??= [v.spec.L / 2 - 0.1, p.offs[0], 0, p.offs[2], -(v.spec.L / 2 - 0.1)];
     let ok = true;
-    for (const off of [nose, p.offs[0], 0, p.offs[2], -nose]) if (!floorAt(v.pos.x + sh * off, v.pos.z + ch * off, v.pos.y)) { ok = false; break; }
+    for (const off of floorOffs) if (!floorAt(v.pos.x + sh * off, v.pos.z + ch * off, v.pos.y)) { ok = false; break; }
     if (!ok) {
       v.pos.x = x0; v.pos.z = z0; v.heading = h0;
       p.vx *= -0.1; p.vy = 0; p.r = 0; v.speed = p.vx; v.vel.x = v.vel.z = 0;

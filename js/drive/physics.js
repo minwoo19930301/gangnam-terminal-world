@@ -3,7 +3,8 @@
 //
 // Arcade driving physics: a bicycle model with separate front and rear tyre grip, load transfer,
 // speed-sensitive steering, a handbrake that breaks rear grip, and three circles along the car pushed
-// out of the static world. Fixed sub-steps (H_STEP), no randomness: the same inputs give the same motion.
+// out of the static world (plus eight small ones at the corners and sides, see sideCircles).
+// Fixed sub-steps (H_STEP), no randomness: the same inputs give the same motion.
 //
 // Changes for this repo:
 //   - no three.js import: the car's velocity is a plain {x, y, z} object, so Node tests can step it
@@ -32,9 +33,19 @@ export function initPhysics(v) {
     pw: s.pw ?? (sc ? 330 : s.style === 'suv' ? 100 : s.style === 'hatch' ? 92 : 100),
     cdA: s.cdA ?? (sc ? 0.00045 : s.style === 'suv' ? 0.00068 : 0.0006),
     vtop: s.vtop ?? (sc ? 88 : s.style === 'suv' ? 45.5 : s.style === 'hatch' ? 47 : 49.5), vrev: 11,
-    rad: s.W / 2 + 0.03, offs: [s.L / 2 - s.W / 2 - 0.03, 0, -(s.L / 2 - s.W / 2 - 0.03)],
+    rad: s.W / 2 + 0.03, offs: [s.L / 2 - s.W / 2 - 0.03, 0, -(s.L / 2 - s.W / 2 - 0.03)], side: sideCircles(s),
     vx: 0, vy: 0, r: 0, steer: 0, ax: 0, ay: 0, spin: 0, slipR: 0, slipF: 0, hitCool: 0, lastImpact: 0, wheelspin: 0,
   };
+}
+
+// The three circles on the centre line leave the body's corners and the middle of its sides uncovered
+// (a corner sticks out about 0.37 m, a building corner could poke 0.3 m into a door). Eight small circles
+// fill them: [along, across, radius], each centre inside a big circle so it cannot step through a thin wall
+// on its own. Not in the source (which collided the three circles with its boxes and kerbs).
+function sideCircles(s) {
+  const r = 0.35, hl = s.L / 2, hw = s.W / 2, out = [];
+  for (const a of [hl - r, hl * 0.3, -hl * 0.3, -(hl - r)]) for (const c of [hw - r, -(hw - r)]) out.push([a, c, r]);
+  return out;
 }
 
 // One fixed step of the driving model.
@@ -113,24 +124,27 @@ export function stepVehicle(v, h, sys) {
   // ---- collisions with the static world ----------------------------------------------------------
   const col = sys.collision;
   let impact = 0, hnx = 0, hnz = 0, hx = 0, hz = 0, hitTag = null;
-  for (let pass = 0; pass < 2; pass++) for (let k = 0; k < 3; k++) {
-    const off = p.offs[k], cx = v.pos.x + sh * off, cz = v.pos.z + ch * off;
+  const nCirc = 3 + p.side.length;
+  for (let pass = 0; pass < 2; pass++) for (let k = 0; k < nCirc; k++) {
+    let off, lat, rad;
+    if (k < 3) { off = p.offs[k]; lat = 0; rad = p.rad; } else { const c = p.side[k - 3]; off = c[0]; lat = c[1]; rad = c[2]; }
+    // the circle's centre relative to the car (along the car, then across it)
+    const rx = sh * off + ch * lat, rz = ch * off - sh * lat, cx = v.pos.x + rx, cz = v.pos.z + rz;
     _q.x = cx; _q.z = cz;
-    const res = col.resolveCircle(_q, p.rad, v.pos.y);
+    const res = col.resolveCircle(_q, rad, v.pos.y);
     let nx = res.nx, nz = res.nz, hit = res.hit, tag = res.tag;
     const B = sys.bounds;
     if (B) { // the edge of the loaded district
-      if (_q.x > B.maxX - p.rad) { _q.x = B.maxX - p.rad; nx = -1; nz = 0; hit = true; tag = 'barrier'; }
-      if (_q.x < B.minX + p.rad) { _q.x = B.minX + p.rad; nx = 1; nz = 0; hit = true; tag = 'barrier'; }
-      if (_q.z > B.maxZ - p.rad) { _q.z = B.maxZ - p.rad; nx = 0; nz = -1; hit = true; tag = 'barrier'; }
-      if (_q.z < B.minZ + p.rad) { _q.z = B.minZ + p.rad; nx = 0; nz = 1; hit = true; tag = 'barrier'; }
+      if (_q.x > B.maxX - rad) { _q.x = B.maxX - rad; nx = -1; nz = 0; hit = true; tag = 'barrier'; }
+      if (_q.x < B.minX + rad) { _q.x = B.minX + rad; nx = 1; nz = 0; hit = true; tag = 'barrier'; }
+      if (_q.z > B.maxZ - rad) { _q.z = B.maxZ - rad; nx = 0; nz = -1; hit = true; tag = 'barrier'; }
+      if (_q.z < B.minZ + rad) { _q.z = B.minZ + rad; nx = 0; nz = 1; hit = true; tag = 'barrier'; }
     }
     if (!hit) continue;
     const dx = _q.x - cx, dz = _q.z - cz;
     v.pos.x += dx; v.pos.z += dz;
     // velocity of the contact point, and an impulse with the yaw lever arm
-    const rx = sh * off, rz = ch * off;
-    const vcx = wx + p.r * off * ch, vcz = wz - p.r * off * sh;
+    const vcx = wx + p.r * rz, vcz = wz - p.r * rx;
     const vn = vcx * nx + vcz * nz;
     if (vn < 0) {
       const rn = rz * nx - rx * nz, e = 0.12;
@@ -139,7 +153,7 @@ export function stepVehicle(v, h, sys) {
       // scrape along the wall: lose a little speed along it, in proportion to how hard we hit
       const tx = -nz, tz = nx, vt = wx * tx + wz * tz, dv = Math.min(Math.abs(vt), (0.12 * J) / p.m) * Math.sign(vt);
       wx -= tx * dv; wz -= tz * dv;
-      if (-vn > impact) { impact = -vn; hitTag = tag; hnx = nx; hnz = nz; hx = _q.x - nx * p.rad; hz = _q.z - nz * p.rad; }
+      if (-vn > impact) { impact = -vn; hitTag = tag; hnx = nx; hnz = nz; hx = _q.x - nx * rad; hz = _q.z - nz * rad; }
     }
   }
   if (impact > 0) {

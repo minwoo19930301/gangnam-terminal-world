@@ -26,6 +26,7 @@ function run(sys, v, seconds, controls) {
   return maxKmh;
 }
 const lines = [];
+const CORNER_MAX = +(process.env.CORNER_MAX || 0.16);   // the corners are rounded by small circles: at most this far into a footprint
 
 // ---- 1) flat floor -----------------------------------------------------------------------------
 {
@@ -94,13 +95,23 @@ for (const [steer, side] of [[1, 'left'], [-1, 'right']]) {
 }
 
 // ---- 2) a box building ----------------------------------------------------------------------------
-function intoBuilding(phys, poly, start, heading, runUp, label, { glance = false } = {}) {
-  const sys = createDriveWorld(phys), v = car(start[0], start[2], heading, start[1]);
+function intoBuilding(phys, poly, start, heading, runUp, label, { glance = false, throttle = 1, hit = 5, blockers = [] } = {}) {
+  const sys = createDriveWorld(phys, { blockers }), v = car(start[0], start[2], heading, start[1]);
   const hits = []; sys.onHit = e => hits.push(e.speed);
   // every step: no circle centre inside the footprint, and the deepest overlap of the body with the wall
-  let inside = false, overlap = 0, gap = Infinity, top = 0;
+  let inside = false, overlap = 0, gap = Infinity, top = 0, corner = 0;
   const check = () => {
-    const sh = Math.sin(v.heading), ch = Math.cos(v.heading);
+    const sh = Math.sin(v.heading), ch = Math.cos(v.heading), hl = v.spec.L / 2, hw = v.spec.W / 2;
+    // the body is a rectangle: its four corners, not only the circles, must stay out of the footprint
+    for (const [a, c] of [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw]]) {
+      const x = v.pos.x + a * sh + c * ch, z = v.pos.z + a * ch - c * sh;
+      if (pointInPoly(x, z, poly)) corner = Math.max(corner, Math.sqrt(distanceToPolygonSq(x, z, poly)));
+    }
+    // and no corner of the building inside the body (a pillar edge poking into a door)
+    for (const [px, pz] of poly) {
+      const dx = px - v.pos.x, dz = pz - v.pos.z, a = Math.abs(dx * sh + dz * ch), c = Math.abs(dx * ch - dz * sh);
+      if (a < hl && c < hw) corner = Math.max(corner, Math.min(hl - a, hw - c));
+    }
     gap = Infinity;
     for (const off of v.ph.offs) {
       const x = v.pos.x + sh * off, z = v.pos.z + ch * off;
@@ -109,16 +120,17 @@ function intoBuilding(phys, poly, start, heading, runUp, label, { glance = false
     }
     overlap = Math.max(overlap, -gap);
   };
-  Object.assign(v.controls, { throttle: 1, brake: 0, steer: 0, handbrake: false });
+  Object.assign(v.controls, { throttle, brake: 0, steer: 0, handbrake: false });
   for (let i = 0, n = Math.round((runUp + 4) / H_STEP); i < n; i++) { sys.step(v); top = Math.max(top, kmh(v)); check(); }
   assert.ok(!inside, label + ': a circle went inside the footprint');
   assert.ok(overlap < 0.2, label + ': the body overlapped the wall by ' + overlap);
-  assert.ok(hits.length > 0 && Math.max(...hits) > 5, label + ': no hard hit reported');
+  assert.ok(corner < CORNER_MAX, label + ': a body corner went into the footprint by ' + corner);
+  assert.ok(hits.length > 0 && Math.max(...hits) > hit, label + ': no hit reported');
   if (!glance) {
     assert.ok(gap < 1.5, label + ': stopped short of the building, gap ' + gap);
     assert.ok(kmh(v) < 6, label + ': still moving ' + kmh(v));
   }
-  lines.push(`${label}: up to ${top.toFixed(0)} km/h, hit at ${(Math.max(...hits) * 3.6).toFixed(0)} km/h, deepest overlap ${(overlap * 100).toFixed(1)} cm, ` +
+  lines.push(`${label}: up to ${top.toFixed(0)} km/h, hit at ${(Math.max(...hits) * 3.6).toFixed(0)} km/h, deepest overlap ${(overlap * 100).toFixed(1)} cm, corner ${(corner * 100).toFixed(1)} cm, ` +
     (glance ? `slid off along the wall at ${kmh(v).toFixed(0)} km/h` : `after 4 s of throttle against it ${kmh(v).toFixed(1)} km/h, ${gap.toFixed(2)} m from the wall`));
 }
 {
@@ -126,6 +138,15 @@ function intoBuilding(phys, poly, start, heading, runUp, label, { glance = false
   const phys = createPhysics(); phys.addPolyWalls(box, 0, 20);
   intoBuilding(phys, box, [0, 0, 160], Math.PI, 7, 'box, head-on from 150 m');
   intoBuilding(phys, box, [-70, 0, 120], Math.PI * 0.82, 6, 'box, at 32°', { glance: true });
+  // a slow nudge with the nose at 45° to the wall: the front corner is the first thing to touch it
+  intoBuilding(phys, box, [-20, 0, 30], Math.atan2(20, -20), 4, 'box, nose corner at 45°', { glance: true, throttle: 0.35, hit: 1.2 });
+  // a pillar 0.3 m into the car's path: the front corner meets it, and it must not poke into the body
+  const pillar = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const p3 = createPhysics(); p3.addPolyWalls(pillar, 0, 5);
+  intoBuilding(p3, pillar, [-1 - 0.6, 0, 30], Math.PI, 2, 'pillar 0.3 m into the path, met by a front corner', { glance: true, throttle: 0.4, hit: 0 });
+  // the same two against an OSM outline with no walls (the car-only blockers)
+  intoBuilding(createPhysics(), box, [-20, 0, 30], Math.atan2(20, -20), 4, 'outline only, nose corner at 45°', { glance: true, throttle: 0.35, hit: 1.2, blockers: [box] });
+  intoBuilding(createPhysics(), pillar, [-1 - 0.6, 0, 30], Math.PI, 2, 'outline only, pillar met by a front corner', { glance: true, throttle: 0.4, hit: 0, blockers: [pillar] });
   // thin wall, very fast: the circles must not tunnel
   const thin = [[-30, -0.05], [30, -0.05], [30, 0.05], [-30, 0.05]];
   const p2 = createPhysics(); p2.addPolyWalls(thin, 0, 3);

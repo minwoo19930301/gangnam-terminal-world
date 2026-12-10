@@ -506,8 +506,10 @@ async function boot() {
   }
   addEventListener('touchend', endTouches, { passive: true });
   addEventListener('touchcancel', endTouches, { passive: true });
-  addEventListener('blur', resetTouch);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) resetTouch(); });
+  // a key held while the window loses focus never sends its keyup: drop every held key (a car would keep accelerating)
+  const releaseKeys = () => { for (const k in keys) keys[k] = false; };
+  addEventListener('blur', () => { resetTouch(); releaseKeys(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { resetTouch(); releaseKeys(); } });
   $('btn-use').addEventListener('click', () => nearIt && use(nearIt));
   $('btn-map').addEventListener('click', () => { resetTouch(); map.toggle(); });
   $('btn-run').addEventListener('click', () => { touch.run = !touch.run; $('btn-run').classList.toggle('on', touch.run); });
