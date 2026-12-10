@@ -375,7 +375,7 @@ export function build(K) {
     if (!furnishings.has(floor)) {
       const queue = []; furnishings.set(floor, queue);
       const y = LV[floor] ?? LV.B1;
-      const shared=['2F','3F','4F','5F','6F','7F','8F','9F','10F'].includes(floor), opt={ floor, y0: y, y1: floor === '1M' ? LV['2F'] : LV[nextOf(floor)],
+      const shared=['2F','3F','4F','5F','6F','7F','8F','9F','10F','11F'].includes(floor), opt={ floor, y0: y, y1: floor === '1M' ? LV['2F'] : LV[nextOf(floor)],
         poly: shared ? rect(0, 0, UW, 150) : floor === '1M' ? rect(...MEZZ) : UPPER.has(floor) ? rect(0, VS, UW, VD) : FULL,
         name: `${floor} 매장 집기` };
       retailDetail(opt, () => { for (const build of queue) build(); });
@@ -2807,9 +2807,17 @@ export function build(K) {
         // Lettering sits on the lintel of the 3 m entrance (u 6.6-9.6), on the aisle face.
         sg('BO&MIE',2.33,-.14,y+3.10,2.8,.42,{bg:null,fg:'#bc9552',bold:false,font:'Georgia, serif'});
         sg('VIENNOISERIE · PATISSERIE',2.33,-.14,y+2.79,2.6,.14,{bg:null,fg:'#bc9552',bold:false});
-        for(let row=0;row<3;row++){
-          bb(W/2,D-.42,W-.3,.65,y+.48+row*.48,.045,{tex:'wood',color:0xc8a77b});
-          for(let s=.4;s<W-.3;s+=.38){const[u,v]=at(s,D-.42);if(!fits(c,u,v,.35,.35))continue;const[x,z]=P(u,v);K.dome({x,z,y:y+.58+row*.48,rx:.15,ry:.095,rz:.11,seg:8,rings:5,mat:0xd4a369});}
+        // The cell is L-shaped, so the bread wall spans only the run that fits (one full-width board fell outside it and left the loaves floating).
+        const run=[];for(let s=.4;s<W-.3;s+=.38)if(fits(c,...at(s,D-.42),.38,.65))run.push(s);
+        if(run.length){
+          const s0=run[0]-.19,s1=run[run.length-1]+.19,mid=(s0+s1)/2,len=s1-s0,dark={tex:'wood',color:0x3b2a20};
+          bb(mid,D-.42,len,.65,y,.52,dark,true); // just too high to step onto
+          bb(mid,D-.07,len,.05,y,1.9,dark,true);
+          for(const s of [s0+.025,s1-.025])bb(s,D-.42,.05,.65,y+.48,1.42,dark);
+          for(let row=0;row<3;row++){
+            bb(mid,D-.42,len,.65,y+.48+row*.48,.045,{tex:'wood',color:0xc8a77b});
+            for(const s of run){const[x,z]=P(...at(s,D-.42));K.dome({x,z,y:y+.58+row*.48,rx:.15,ry:.095,rz:.11,seg:8,rings:5,mat:0xd4a369});}
+          }
         }
       }
       if(c.name==='발효곳간'){
@@ -9215,14 +9223,13 @@ export function build(K) {
     const cornerBank=UPPER_BANKS.find(b=>b.key==='본관 코너');
     const [carU,carV]=cornerLiftCentre(id,cornerBank),lobby=cornerGuides[id];
     serviceFill=serviceFill.flatMap(r=>cutRect(r,[carU-3.8,carV-3.1,carU+3.8,carV+3.1]));
-    // The continuous lift bank is at the far edge of this service strip.
-    // Carve its common lobby through the enclosed service fill rather than
-    // placing visible shafts behind solid walls. Bounds are approximate.
-    serviceFill=serviceFill.flatMap(r=>cutRect(r,[.2,80.0,u+.2,84.7]));
+    // The lift bank that once stood at the far edge of this strip now stops at
+    // the guide positions (bridgeLiftFront), so its old lobby stays enclosed
+    // back-of-house instead of an empty dead-end recess.
     // Leave the relocated schematic stairs and their two landing doors open.
     if(MAIN.indexOf(id)<=MAIN.indexOf('8F'))serviceFill=serviceFill.flatMap(r=>cutRect(r,[0,37.2,u+.2,52.2]));
     // 8F and above: the upper core (BASE_CORES[1]) stands at v 61.8-76.2.
-    const upperCore=MAIN.indexOf(id)>=MAIN.indexOf('8F')&&u<5.8,liftGap=vEnd>81.5?[{at:82.0-76.2,w:4.2,y0:y,y1:y+2.7}]:[];
+    const upperCore=MAIN.indexOf(id)>=MAIN.indexOf('8F')&&u<5.8;
     if(upperCore)serviceFill=serviceFill.flatMap(r=>cutRect(r,[0,61.6,u+.2,76.4]));
     for(const r of serviceFill)if(r[2]>r[0])boxR(...r,y,3.4,0xe7e1d6);
     for(const v of[7.2,vEnd])wall(0,v,u,v,y,y+3.4,{mat:0xe7e1d6,thick:.16});
@@ -9231,17 +9238,16 @@ export function build(K) {
     ]:[];
     if(lobby && Math.abs(carU+1.1-u)<.2)openings.push({at:carV-7.2,w:5.4,y0:y,y1:y+3.4});
     if(MAIN.indexOf(id)<=MAIN.indexOf('8F'))for(const v of [38.6,50.8])if(v>7.2&&v<vEnd)openings.push({at:v-7.2,w:2.0,y0:y,y1:y+2.3});
-    if(vEnd>81.5)openings.push({at:82.0-7.2,w:4.2,y0:y,y1:y+2.7});
     if(u<5.8&&MAIN.indexOf(id)<=MAIN.indexOf('8F')) {
       wall(u,7.2,u,Math.min(vEnd,37.5),y,y+3.4,{mat:0xe7e1d6,thick:.16,openings});
       if(upperCore){
         wall(u,51.9,u,61.8,y,y+3.4,{mat:0xe7e1d6,thick:.16});
-        if(vEnd>76.2)wall(u,76.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings:liftGap});
+        if(vEnd>76.2)wall(u,76.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16});
       } else
-      if(vEnd>51.9)wall(u,51.9,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings:vEnd>81.5?[{at:82.0-51.9,w:4.2,y0:y,y1:y+2.7}]:[]});
+      if(vEnd>51.9)wall(u,51.9,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16});
     } else if(upperCore){
       wall(u,7.2,u,61.8,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings:openings.filter(o=>o.at+7.2<61.8)});
-      if(vEnd>76.2)wall(u,76.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings:liftGap});
+      if(vEnd>76.2)wall(u,76.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16});
     } else wall(u,7.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings});
     if(lobby){
       const edge={mat:0xe7e1d6,thick:.11};
@@ -9304,7 +9310,9 @@ export function build(K) {
   // dining wing and enclosed links; the four gravel corners have no floor.
   // Extend the approximate 11F lobby behind the moved corner bank and guard
   // its exposed edges; keep the existing link into the garden clear.
-  const gardenLink=[30.9,gardenBar[3],37,93.6],cornerLobby=[6.8,11.1,13.1,17.85],cornerLink=[12.9,15.85,gardenBar[0]+.06,17.85];
+  // The lobby reaches the lift fronts: its west side is the two car fronts themselves.
+  const [cornerCarU11,cornerCarV11]=cornerLiftCentre('11F'),cornerFront11=cornerCarU11+1.1;
+  const gardenLink=[30.9,gardenBar[3],37,93.6],cornerLobby=[cornerFront11,11.1,13.1,17.85],cornerLink=[12.9,15.85,gardenBar[0]+.06,17.85];
   const gardenLiftLobby=[19.6,82.45,30.95,90.15]; // Side hall between the bridge and dining wing.
   const gardenServiceLink=[5.4,86.9,19.6,90.15],gardenServiceEntry=[6.9,85.1,9.6,87.0];
   const gardenWalkRects=[gardenLink,cornerLobby,cornerLink,gardenLiftLobby,gardenServiceLink,gardenServiceEntry];
@@ -9329,11 +9337,12 @@ export function build(K) {
     openings:u===gardenLink[0]?[{at:86.9-gardenLink[1],w:7.6,y0:LV['11F'],y1:LV['11F']+2.7}]:[]});
   hq(...gardenLink,LV['11F']+3.2,CEIL,false);
   K.phys.addCeiling(rect(...gardenLink),LV['11F']+3.2,{});
-  for(const p of[[13.1,11.1,13.1,15.85],[6.8,11.1,13.1,11.1],[13.1,15.85,gardenBar[0],15.85],[6.8,17.85,gardenBar[0],17.85],[6.8,11.1,6.8,17.85],
+  for(const p of[[13.1,11.1,13.1,15.85],[cornerFront11,11.1,13.1,11.1],[13.1,15.85,gardenBar[0],15.85],[cornerFront11,17.85,gardenBar[0],17.85],
+    [cornerFront11,11.1,cornerFront11,cornerCarV11-2.55],[cornerFront11,cornerCarV11-.15,cornerFront11,cornerCarV11+.15],[cornerFront11,cornerCarV11+2.55,cornerFront11,17.85],
     [19.6,82.45,30.9,82.45],[19.6,90.15,30.9,90.15],[19.6,82.45,19.6,86.9],
     [5.4,86.9,6.9,86.9],[9.6,86.9,19.6,86.9],[5.4,90.15,19.6,90.15],[5.4,86.9,5.4,90.15],
     [6.9,85.1,6.9,86.9],[9.6,85.1,9.6,86.9],[6.9,85.1,9.6,85.1]])wall(...p,LV['11F'],LV['11F']+2.7,{mat:0xe7e1d6,thick:.15});
-  hq(9.2,11.1,13.1,17.85,LV['11F']+2.7,CEIL,false);hq(...cornerLink,LV['11F']+2.7,CEIL,false);
+  hq(cornerFront11,11.1,13.1,17.85,LV['11F']+2.7,CEIL,false);hq(...cornerLink,LV['11F']+2.7,CEIL,false);
   hq(...gardenLiftLobby,LV['11F']+2.7,CEIL,false);
   // This enclosed lift hall, partly outside the dining-wing slab, already
   // has a soffit. Its covered end sees the same interior light as the doors.
@@ -9397,6 +9406,12 @@ export function build(K) {
       const along=f==='N'||f==='S';
       for(const offset of [-.52,.52])box(u+(along?offset:0),v+(along?0:offset),.055,.055,y,2.25,0x9d9587,{solid:false});
       box(u,v,along?1.1:.065,along?.065:1.1,y+2.25,.065,0x9d9587,{solid:false});
+      // A closed door leaf only on the annex entries (face 'W'), which sit on a solid wall, so the trim
+      // reads as a shut door. The main-wing trims stand free in the open hall and stay open frames.
+      if(face==='W'){
+        box(u,v,along?.985:.04,along?.04:.985,y,2.25,0x6f675b,{solid:false});
+        box(u+(along?.36:0),v+(along?0:.36),along?.05:.1,along?.1:.05,y+.98,.16,0xcfc8b8,{solid:false});
+      }
       sign(name,u,v,y+2.58,f,1.75,.45,{bg:'#34332f',fg:'#f3eee3',bold:false,twoSided:true,pxPerM:64});
     });
   }
@@ -10405,6 +10420,7 @@ export function build(K) {
         for(let row=0;row<rows;row++)for(let i=0;i<n;i++)fn(a-w/2+.3+i*(w-.6)/Math.max(1,n-1),rear-.15,.59+row*.61,i+bay*n,row);
       }
     };
+    let rearRail=null; // [depth, length] of the full-width rear rail, when apparel() hangs one
     const apparel=(small=false,underwear=false)=>{
       // Individual front-facing garments remain readable from the white aisle.
       const len=Math.min(8.8,W-.8);
@@ -10414,7 +10430,7 @@ export function build(K) {
       }else if(id==='4F'&&name==='이자벨 마랑'&&ctx.rearOpenFrom!==undefined){
         const span=Math.max(0,Math.min(W,ctx.rearOpenFrom)-.5);
         if(span>.65)rail(.25+span/2,Math.max(1,D-.8),span,small,underwear);
-      }else rail(W/2,Math.max(1,D-.8),len,small,underwear);
+      }else{rearRail=[Math.max(1,D-.8),len];rail(W/2,rearRail[0],len,small,underwear);}
       if(D>4.2&&sideWidth>1.05){
         const lanes=Math.max(1,Math.min(3,Math.floor(sideWidth/2.6))),rows=Math.max(1,Math.min(4,Math.floor((D-2.4)/2.6)));
         for(let side=0;side<2;side++)for(let lane=0;lane<lanes;lane++)for(let row=0;row<rows;row++){
@@ -14919,7 +14935,12 @@ export function build(K) {
     // Staff remain behind/alongside the counter; customers are clear of the centre aisle.
     // Very small cut fragments are stock niches, not separate staffed shops.
     if(W>2.1&&D>1.2&&!(id==='2F'&&name==='헬렌카민스키')&&!(id==='5F'&&name==='킨더살몬')&&!(id==='3F'&&name==='알라이아')){
-      person(Math.min(W-.58,Math.max(.58,W*.78)),D<2?.5:Math.min(D-.5,Math.max(.7,D*.86)),{shirt:staffColor,pants:0x222828});
+      let sa=Math.min(W-.58,Math.max(.58,W*.78)),sb=D<2?.5:Math.min(D-.5,Math.max(.7,D*.86));
+      // The spot behind the counter is inside the rear garment rail in most apparel shops: stand beside the counter instead.
+      if(rearRail&&D>=2&&Math.abs(sb-rearRail[0])<.6&&Math.abs(sa-W/2)<rearRail[1]/2+.3){
+        sa=Math.max(.58,W*.76-(Math.min(1.4,W*.23)/2+.45));sb=Math.max(.5,Math.min(D*.78,rearRail[0]-.75));
+      }
+      person(sa,sb,{shirt:staffColor,pants:0x222828});
       if(W*D>55)person(W*.22,Math.max(.7,D*.83),{shirt:staffColor,pants:0x252b2c});
       if(W*D>120)person(W*.76,Math.max(.8,D*.52),{shirt:staffColor,pants:0x252b2c});
       if(kind!=='rest'&&kind!=='cafe'&&kind!=='lounge'&&!(id==='5F'&&name==='더일마')&&!(id==='4F'&&name==='라움')){
@@ -17795,9 +17816,12 @@ export function build(K) {
       box(u,v,2.4,.62,y,.45,{tex:'wood',color:0xa89272});box(u,v+.26,2.4,.10,y+.45,.5,{tex:'wood',color:0xa89272},{solid:false});
     }
     sign(['S GARDEN','에스 가든'],40,47.7,y+1.5,'S',3,.65,{bg:'#e3e0d4',fg:'#475745',bold:false});
+    box(40,47.64,3.1,.08,y+1.13,.74,0x6b6257,{solid:false});for(const du of[-1.4,1.4])box(40+du,47.64,.08,.08,y,1.13,0x6b6257,{solid:false});
     const[x,z]=P(35,26);K.person(x,y,z,{shirt:0xc3b5a1,rotY:FACE.W});
     const[a,b]=P(30.6,46);K.person(a,y,b,{shirt:0x59645c,sit:true});
     sign(['11F 전문식당가','화니 · 평양면옥 · 밀화','더 키친 일 포노 · 살롱드호우섬','꼴라주 · 카테고릭 · 호경전 · 히바린 · 키사라'],42,60.5,y+1.6,'N',4,1.2,{bg:'#e9e0cd',fg:'#463b2e',bold:false});
+    // Both garden boards stand on a backing panel with two posts instead of hanging in the air.
+    box(42,60.56,4.1,.08,y+.95,1.3,0x6b6257,{solid:false});for(const du of[-1.85,1.85])box(42+du,60.56,.08,.08,y,.95,0x6b6257,{solid:false});
   });
   // ================================================================= J1: 고투몰 ↔ 신세계 B1 연결통로 (owner)
   {
@@ -18128,7 +18152,14 @@ export function upperBuildRect(id,c) {
   }
   // The 5F lift lobby opens around the west end of Yoonjin Fur, beside
   // Lululemon. Keep its display, back and HUD within the same sales floor.
-  if(id==='5F'&&c.name==='윤진모피')r[1]=Math.max(r[1],upperPlanPoint(id,937,849)[1]+1.15);
+  // The shop also stands 2.4 m clear of the three doors and stops short of
+  // the east end, so the bank has a lobby reached from both ends.
+  if(id==='5F'&&c.name==='윤진모피'){
+    const [liftU,liftV]=upperPlanPoint(id,1078*1823/2000,950*1367/1500); // the 5F door line (bridgeLiftFront)
+    r[0]=Math.max(r[0],liftU+2.4);
+    r[1]=Math.max(r[1],upperPlanPoint(id,937,849)[1]+1.8);
+    r[3]=Math.min(r[3],liftV+3.26-1.8);
+  }
   // The 3F guide shows a public aisle between these concessions and the
   // main well. Allow for the retained escalator guard and its corner piers.
   if(id==='3F'&&['에르노','드리스반노튼'].includes(c.name))r[0]=Math.max(r[0],upperPhysicalWell(id)[2]+2.32);

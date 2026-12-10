@@ -20,8 +20,9 @@ export function buildRearParking(K) {
   for(let i=1;i<stations.length;i++){
     const [s,v]=stations[i-1], [t,w]=stations[i];
     const inner=s<43?-6.3:-2;
-    // Stay 0.2 m outside the south wall of the terminal annex (stations 104..157).
-    const north=x=>x>88&&x<113?1.7:x>130&&x<140?2.1:x>150&&x<160?3.35:3.65;
+    // Stay 0.2 m outside the south wall of the terminal annex (stations 104..157)
+    // and outside the police pavilion's south wall (stations 45 and 55.7).
+    const north=x=>x>40&&x<60?1:x>88&&x<113?1.7:x>130&&x<140?2.1:x>150&&x<160?3.35:3.65;
     K.slab([P(s,v-north(s)),P(t,w-north(t)),P(t,inner),P(s,inner)],.025,
       {mat:'asphalt',thick:.045,ceil:false});
     // Along the eastern bus fence the route has a single yellow edge stripe.

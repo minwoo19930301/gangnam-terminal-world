@@ -119,6 +119,22 @@ export function createPhysics() {
       }
       return false;
     },
+    // Is any registered surface's bounding box inside or touching this box? A cheap "nothing stands here" test
+    // for builders that would otherwise probe the same stretch many times with support().
+    surfaceNear(x0, z0, x1, z1, accept) {
+      const c = surfs.cell;
+      const touches = s => {
+        if (accept && !accept(s)) return false;
+        if (s.kind === 'poly') return !(s.bb[2] < x0 || s.bb[0] > x1 || s.bb[3] < z0 || s.bb[1] > z1);
+        const bx = s.ax + s.ux * s.L, bz = s.az + s.uz * s.L;
+        return !(Math.max(s.ax, bx) + s.hw < x0 || Math.min(s.ax, bx) - s.hw > x1 || Math.max(s.az, bz) + s.hw < z0 || Math.min(s.az, bz) - s.hw > z1);
+      };
+      if (surfs.big && surfs.big.some(touches)) return true;
+      for (let i = Math.floor(x0 / c); i <= Math.floor(x1 / c); i++) for (let j = Math.floor(z0 / c); j <= Math.floor(z1 / c); j++) {
+        const a = surfs.m.get(surfs.key(i, j)); if (a && a.some(touches)) return true;
+      }
+      return false;
+    },
     // returns {y, s} : highest walkable surface at (x,z) with y <= maxY
     support(x, z, maxY, accept) {
       let best = -Infinity, bs = null;

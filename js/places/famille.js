@@ -183,8 +183,8 @@ function upperDetails(K,{B,W,S,slab}){
   const rod=(u,v,y,a,b,c,r=.04,mat=0x20201e)=>fBeam(K,Q(u,v,y),Q(a,b,c),r,mat);
   const C=(u,v,y,r,h,mat,o={})=>{const[x,z]=FP(u,v);K.cyl({x,z,y,r,h,mat,solid:false,...o});};
   const bulb=(u,v,y,r=.065)=>{const[x,z]=FP(u,v);K.dome({x,z,y,rx:r,ry:r*1.45,rz:r,hemi:false,seg:8,rings:5,mat:{tex:'emit',color:0xffe3a5}});};
-  const plant=(u,v,y,r=.45,h=1.8)=>{
-    C(u,v,y,r,.52,0xe5e2d7);C(u,v,y+.52,r*.85,.03,0x423c2f);
+  const plant=(u,v,y,r=.45,h=1.8,solid=false)=>{
+    C(u,v,y,r,.52,0xe5e2d7,{solid});C(u,v,y+.52,r*.85,.03,0x423c2f);
     C(u,v,y+.53,.055,h*.8,0x71644c);
     for(let j=0;j<9;j++){const a=j*2.4;const[x,z]=FP(u+Math.cos(a)*r*.6,v+Math.sin(a)*r*.6);K.dome({x,z,y:y+.8+(j%3)*h*.27,rx:r*.6,ry:h*.27,rz:r*.5,hemi:false,seg:7,rings:4,mat:[0x41623d,0x536f44,0x647b49][j%3]});}
   };
@@ -197,7 +197,7 @@ function upperDetails(K,{B,W,S,slab}){
     if(service){C(u,v,y+.8,.09,.02,0xf4eee0);C(u+.2,v,y+.79,.04,.14,0xe5e2d8);}
     chair(u,v-.75,y);chair(u,v+.75,y);
   };
-  const bench=(u,v,y,l=2.8)=>{B(u,v,y+.44,l,.52,.08,{tex:'wood',color:0xc89952});for(const du of [-l*.42,l*.42]){B(u+du,v,y,.06,.5,.44,0x202321,{solid:false});B(u+du,v,y,.42,.06,.05,0x202321,{solid:false});}};
+  const bench=(u,v,y,l=2.8,solid)=>{B(u,v,y+.44,l,.52,.08,{tex:'wood',color:0xc89952},{solid});for(const du of [-l*.42,l*.42]){B(u+du,v,y,.06,.5,.44,0x202321,{solid:false});B(u+du,v,y,.42,.06,.05,0x202321,{solid:false});}};
   const railing=(a,b,v,y)=>{
     for(const h of [.15,1.02])rod(a,v,y+h,b,v,y+h,.06);
     for(let u=a;u<b;u+=.72){rod(u,v,y,u,v,y+1.03,.045);for(let j=0;j<10;j++){const aa=j*Math.PI/10,bb=(j+1)*Math.PI/10;rod(u+.34+.30*Math.cos(aa),v,y+.68+.30*Math.sin(aa),u+.34+.30*Math.cos(bb),v,y+.68+.30*Math.sin(bb),.023);}}
@@ -267,7 +267,7 @@ function upperDetails(K,{B,W,S,slab}){
     // Keep the four locker columns inside Soi's edge; the previous row crossed the pastry case.
     for(let i=0;i<8;i++)B(-5.77,14.95+(i%4)*.48,5+Math.floor(i/4)*.55,.36,.46,.53,i%2?0xd9d8d0:0x242927,{solid:false});
     placeKervanWindow(K,Q(-.9,12.3,5),FROT+Math.PI);
-    for(const u of [-12,-8,-4]){bench(u,23.8,5,2.5);plant(u+1.6,23.9,5);}
+    for(const u of [-12,-8,-4]){bench(u,23.8,5,2.5,true);plant(u+1.6,23.9,5,.45,1.8,true);}
     for(let u=-13;u<4;u+=2.8){rod(u,17.4,8.55,u,17.4,8.13,.018,0x4b4437);bulb(u,17.4,8.1);const[x,z]=FP(u,17.1);K.dome({x,z,y:8.8,rx:.46,ry:.3,rz:.4,seg:8,rings:5,mat:0x4c6d40});}
     // D5: KERVAN is north, ebt's striped court is south, as photographed.
     S('KERVAN',-3.6,16.8,8.15,1.05,.7,'-u',{bg:'#422e21',fg:'#ede6d6'});
@@ -351,7 +351,7 @@ function buildDeck(K) {
     wall(22,13.8,104.4,13.8,y,y+1.0,{mat:0xeeeeea,thick:.16});
     wall(0,11.1,6.6,11.1,y,y+1.0,{mat:0xeeeeea,thick:.18});
     wall(6.6,11.1,6.6,16.8,y,y+1.0,{mat:0xeeeeea,thick:.18});
-    wall(6.6,16.8,104.4,16.8,y,y+1.0,{mat:0xeeeeea,thick:.18});
+    wall(6.6,16.8,104.4,16.8,y,y+1.0,{mat:0xeeeeea,thick:.26});
     // North edge is open steel railing under deep concrete beams.
     wall(.3,.22,104.5,.22,y,y+1.05,{mat:'glass',thick:.035});
     for(let s=.5;s<105;s+=2.4)box(s,.22,y,.055,1.08,.065,0x474b49,true);
@@ -381,6 +381,13 @@ function buildDeck(K) {
   wall(6.6,16.8,104.4,16.8,9,10.05,{mat:'glass',thick:.05});
   wall(0,.22,104.86,.22,9,10.05,{mat:'glass',thick:.05});
   wall(104.86,.22,104.86,1,9,10.05,{mat:'glass',thick:.05});
+  // East of this corner streets widens the decks with a street-side strip out to offset -1.4
+  // (stations 104.85..196.75). Its west end hangs in mid-air beside this building on 2F and 3F:
+  // carry the 2F end wall and the 3F guard out to the strip's corner post.
+  wall(104.8,-1.4,104.8,0,5,8.7,{mat:0xd8d7d0,thick:.25});
+  wall(104.86,-1.4,104.86,.22,9,10.05,{mat:'glass',thick:.05});
+  // The 3F screen drawn along that strip has no body (2F has a railing there): stop people at it.
+  K.phys.addWall(...P(104.85,-1.4),...P(196.75,-1.4),9,12.36,.06,'famille');
   // Sunken planting follows the north edge, not an axis-aligned rectangle.
   // No full underground foundation is added near station passages.
   const trench=R(4.5,-6,43,-.2);K.groundHole(trench);
@@ -413,7 +420,7 @@ function buildDeck(K) {
   sign('텍사스데브라질',79,7.19,garden+3.14,5,.43,faceSouth,'#47352e','#f5dbac');
   for (const s of [72.5,85.5]) {
     box(s,7,garden,2.6,2.8,.12,{tex:'glass',color:0x7b7770},true);
-    for (const v of [3.3,5.7]) {
+    for (const v of s===72.5?[1.9,6.3]:[3.3,5.7]) { // clear of the stair head and its rails
       box(s,v,garden+.73,1.35,.09,.76,0x876441);
       box(s,v,garden,.18,.73,.28,0x493f35);
     }
@@ -425,7 +432,8 @@ function buildDeck(K) {
   K.ramp(...roofExit,...apron,{ya:garden,yb:gardenSurface(4,20),w:2.1,mat:'sidewalk',rails:false});
   // Keep the public car park continuous past the short OSM western building.
   // Bend the garden aisle around the separate transverse block at station 197.
-  const extension=[P(104,1),P(160,1),P(196,26),P(196,41),P(156,17),P(104,17)];
+  // Start at the main deck's east edge (s 104.87..104.94): a wider lap fights the green 3F floor at the same height.
+  const extension=[P(104.85,1),P(160,1),P(196,26),P(196,41),P(156,17),P(104.93,17)];
   // The upper drive cuts across this garage wing. Its wearing course and
   // the planted deck share a surveyed grade; the three decks below stay level.
   // Preserve the restaurant sill and the joint to the older west building.
@@ -437,6 +445,8 @@ function buildDeck(K) {
   for(const level of [0,5,9,garden]) {
     if(level===garden) K.withTerrainSurface(roofDatum,()=>K.slab(extension,garden,{mat:'sidewalk',thick:.24,under:concrete}));
     else K.slab(extension,level,{mat:floor,thick:.24,under:concrete});
+    // The OSM service drive (y .02) crosses this wing at grade; the 1F deck finish lies over it, under the bay lines.
+    if(level===0) K.hpoly(floor,extension,.028,true);
     K.zone({name:level===garden?'파미에가든':'파미에 주차장',floor:String([0,5,9,garden].indexOf(level)+1)+'F',
       sub:'동측 주차 구역 · 식당가',poly:extension,y0:level-.08,y1:level+2.8,priority:7});
   }
@@ -629,7 +639,8 @@ function buildHall(K) {
       }
     }
     placeArchitecture(K,galleryRib,'파미에 갤러리 아치와 벽등',spans,{skylight:true});
-  };roof(22,70.56);
+  };roof(22,67.4); // the last 3 m (u 67.4..70.56) lies inside Central City's 2F: no rib or lamp there
+  B(67.46,5.75,8,.12,11.5,3,cream); // end wall closing the barrel above the arch
   // Hall north shares the white vault; the escalator bay has the photographed luminous black-grid ceiling.
   // The electric-light volume follows these undersides through the double-height hall.
   const ceilingPanel=(u,v,y,w,d,h,mat)=>{
@@ -773,7 +784,7 @@ function buildHall(K) {
     for(let u=44.4;u<68;u+=13)plant(u,9.5,4.1);
     for(let u=4.5;u<22;u+=.65){B(u,.32,9.35,.20,.43,.4,cream);B(u,19.66,9.35,.20,.43,.4,cream);}
     for(let v=.5;v<20;v+=.65)B(4.34,v,9.35,.43,.20,.4,cream);
-    for(let u=28.8;u<70;u+=6.5)for(const v of [.50,11]){
+    for(let u=28.8;u<67;u+=6.5)for(const v of [.50,11]){ // the u 67.8 piers stand inside Central City's 2F
       beam([u,v,5.1],[u,v,5.8],.04,iron);beam([u,v,5.8],[u+.25,v,6.0],.04,iron);dome(u+.25,v,5.7,.17,.10,.17,{tex:'emit',color:0xfff4d8});
     }
     // Floor banding is flush, so no invented steps enter the approved walk.

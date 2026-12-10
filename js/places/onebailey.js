@@ -57,12 +57,15 @@ export function build(K){
   K.texture('ob-charcoal-tile',256,128,(g,w,h)=>{g.fillStyle='#333638';g.fillRect(0,0,w,h);g.strokeStyle='#535859';g.lineWidth=1;
     for(let y=0;y<h;y+=32)for(let x=-64;x<w;x+=128)g.strokeRect(x+(y%64?64:0),y,128,32);},[1.2,.6]);
 
-  K.slab(R(-26,-7,L,7),F,{mat:floor});
-  K.slab(R(-26,-7,280,7),C+.25,{mat:'concrete',under:'ob-exposed-ceiling',thick:.25,walk:false});
+  // The hall floor stops at the retail square's sunken court and its outlet (assets/models/onebailey/square.js),
+  // which lay their own stone at this level: an east strip to the link walkway and a west alcove remain.
+  const courtN=[P(-17.417,.935),P(-9.563,.877)],courtE=[P(-9.608,-5.182),P(-22.062,-5.089),P(-22.076,-7)];
+  K.slab([P(L,-7),P(L,7),P(-17.372,7),...courtN,P(-9.57,-.052),P(-3.512,-.098),P(-3.543,-4.298),P(-9.601,-4.253),...courtE],F,{mat:floor});
+  K.slab([P(280,-7),P(280,7),P(-17.372,7),...courtN,...courtE],C+.25,{mat:'concrete',under:'ob-exposed-ceiling',thick:.25,walk:false});
   K.slab(R(280,-7,L,7),C+.25,{mat:'concrete',under:0xd8d9d4,thick:.25,walk:false});
   wall(-16,-7,345,-7,F,C,'ob-charcoal-tile');
   wall(345,-7,L,-7,F,C,'ob-plaza-tile');
-  for(const [a,b] of [[-16,31],[39,52],[56,88],[92,155]])wall(a,7,b,7,F,C,{tex:'tile',color:0xd9dad6});
+  for(const [a,b] of [[-17.36,31],[39,52],[56,88],[92,155]])wall(a,7,b,7,F,C,{tex:'tile',color:0xd9dad6});
   wall(213,7,L,7,F,C,{tex:'tile',color:0xd9dad6});
   wall(178,7,182,7,F,C,0x565f62);wall(210,7,213,7,F,C,0x565f62);
   K.slab(R(155,7,213,23),F,{mat:floor});
@@ -115,18 +118,22 @@ export function build(K){
   K.zone({name:'원베일리 야외무대 상부',floor:'1F',sub:'공공개방시설 · 지하보행로 계단',poly:R(48,38,80,42),y0:0,y1:3,priority:5});
 
   // Open-ended connectors. Cut their sidewalls back at turns so elbow landings stay traversable.
-  const corridor=(a,b,w,name,trim=true,outline=null)=>{
+  const corridor=(a,b,w,name,trim=true,outline=null,run=1)=>{
     const poly=outline??strip(a,b,w),l=Math.hypot(b[0]-a[0],b[1]-a[1]),d=[(b[0]-a[0])/l,(b[1]-a[1])/l],cut=Math.min(w*.65,l*.24);
     K.slab(poly,F,{mat:floor});K.slab(poly,C+.25,{mat:'concrete',under:'ob-ceiling',thick:.25,walk:false});
-    const sides=trim?strip([a[0]+d[0]*cut,a[1]+d[1]*cut],[b[0]-d[0]*cut,b[1]-d[1]*cut],w):poly;
+    const sides=Array.isArray(trim)?trim:trim?strip([a[0]+d[0]*cut,a[1]+d[1]*cut],[b[0]-d[0]*cut,b[1]-d[1]*cut],w):poly;
     for(const [i,j] of [[0,1],[3,2]])K.wall(...sides[i],...sides[j],F,C,{mat:{tex:'tile',color:0xc6cbc3},thick:.18});
     K.zone({name,floor:'B1',sub:'지하 보행로',poly,y0:F,y1:C,priority:2});
     K.detail({name,floor:'B1',poly,y0:F,y1:C},()=>{
-      paintStrip(a,b,.35,F+.012,'ob-tactile');const rot=Math.atan2(d[0],d[1]);
-      for(let t=4;t<l;t+=8)K.box({x:a[0]+d[0]*t,z:a[1]+d[1]*t,y:C-.25,w:3,h:.06,d:.17,rotY:rot,mat:{tex:'emit',color:0xf2f2e6},solid:false});
+      paintStrip(a,[a[0]+d[0]*l*run,a[1]+d[1]*l*run],.35,F+.012,'ob-tactile');const rot=Math.atan2(d[0],d[1]);
+      for(let t=4;t<l*run;t+=8)K.box({x:a[0]+d[0]*t,z:a[1]+d[1]*t,y:C-.25,w:3,h:.06,d:.17,rotY:rot,mat:{tex:'emit',color:0xf2f2e6},solid:false});
     });
   };
-  corridor([-341,-60],P(-22),11,'원베일리 연결 보행로');
+  // The link meets the hall's east strip at v=-7 and the sunken court's north-east corner; it does not run into the court.
+  // Its south side wall stops at the court's retaining wall too (the usual trim would leave a 2.3 m stub inside the court).
+  {const a=[-341,-60],e=P(-22),q=strip(a,e,11),l=Math.hypot(e[0]-a[0],e[1]-a[1]),t=7.15/l;
+    const sides=strip([a[0]+(e[0]-a[0])*t,a[1]+(e[1]-a[1])*t],[e[0]+(a[0]-e[0])*t,e[1]+(a[1]-e[1])*t],11);sides[2]=P(-25.954,-10.221);
+    corridor(a,e,11,'원베일리 연결 보행로',sides,[q[0],P(-15.325,-7),P(-22.076,-7),P(-22.101,-10.25),P(-25.954,-10.221),q[3]],.925);}
   // Stop at the shopping-town's existing B1 face. The small south pocket is the lift doorway.
   const plaza=[[-345,-72],[-310,-72],[-310,-56.637003],[-322.734634,-51.964347],[-319.396529,-43],
     [-322.945844,-43],[-322.945844,-41.286364],[-328.945844,-41.286364],[-328.945844,-43],[-345,-43]];
@@ -276,6 +283,21 @@ export function build(K){
     box(88.5,20,F+3.75,.1,.06,8,{tex:'emit',color:0xfff9ed});box(88.5,20,F+3.81,.015,1.19,.015,0xadb4b2);
     // Terrace vegetation is visible in _35, but sits behind the parapet.
     for(const s of [49,79]){const [x,z]=P(s,44);K.tree(x,z,{h:3.2,kind:'zelkova'});}
+  });
+  // The interior is not surveyed: plain bouldering panels, holds and fall mats only, no brand or tenant fittings.
+  detail('클라이밍 실내',24,7,48,29,()=>{
+    const rnd=K.rand(240748),hold=[0xd8483e,0xe6b93a,0x3f8f5a,0x3d6fb5,0xe8e6df,0x8a55a8];
+    for(let s=25;s<47;s+=2)box(s+1,28.78,F,.32,3.6,1.98,[0x6f7880,0x7d868d,0x59636b][(s>>1)%3]);
+    for(let v=9;v<27;v+=2)box(24.22,v+1,F,1.98,3.6,.32,[0x7d868d,0x59636b,0x6f7880][(v>>1)%3]);
+    for(let i=0;i<110;i++)box(25.2+rnd()*21.6,28.58,F+.35+rnd()*3.05,.1,.1+rnd()*.08,.12+rnd()*.1,hold[i%6]);
+    for(let i=0;i<90;i++)box(24.42,9.2+rnd()*17.6,F+.35+rnd()*3.05,.12+rnd()*.1,.1+rnd()*.08,.1,hold[i%6]);
+    box(36,27.2,F,2.8,.3,22,0x2f4a70,true);box(25.8,17.5,F,17,.3,2.8,0x2f4a70,true);
+    for(const s of [30,36,42])box(s,25.75,F+.3,.08,.012,.9,0xe6b93a);
+    // Low benches and open shoe shelves stay clear of the door line s 33..37.
+    box(47.6,11.5,F,6,.45,.45,0xb99b74,true);
+    for(const y of [.05,.5,.95])box(25.2,7.45,F+y,.4,.04,2.2,0xb99b74);
+    for(const s of [24.15,26.25])box(s,7.45,F,.4,1.0,.04,0xb99b74);
+    for(const s of [30,36,42])for(const v of [12,19,25])box(s,v,C-.04,3.2,.04,.16,{tex:'emit',color:0xf6f5ea});
   });
 
   for(let s0=0;s0<L;s0+=45)detail('배관 · 조명 '+s0,s0,-7,Math.min(L,s0+45),7,()=>{
@@ -639,17 +661,18 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
   corridor(afterBend,beforeTunnel,8,tunnelName,false);
   throat(tunnelName,second[1],second[2],tunnel[0],tunnel[3],beforeTunnel,a);
   K.slab(strip(a,p(len-36),7),F,{mat:floor});K.slab(strip(a,p(len-36),7.5),F+3.7,{mat:'concrete',under:'ob-white-tile',thick:.25,walk:false});
-  K.ramp(...p(len-36),...b,{w:7,ya:F,yb:0,mat:floor,rails:true});K.groundHole(strip(p(len-37),p(len+3),7.8));
+  K.ramp(...p(len-36),...b,{w:7,ya:F,yb:.07,mat:floor,rails:true});K.groundHole(strip(p(len-37),p(len+3),7.8));
   // _19 visibly looks DOWN a final outdoor flight. Keep the accessible route alongside it;
   // the raised landing is a relief approximation, not a claim that the whole park is below y=0.
   K.groundHole([p(len-38,-6.8),p(len+3,-6.8),p(len+3,-3.4),p(len-38,-3.4)]);
   K.slab([p(len-40,-6.6),p(len-35,-6.6),p(len-35,0),p(len-40,0)],F,{mat:floor});
   K.stairs(...p(len-36,-5),...p(len-11,-5),{w:2.8,ya:F,yb:1.2,mat:floor,rails:true});
   K.slab(strip(p(len-11,-5),p(len-7,-5),2.8),1.2,{mat:floor});
-  K.stairs(...p(len-7,-5),...p(len+2,-5),{w:2.8,ya:1.2,yb:0,mat:floor,rails:true});
-  K.slab([p(len+1,-6.7),p(len+5,-6.7),p(len+5,0),p(len+1,0)],0,{mat:'sidewalk'});
+  K.stairs(...p(len-7,-5),...p(len+2,-5),{w:2.8,ya:1.2,yb:.07,mat:floor,rails:true});
+  K.slab([p(len+1,-6.7),p(len+5,-6.7),p(len+5,0),p(len+1,0)],.07,{mat:'sidewalk'});
   K.zone({name:'한강공원 출구 계단',floor:'1F',sub:'세빛섬 방향 · 지상 연결',poly:strip(p(len-11,-5),p(len+5,-5),3.2),y0:0,y1:4,priority:5});
-  K.slab(strip(b,p(len+8),7),0,{mat:'sidewalk'});const exit=p(len+8),park=[-592,-625];K.slab(strip(exit,park,5),0,{mat:'sidewalk'});
+  // 7 cm above grade: the paved crossing lies over the park loop road (0.03) and cycleway (0.045) ribbons instead of fighting them.
+  K.slab(strip(b,p(len+8),7),.07,{mat:'sidewalk'});const exit=p(len+8),park=[-592,-625];K.slab(strip(exit,park,5),.07,{mat:'sidewalk'});
   for(const s of [-1,1])K.wall(...p(0,s*3.55),...p(len-(s<0?40:36),s*3.55),F,F+3.45,{mat:'ob-white-tile',thick:.18});
   // The last white tiled passage is narrower than the gallery and opens back out
   // onto the existing accessible ramp; neither shared endpoint changes.
@@ -667,7 +690,7 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
   K.zone({name:'한강공원 연결 경사로',floor:'B1',sub:'공원 출입구',poly:strip(p(len-36),b,7.5),y0:F,y1:2.5,priority:4});
   K.zone({name:'원베일리 · 한강공원 입구',floor:'1F',sub:'지하 보행로',poly:strip(b,p(len+8),7),y0:0,y1:3.5,priority:3});  // map audit: J_ONEBAILEY_PARK pa / exit spawn is p(len+8), was 3 m outside this zone
   K.slab(strip(b,p(len+4),7.6),3.4,{mat:'metal',under:0xe8eadf,thick:.2,walk:false});
-  K.spawn({name:'원베일리 · 한강공원 출입구',x:exit[0],z:exit[1],y:0,yaw:Math.atan2(-d[0],-d[1])});
+  K.spawn({name:'원베일리 · 한강공원 출입구',x:exit[0],z:exit[1],y:.07,yaw:Math.atan2(-d[0],-d[1])});
   K.texture('ob-river',768,256,(g,w,h)=>{g.fillStyle='#deeee9';g.fillRect(0,0,w,h);
     for(let i=0;i<20;i++){g.fillStyle=['#a1c0c6','#a9b7bb','#93adb5'][i%3];g.fillRect(i*40,70-(i*13)%43,28,90);}
     g.fillStyle='#5fa4c1';g.fillRect(0,134,w,h);for(let i=0;i<32;i++){g.strokeStyle='#c2dedc';g.beginPath();g.moveTo(i*27,(i%5)*17+151);g.lineTo(i*27+18,(i%5)*17+151);g.stroke();}
@@ -681,7 +704,7 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
     for(let s=s0+3;s<s1;s+=6){const q=p(s);K.box({x:q[0],z:q[1],y:F+3.3,w:2.8,h:.06,d:.12,rotY:rot,mat:{tex:'emit',color:0xf9f9e4},solid:false});}
     if(s0<64){const q=p(s0+6);K.sign('반포한강공원 ↑',{x:q[0],z:q[1],y:F+2.85,w:2.3,h:.3,rotY:rot+PI,bg:'#326173',fg:'#fff'});}
   });}
-  const tact=strip(p(len-36),b,.35);K.quad('ob-tactile',tact.map((q,i)=>[q[0],(i===0||i===3?F:0)+.018,q[1]]),[0,1,0],[[0,0],[0,100],[1,100],[1,0]]);
+  const tact=strip(p(len-36),b,.35);K.quad('ob-tactile',tact.map((q,i)=>[q[0],(i===0||i===3?F:.07)+.018,q[1]]),[0,1,0],[[0,0],[0,100],[1,100],[1,0]]);
   K.hpoly({color:0x807d78,gloss:.3},strip(p(64),p(len-40),4.08),F+.01);
   K.detail({name:'흰 아치 터널 · 세빛섬 안내',floor:'B1',poly:strip(p(64),p(len-40),7.5),y0:F,y1:F+3.7},()=>{
     // Preserve the earlier river artwork upstream; the newer final white section has a curved shoulder.
@@ -701,7 +724,7 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
   });
   K.detail({name:'출구 하행 계단 점자 안내',floor:'1F',poly:strip(p(len-11,-5),p(len+5,-5),3.2),y0:0,y1:4},()=>{
     paintStrip(p(len-10,-5),p(len-7.3,-5),.35,1.215,'ob-tactile');paintStrip(p(len-7.5,-6),p(len-7.5,-4),.55,1.22,'ob-tactile');
-    const t=strip(p(len-7,-5),p(len+2,-5),.35);K.quad('ob-tactile',t.map((q,i)=>[q[0],(i===0||i===3?1.2:0)+.025,q[1]]),[0,1,0]);
+    const t=strip(p(len-7,-5),p(len+2,-5),.35);K.quad('ob-tactile',t.map((q,i)=>[q[0],(i===0||i===3?1.2:.07)+.025,q[1]]),[0,1,0]);
     for(const s of [len-10.5,len-9,len-7.5]){const q=p(s,-6.35);K.box({x:q[0],z:q[1],y:1.2,w:.035,h:1.0,d:.035,mat:0x8a8f96,solid:false});}
     K.wall(...p(len-11,-6.35),...p(len-7,-6.35),2.16,2.2,{mat:0x8a8f96,thick:.045,solid:false});
   });

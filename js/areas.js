@@ -18,6 +18,24 @@ export const DISTRICTS = [
 const CITY_MARGIN = 220;   // generic city ground clutter (roads, markings, trees) kept this far beyond the area
 const EXT_MARGIN = 200;    // other buildings' exteriors kept this far beyond an interior area
 const UNDER = -1.5;        // below this a primitive is underground
+// Junctions where two halls meet along open shopfront-wide fronts instead of a corridor door: the visitor looks deep
+// into the neighbour before the page reloads, so that junction keeps the neighbour's own floor level this far (metres),
+// and that level's floor and ceiling faces at any distance (one face of a plan-wide floor can have its centre far away).
+const OPEN_FRONT = { J7: 150 };
+// ...but only up to the underside of the street-level slab: nothing standing on the street is seen through such a front.
+const OPEN_TOP = -0.1;
+// Neighbours whose only parts at street level are their stair wells, lift heads and exit housings. An interior page
+// draws the street 40 m around itself with those wells cut open, so there it keeps such a neighbour from just below the
+// street up (as a street page does): with the hall band above, a well stands whole instead of as loose walls or a hole.
+const STREET_HEADS = new Set(['station']);
+
+// Buildings whose basement is open to the sky in several pits (sunken court, outdoor stage, ramps): a street page keeps
+// their basement geometry too, because the visitor looks down into the pits from the pavement before the page reloads.
+const OPEN_PITS = new Set(['onebailey']);
+
+// Outdoor modules whose coordinate-free addresses (#/streets/2F) land in a district other than the one under the centre
+// of their bounding box: every floor of the street module arrives in the core, so that district is loaded first.
+const OUTDOOR_HOME = { streets: 'core' };
 
 const inBox = (b, x, z, m = 0) => x >= b[0] - m && x <= b[2] + m && z >= b[1] - m && z <= b[3] + m;
 const boxesTouch = (a, b, m = 0) => a[0] - m <= b[2] && a[2] + m >= b[0] && a[1] - m <= b[3] && a[3] + m >= b[1];
@@ -54,6 +72,7 @@ export function areaIdForKey(key, pos, META) {
   if (META[place] && !OUTDOOR.has(place)) return 'in:' + clusterOf(place).join('+');
   const p = pos && pos.length >= 3 ? pos : null;
   if (p) return 'out:' + districtAt(p[0], p[2]).id;
+  if (OUTDOOR_HOME[place]) return 'out:' + OUTDOOR_HOME[place];
   if (META[place] && META[place].box) { const b = META[place].box; return 'out:' + districtAt((b[0] + b[2]) / 2, (b[1] + b[3]) / 2).id; }
   return 'out:core';
 }
@@ -82,13 +101,13 @@ export function planArea(id, META, JUNCTIONS = []) {
         if (owner === 'ground' || owner === 'lod') return true;
         if (owner === 'city' || owner === 'main') return inBox(B, x, z, CITY_MARGIN) || (Math.abs(ny) < 0.5 || y > 2.5); // far away: building walls/roofs only (skyline)
         if (OUTDOOR.has(owner)) return inBox(B, x, z, CITY_MARGIN) || y > 2.5;
-        return y > -3.2 || nearHole(x, z); // above ground, plus the top of stairs and ramps and the ones right at the entrances
+        return y > -3.2 || OPEN_PITS.has(owner) || nearHole(x, z); // above ground, plus the top of stairs and ramps and the ones right at the entrances
       },
       // false only when keep() drops every face whose centre lies in the box x0..x1 × z0..z1 between heights y0 and y1
       mayKeep(owner, x0, z0, x1, z1, y0, y1) {
         if (owner === 'ground' || owner === 'lod' || owner === 'city' || owner === 'main') return true;
         if (OUTDOOR.has(owner)) return boxesTouch(B, [x0, z0, x1, z1], CITY_MARGIN) || y1 > 2.5;
-        return y1 > -3.2 || holes.some(h => h[0] > x0 - 14 && h[0] < x1 + 14 && h[1] > z0 - 14 && h[1] < z1 + 14);
+        return y1 > -3.2 || OPEN_PITS.has(owner) || holes.some(h => h[0] > x0 - 14 && h[0] < x1 + 14 && h[1] > z0 - 14 && h[1] < z1 + 14);
       },
       // may a module skip a part (collision included) that mayKeep says is not drawn? Outdoor modules may: the page
       // reloads 25 m past the district edge, well inside CITY_MARGIN. Buildings may not: their basements stay walkable
@@ -112,10 +131,11 @@ export function planArea(id, META, JUNCTIONS = []) {
   // From the department's café passage, the neighbouring dessert cases and
   // vaults are visible before the shopper crosses the normal loading boundary.
   const cafeJunction=ownSet.has('shinsegae') && META.shinsegae?.junctions.find(j=>j.id==='J_SWEET_CAFE_AISLE');
-  const mouths = []; for (const m of own) for (const j of META[m]?.junctions || []) if (!ownSet.has(j.other)) mouths.push([j.x, j.z, j.y, j.also || []]);
-  const nearMouth = (x, y, z) => {
-    for (const [mx, mz, my, also] of mouths) {
+  const mouths = []; for (const m of own) for (const j of META[m]?.junctions || []) if (!ownSet.has(j.other)) mouths.push([j.x, j.z, j.y, j.also || [], j.other, OPEN_FRONT[j.id] || 0]);
+  const nearMouth = (x, y, z, owner, ny = 0) => {
+    for (const [mx, mz, my, also, other, reach] of mouths) {
       const dx = mx-x, dz = mz-z;
+      if (owner === other && reach && (dx*dx + dz*dz < reach*reach || Math.abs(ny) > 0.5) && y > my - 1.5 && y < Math.min(my + 7, OPEN_TOP)) return true; // not the neighbour's street level
       if (dx*dx + dz*dz >= 28*28) continue;
       if (Math.abs(my-y) < 7 || also.some(floor => Math.abs(floor-y) < 7)) return true;
     }
@@ -128,7 +148,8 @@ export function planArea(id, META, JUNCTIONS = []) {
       if (owner === 'city' || owner === 'main') return inBox(B, x, z, 40) || ((Math.abs(ny) < 0.5 || y > 2.5) && inBox(B, x, z, 900)); // walls/roofs: what you see out of the windows
       if (owner === 'shinsegae' && ownSet.has('centralcity') && cinemaPreview(x,y,z)) return true;
       if (owner === 'streets') return inBox(B, x, z, 40) && (y > -3.2 || nearMouth(x, y, z));
-      return nearMouth(x, y, z);
+      if (STREET_HEADS.has(owner) && neigh.has(owner) && y > -3.2 && inBox(B, x, z, 40)) return true;
+      return nearMouth(x, y, z, owner, ny);
     },
     // false only when keep() drops every face whose centre lies in the box x0..x1 × z0..z1 between heights y0 and y1
     mayKeep(owner, x0, z0, x1, z1, y0, y1, sharedShell) {
@@ -136,8 +157,9 @@ export function planArea(id, META, JUNCTIONS = []) {
       if (owner === 'city' || owner === 'main') return boxesTouch(B, [x0, z0, x1, z1], 900);
       if (owner === 'shinsegae' && ownSet.has('centralcity')) return true; // the cinema preview has its own shape
       const nearMouthBox = () => {
-        for (const [mx, mz, my, also] of mouths) {
+        for (const [mx, mz, my, also, other, reach] of mouths) {
           const dx = Math.max(x0 - mx, 0, mx - x1), dz = Math.max(z0 - mz, 0, mz - z1);
+          if (owner === other && reach && y1 > my - 1.5 && y0 < Math.min(my + 7, OPEN_TOP)) return true;
           if (dx*dx + dz*dz >= 28*28) continue;
           if (my > y0 - 7 && my < y1 + 7) return true;
           for (const floor of also) if (floor > y0 - 7 && floor < y1 + 7) return true;
@@ -145,6 +167,7 @@ export function planArea(id, META, JUNCTIONS = []) {
         return false;
       };
       if (owner === 'streets') return boxesTouch(B, [x0, z0, x1, z1], 40) && (y1 > -3.2 || nearMouthBox());
+      if (STREET_HEADS.has(owner) && neigh.has(owner) && y1 > -3.2 && boxesTouch(B, [x0, z0, x1, z1], 40)) return true;
       return nearMouthBox();
     },
     // may a module skip a part (collision included) that mayKeep says is not drawn? Every module but this page's own:

@@ -328,8 +328,16 @@ function core(F, floors, name, roof, retailHall=0) {
       const y0 = f.y + k * h, y1 = y0 + h, out = k % 2 === 0;
       // Middle flights stop at the west landing; the first and last use the full run.
       const ua = legs === 4 && k > 0 && k < legs - 1 ? a + 2.5 : a;
-      if (out) K.stairs(...P(ua, v0), ...P(b, v0), { ya: y0, yb: y1, w: 2.4, mat: 0xb5b6ae, rails: true });
-      else K.stairs(...P(b, v1), ...P(ua, v1), { ya: y0, yb: y1, w: 2.4, mat: 0xb5b6ae, rails: true });
+      // K.stairs closes a flight as a block with a flat bottom at its low end.
+      // Flights stack in the same lane storey after storey, so each one is built
+      // in up to four pieces (whole steps each): its underside then steps up with
+      // it and stays clear of the heads on the flight below.
+      const n = Math.max(1, Math.round(h / 0.17)), parts = Math.min(4, n);
+      const [us, ue, lane] = out ? [ua, b, v0] : [b, ua, v1];
+      for (let s = 0; s < parts; s++) {
+        const t0 = Math.round(n * s / parts) / n, t1 = Math.round(n * (s + 1) / parts) / n;
+        K.stairs(...P(us + (ue - us) * t0, lane), ...P(us + (ue - us) * t1, lane), { ya: y0 + h * t0, yb: y0 + h * t1, w: 2.4, mat: 0xb5b6ae, rails: true });
+      }
       if (k === legs - 1) break;
       if (out) {
         K.slab(Q(b - 0.1, v0 - 1.25, b + 2.8, v1 + 1.25), y1, { mat: 'tile', thick: 0.18 });
@@ -769,7 +777,8 @@ function retail(F, number) {
           B(u + du, 0, 3, 1.3, 1.65, 0.72, 0xe7e6d9); B(u + du, 0.9, 3.38, 0.85, 0.5, 0.04, 0x284f65, { solid: false });
         } else if (name === 'OLIVE YOUNG' || name === 'FRANGERIE') {
           for (const v of [3.5, 7]) {
-            B(u + du, 0, v, 1.1, 1.35, 2.5, 0xdfded0);
+            // Narrower than the product rows at ±0.4, so they show on both faces.
+            B(u + du, 0, v, 0.66, 1.35, 2.5, 0xdfded0);
             for (let j = 0; j < 4; j++) for (let k = 0; k < 5; k++) B(u + du + (j % 2 ? 0.4 : -0.4), 0.25 + Math.floor(j / 2) * 0.55, v - 1 + k * 0.45, 0.14, 0.27, 0.16, [0xe0aa91, 0x8cab61, 0xe4d8ac, 0xbebcd3][k % 4], { solid: false });
           }
         } else {

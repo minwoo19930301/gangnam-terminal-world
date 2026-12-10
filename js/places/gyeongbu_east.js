@@ -296,8 +296,10 @@ export function build(K) {
   },[1.6,.8]);
   const stone='ge-stone-panel', glassBlue=0x3c666e, mullion=0x939fa1;
   wall(64.35,17.2,104.86,17.2,-.1,gardenLevel,{mat:stone,thick:.22});
+  // The hall's south wall (v=16.8) and this wing wall (v=17.2) are offset; close the corner between them.
+  wall(64.4,16.8,64.4,17.2,-.1,gardenLevel,{mat:stone,thick:.1});
   wall(104.86,-4.5,104.86,17.2,-.1,thirdDeck,{mat:stone,thick:.26,
-    openings:[{at:3.2,w:4.3,y0:-.1,y1:3.4}]});
+    openings:[{at:3.2,w:4.3,y0:-.1,y1:secondDeck-.3}]}); // head at the 2F slab soffit, so 2F sees no slot
   wall(104.86,4.7,104.86,17.2,thirdDeck,gardenLevel,{mat:stone,thick:.26});
   // The concrete end face of the garden bank continues this wall line south
   // of the corner; give its first bay collision so the bank top is guarded.
@@ -779,10 +781,12 @@ export function build(K) {
   }
   // Nose-in surface spaces face the garden. Pitch each parked car to the
   // actual finished slope between its two axle positions.
-  for(const [i,s] of [230.,245.4,290.9,306.5,334.3,349.9,355.1].entries()){
+  // Only the stalls beside this building: further west the lot belongs to streets and is not
+  // drawn from below, so cars there appeared to float when seen from the ground-level strip.
+  for(const [i,s] of [306.5,334.3,349.9,355.1].entries()){
     const v=23.2,[x,z]=gardenPoint(s,v),dx=x-333.85,dz=z-16.3;
     const lo=gardenSurface(s,v-1.47),hi=gardenSurface(s,v+1.47);
-    parkingCar(dx*U[0]+dz*U[1],dx*V[0]+dz*V[1],(hi+lo)/2+.07,false,i,(hi-lo)/2.94);
+    parkingCar(dx*U[0]+dz*U[1],dx*V[0]+dz*V[1],(hi+lo)/2+.07,false,i+3,(hi-lo)/2.94);
   }
   function parkingBollard(u, v, red = true) {
     cylinder(u, v, 0, .13, .06, 0x494b48, { seg: 12 });

@@ -608,9 +608,9 @@ export function build(K) {
   function facilities(f,s,v,y) {
     const p=f.at(s,v);if(later(p.x,y,p.z,()=>facilities(f,s,v,y)))return;
     localBox(f,s,v,y,.65,1.35,.7,0xdadbce,true);
-    localSign(f,s,v-.36,y+1,'비상통화',.6,.25,true,'#a62f23');
+    localSign(f,s,v-Math.sign(v)*.36,y+1,'비상통화',.6,.25,true,'#a62f23');
     localBox(f,s+1.4,v,y,.7,1.7,.9,0xb33025,true);
-    localSign(f,s+1.4,v-.46,y+1.1,['소화전','비상용'],.65,.48,true,'#ad332a');
+    localSign(f,s+1.4,v-Math.sign(v)*.46,y+1.1,['소화전','비상용'],.65,.48,true,'#ad332a');
   }
   function gates(f,s,y,n=7,line=7,steel=false,label='타는 곳') {
     const q=f.at(s);if(later(q.x,y,q.z,()=>gates(f,s,y,n,line,steel,label)))return;
@@ -962,6 +962,7 @@ export function build(K) {
     [49.31,149.99,47.69,151.61],[47.69,151.61,49.24,153.79],[45.14,145.69,43.7,146.75],[54.56,161.29,55.11,163.03],[55.11,163.03,55.01,164.43]])K.wall(ax,az,bx,bz,B1,B1+2.9,{mat:'station-panels',thick:.18});
   K.slab([[52.11,163.03],[54.56,161.29],[55.11,163.03]],B1,{mat:'station-granite'});
   K.slab([[44.9,149.85],[46.9,151.8],[45.9,152.5]],B1,{mat:'station-marble'}); // hole where the exit 2 and 3 corridors meet the hall end
+  K.slab([[44.9,149.85],[46.9,151.8],[45.9,152.5]],B1+2.9,{mat:'concrete',under:'station-grid',thick:.08,walk:false});
 
   // Real Line 7 curve, sampled from the two OSM track ways.
   const l7=frame([[49,130],[34.86,135.7],[4.24,146],[-22.5,160],[-40.4,172.4],[-73.2,198.1],[-112,238],[-133,264]]);
@@ -972,7 +973,7 @@ export function build(K) {
   // full size; curved Line 7 cars each take the local tangent of the real track.
   function train(f,y,line,cars,side) {
     const q=f.at(f.length/2);if(later(q.x,y,q.z,()=>train(f,y,line,cars,side)))return;
-    const carLen=19.2,gap=.55,total=cars*(carLen+gap),start=(f.length-total)/2;
+    const carLen=19.2,gap=Math.min(.55,(f.length-1-cars*carLen)/cars),total=cars*(carLen+gap),start=(f.length-total)/2;
     for(let c=0;c<cars;c++) {
       const s=start+c*(carLen+gap)+carLen/2,base=f.at(s,side*2.7),rot=base.rot;
       const at=(ls,v)=>({x:base.x+base.ux*ls+base.nx*v,z:base.z+base.uz*ls+base.nz*v});
@@ -1010,7 +1011,7 @@ export function build(K) {
         cb(ls,0,y-.98,2.45,.4,2.4,0x283038);
         for(const v of [-1.12,1.12])for(const ds of [-.8,.8])cb(ls+ds,v,y-.99,.15,.52,.6,0x151d22);
       }
-      if(c<cars-1)cb(carLen/2+.27,0,y+.2,2.25,2.55,.5,0x273239);
+      if(c<cars-1)cb(carLen/2+gap/2,0,y+.2,2.25,2.55,gap-.05,0x273239);
       if(c===0||c===cars-1){
         const ls=(c===0?-1:1)*(carLen/2+.03);cb(ls,0,y+.9,2.3,1.1,.06,0x1a2c36);
         for(const v of [-.95,.95])cb(ls,v,y+.2,.22,.18,.07,paint(c===0?0xececc8:0xdf342f));
@@ -1072,9 +1073,17 @@ export function build(K) {
           else column(f,s,side*11.6,y,line,3.09);
         }
       }
+      const hasName=s=>clearOfDoors(s,side*(width-.15),4);
+      const hasFacilities=s=>clearOfDoors(s,side*(width-1),3)&&(line!==7||[75,175].every(c=>Math.abs(s-c)>10));
+      // Wall campaign panels stay clear of the station-name boards and the safety cabinets.
+      const wallTaken=a=>{
+        for(let s=14;s<f.length-6;s+=31)if(Math.abs(a-s)<5.3&&hasName(s))return true;
+        for(let s=31;s<f.length+1;s+=43)if(Math.abs(a-(s+.7))<3.1&&hasFacilities(s))return true;
+        return false;
+      };
       for(let s=14;s<f.length-6;s+=31){
         const p=f.at(s,side*(width-.15));
-        if(clearOfDoors(s,side*(width-.15),4))sign([`${{3:'339',7:'734',9:'923'}[line]}   고속터미널`,({3:'잠원  ←   3호선   →  교대',7:'반포  ←   7호선   →  내방',9:'신반포  ←   9호선   →  사평'})[line]],p.x,y+2.08,p.z,7,1.05,f.at(s).rot+Math.PI/2,line===9?directionBg:CSS[line],directionFg);
+        if(hasName(s))sign([`${{3:'339',7:'734',9:'923'}[line]}   고속터미널`,({3:'잠원  ←   3호선   →  교대',7:'반포  ←   7호선   →  내방',9:'신반포  ←   9호선   →  사평'})[line]],p.x,y+2.08,p.z,7,1.05,f.at(s).rot+Math.PI/2,line===9?directionBg:CSS[line],directionFg);
         // The arrival display in _207 must not be covered by a nearer banner.
         const directionS=line===9&&side===1&&s===45?s+13:s+6;
         localSign(f,directionS,side*9,y+(line===9?2.85:2.65),line+'호선  '+(side<0?({3:'잠원 방면',7:'반포 방면',9:'사평 방면'})[line]:({3:'교대 방면',7:'내방 방면',9:'신반포 방면'})[line]),line===9?3.2:5,.34,false,directionBg,directionFg);
@@ -1085,7 +1094,7 @@ export function build(K) {
       for(let s=20;s<f.length-10;s+=43){
         const p=f.at(s,side*(line===9?12.6:8.7));person(p.x,y,p.z,{shirt:side<0?0x405775:0xb39c7b});
         const q=f.at(s+3.2,side*(line===9?11.6:10.3));person(q.x,y,q.z,{shirt:0x363942});
-        if(clearOfDoors(s+11,side*(width-1),3)&&(line!==7||[75,175].every(c=>Math.abs(s+11-c)>10)))facilities(f,s+11,side*(width-1),y);
+        if(hasFacilities(s+11))facilities(f,s+11,side*(width-1),y);
       }
       if(line===3){
         // Photo 15: touching diamond corners plus inset dark tile intersections.
@@ -1107,7 +1116,7 @@ export function build(K) {
         // The station oval and TV occupy the west-wall bay at z=-138.
         // Move its campaign panel to the clear adjacent bay, never over the oval.
         const adS=line===3&&side===1?(Math.abs(s-85.6)<.2?80.8:Math.abs(s-113.2)<.2?131:s):s;
-        if(clearOfDoors(adS,side*(width-.2),3))adPanel(f,adS,side*(width-.2),y,{wide:true,face:side,theme:Math.round(s/9.2)});
+        if(clearOfDoors(adS,side*(width-.2),3)&&!wallTaken(adS))adPanel(f,adS,side*(width-.2),y,{wide:true,face:side,theme:Math.round(s/9.2)});
       }
       train(f,y,line,line===3?10:line===7?8:6,side);
       const platformLife=()=>{
@@ -1278,7 +1287,7 @@ export function build(K) {
   platform(l7,B3,7,{width:14.8,openings:[],roofHoles:lowerCoreVoids});
   // Same upstand round the 7호선 stair voids, between the platform roof and the B2 concourse floor.
   for(const r of lowerCoreVoids)K.polyWalls(rect(...r),B3+3.18,B2,{mat:'station-panels',inner:'station-panels',thick:.12});
-  platform(l9,B4,9,{width:14.8,openings:[{x:36,z:-123.89,w:5.6},{x:-29,z:-100,w:11},{x:-76,z:-81.4,w:3,full:true},{x:-69,z:-84.01,w:5.34}]});
+  platform(l9,B4,9,{width:14.8,openings:[{x:36,z:-123.89,w:5.6},{x:-29,z:-100,w:8},{x:-76,z:-81.4,w:3,full:true},{x:-69,z:-84.01,w:5.34}]});
 
   // Line 7's actual B2 concourse sits over its tracks with two distributed cores.
   const b2Holes=lowerCoreVoids;
@@ -1661,11 +1670,22 @@ export function build(K) {
   // the platform's west wall, and stop it under the platform floor (B2-0.4) from there on.
   K.wall(-65,-80.95,-48.7,-80.95,B4,B2+3.9,{mat:{tex:'station-descent-stone',gloss:.5},thick:.12});
   K.wall(-48.7,-80.95,-32,-80.95,B4,B2-.4,{mat:{tex:'station-descent-stone',gloss:.5},thick:.12});
+  // Same enclosure on the stair's north side, and the 1 m slot left beside the landing.
+  // Under the B2 transfer hall (x -63..-59.5) it stops at the hall floor so the glass balustrade still overlooks the stair.
+  K.wall(-63,-78.05,-59.5,-78.05,B4,B2,{mat:{tex:'station-descent-stone',gloss:.5},thick:.12});
+  K.wall(-59.5,-78.05,-48.7,-78.05,B4,B2+3.9,{mat:{tex:'station-descent-stone',gloss:.5},thick:.12});
+  K.wall(-48.7,-78.05,-34,-78.05,B4,B2-.4,{mat:{tex:'station-descent-stone',gloss:.5},thick:.12});
+  K.wall(-34,-78.05,-34,-77,B4,B4+4.5,{mat:'station-ceramic'});
   K.slab(rect(flight9End,-87,-25,-77),B4,{mat:'station-granite'});
   K.slab(rect(flight9End,-87,-34,-80.95),B4+4.5,{mat:'concrete',under:0xf2f2f0,walk:false});
   K.slab(rect(-34,-87,-25,-77),B4+4.5,{mat:'concrete',under:0xf2f2f0,walk:false});
   K.wall(-34,-77,-25,-77,B4,B4+4.5,{mat:'station-ceramic'});
   hall([[-29,-82],[-29,-103]],8,B4,{label:'9호선 타는 곳  ↑',line:9,openings:[{x:-33,z:-82,w:10,full:true},{x:-29,z:-100,w:12,full:true}]});
+  // Those two openings also clear the far wall: close the passage sides again up to the skewed platform wall and beside the stair landing.
+  K.wall(-25,-94,-25,-100.75,B4,B4+2.9,{mat:'station-panels',thick:.18});
+  K.wall(-33,-94,-33,-97.7,B4,B4+2.9,{mat:'station-panels',thick:.18});
+  K.wall(-33,-87,-33,-86,B4,B4+4.4,{mat:'station-panels',thick:.18}); // gap between the escalator shaft's south wall and the passage west wall
+  K.wall(-25,-87,-25,-77,B4,B4+4.5,{mat:'station-ceramic'});
   for(const z of [-86,-81.02])K.quad({tex:'station-descent-stone',gloss:.5},[[-63,B2,z],[flight9End,B4,z],[flight9End,B4+3.9,z],[-63,B2+3.9,z]],[0,0,z<-82?1:-1],[[0,0],[14.43,0],[14.43,1.625],[0,1.625]]);
   K.quad(0xf2f2f0,[[-63,B2+3.9,-86],[flight9End,B4+3.9,-86],[flight9End,B4+3.9,-81],[ -63,B2+3.9,-81]],[0,-1,0]);
   // The old stair retains its own enclosed soffit.
@@ -1935,6 +1955,7 @@ export function build(K) {
   for(const u of [0,boutiqueWidth]){const a=shopP(u,0),b=shopP(u,2.75);K.wall(a.x,a.z,b.x,b.z,B1,B1+2.8,{mat:shopMarble,thick:.13});}
   {const a=shopP(0,2.75),b=shopP(boutiqueWidth,2.75);K.wall(a.x,a.z,b.x,b.z,B1,B1+2.8,{mat:shopMarble,thick:.12});}
   gbWall(boutiqueWest+boutiqueWidth,81.25,VE,81.25,B1,B1+2.96,{mat:0xe8e5de,thick:.12}); // close the slot behind the boutique
+  gbWall(boutiqueWest,78,boutiqueWest,81.25,B1,B1+2.96,{mat:0xe8e5de,thick:.16});
   for(const [a,b] of [[0,4*bs],[8.8*bs,boutiqueWidth]]){const p=shopP(a,0),q=shopP(b,0);K.wall(p.x,p.z,q.x,q.z,B1+1.95,B1+2.45,{mat:'glass',thick:.025});}
   // The former standalone planted frontage is also moved as a complete bay.
   const plantA=gbP(-16.8,83),plantB=gbP(-21.5,83),plantFrame=frame([[plantA.x,plantA.z],[plantB.x,plantB.z]]);
