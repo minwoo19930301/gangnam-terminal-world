@@ -404,7 +404,7 @@ async function boot() {
   let shelter = 'open';
   const drive = (!SHOT || Q.has('drive')) && (AREA.id === 'all' || AREA.id.startsWith('out:')) && Q.get('drive') !== '0'
     ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, carry: carCarry, notice: t => toast(t), audio: createEngineSound({ mixer: sound }), walkFov: camera.fov,
-      onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); } })
+      onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); if (e.tag === 'car') traffic?.hit(e.ref); } })
     : null;
   if (sound) for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.unlock(), true);
   if (drive) addEventListener('pagehide', saveCar);
@@ -720,6 +720,35 @@ async function boot() {
     const key = zn && zn.place ? `${zn.place}/${zn.floor || '1F'}` : (player.y < -2 ? 'underground' : 'street');
     reloadAt(key, player.x, player.y, player.z, player.yaw * 180 / Math.PI, areaName(id, META));
   }
+  // ---- the city traffic reacts to the player (js/traffic-react.js): the player's cars, and the walker when
+  // standing on the street level, are boxes the cars near the player stop for; the city cars near the player
+  // are boxes the driven car collides with (a hit stops that car for a few seconds and it honks)
+  const walkerBox = { x: 0, z: 0, sh: 0, ch: 1, hl: 0.35, hw: 0.35, speed: 0, ref: 'walker' }, nearBoxes = [];
+  const carBoxes = (drive?.cars || []).map(v => ({ ref: v, x: 0, z: 0, sh: 0, ch: 1, hl: v.spec.L / 2, hw: v.spec.W / 2, speed: 0 }));
+  const near = { x: 0, z: 0, boxes: nearBoxes };
+  if (traffic) traffic.onHonk = (x, z) => sound?.horn(Math.hypot(x - camera.position.x, z - camera.position.z));
+  function trafficNear() {
+    nearBoxes.length = 0; near.x = player.x; near.z = player.z;
+    for (const b of carBoxes) {
+      const v = b.ref; if (Math.abs(v.pos.y) > 2) continue;
+      b.x = v.pos.x; b.z = v.pos.z; b.sh = Math.sin(v.heading); b.ch = Math.cos(v.heading); b.speed = Math.abs(v.speed);
+      b.patience = v === drive.car ? 7 : 3;   // the car the player sits in may pull away any moment
+      nearBoxes.push(b);
+    }
+    if (!drive?.active && !player.fly && Math.abs(player.y) < 1) { walkerBox.x = player.x; walkerBox.z = player.z; nearBoxes.push(walkerBox); }
+    return near;
+  }
+  // the player's cars for the pedestrians to step out of the way of (fwd: -1 while reversing)
+  const pedCarList = [];
+  function pedCars() {
+    pedCarList.length = 0;
+    for (const b of carBoxes) {
+      const v = b.ref; if (Math.abs(v.pos.y - player.y) > 2) continue;
+      b.x = v.pos.x; b.z = v.pos.z; b.sh = Math.sin(v.heading); b.ch = Math.cos(v.heading); b.speed = Math.abs(v.speed); b.fwd = v.speed < -0.1 ? -1 : 1;
+      pedCarList.push(b);
+    }
+    return pedCarList;
+  }
   // Driving: only outdoor districts change (25 m past the edge, after 0.6 s), never into a building.
   let carWasActive = !!drive?.active;
   function driveAreaWatch() {
@@ -747,6 +776,7 @@ async function boot() {
     // Map arrivals and floor changes happen between frames. Only sweep the actual walking step.
     const startX = player.x, startZ = player.z;
     drive?.setGrip(weather.state.gripAt(shelter));   // a wet or snowy road (a roof keeps it dry)
+    drive?.sys.setDynamic(traffic?.near);
     const driving = drive ? drive.update(movementTime, { f: input.f, s: input.s, hb: keys.Space }) : false;
     if (!driving) {
       for (let i = 0; i < movementSteps; i++) player.update(movementTime / movementSteps, input);
@@ -757,9 +787,9 @@ async function boot() {
     daylight.sky.position.copy(camera.position);
     daylight.sync();
     for (const f of K._.frameFns) { try { f(dt, t, player); } catch (e) { } }
-    if (traffic) traffic.update(dt,camera);
+    if (traffic) traffic.update(dt, camera, trafficNear());
     if (crowdMotion) visitorClock.value = t;
-    pedestrians?.update(dt, player, camera);
+    pedestrians?.update(dt, player, camera, carBoxes.length ? pedCars() : null);
     // zone + interactables
     currentZone = phys.zoneAt(player.x, player.y + 0.1, player.z);
     // Keep the destination hash until the scheduled area reload reads it.
@@ -837,7 +867,7 @@ async function boot() {
   $('loading').classList.add('hidden');
   mark('ready');
   const reLive = reModels.length ? loadReModels({THREE, scene, models:reModels, stand:reStand, renderer, terrain:exteriorTerrain}) : null;
-  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound });
+  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound, traffic, pedestrians });
   frame();
 }
 boot().catch(e => { fail('boot', e); status('오류: ' + e.message); });

@@ -1,4 +1,5 @@
 import {drawStreamBridge} from '../assets/models/banpo-stream-bridge/model.js';
+import { REACT_R, STUN, reactCar, relaxCar } from './traffic-react.js';
 import {streamDeckIds,streamWalk,streamWaterBase} from './banpo_stream_profile.js';
 import { applyRoadEdits } from './blender-roads.js';
 import { drawHardware } from '../assets/models/street-and-lift/draw.js';
@@ -1070,7 +1071,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
   function add(route, t, speed, kind, junction = false) {
     if (cars.length >= n) return;
     const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? (counts.taxis % 2 ? 0xf6f4e9 : 0xed862c) : palette[cars.length % palette.length];
-    cars.push({ route, t, speed, kind, color });
+    cars.push({ route, t, speed, v: speed, cruise: speed, kind, color, lat: 0, latT: 0, stun: 0, wait: 0 });
     counts[kind === 'bus' ? 'cityBuses' : kind === 'minibus' ? 'villageBuses' : kind === 'taxi' ? 'taxis' : 'cars']++;
     if (junction) counts.junctionVehicles++;
   }
@@ -1154,7 +1155,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
     farWheels.name = 'traffic-' + kind + '-distant-wheels';
     meshes.push(farWheels);
     for (const c of list) {
-      c.fleet = meshes; c.halfWheelbase = halfWheelbase; c.halfTrack = halfTrack;
+      c.fleet = meshes; c.halfWheelbase = halfWheelbase; c.halfTrack = halfTrack; c.hl = length / 2; c.hw = width / 2;
       c.radius = radius; c.paint = new THREE.Color(c.color);
       c.bodyBounds = body; c.wheelRadius = wheelRadius;
     }
@@ -1182,18 +1183,32 @@ export function createTraffic(K, roadsInfo, n = 160) {
   // All four road contacts stay within .45 m of the surveyed asphalt. Full
   // survey bounds allow the early test to cover both a slope and a level deck.
   const gradeLimit = maxReliefInBounds(-Infinity,-Infinity,Infinity,Infinity) + .5;
-  function update(dt, camera) {
+  // near: { x, z, boxes } the player's position and the boxes city cars must not drive into (js/traffic-react.js)
+  let nearBoxes = [], lastNear = [];
+  const api = { update, counts, onHonk: null, get near() { return lastNear; }, cars };
+  function update(dt, camera, near) {
     deck?.update(camera);
+    const react = near && Number.isFinite(near.x), R2 = REACT_R * REACT_R;
+    const boxes = react ? (near.boxes || []).concat(lastNear) : null;
+    nearBoxes.length = 0;
     if (camera) {
       camera.updateWorldMatrix(true,false);
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     }
     for (const meshes of fleets) for (const mesh of meshes) mesh.count = 0;
     for (const c of cars) {
-      const r = c.route; c.t = (c.t + c.speed * dt) % r.L;
+      const r = c.route; c.t = (c.t + c.v * dt) % r.L;
       let k = 1; while (k < r.cum.length - 1 && r.cum[k] < c.t) k++;
       const a = r.pts[k - 1], b = r.pts[k], length = r.cum[k] - r.cum[k - 1] || 1, t = (c.t - r.cum[k - 1]) / length;
-      const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+      let x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+      if (c.lat) { x += (b[1] - a[1]) / length * c.lat; z -= (b[0] - a[0]) / length * c.lat; }
+      // near the player: look ahead and brake, wait, go round (before culling: a car behind the camera stops too)
+      if (react && (x - near.x) ** 2 + (z - near.z) ** 2 < R2) {
+        const box = c.box ??= { ref: c, x: 0, z: 0, sh: 0, ch: 1, hl: c.hl, hw: c.hw, speed: 0 };
+        box.x = x; box.z = z; box.sh = (b[0] - a[0]) / length; box.ch = (b[1] - a[1]) / length; box.speed = c.v;
+        nearBoxes.push(box);
+        if (reactCar(c, boxes, dt) === 'honk') api.onHonk?.(x, z, c);
+      } else if (c.v !== c.cruise || c.lat) relaxCar(c, dt);
       if (camera) {
         box.min.set(x-c.radius,-gradeLimit-c.radius,z-c.radius);
         box.max.set(x+c.radius,gradeLimit+c.radius,z+c.radius);
@@ -1230,10 +1245,13 @@ export function createTraffic(K, roadsInfo, n = 160) {
       meshes[0].instanceColor.needsUpdate = true;
       for (const mesh of meshes) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
     }
+    const swap = lastNear; lastNear = nearBoxes; nearBoxes = swap;
   }
   update(0);
   for (const meshes of fleets) meshes[0].instanceColor.setUsage(THREE.DynamicDrawUsage);
-  return { update, counts };
+  // the player's car ran into city car c: it stops where it is for a few seconds and honks
+  api.hit = c => { if (!c || c.stun > 0) return; c.stun = STUN; c.honked = false; c.v = Math.min(c.v, 0.5); };
+  return api;
 }
 
 // Geometry-only road graph. Claimed ways participate in topology/clearance, but

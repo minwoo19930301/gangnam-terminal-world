@@ -8,10 +8,10 @@
 // plugs into `sfx`), so V (mute) and [ ] (volume) reach all of them. Synthesis only, no recordings.
 // The context is created inside the first key or pointer press (browsers allow audio only after a gesture).
 // Carried over: the rain bed, the city bed (traffic wash, far tyres, wind, gutter water, cars passing),
-// the tyre squeal and the crash. Left out: the reverb, positional sources, horns, sirens, music, and
+// the tyre squeal and the crash; a horn of this repo's own (sounds.js horn). Left out: the reverb, positional sources, sirens, music, and
 // everything to do with weapons or police.
 import { clamp } from './dsp.js';
-import { crash, tireSkid, tick, dripOne, trickle, passBy, noiseLoop } from './sounds.js';
+import { crash, tireSkid, tick, dripOne, trickle, passBy, noiseLoop, horn as hornBuf } from './sounds.js';
 
 const PREFS = 'gtw.sound';
 // how much of each bed reaches the ear where the listener stands (js/weather/state.js shelterAt)
@@ -146,6 +146,15 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
     const v = rnd() < 0.5 ? 0 : 1, heavy = speed > 9;
     play((heavy ? 'crash_h' : 'crash_l') + v, sr => crash(sr, heavy, v), Math.min(1, heavy ? 0.6 + speed / 40 : 0.2 + speed / 12), 0.94 + 0.12 * rnd());
   }
+  // a city car's horn d metres from the listener (the traffic that waits behind the player, or was hit);
+  // at most one every 0.35 s, so a queue does not stack them
+  let nextHorn = 0, horns = 0;
+  function horn(d = 10) {
+    if (!ctx || now() < nextHorn) return;
+    nextHorn = now() + 0.35; horns++;
+    const v = rnd() < 0.5 ? 0 : 1;
+    play('horn_' + v, sr => hornBuf(sr, v), Math.min(0.75, 7 / (6 + Math.max(0, d))), 0.97 + 0.06 * rnd());
+  }
   // the driven car, once a frame: a squeal while the tyres slide (handbrake, a slide, a hard stop); quieter on a wet road
   function car(v, ground = {}) {
     if (!ctx) return;
@@ -177,7 +186,7 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
   }
   function applyMaster() { if (master) target(master.gain, prefs.muted ? 0 : prefs.volume, 0.05); save(); }
   return {
-    unlock, update, hit, car,
+    unlock, update, hit, car, horn,
     get ctx() { return ctx; },
     get sfx() { return sfx; },
     get muted() { return prefs.muted; },
@@ -190,7 +199,7 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
       if (!ctx) return { state: 'none', rms: 0 };
       analyser.getFloatTimeDomainData(rms);
       let s = 0; for (let i = 0; i < rms.length; i++) s += rms[i] * rms[i];
-      return { state: ctx.state, rms: Math.sqrt(s / rms.length), rain: !!rain, buffers: cache.size, skids: skids.length };
+      return { state: ctx.state, rms: Math.sqrt(s / rms.length), rain: !!rain, buffers: cache.size, skids: skids.length, horns };
     },
   };
 }

@@ -125,13 +125,33 @@ export function createDriveWorld(phys, { bounds = null, grip = 1, onHit = null, 
       if (d < r && d > 1e-6) { p.x = cx + ex / d * r; p.z = cz + ez / d * r; }
     }
   }
+  // moving boxes on the street (the city cars near the player, js/traffic-react.js): { x, z, sh, ch, hl, hw, ref }
+  let dynamic = [];
+  function pushOffBoxes(p, r) {
+    let ref = null;
+    for (const o of dynamic) {
+      const ex = p.x - o.x, ez = p.z - o.z, reach = o.hl + o.hw + r;
+      if (ex > reach || ex < -reach || ez > reach || ez < -reach) continue;
+      const along = ex * o.sh + ez * o.ch, across = ex * o.ch - ez * o.sh;
+      if (Math.abs(along) > o.hl + r || Math.abs(across) > o.hw + r) continue;
+      const qa = Math.max(-o.hl, Math.min(o.hl, along)), qc = Math.max(-o.hw, Math.min(o.hw, across)), ea = along - qa, ec = across - qc, e = Math.hypot(ea, ec);
+      let a = along, c = across;
+      if (e > 1e-6) { if (e >= r) continue; a = qa + ea / e * r; c = qc + ec / e * r; }
+      else if (o.hl - Math.abs(along) < o.hw - Math.abs(across)) a = Math.sign(along || 1) * (o.hl + r);
+      else c = Math.sign(across || 1) * (o.hw + r);
+      p.x = o.x + a * o.sh + c * o.ch; p.z = o.z + a * o.ch - c * o.sh; ref = o.ref ?? o;
+    }
+    return ref;
+  }
   const collision = {
     resolveCircle(q, r, y) {
       pos.x = q.x; pos.z = q.z;
       phys.resolve(pos, r, y, y + BODY_H, CLIMB);
       if (y < 3) pushOffOutlines(pos, r);
+      const wx = pos.x, wz = pos.z, ref = dynamic.length && y < 3 ? pushOffBoxes(pos, r) : null;
       const dx = pos.x - q.x, dz = pos.z - q.z, d = Math.hypot(dx, dz);
-      out.hit = d > 1e-6; out.tag = out.hit ? 'wall' : null;
+      out.hit = d > 1e-6; out.tag = !out.hit ? null : ref && Math.hypot(pos.x - wx, pos.z - wz) > 1e-6 ? 'car' : 'wall';
+      out.ref = out.tag === 'car' ? ref : null;
       out.nx = out.hit ? dx / d : 0; out.nz = out.hit ? dz / d : 0;
       q.x = pos.x; q.z = pos.z;
       return out;
@@ -143,7 +163,7 @@ export function createDriveWorld(phys, { bounds = null, grip = 1, onHit = null, 
     const s = phys.support(x, z, y + CLIMB + 0.1, accept);
     return Number.isFinite(s.y) && s.y > y - DROP ? s : null;
   }
-  const sys = { collision, bounds, grip, onHit, floorAt, accept };
+  const sys = { collision, bounds, grip, onHit, floorAt, accept, setDynamic(list) { dynamic = list || []; } };
 
   // One fixed step plus the ground: if a bumper or one of the three circles would leave the drivable floor (a ground
   // hole, a stair well, a deck edge), the step is undone and the car stops there as if at a wall.

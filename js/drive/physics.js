@@ -10,7 +10,8 @@
 //   - no three.js import: the car's velocity is a plain {x, y, z} object, so Node tests can step it
 //   - the world is reached through `sys` (see createDriveWorld in ./world.js) instead of the source's
 //     game singleton: sys.collision.resolveCircle, sys.bounds, sys.grip, sys.onHit
-//   - car against car (collidePair), parked-car shoves, damage, sparks and events are left out
+//   - car against car (collidePair), parked-car shoves, damage, sparks and events are left out; the city cars
+//     near the player are boxes in sys.collision instead (tag 'car', with the car as `ref`), met with more bounce
 //
 // Coordinates: x east, z south, y up (local storey height, js/physics.js). The car faces (sin h, cos h),
 // the same yaw the city's traffic uses (atan2(dx, dz)).
@@ -123,7 +124,7 @@ export function stepVehicle(v, h, sys) {
 
   // ---- collisions with the static world ----------------------------------------------------------
   const col = sys.collision;
-  let impact = 0, hnx = 0, hnz = 0, hx = 0, hz = 0, hitTag = null;
+  let impact = 0, hnx = 0, hnz = 0, hx = 0, hz = 0, hitTag = null, hitRef = null;
   const nCirc = 3 + p.side.length;
   for (let pass = 0; pass < 2; pass++) for (let k = 0; k < nCirc; k++) {
     let off, lat, rad;
@@ -132,7 +133,7 @@ export function stepVehicle(v, h, sys) {
     const rx = sh * off + ch * lat, rz = ch * off - sh * lat, cx = v.pos.x + rx, cz = v.pos.z + rz;
     _q.x = cx; _q.z = cz;
     const res = col.resolveCircle(_q, rad, v.pos.y);
-    let nx = res.nx, nz = res.nz, hit = res.hit, tag = res.tag;
+    let nx = res.nx, nz = res.nz, hit = res.hit, tag = res.tag, ref = res.ref ?? null;
     const B = sys.bounds;
     if (B) { // the edge of the loaded district
       if (_q.x > B.maxX - rad) { _q.x = B.maxX - rad; nx = -1; nz = 0; hit = true; tag = 'barrier'; }
@@ -147,26 +148,27 @@ export function stepVehicle(v, h, sys) {
     const vcx = wx + p.r * rz, vcz = wz - p.r * rx;
     const vn = vcx * nx + vcz * nz;
     if (vn < 0) {
-      const rn = rz * nx - rx * nz, e = 0.12;
+      // another car gives more than a wall: the driven car is pushed back off it (a thump, not a stop dead)
+      const rn = rz * nx - rx * nz, e = tag === 'car' ? 0.25 : 0.12;
       const J = (-(1 + e) * vn) / (1 / p.m + (rn * rn) / p.izz);
       wx += (J / p.m) * nx; wz += (J / p.m) * nz; p.r += (J * rn) / p.izz;
       // scrape along the wall: lose a little speed along it, in proportion to how hard we hit
       const tx = -nz, tz = nx, vt = wx * tx + wz * tz, dv = Math.min(Math.abs(vt), (0.12 * J) / p.m) * Math.sign(vt);
       wx -= tx * dv; wz -= tz * dv;
-      if (-vn > impact) { impact = -vn; hitTag = tag; hnx = nx; hnz = nz; hx = _q.x - nx * rad; hz = _q.z - nz * rad; }
+      if (-vn > impact) { impact = -vn; hitTag = tag; hitRef = ref; hnx = nx; hnz = nz; hx = _q.x - nx * rad; hz = _q.z - nz * rad; }
     }
   }
   if (impact > 0) {
     p.vx = sh * wx + ch * wz; p.vy = ch * wx - sh * wz;
-    reportHit(v, sys, impact, hnx, hnz, hx, hz, hitTag);
+    reportHit(v, sys, impact, hnx, hnz, hx, hz, hitTag, hitRef);
   }
   p.hitCool -= h;
   v.speed = p.vx; v.vel.x = sh * p.vx + ch * p.vy; v.vel.y = 0; v.vel.z = ch * p.vx - sh * p.vy;
 }
 
-function reportHit(v, sys, impact, nx, nz, x, z, tag) {
+function reportHit(v, sys, impact, nx, nz, x, z, tag, ref) {
   const p = v.ph;
-  if (impact < 1.2 || p.hitCool > 0) return;
+  if (impact < (tag === 'car' ? 0.5 : 1.2) || p.hitCool > 0) return;
   p.hitCool = 0.22; p.lastImpact = impact;
-  if (sys.onHit) { try { sys.onHit({ vehicle: v, speed: impact, nx, nz, x, z, tag }); } catch (e) { console.error('[drive] onHit threw', e); } }
+  if (sys.onHit) { try { sys.onHit({ vehicle: v, speed: impact, nx, nz, x, z, tag, ref }); } catch (e) { console.error('[drive] onHit threw', e); } }
 }

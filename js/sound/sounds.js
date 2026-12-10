@@ -98,3 +98,24 @@ export function noiseLoop(sr, kind, sec, seed) {
   const r = makeRand(seed), n = N(sr, sec);
   return kind === 'pink' ? pinkNoise(n, r) : kind === 'brown' ? brownNoise(n, r) : noise(n, r);
 }
+// A car horn (not in the source, which left horns out): the usual two-trumpet chord a major third apart,
+// each a buzzy pulse train through the trumpet's resonance, with the slight rise in pitch as the diaphragm
+// settles. v 0: one long blast, v 1: two short ones.
+export function horn(sr, v = 0) {
+  const rng = makeRand(910 + v), len = v ? 0.62 : 0.55, n = N(sr, len), out = new Float32Array(n);
+  const blasts = v ? [[0, 0.2], [0.3, 0.2]] : [[0, 0.5]];
+  const tones = [[392 + 6 * v, 1], [494 + 8 * v, 0.8]], bp = tones.map(([f]) => new Biquad(sr, 'bp', f * 2.1, 1.2)), lp = new Biquad(sr, 'lp', 3200, 0.7);
+  const ph = [0, 0];
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let e = 0; for (const [a, d] of blasts) if (t >= a && t < a + d) e = smoothT((t - a) / 0.012) * (1 - smoothT((t - a - d + 0.03) / 0.03));
+    let y = 0;
+    tones.forEach(([f, g], k) => {
+      ph[k] = (ph[k] + f * (1 - 0.012 * Math.exp(-t / 0.05)) / sr) % 1;
+      const pulse = ph[k] < 0.32 ? 1 : -0.47;   // a narrow pulse: odd and even harmonics, the horn's buzz
+      y += g * (pulse * 0.55 + bp[k].run(pulse) * 1.4);
+    });
+    out[i] = lp.run(y + rng.bi() * 0.02) * e;
+  }
+  return normalize(fade(out, sr, 0.001, 0.02), 0.6);
+}
