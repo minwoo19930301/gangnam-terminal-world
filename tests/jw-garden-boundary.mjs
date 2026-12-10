@@ -21,7 +21,9 @@ try {
     await page.waitForFunction(()=>window.__world?.ready,null,{timeout:120000});
     await page.locator('#start').click();
     const load = await page.evaluate(()=>performance.timeOrigin);
-    await page.waitForFunction(y=>Math.abs(__world.player.y-y)<.09,end,{timeout:50000});
+    // The ride advances in game time, and the game discards most of a slow frame, so allow
+    // for a low frame rate (about 16 s on a GPU, over three minutes in software rendering).
+    await page.waitForFunction(y=>Math.abs(__world.player.y-y)<.09,end,{timeout:300000});
     await page.waitForTimeout(1200);
     assert.deepEqual(await page.evaluate(()=>[__world.area,performance.timeOrigin]),['in:shinsegae',load]);
   }
