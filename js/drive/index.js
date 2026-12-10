@@ -30,7 +30,9 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
   // only the cars whose spot lies inside the loaded district ([west, north, east, south])
   const here = s => !areaBox || (s.x > areaBox[0] && s.x < areaBox[2] && s.z > areaBox[1] && s.z < areaBox[3]);
   const carried = carry && Number.isFinite(carry.x) && Number.isFinite(carry.z) && here(carry) ? carry : null;
-  const list = carried ? [{ x: carried.x, y: carried.y || 0, z: carried.z, heading: +carried.heading || 0, kind: carried.kind || spots[0].kind, color: carried.color ?? spots[0].color }, ...spots.slice(1)] : spots;
+  // (kind and colour only as the spots have them: the saved values come from the tab's storage)
+  const kinds = new Set(spots.map(s => s.kind)), okColor = c => Number.isFinite(c) || (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c));
+  const list = carried ? [{ x: carried.x, y: +carried.y || 0, z: carried.z, heading: +carried.heading || 0, kind: kinds.has(carried.kind) ? carried.kind : spots[0].kind, color: okColor(carried.color) ? carried.color : spots[0].color }, ...spots.slice(1)] : spots;
   const cars = list.filter(here).map((s, i) => createDriveCar({ THREE, scene, phys, relief, sys, ...s, name: '차 ' + (i + 1) }));
   const chase = makeChaseCam(), CC = makeCamCollide(phys, relief);
   const mouse = { orbit: 0, pitch: 0, orbitIdle: 9 };

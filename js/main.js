@@ -542,6 +542,7 @@ async function boot() {
   $('btn-map').addEventListener('click', () => { resetTouch(); map.toggle(); });
   $('btn-run').addEventListener('click', () => { touch.run = !touch.run; $('btn-run').classList.toggle('on', touch.run); });
   $('btn-fly').addEventListener('click', () => { if (!drive?.pressF()) player.fly = !player.fly; });
+  $('btn-view').addEventListener('click', () => setView(view === 3 ? 1 : 3));   // V: first / third person
 
   // elevator / interact menu
   function use(it) {
@@ -733,6 +734,10 @@ async function boot() {
   let view = 1, avatar = null, avatarP = null, boarding = null, avatarPin = null, camBlend = null;
   const tpCC = makeCamCollide(phys, relief), tpPivot = new THREE.Vector3(), tpDir = new THREE.Vector3(), tpPos = new THREE.Vector3();
   const WALK_RUN = player.run;
+  // a respawn (R), a map jump or a floor pick on the way to the door calls the walk off (otherwise it would go on
+  // from wherever the player was put and end at the door, in the car)
+  const cancelBoarding = () => { boarding = null; avatarPin = null; };
+  { const tp = player.teleport; player.teleport = (...a) => { cancelBoarding(); return tp(...a); }; }
   async function ensureAvatar() {
     if (avatar?.loaded) return true;
     avatarP ??= import('./character/index.js').then(async ({ createAvatar }) => {
@@ -741,11 +746,16 @@ async function boot() {
     }).catch(e => { console.warn('[character]', e); return false; });
     return avatarP;
   }
+  let viewLoading = false;
   async function setView(v) {
+    if (viewLoading) return;   // (a second V while the model loads)
     if (v === 3 && !avatar?.loaded) {
       toast('3인칭 캐릭터 불러오는 중…');
-      if (!(await ensureAvatar())) { toast('캐릭터를 불러오지 못했어요'); return; }
+      viewLoading = true;
+      const ok = await ensureAvatar(); viewLoading = false;
+      if (!ok) { toast('캐릭터를 불러오지 못했어요'); return; }
     }
+    if (v !== 3) cancelBoarding();   // first person: the walk to the door stops where it is
     view = v;
     try { sessionStorage.setItem('gtw.view', String(view)); } catch (e) { }   // (kept through area reloads in this tab)
     // the walker's sprint (11 m/s) is faster than anyone runs; a third-person character sprints at 7 m/s
@@ -757,16 +767,19 @@ async function boot() {
   // the camera behind the character's right shoulder, looking where the walker looks; returns the boom length
   function thirdPersonCamera(dt) {
     const yaw = player.yaw, pitch = Math.max(-1.1, Math.min(0.85, player.pitch));
-    tpPivot.set(player.x, player.y + relief(player.x, player.z) + TP_HEAD, player.z);
+    const floor = player.y + relief(player.x, player.z);
+    tpPivot.set(player.x, floor + TP_HEAD, player.z);
     // back along the view, up as it pitches down, and a little to the right (right: (cos yaw, -sin yaw))
     tpDir.set(Math.sin(yaw) * Math.cos(pitch) * TP_BOOM + Math.cos(yaw) * TP_SIDE, -Math.sin(pitch) * TP_BOOM, Math.cos(yaw) * Math.cos(pitch) * TP_BOOM - Math.sin(yaw) * TP_SIDE);
     const full = tpDir.length(); tpDir.multiplyScalar(1 / full);
-    const len = tpCC.placeOutside(tpPivot, tpDir, full, 0.2, dt);
+    // looking up, the boom swings under the pivot: shortened so the camera stays 0.3 m above the floor
+    const len = Math.min(tpCC.placeOutside(tpPivot, tpDir, full, 0.2, dt), tpDir.y < -1e-3 ? (TP_HEAD - 0.3) / -tpDir.y : Infinity);
     tpPos.copy(tpPivot).addScaledVector(tpDir, len);
     // just out of the car: from the chase camera to the shoulder in half a second
     if (camBlend) { camBlend.t += dt / 0.5; const k = Math.min(1, camBlend.t), e = k * k * (3 - 2 * k); tpPos.lerpVectors(camBlend.from, tpPos, e); if (k >= 1) camBlend = null; }
+    tpPos.y = Math.max(tpPos.y, floor + 0.3);
     camera.position.copy(tpPos);
-    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    camera.rotation.set(player.pitch, yaw, 0, 'YXZ');   // the view goes on up with the mouse past the boom's limit
     avatarFrame.boom = len;
     return len;
   }
@@ -783,16 +796,26 @@ async function boot() {
     if (Math.sign(pc) !== side) path.push(world(end * hl, Math.sign(pc || -side) * hw), world(end * hl, side * hw));
     else if (Math.abs(pa) > car.spec.L / 2) path.push(world(end * hl, side * hw));
     path.push(door);
-    boarding = { car, t: 0, path, to: door, face: Math.atan2(car.pos.x - door.x, car.pos.z - door.z) };
+    boarding = { car, t: 0, path, to: door, face: Math.atan2(car.pos.x - door.x, car.pos.z - door.z), at: { x: player.x, z: player.z } };
     return true;
   }
+  const boardPos = { x: 0, z: 0 };
   function boardStep(dt) {
     const b = boarding; b.t += dt;
+    // moved off the walk by something else (a teleport not seen by the wrapper): call it off
+    if (Math.hypot(player.x - b.at.x, player.z - b.at.z) > 1) { cancelBoarding(); return; }
     let step = 2.6 * dt;
     while (b.path.length && b.t < 4) {
       const w = b.path[0], dx = w.x - player.x, dz = w.z - player.z, d = Math.hypot(dx, dz);
-      if (d > step) { player.x += dx / d * step; player.z += dz / d * step; return; }
-      player.x = w.x; player.z = w.z; step -= d; b.path.shift();
+      if (d > step) {
+        // the walls the walker hits (a stall, a post): blocked, the character gets in from here, as without the walk
+        boardPos.x = player.x + dx / d * step; boardPos.z = player.z + dz / d * step;
+        const wx = boardPos.x, wz = boardPos.z;
+        phys.resolve(boardPos, player.r, player.y, player.y + player.height, player.step);
+        if (Math.hypot(boardPos.x - wx, boardPos.z - wz) > 0.02) { b.path.length = 0; break; }
+        player.x = wx; player.z = wz; b.at.x = wx; b.at.z = wz; return;
+      }
+      player.x = w.x; player.z = w.z; b.at.x = w.x; b.at.z = w.z; step -= d; b.path.shift();
     }
     player.x = b.to.x; player.z = b.to.z;
     // at the door: in, and the character dissolves where it stood
@@ -810,14 +833,18 @@ async function boot() {
     }
     wasDriving = driving;
     if (avatarPin && avatar.fade <= 0.001) avatarPin = null;
+    // on foot and not getting in (a car left by R or the map in the frame it was got into): shown again
+    if (!driving && !avatarPin && !drive?.active && avatar.fadeTarget < 1) avatar.fadeTo(1, 0.4);
     const at = avatarPin || player, near = (avatarFrame.boom ?? TP_BOOM) > 1;
     const intent = boarding ? 2.6 : Math.hypot(input.f, input.s) > 0.1 ? (input.run ? player.run : player.speed) : 0;
     avatar.update(dt, { x: at.x, y: at.y, z: at.z, intent, camera, moveDt, visible: view === 3 && near && !player.fly && (!driving || !!avatarPin),
       face: avatarPin ? avatarPin.face : boarding && boarding.path.length <= 1 && Math.hypot(boarding.to.x - player.x, boarding.to.z - player.z) < 0.3 ? boarding.face : avatarFrame.face, snap: avatarFrame.face !== undefined });
     avatarFrame.face = undefined;
   }
+  // the V view is kept through the street districts; a building's own area (narrow shops, stairs, lifts) opens in
+  // first person, and the kept choice comes back out on the street (?view=3 still asks for it anywhere)
   { let kept = null; try { kept = sessionStorage.getItem('gtw.view'); } catch (e) { }
-    if (Q.get('view') === '3' || (Q.get('view') !== '1' && kept === '3')) setView(3); }
+    if (Q.get('view') === '3' || (Q.get('view') !== '1' && kept === '3' && !AREA.id.startsWith('in:'))) setView(3); }
   // ---- the city traffic reacts to the player (js/traffic-react.js): the player's cars, and the walker when
   // standing on the street level, are boxes the cars near the player stop for; the city cars near the player
   // are boxes the driven car collides with (a hit stops that car for a few seconds and it honks)
@@ -971,7 +998,7 @@ async function boot() {
   $('loading').classList.add('hidden');
   mark('ready');
   const reLive = reModels.length ? loadReModels({THREE, scene, models:reModels, stand:reStand, renderer, terrain:exteriorTerrain}) : null;
-  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound, traffic, pedestrians,
+  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound, traffic, pedestrians, relief,
     character: { get avatar() { return avatar; }, get view() { return view; }, get boarding() { return !!boarding; }, setView } });
   frame();
 }

@@ -100,6 +100,7 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
     group, load, update, fadeTo, rig, ch,
     get loaded() { return st.loaded; },
     get fade() { return fade.value; },
+    get fadeTarget() { return st.fadeTo; },
     get hero() { return st.hero; },
     // the clip mix for tests: the speed it plays at and whether a start, stop or turn is laid over the loops
     get state() { return { speed: ch.speed, transition: s.mo?.tr?.kind ?? null, standing: !!s.mo?.standing, lod: st.hero?.lod ?? -1, fade: fade.value, heading: group.rotation.y, seen: { ...seen } }; },

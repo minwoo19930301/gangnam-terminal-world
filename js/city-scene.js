@@ -1185,6 +1185,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
   const gradeLimit = maxReliefInBounds(-Infinity,-Infinity,Infinity,Infinity) + .5;
   // near: { x, z, boxes } the player's position and the boxes city cars must not drive into (js/traffic-react.js)
   let nearBoxes = [], lastNear = [];
+  const allNear = [];   // the player's boxes and last frame's city cars near the player (reused every frame)
   // within REACT_R of the player, or of one of the player's cars (a car left in a lane while the player walks off)
   const nearAny = (n, x, z, R2) => {
     if ((x - n.x) ** 2 + (z - n.z) ** 2 < R2) return true;
@@ -1195,7 +1196,8 @@ export function createTraffic(K, roadsInfo, n = 160) {
   function update(dt, camera, near) {
     deck?.update(camera);
     const react = near && Number.isFinite(near.x), R2 = REACT_R * REACT_R;
-    const boxes = react ? (near.boxes || []).concat(lastNear) : null;
+    let boxes = null;
+    if (react) { boxes = allNear; boxes.length = 0; for (const o of near.boxes || []) boxes.push(o); for (const o of lastNear) boxes.push(o); }
     nearBoxes.length = 0;
     if (camera) {
       camera.updateWorldMatrix(true,false);

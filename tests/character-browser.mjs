@@ -3,6 +3,8 @@
 //     is and faces the way he walks; the feet stay on the ground; Shift sprints at 7 m/s; letting go plays a stop
 //  2) V: first person (the character hidden), V again: third person
 //  3) by the car, F: it walks to the driver's door, gets in and dissolves; F again: out at the door, appearing
+//     F then R or a map jump on the way to the door: the walk is called off; looking up keeps the camera above the
+//     ground; the kept view: first person in a building's own area, third person again on the street
 //  4) the same walk in the rain (?weather=rain)
 // Screenshots in shots/character/. usage: node tests/character-browser.mjs [--out shots/character]
 import { chromium } from 'playwright';
@@ -130,7 +132,56 @@ assert.ok(deepest < 0, 'never inside the car body: ' + deepest);
 console.log(`from the passenger side: round the bumper to the driver's door, in after ${boarded.toFixed(1)} s, never inside the body`);
 await page.keyboard.press('KeyF');
 await page.waitForFunction(() => !window.__world.drive.active, null, { timeout: 10000 });
+// F, then R (the respawn) or a map jump on the way to the door: the walk is called off, nobody is pulled back in
+for (const how of ['KeyR', 'map']) {
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { const c = window.__world.drive.cars[0], p = window.__world.player, h = c.heading;
+    const x = c.pos.x - Math.sin(h) * 2.7 + Math.cos(h) * 1.5, z = c.pos.z - Math.cos(h) * 2.7 - Math.sin(h) * 1.5; p.teleport(x, c.pos.y, z, Math.atan2(-(c.pos.x - x), -(c.pos.z - z))); });
+  await page.waitForTimeout(300);
+  await page.keyboard.press('KeyF');
+  s = await S(page); assert.ok(s.boarding, `walking to the door (${how})`);
+  await page.waitForTimeout(250);
+  if (how === 'KeyR') await page.keyboard.press('KeyR');
+  else await page.evaluate(() => { const p = window.__world.player; p.teleport(p.x + 30, p.y, p.z, p.yaw); });
+  await frames(page, 2);
+  const at = await page.evaluate(() => ({ x: window.__world.player.x, z: window.__world.player.z }));
+  await page.waitForTimeout(5000);
+  s = await S(page);
+  assert.ok(!s.boarding && !s.driving, `the walk to the door is called off by ${how}: ` + JSON.stringify({ boarding: s.boarding, driving: s.driving }));
+  assert.ok(Math.hypot(s.px - at.x, s.pz - at.z) < 0.5, `left where ${how} put him: ` + JSON.stringify([at, s.px, s.pz]));
+  assert.ok(s.state.fade > 0.99, `still shown after ${how}: ` + JSON.stringify({ visible: s.visible, fade: s.state.fade, cam: s.cam, p: [s.px, s.pz] }));
+}
+console.log('F then R or a map jump: the walk to the door is called off, no getting in');
+// looking up: the camera stays above the ground (the boom shortens) and the view follows the mouse up
+const up = [];
+for (const pitch of [0.85, 1.2, 1.45]) {
+  await page.evaluate(pt => { window.__world.player.pitch = pt; }, pitch); await frames(page, 3);
+  const r = await page.evaluate(() => { const w = window.__world, p = w.player; return { camY: w.camera.position.y, floor: p.y + (w.relief ? w.relief(p.x, p.z) : 0), rx: w.camera.rotation.x, pitch: p.pitch }; });
+  up.push(r);
+  assert.ok(r.camY > r.floor + 0.25, `camera above the ground at pitch ${pitch}: ` + JSON.stringify(r));
+  assert.ok(Math.abs(r.rx - r.pitch) < 0.01, `the view follows the pitch ${pitch}: ` + JSON.stringify(r));
+  if (pitch === 0.85) await shot(page, '6-third-person-looking-up');
+}
+await page.evaluate(() => { window.__world.player.pitch = 0; });
+console.log('looking up: camera ' + up.map(r => (r.camY - r.floor).toFixed(2)).join(', ') + ' m above the ground at pitch 0.85, 1.2, 1.45');
+s = await S(page);
 assert.deepEqual(s.errors, []);
+await page.close();
+
+// ---- 3c) the kept view: a building's own area opens in first person, the street brings third person back ----
+page = await open();   // (?view=3 stores the choice in this tab)
+const boot = async q => { await page.goto(`http://127.0.0.1:${port}/index.html?fixedres&${q}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__world?.ready || window.__world?.errors.some(e => e.startsWith('boot')), null, { timeout: 300000 });
+  await page.waitForTimeout(500);
+  return page.evaluate(() => ({ area: window.__world.area, view: window.__world.character.view, kept: sessionStorage.getItem('gtw.view'), errors: window.__world.errors })); };
+let k = await boot('#/famille/1F');
+assert.ok(k.area.startsWith('in:') && k.view === 1 && k.kept === '3', 'first person in a building, the choice kept: ' + JSON.stringify(k));
+k = await boot('pos=30,0.15,-119.5&yaw=289');
+await page.waitForFunction(() => window.__world.character.view === 3, null, { timeout: 120000 }).catch(() => { });
+k = await page.evaluate(() => ({ area: window.__world.area, view: window.__world.character.view, errors: window.__world.errors }));
+assert.ok(k.area.startsWith('out:') && k.view === 3, 'third person again on the street: ' + JSON.stringify(k));
+assert.deepEqual(k.errors, []);
+console.log('kept view: first person in 파미에 1F, third person again on the street');
 await page.close();
 
 // ---- 4) rain --------------------------------------------------------------------------------------------

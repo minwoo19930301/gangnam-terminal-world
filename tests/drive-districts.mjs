@@ -21,8 +21,9 @@ const ROUTE = [[-168, -67], [-276, -24], [-282, -22], [-321, -9], [-331, -5], [-
 await page.goto(`http://127.0.0.1:${port}/index.html?fixedres&traffic=0#/street?p=-200,0.2,-40,90`, { waitUntil: 'load' });
 await ready();
 const S = () => page.evaluate(() => {
-  const w = window.__world, d = w.drive, c = d?.car || d?.cars[0];
-  return { area: w.area, errors: w.errors, active: !!d?.active, car: c && { x: c.pos.x, z: c.pos.z, h: c.heading, kmh: c.speed * 3.6 }, player: { x: w.player.x, z: w.player.z } };
+  const w = window.__world || {}, d = w.drive, c = d?.car || d?.cars[0], l = document.getElementById('loading');
+  return { area: w.area, errors: w.errors, active: !!d?.active, car: c && { x: c.pos.x, z: c.pos.z, h: c.heading, kmh: c.speed * 3.6 }, player: w.player && { x: w.player.x, z: w.player.z },
+    loading: !!l && !l.classList.contains('hidden') };
 });
 let s = await S();
 assert.equal(s.area, 'out:core');
@@ -71,12 +72,23 @@ async function drive(until, route = ROUTE, ms = 120000) {
   await want(new Set());
   return s;
 }
+// on to the district edge with the autopilot steering until the loading screen shows (the throttle alone, nobody
+// steering, could leave the car against a kerb on a bend and carry it in at walking pace). Returns the last state
+// read before the reload took the page.
+async function driveIntoReload(route) {
+  let last = s;
+  try {
+    await drive(st => { if (st.car) last = st; return st.loading; }, route, 60000);
+  } catch (e) {
+    if (!/context|navigat|Target closed|destroyed/i.test(e.message)) throw e;   // the reload took the page mid-call
+  }
+  for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) await page.keyboard.up(k).catch(() => { });
+  return last;
+}
 const before = await drive(s => s.car.x < -420);
 console.log('approaching the edge', JSON.stringify(before.car));
-// keep the throttle on through the reload
-await page.keyboard.down('KeyW');
-await page.waitForFunction(() => document.getElementById('loading') && !document.getElementById('loading').classList.contains('hidden'), null, { timeout: 60000 });
-await page.keyboard.up('KeyW');
+// on through the reload, still steered
+await driveIntoReload(ROUTE);
 const reloadAt = Date.now();
 await page.waitForFunction(() => window.__world?.area === 'out:banpo' && window.__world?.ready, null, { timeout: 300000 });
 console.log(`reloaded into 반포 in ${((Date.now() - reloadAt) / 1000).toFixed(1)} s`);
@@ -111,21 +123,21 @@ async function cross(route, x0, z0, test, area, name) {
     c.pos.x = x0; c.pos.z = z0; c.heading = Math.atan2(bx - ax, bz - az); c.ph.vx = c.ph.vy = c.ph.r = 0; c.speed = 0; c.render();
   }, [route, x0, z0]);
   s = await drive(test, route);
-  await page.keyboard.down('KeyW');
-  await page.waitForFunction(() => document.getElementById('loading') && !document.getElementById('loading').classList.contains('hidden'), null, { timeout: 60000 });
-  await page.keyboard.up('KeyW');
+  s = await driveIntoReload(route);
   const t = Date.now();
   await page.waitForFunction(a => window.__world?.area === a && window.__world?.ready, area, { timeout: 300000 });
   const r = await S();
   assert.ok(r.active, `still in the car after the reload into ${name}`);
-  // (the throttle is held until the loading screen shows: the car goes on 30 to 60 m before the page reloads)
+  // (the autopilot drives on until the loading screen shows: the car goes on 30 to 60 m before the page reloads)
   assert.ok(Math.hypot(r.car.x - s.car.x, r.car.z - s.car.z) < 90, `the car is where it left (${name}): ` + JSON.stringify([s.car, r.car]));
-  // (the speed it was carried in with: with nobody steering, a car coming in on the bend can meet a kerb soon after)
+  // (the speed it was carried in with)
   const res = await page.evaluate(() => window.__world.drive.resumed);
   assert.ok(res && res.speed * 3.6 > 30, `rolling on in ${name} at the speed it left with: ` + JSON.stringify(res));
   console.log(`${name}: reloaded in ${((Date.now() - t) / 1000).toFixed(1)} s, still in the car, carried in at ${(res.speed * 3.6).toFixed(0)} km/h, ${Math.hypot(r.car.x - s.car.x, r.car.z - s.car.z).toFixed(1)} m on`);
   s = r;
 }
+// the car carried into 반포 stays there: start the east end from the parked car by the terminal
+await page.evaluate(() => sessionStorage.removeItem('gtw.car'));
 await page.goto(`http://127.0.0.1:${port}/index.html?fixedres&traffic=0&leg=east#/street?p=300,0.2,-225,90`, { waitUntil: 'load' });
 await ready();
 await page.waitForFunction(() => !window.__world.character || window.__world.character.view !== 3 || window.__world.character.avatar?.loaded, null, { timeout: 120000 });
