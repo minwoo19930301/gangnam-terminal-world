@@ -19,6 +19,7 @@ import { pickReModels, reModelStandIns, loadReModels } from './remodels.js';
 import { createPedestrians } from './pedestrians.js';
 import { visitorClock } from './visitors.js';
 import { createDriving } from './drive/index.js';
+import { driveWorldOptions } from './drive/world.js';
 import { createEngineSound } from './drive/engine-sound.js';
 import { createWeatherSystem, shelterAt, WEATHERS } from './weather/index.js';
 import { createCitySound } from './sound/city-sound.js';
@@ -387,19 +388,26 @@ async function boot() {
   if (Q.get('pitch')) player.pitch = +Q.get('pitch') * Math.PI / 180;
   if (Q.has('fly')) player.fly = true;
   // ---- driving (js/drive/): the parked cars by the terminal can be driven in the street districts ----
-  // The car stays inside the loaded district (plus a margin of the street kept around it): a reload
-  // while driving would leave the car behind, so area changes wait until the player gets out.
-  const driveBounds = AREA.box ? { minX: AREA.box[0] - 150, minZ: AREA.box[1] - 150, maxX: AREA.box[2] + 150, maxZ: AREA.box[3] + 150 } : null;
+  // Driving 25 m past a district edge reloads the page at the next district with the car carried over
+  // (sessionStorage gtw.car: its pose, speed and whether the player sits in it); buildings are not entered
+  // by car. The bound (js/drive/world.js driveWorldOptions) only stops a car whose reload was refused.
+  const driveBounds = AREA.box ? driveWorldOptions(osm, AREA.box).bounds : null;
+  let carCarry = null;
+  try { carCarry = JSON.parse(sessionStorage.getItem('gtw.car') || 'null'); } catch (e) { }
+  // a car left with the player in it is only taken up again right after the reload that carried it
+  if (carCarry?.driving && !(Date.now() - (carCarry.t || 0) < 120000)) carCarry.driving = false;
+  const saveCar = () => { const c = drive?.snapshot(); if (c) try { sessionStorage.setItem('gtw.car', JSON.stringify({ ...c, t: Date.now() })); } catch (e) { } };
   // ---- weather (js/weather/) and sound (js/sound/): Y cycles 맑음/비/눈, V mutes, [ ] sets the volume.
   // The sound starts only inside the first key or pointer press (browsers allow audio after a gesture).
   const weather = createWeatherSystem({ THREE, scene, ground: K._.ground, start: WEATHERS.includes(Q.get('weather')) ? Q.get('weather') : 'clear' });
   const sound = SHOT ? null : createCitySound();
   let shelter = 'open';
   const drive = (!SHOT || Q.has('drive')) && (AREA.id === 'all' || AREA.id.startsWith('out:')) && Q.get('drive') !== '0'
-    ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, notice: t => toast(t), audio: createEngineSound({ mixer: sound }), walkFov: camera.fov,
+    ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, carry: carCarry, notice: t => toast(t), audio: createEngineSound({ mixer: sound }), walkFov: camera.fov,
       onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); } })
     : null;
   if (sound) for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => sound.unlock(), true);
+  if (drive) addEventListener('pagehide', saveCar);
 
   // ---- HUD / input ----
   const keys = {};
@@ -418,6 +426,7 @@ async function boot() {
     if (hist.length >= 4) { toast('구역 이동을 잠시 멈췄어요 (반복 이동 감지)'); return false; }
     hist.push(Date.now()); try { sessionStorage.setItem('areaHops', JSON.stringify(hist)); } catch (e) { }
     leaving = true;
+    saveCar();   // the car (and the player in it) goes along to the next page
     const enc = '#/' + key.split('/').map(encodeURIComponent).join('/');
     const href = `${enc}?p=${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)},${Math.round(((yawDeg % 360) + 360) % 360)}${Number.isFinite(pitchDeg) ? ',' + pitchDeg : ''}${basementPin ? '&basementPin=1' : ''}`;
     const lt = $('loading-text'); if (lt) lt.textContent = `${why} 불러오는 중…`; progress(0);
@@ -633,6 +642,7 @@ async function boot() {
     };
   })();
   route.start();
+  drive?.resume();
   camera.position.set(player.x, player.y + player.eye + relief(player.x, player.z), player.z);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   K._.ensureDetail(player.x, player.y + player.eye, player.z, SHOT ? 45 : 24, Infinity, SHOT ? null : camera);
@@ -710,6 +720,17 @@ async function boot() {
     const key = zn && zn.place ? `${zn.place}/${zn.floor || '1F'}` : (player.y < -2 ? 'underground' : 'street');
     reloadAt(key, player.x, player.y, player.z, player.yaw * 180 / Math.PI, areaName(id, META));
   }
+  // Driving: only outdoor districts change (25 m past the edge, after 0.6 s), never into a building.
+  let carWasActive = !!drive?.active;
+  function driveAreaWatch() {
+    if (AREA.id === 'all' || leaving || performance.now() - bootT < 2000) return;
+    const x = player.x, z = player.z, d = districtAt(x, z), id = 'out:' + d.id;
+    const clear = id !== AREA.id && [[25, 0], [-25, 0], [0, 25], [0, -25]].every(([a, b]) => districtAt(x + a, z + b).id === d.id);
+    if (!clear) { areaPending = null; return; }
+    if (id !== areaPending) { areaPending = id; areaSince = performance.now(); return; }
+    if (performance.now() - areaSince < 600) return;
+    reloadAt('street', x, player.y, z, player.yaw * 180 / Math.PI, areaName(id, META));
+  }
   function frame() {
     const elapsed = clock.getDelta();
     const dt = Math.min(elapsed, 0.05); t += dt;
@@ -744,6 +765,8 @@ async function boot() {
     // Keep the destination hash until the scheduled area reload reads it.
     if (!leaving) route.update(currentZone);
     if (!driving) { areaWatch(currentZone); portalCheck(startX, startZ); }
+    else driveAreaWatch();
+    if (drive && drive.active !== carWasActive) { carWasActive = drive.active; saveCar(); }
     pinUpdate();
     // the weather around the viewer: nothing falls indoors or underground (player.y is the local storey height)
     shelter = shelterAt(phys, player.x, player.y, player.z, currentZone, OUTDOOR);

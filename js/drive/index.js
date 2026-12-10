@@ -22,11 +22,16 @@ const ENTER_R = 3.4;           // from the car's centre, metres
 const EXIT_KMH = 15;           // getting out above this asks to slow down first
 
 // onHit({vehicle, speed, nx, nz, x, z, tag}): the driven or a parked car hit a wall (speed: m/s into it).
-export function createDriving({ THREE, scene, camera, phys, relief, player, osm = null, bounds = null, areaBox = null, spots = DRIVE_SPOTS, notice = () => { }, audio = null, walkFov = camera.fov, onHit = null }) {
+// carry: the player's car as js/main.js saved it ({x, y, z, heading, kind, color, speed, driving}). It stands in
+// for the parked car of DRIVE_SPOTS when it is in this district; with driving set the player is put straight
+// back in it at that speed (the page was reloaded at a district edge while driving).
+export function createDriving({ THREE, scene, camera, phys, relief, player, osm = null, bounds = null, areaBox = null, spots = DRIVE_SPOTS, carry = null, notice = () => { }, audio = null, walkFov = camera.fov, onHit = null }) {
   const sys = createDriveWorld(phys, { bounds, blockers: osm ? carBlockers(osm) : [], onHit });
   // only the cars whose spot lies inside the loaded district ([west, north, east, south])
   const here = s => !areaBox || (s.x > areaBox[0] && s.x < areaBox[2] && s.z > areaBox[1] && s.z < areaBox[3]);
-  const cars = spots.filter(here).map((s, i) => createDriveCar({ THREE, scene, phys, relief, sys, ...s, name: '차 ' + (i + 1) }));
+  const carried = carry && Number.isFinite(carry.x) && Number.isFinite(carry.z) && here(carry) ? carry : null;
+  const list = carried ? [{ x: carried.x, y: carried.y || 0, z: carried.z, heading: +carried.heading || 0, kind: carried.kind || spots[0].kind, color: carried.color ?? spots[0].color }, ...spots.slice(1)] : spots;
+  const cars = list.filter(here).map((s, i) => createDriveCar({ THREE, scene, phys, relief, sys, ...s, name: '차 ' + (i + 1) }));
   const chase = makeChaseCam(), CC = makeCamCollide(phys, relief);
   const mouse = { orbit: 0, pitch: 0, orbitIdle: 9 };
   const st = { car: null, near: null, steer: 0, autoStop: false, carOff: null };
@@ -47,15 +52,15 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     }
     return best;
   }
-  function enter(v) {
+  function enter(v, quiet = false) {
     st.car = v; st.steer = 0; st.autoStop = false; st.carOff = null;
     Object.assign(v.controls, { throttle: 0, brake: 0, steer: 0, handbrake: false });
     mouse.orbit = 0; mouse.pitch = 0; mouse.orbitIdle = 9;
     // the boom starts where the walker's eye was, and swings round behind the car
-    const camYaw = Math.atan2(v.pos.x - player.x, v.pos.z - player.z);
+    const camYaw = quiet ? v.heading : Math.atan2(v.pos.x - player.x, v.pos.z - player.z);
     chase.reset(syncView(v), camYaw); CC.reset();
     audio?.start();
-    notice('운전 · W 가속 · S 브레이크/후진 · A/D 핸들 · Space 핸드브레이크 · F 내리기');
+    if (!quiet) notice('운전 · W 가속 · S 브레이크/후진 · A/D 핸들 · Space 핸드브레이크 · F 내리기');
   }
   // the walker's spot beside the car: the driver's door (left, +x in the car), else the other side, behind, ahead
   function exitSpot(v) {
@@ -185,8 +190,26 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     if (st.car) return st.autoStop ? 'F · 멈추는 중…' : Math.abs(st.car.speed) * 3.6 > EXIT_KMH ? '' : 'F · 내리기';
     return st.near ? 'F · 타기' : '';
   }
+  // back in the carried car, rolling at the speed it had when the page reloaded (js/main.js calls this once the
+  // address has placed the walker, which would otherwise get the player out again)
+  function resume() {
+    if (!carried?.driving || !cars[0] || st.car) return false;
+    const v = cars[0];
+    player.x = v.pos.x; player.z = v.pos.z; player.y = v.pos.y;
+    enter(v, true);
+    const sp = Math.max(-11, Math.min(60, +carried.speed || 0));
+    v.ph.vx = sp; v.speed = sp;
+    if (Math.abs(sp) > 0.3) v.controls.brake = 0, v.controls.handbrake = false;
+    return true;
+  }
+  // the player's car (the one of DRIVE_SPOTS[0], wherever it was driven) for js/main.js to keep across reloads
+  function snapshot() {
+    const v = st.car || cars[0]; if (!v) return null;
+    return { x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2), heading: +v.heading.toFixed(4), kind: v.kind, color: v.color,
+      speed: st.car ? +v.speed.toFixed(2) : 0, driving: !!st.car };
+  }
   return {
-    cars, update, keepOut, prompt, pressF, mouseMove, leave,
+    cars, update, keepOut, prompt, pressF, mouseMove, leave, snapshot, resume, sys,
     get active() { return !!st.car; },
     get car() { return st.car; },
     get near() { return st.near; },

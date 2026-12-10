@@ -31,7 +31,7 @@ export function carBlockers(osm) {
       }
     }
   }
-  const out = [];
+  const out = [], roadAt = carriageways(osm);
   for (const b of osm.buildings || []) {
     if (!b.poly || b.poly.length < 3 || b.type === 'no' || b.type === 'roof' || (b.layer ?? 0) < 0 || (b.minHeight || 0) > 0.5) continue;
     if (b.tags?.amenity === 'parking' || b.tags?.parking) continue;
@@ -43,9 +43,64 @@ export function carBlockers(osm) {
       for (let k = 0; k < a.length; k += 2) if (a[k] > x0 && a[k] < x1 && a[k + 1] > z0 && a[k + 1] < z1 && pointInPoly(a[k], a[k + 1], b.poly)) { crossed = true; break; }
     }
     if (crossed) continue;
-    out.push(b.poly);
+    out.push(clipToKerb(b.poly, roadAt));
   }
   return out;
+}
+
+// Street-level carriageways (centre line and half width) in 20 m cells. roadAt(x, z, margin) returns the
+// segment whose carriageway contains (x, z) at least `margin` in from its kerb, or null.
+export function carriageways(osm) {
+  const CELL = 20, cells = new Map(), ck = (i, j) => i * 100003 + j;
+  for (const r of osm.roads || []) {
+    if (!CAR_ROADS.has(r.hw) || r.tunnel || r.bridge || (r.layer ?? 0) !== 0) continue;
+    const half = (r.width || 7) / 2;
+    for (let i = 1; i < r.pts.length; i++) {
+      const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], seg = { ax, az, bx, bz, half };
+      for (let ci = Math.floor((Math.min(ax, bx) - half) / CELL); ci <= Math.floor((Math.max(ax, bx) + half) / CELL); ci++)
+        for (let cj = Math.floor((Math.min(az, bz) - half) / CELL); cj <= Math.floor((Math.max(az, bz) + half) / CELL); cj++) {
+          const k = ck(ci, cj); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(seg);
+        }
+    }
+  }
+  return (x, z, margin = 0) => {
+    let best = null, bd = Infinity;
+    for (const s of cells.get(ck(Math.floor(x / CELL), Math.floor(z / CELL))) || []) {
+      const dx = s.bx - s.ax, dz = s.bz - s.az, l = dx * dx + dz * dz;
+      const t = l ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l)) : 0;
+      const d = Math.hypot(x - s.ax - t * dx, z - s.az - t * dz);
+      if (d < s.half - margin && s.half - d < bd) { bd = s.half - d; best = { s, cx: s.ax + t * dx, cz: s.az + t * dz, d }; }
+    }
+    return best;
+  };
+}
+// OSM outlines often reach a metre or two into the carriageway (the road widths are estimates): every corner
+// of the outline that lies on the road is moved out to the kerb, so the outline still stops a car that
+// leaves the road but no longer blocks the lane beside it.
+function clipToKerb(poly, roadAt) {
+  let out = null;
+  for (let i = 0; i < poly.length; i++) {
+    let [x, z] = poly[i];
+    for (let it = 0; it < 3; it++) {
+      const h = roadAt(x, z, 0.05); if (!h) break;
+      let nx = x - h.cx, nz = z - h.cz, d = Math.hypot(nx, nz);
+      if (d < 1e-6) { const dx = h.s.bx - h.s.ax, dz = h.s.bz - h.s.az, l = Math.hypot(dx, dz) || 1; nx = -dz / l; nz = dx / l; d = 1; } else { nx /= d; nz /= d; }
+      x = h.cx + nx * (h.s.half + 0.1); z = h.cz + nz * (h.s.half + 0.1);
+    }
+    if (x !== poly[i][0] || z !== poly[i][1]) { out ??= poly.map(p => p.slice()); out[i] = [x, z]; }
+  }
+  return out || poly;
+}
+
+// The car's world for an outdoor page: the building outlines, and a bound a little inside the street kept
+// round the district (js/areas.js CITY_MARGIN 220 m). Driving 25 m past the district edge reloads the page
+// at the next district with the car carried over (js/main.js), so the bound is only met when that reload
+// is refused; the OSM extent is the end of the map.
+export const BOUND_MARGIN = 200;
+export function driveWorldOptions(osm, box) {
+  const bb = osm.bbox || [-Infinity, -Infinity, Infinity, Infinity];
+  const bounds = box ? { minX: Math.max(bb[0], box[0] - BOUND_MARGIN), minZ: Math.max(bb[1], box[1] - BOUND_MARGIN), maxX: Math.min(bb[2], box[2] + BOUND_MARGIN), maxZ: Math.min(bb[3], box[3] + BOUND_MARGIN) } : null;
+  return { bounds, blockers: carBlockers(osm) };
 }
 
 export function createDriveWorld(phys, { bounds = null, grip = 1, onHit = null, blockers = [] } = {}) {
