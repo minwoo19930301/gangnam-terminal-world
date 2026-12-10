@@ -18,6 +18,8 @@ import { LANDMARKS } from './landmarks.js';
 import { pickReModels, reModelStandIns, loadReModels } from './remodels.js';
 import { createPedestrians } from './pedestrians.js';
 import { visitorClock } from './visitors.js';
+import { createDriving } from './drive/index.js';
+import { createEngineSound } from './drive/engine-sound.js';
 
 import { installRelief, relief } from './banpo_relief.js';
 import { jamwonRiverExtension } from './banpo_dem.js';
@@ -382,6 +384,13 @@ async function boot() {
   if (Q.get('yaw')) player.yaw = +Q.get('yaw') * Math.PI / 180;
   if (Q.get('pitch')) player.pitch = +Q.get('pitch') * Math.PI / 180;
   if (Q.has('fly')) player.fly = true;
+  // ---- driving (js/drive/): the parked cars by the terminal can be driven in the street districts ----
+  // The car stays inside the loaded district (plus a margin of the street kept around it): a reload
+  // while driving would leave the car behind, so area changes wait until the player gets out.
+  const driveBounds = AREA.box ? { minX: AREA.box[0] - 150, minZ: AREA.box[1] - 150, maxX: AREA.box[2] + 150, maxZ: AREA.box[3] + 150 } : null;
+  const drive = (!SHOT || Q.has('drive')) && (AREA.id === 'all' || AREA.id.startsWith('out:')) && Q.get('drive') !== '0'
+    ? createDriving({ THREE, scene, camera, phys, relief, player, bounds: driveBounds, notice: t => toast(t), audio: createEngineSound(), walkFov: camera.fov })
+    : null;
 
   // ---- HUD / input ----
   const keys = {};
@@ -433,12 +442,14 @@ async function boot() {
   canvas.addEventListener('click', lock);
   $('start').addEventListener('click', e => { $('start').classList.add('hidden'); lock(e); });
   document.addEventListener('pointerlockchange', () => document.body.classList.toggle('locked', document.pointerLockElement === canvas));
-  document.addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.0022)); } });
+  document.addEventListener('mousemove', e => { if (document.pointerLockElement === canvas && drive?.active) { drive.mouseMove(e.movementX, e.movementY); return; } if (document.pointerLockElement === canvas) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.0022)); } });
   addEventListener('keydown', e => {
     if (e.target.matches?.('input, select')) return;
     keys[e.code] = true;
     if (menuOpen) { if (/^Digit\d$|^Numpad\d$/.test(e.code)) pickFloorByKey(e.code); if (e.code === 'Escape' || e.code === 'KeyE') closeMenu(); return; }
-    if (e.code === 'KeyF') { player.fly = !player.fly; player.vy = 0; toast(player.fly ? '비행 모드 (Space 위 / C 아래)' : '걷기 모드'); }
+    if (e.code === 'KeyF' && !e.repeat && drive?.pressF()) return;
+    if (drive?.active && ['KeyF', 'KeyE', 'KeyR'].includes(e.code)) return;
+    if (e.code === 'KeyF' && !e.repeat) { player.fly = !player.fly; player.vy = 0; toast(player.fly ? '비행 모드 (Space 위 / C 아래)' : '걷기 모드'); }
     if (e.code === 'KeyE' && nearIt) use(nearIt);
     if (e.code === 'KeyM') { map.toggle(); if (map.isOpen()) document.exitPointerLock?.(); }
     if (e.code === 'KeyN' && !e.repeat) {
@@ -500,7 +511,7 @@ async function boot() {
   $('btn-use').addEventListener('click', () => nearIt && use(nearIt));
   $('btn-map').addEventListener('click', () => { resetTouch(); map.toggle(); });
   $('btn-run').addEventListener('click', () => { touch.run = !touch.run; $('btn-run').classList.toggle('on', touch.run); });
-  $('btn-fly').addEventListener('click', () => { player.fly = !player.fly; });
+  $('btn-fly').addEventListener('click', () => { if (!drive?.pressF()) player.fly = !player.fly; });
 
   // elevator / interact menu
   function use(it) {
@@ -699,9 +710,13 @@ async function boot() {
     const movementSteps = Math.max(1, Math.ceil(movementTime / 0.05));
     // Map arrivals and floor changes happen between frames. Only sweep the actual walking step.
     const startX = player.x, startZ = player.z;
-    for (let i = 0; i < movementSteps; i++) player.update(movementTime / movementSteps, input);
-    camera.position.set(player.x, player.y + player.eye + relief(player.x, player.z), player.z);
-    camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+    const driving = drive ? drive.update(movementTime, { f: input.f, s: input.s, hb: keys.Space }) : false;
+    if (!driving) {
+      for (let i = 0; i < movementSteps; i++) player.update(movementTime / movementSteps, input);
+      drive?.keepOut();
+      camera.position.set(player.x, player.y + player.eye + relief(player.x, player.z), player.z);
+      camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+    }
     daylight.sky.position.copy(camera.position);
     daylight.sync();
     for (const f of K._.frameFns) { try { f(dt, t, player); } catch (e) { } }
@@ -712,14 +727,15 @@ async function boot() {
     currentZone = phys.zoneAt(player.x, player.y + 0.1, player.z);
     // Keep the destination hash until the scheduled area reload reads it.
     if (!leaving) route.update(currentZone);
-    areaWatch(currentZone); portalCheck(startX, startZ); pinUpdate();
+    if (!driving) { areaWatch(currentZone); portalCheck(startX, startZ); }
+    pinUpdate();
     reLive?.update(camera, performance.now());
     const zname = currentZone ? currentZone.name : (player.y < -2 ? '지하' : '거리');
     updateText(hudZone, zname + (currentZone?.floor ? ` · ${currentZone.floor}` : ''));
     updateText(hudSub, currentZone?.sub || '');
     nearIt = null;
     let closest = Infinity;
-    for (const it of K._.interactables) {
+    if (!driving) for (const it of K._.interactables) {
       const dx = it.x - player.x, dz = it.z - player.z;
       if (Math.abs(dx) >= it.r || Math.abs(dz) >= it.r) continue;
       const distance = dx*dx + dz*dz;
@@ -727,11 +743,12 @@ async function boot() {
       if (it.elevator && !it.elevator.floors.some(f => Math.abs(f.y-player.y) < 1.5)) continue;
       closest = distance; nearIt = it;
     }
-    updateText(hudPrompt, nearIt ? `E · ${nearIt.label}` : '');
-    hudPrompt.classList.toggle('show', !!nearIt);
+    const carPrompt = drive?.prompt() || '';
+    updateText(hudPrompt, carPrompt || (nearIt ? `E · ${nearIt.label}` : ''));
+    hudPrompt.classList.toggle('show', !!(carPrompt || nearIt));
     $('btn-use').classList.toggle('show', !!nearIt);
     frames++; { const now = performance.now(); if (now - fpsT0 > 1000) { fps = frames * 1000 / (now - fpsT0); frames = 0; fpsT0 = now; adaptResolution(fps); } }
-    updateText(hudCoord, `x ${player.x.toFixed(0)}  z ${player.z.toFixed(0)}  높이 ${(player.y + relief(player.x, player.z)).toFixed(1)}m  ${player.fly ? '✈ ' : ''}${fps.toFixed(0)}fps${pixelRatio < Math.min(devicePixelRatio, 2) - 0.01 ? ` · 해상도 ${Math.round(pixelRatio / Math.min(devicePixelRatio, 2) * 100)}%` : ''}`);
+    updateText(hudCoord, `x ${player.x.toFixed(0)}  z ${player.z.toFixed(0)}  높이 ${(player.y + relief(player.x, player.z)).toFixed(1)}m  ${player.fly ? '✈ ' : ''}${driving ? `🚗 ${drive.kmh().toFixed(0)} km/h  ` : ''}${fps.toFixed(0)}fps${pixelRatio < Math.min(devicePixelRatio, 2) - 0.01 ? ` · 해상도 ${Math.round(pixelRatio / Math.min(devicePixelRatio, 2) * 100)}%` : ''}`);
     map.update(dt);
     // lazy floor detail near the camera (bounded per frame); screenshots paint new sign text immediately
     if (K._.ensureDetail(player.x, player.y + player.eye, player.z, SHOT ? 60 : 48, SHOT ? Infinity : 2, SHOT ? null : camera) && SHOT && K._.atlas.pending()) { K._.atlas.flushAll(); for (const p of K._.atlas.pages) p.t.needsUpdate = true; }
@@ -772,7 +789,7 @@ async function boot() {
   $('loading').classList.add('hidden');
   mark('ready');
   const reLive = reModels.length ? loadReModels({THREE, scene, models:reModels, stand:reStand, renderer, terrain:exteriorTerrain}) : null;
-  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight });
+  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive });
   frame();
 }
 boot().catch(e => { fail('boot', e); status('오류: ' + e.message); });
