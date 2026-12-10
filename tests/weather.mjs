@@ -97,6 +97,10 @@ const brake = name => {
   assert.equal(snd.probe().state, 'none');
   assert.equal(snd.toggleMute(), true); assert.equal(snd.setVolume(0.35), 0.4); assert.equal(snd.muted, false, 'raising the volume unmutes');
   assert.equal(createCitySound({ storage: store }).volume, 0.4, 'volume kept in localStorage');
+  // a broken stored volume falls back to the default, not to silence; toggleMute works pulled off the object
+  for (const bad of ['"loud"', 'null', '""']) { mem.set('gtw.sound', `{"volume":${bad}}`); assert.equal(createCitySound({ storage: store }).volume, 0.7, 'stored volume ' + bad); }
+  mem.set('gtw.sound', '{"volume":0}'); assert.equal(createCitySound({ storage: store }).volume, 0, 'a stored 0 stays 0');
+  const { toggleMute } = createCitySound({ storage: store }); assert.equal(toggleMute(), true, 'toggleMute without its object');
   lines.push(`sound: ${Object.keys(bufs).length} buffers synthesised, finite and deterministic; no context before a gesture`);
 }
 console.log(lines.join('\n'));
