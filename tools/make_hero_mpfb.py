@@ -56,8 +56,8 @@ FACE = json.loads(arg('face')) if arg('face') else {   # (--face '{}' renders th
     'nose-scale-depth-decr': 0.3, 'nose-hump-decr': 0.3, 'nose-point-width-incr': 0.15, 'nose-point-down': 0.15,
     # the Asian macro's full lips thinned and set back, the corners a touch up; thinned lips part, so their middles are
     # brought together again (a closed, neutral mouth)
-    'mouth-upperlip-volume-decr': 0.6, 'mouth-lowerlip-volume-decr': 0.75, 'mouth-lowerlip-height-decr': 0.3, 'mouth-upperlip-height-decr': 0.2, 'mouth-scale-vert-decr': 0.15,
-    'mouth-scale-depth-decr': 0.5, 'mouth-trans-backward': 0.25, 'mouth-upperlip-middle-down': 0.35, 'mouth-lowerlip-middle-up': 0.35, 'mouth-cupidsbow-incr': 0.3, 'mouth-angles-up': 0.12,
+    'mouth-upperlip-volume-decr': 0.7, 'mouth-lowerlip-volume-decr': 0.8, 'mouth-scale-horiz-incr': 0.2, 'mouth-lowerlip-height-decr': 0.3, 'mouth-upperlip-height-decr': 0.2, 'mouth-scale-vert-decr': 0.15,
+    'mouth-scale-depth-decr': 0.5, 'mouth-trans-backward': 0.25, 'mouth-upperlip-middle-down': 0.35, 'mouth-lowerlip-middle-up': 0.35, 'mouth-cupidsbow-incr': 0.3, 'mouth-angles-up': 0.2,
     # fuller upper lids over a slightly more open eye, no bags
     'l-eye-eyefold-down': 0.1, 'r-eye-eyefold-down': 0.1, 'l-eye-height2-incr': 0.3, 'r-eye-height2-incr': 0.3,
     'l-eye-bag-decr': 0.2, 'r-eye-bag-decr': 0.2,

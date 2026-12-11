@@ -29,7 +29,7 @@
     "total": 2182
    }
   ],
-  "bytes": 1541332,
+  "bytes": 1541452,
   "tex": {
    "body_albedo": "minjun_skin.jpg",
    "body_normal": "minjun_skin_normal.jpg",
@@ -322,7 +322,7 @@
    },
    "lower_lash_faces_removed": 82,
    "eye_cornea_faces_removed": 490,
-   "scalp_verts": 649,
+   "scalp_verts": 651,
    "blink_body_verts": 224,
    "blink_lashes_verts": 136
   }
