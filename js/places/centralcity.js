@@ -1348,8 +1348,14 @@ function buildPlace(K) {
     // Entrance portal faces the interior connection at the start of the north passage.
     for(const py of [y0,y1])BPrism([entryX-1.2,py-1.2,entryX+1.2,py+1.2],YB1,3.18,'ccHosHoney',false);
     BPrism([entryX-1.2,y0,entryX+1.2,y1],YB1+2.99,.44,'ccHosHoney',false);
-    const q=BP(entryX-1.4,ym),back=BP(entryX-2.4,ym),rot=Math.atan2(back[0]-q[0],back[1]-q[1]);
-    sign('HOUSE OF SHINSEGAE',{x:q[0],z:q[1],y:YB1+3.05,w:2.6,h:.30,rotY:rot,bg:null,fg:'#5a3414',font:SERIF,pxPerM:160});
+    // HP shears the corridor. Align the letters to the exposed panel edge,
+    // not the walkway centreline: those angles differ in this guide transform.
+    const a=BP(entryX-1.2,y0),b=BP(entryX-1.2,y1),from=BP(entryX-5,ym);
+    const m=a.map((v,i)=>(v+b[i])/2),span=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    let nx=(a[1]-b[1])/span,nz=(b[0]-a[0])/span;
+    if(nx*(from[0]-m[0])+nz*(from[1]-m[1])<0){nx=-nx;nz=-nz;}
+    sign('HOUSE OF SHINSEGAE',{x:m[0]+nx*.065,z:m[1]+nz*.065,y:YB1+3.21,
+      w:Math.min(span-.22,2.8),h:.29,rotY:Math.atan2(nx,nz),bg:null,fg:'#5a3414',font:SERIF,pxPerM:160});
     const st=BPst(entryX-5,y1+4);lbox(st[0],st[1],.42,.12,YB1,1.48,0x4d3926,{solid:false});
     lsign(['하우스 오브 신세계','푸드홀'],st[0],st[1]+.07,YB1+1.04,.38,.6,'E',{bg:'#f1e5cc',fg:'#5c422b',font:SERIF});
     // Reeded glazing appears on the flanks without closing the corridor or any shop entry.
