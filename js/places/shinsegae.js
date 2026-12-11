@@ -3620,7 +3620,7 @@ export function build(K) {
   }
 
 
-  // ================================================================= 1F — official 2026-11-06 plan cells
+  // ================================================================= 1F — official plan cells, 2026-12-03 jewelry / eyewear update
   // Pixel data is retained here so each name can be checked directly against the guide.
   // The photo-corrected registration is documented in research.plan_transform.
   const beautyDescription = landmark => landmark ? `화장품 · 향수 · ${landmark}` : '화장품 · 향수';
@@ -3630,7 +3630,7 @@ export function build(K) {
     ['바비 브라운',143,609,208,668],['구찌 코스메틱',234,609,282,669],['겔랑',283,609,355,669],['키엘',388,608,454,662],['산타마리아 노벨라',455,608,520,662],['시세이도',521,608,587,662],['랑콤',588,608,653,662],['시슬리 코스메틱',682,610,750,669],['끌레드뽀 보떼',752,610,794,669],
     ['맥',142,688,207,746],['나스',234,688,282,746],['톰포드 뷰티',284,688,355,746],['샤넬 코스메틱',682,688,794,746,'더 스테이지 옆'],
     ['디올화장품',143,782,207,841,'1게이트 안쪽 · 아베다 건너편'],['아베다',234,782,282,841],['에스티로더',283,782,355,841],['프라다 뷰티',690,786,750,843],['바이레도',752,786,802,843],
-    ['메이크업 포에버',143,861,175,926],['베네피트',177,861,208,926],['오휘/후',234,861,282,926],['설화수',283,861,355,926],['로에베 퍼퓸',388,861,445,926],['크리드',447,861,492,926],['킬리안',495,861,544,926],['아쿠아 디파르마',546,861,598,926],['탬버린즈',600,861,653,926],['케이스스터디',682,861,794,926],
+    ['메이크업 포에버',143,861,175,926],['베네피트',177,861,208,926],['오휘/후',234,861,282,926],['설화수',283,861,355,926],['로에베 퍼퓸',388,861,445,926],['크리드',447,861,492,926],['킬리안',495,861,544,926],['아쿠아 디파르마',546,861,598,926],['탬버린즈',600,861,653,926],['젠틀몬스터',682,861,794,926],
     ['다이슨 뷰티',143,933,208,968],['메종 프란시스 커정',820,575,850,624],['샤넬 코스메틱',820,664,876,720,'메자닌 에스컬레이터 옆'],
     ['탐포드 선글라스(DK)',820,863,851,881],['레이벤 선글라스',820,882,851,900],
     ['페라가모 선글라스(룩)',820,901,851,919],['케어링 선글라스',820,920,851,938]
@@ -3652,6 +3652,12 @@ export function build(K) {
     ['프릿',[[453,1014],[458,1008],[483,993],[492,993],[492,1024],[489,1029],[483,1033],[478,1033],[458,1028],[454,1024],[452,1020]]],
     ['아르투스 베르트랑',[[507,1014],[509,1009],[515,1004],[533,1004],[533,1016],[548,1032],[548,1040],[526,1039],[514,1036],[508,1032],[506,1027]]],
     ['리오레',[[561,1031],[575,1011],[575,1004],[592,1004],[598,1008],[600,1012],[600,1030],[596,1034],[590,1037],[561,1040]]],
+    // The 12/03 operator map removes the old curved eyewear bay. Its
+    // four individually named jewellery islands use the same display grid.
+    ['어니스트서울',[[611,947],[657,947],[665,951],[669,959],[669,977],[663,987],[653,988],[613,962]]],
+    ['루미너스랩',[[685,959],[689,951],[697,947],[707,947],[716,951],[719,959],[719,989],[685,989]]],
+    ['아가트',[[737,955],[747,948],[792,949],[792,962],[753,987],[746,989],[739,986],[737,982]]],
+    ['베베르',[[624,993],[632,993],[642,999],[656,1009],[653,1012],[636,1014],[627,1013],[624,1010]]],
   ];
   const planRect=(x0,y0,x1,y1,map=PLAN)=>{const a=map(x0,y0),b=map(x1,y1);return[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];};
   // The official cells retain their full plan footprint; furniture sits inside each cell,
@@ -3782,7 +3788,7 @@ export function build(K) {
   const remapRect=(r)=>{const a=lowerRemap(r[0],r[1]),b=lowerRemap(r[2],r[3]);return[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];};
   const nativeCounterTools={box,hq,sign,zone,beautyPerson};
   function planCounter(name,r,{y=0,kind='cos',floor='1F',customerSide=0,landmark}={}) {
-    // The four sunglass counters face the Case Study aisle. Their shared
+    // The four sunglass counters face the Gentle Monster aisle. Their shared
     // guide outline backs onto the women's room and the mezzanine escalator.
     const eyewear=/선글라스/.test(name);
     const remapped=floor==='1F'&&!eyewear,N=nativeCounterTools,T=remapped?lowerRemap:(u,v)=>[u,v];
@@ -3794,11 +3800,11 @@ export function build(K) {
     const zone=(name,fl,sub,r,ya,yb,priority)=>N.zone(name,fl,sub,R(r),ya,yb,priority);
     const beautyPerson=(u,v,yy,rot,staff,index,bag)=>N.beautyPerson(...T(u,v),yy,remapped?FACE.E:rot,staff,index,bag);
     const [u0,v0,u1,v1]=r,u=(u0+u1)/2,v=(v0+v1)/2,w=u1-u0,d=v1-v0;
-    // The 1F guide cuts the corner towards Gentle Monster and the sunglasses
-    // counter. Keep this diagonal part of the public walk clear.
-    const caseOutline = floor === '1F' && name === '케이스스터디'
-      ? [[682,861],[794,861],[794,886],[767,926],[682,926]].map(p => PLAN(...p)) : null;
-    if (caseOutline) K.zone({name,floor,sub:'패션 · 라이프스타일',poly:caseOutline.map(p => P(...p)),y0:y,y1:y+2.6,priority:3});
+    // 12/03 places Gentle Monster in this clipped bay east of Tamburins;
+    // retain the diagonal aisle between the bay and the sunglasses row.
+    const gentleOutline = floor === '1F' && name === '젠틀몬스터'
+      ? [[683,861],[793,861],[793,887],[767,924],[683,924]].map(p => PLAN(...p)) : null;
+    if (gentleOutline) K.zone({name,floor,sub:'아이웨어',poly:gentleOutline.map(p => P(...p)),y0:y,y1:y+2.6,priority:3});
     else if (customerSide) {
       // Map search takes the player to the zone centre. Use the viewing side
       // of the mezzanine case, so each destination is on the gallery floor.
@@ -4414,13 +4420,12 @@ export function build(K) {
         beautyPerson(u,v+.28,y,FACE.N,true,0);
         return;
       }
-      if(caseOutline){
-        // The user's 1F walk shows an open, pale lattice enclosure behind
-        // Byredo and the illuminated Casestudy name. The plan gives its cell;
-        // individual merchandise, fixture spacing and entrance are estimates.
+      if(gentleOutline){
+        // Keep the old low shelving and open circulation as schematic
+        // fittings for the new eyewear cell, not a measured Gentle Monster interior.
         const frame=0xe3e0d6, shelf=0xf2efe7, trim=0xb5b0a3;
         const left=u0+.28,right=u1-.28,back=v1-.27,front=v0+.27;
-        const sideEnd=T(...caseOutline[2])[1]-.12,backStart=T(...caseOutline[3])[0]+.12;
+        const sideEnd=T(...gentleOutline[2])[1]-.12,backStart=T(...gentleOutline[3])[0]+.12;
         const framePoints=[[left,front],[left,sideEnd],[backStart,back],[right,back],[right,front]];
         const framePoly=framePoints.map(p => P(...T(...p)));
         K.hpoly(0xe9e6df,framePoly,y+.018);
@@ -4436,13 +4441,9 @@ export function build(K) {
             K.wall(...pa,...pb,y+h,y+h+.045,{mat:frame,thick:.045,solid:false});
         }
         box(right,front,.045,.045,y,2.35,frame,{solid:false});
-        sign('Casestudy',(backStart+right)/2,back-.05,y+2.15,'N',Math.min(2.0,right-backStart-.2),.22,
-          {bg:null,fg:'#d9f2ff',bold:false,twoSided:true});
-        for(const [x,face,end] of [[left-.04,'W',sideEnd],[right+.04,'E',back]])
-          sign('Casestudy',x,(front+end)/2,y+2.15,face,Math.min(2.0,end-front-.2),.22,
-            {bg:null,fg:'#d9f2ff',bold:false,twoSided:true});
-        // Shelves and abstract shoe/bag forms suggest the fashion display
-        // without reproducing promotional graphics from the private photo.
+        sign('GENTLE MONSTER',(backStart+right)/2,back-.05,y+2.15,'N',Math.min(2.2,right-backStart-.2),.22,
+          {bg:'#e7e5dd',fg:'#282727',bold:false});
+        // Abstract eyewear on generic low shelves; no borrowed brand artwork.
         for(const side of [-1,1]){
           const x=side<0?left+.29:right-.29,fullDepth=Math.min(d-1.15,3.8),near=v+.28-fullDepth/2;
           const far=side<0?Math.min(near+fullDepth,sideEnd-.10):near+fullDepth;
@@ -4452,8 +4453,12 @@ export function build(K) {
           beautyObstacles.push(R([x-.25,z-depth/2,x+.25,z+depth/2]));
           for(let i=0;i<5;i++){
             const zz=z-depth*.4+i*depth*.2;
-            box(x,zz,.30,.24,y+.49,.15,[0x2d3031,0xded4c3,0x84433b,0x6d7a7c,0xc4a974][i],{solid:false});
-            box(x,zz,.21,.16,y+.64,.10,i%2?0xc8beb0:0x444344,{solid:false});
+            const tone=[0x2d3031,0xcbb399,0x68433b,0x6d7a7c,0xa48f72][i];
+            for(const du of [-.079,.079]){
+              box(x+du,zz,.088,.033,y+.57,.055,tone,{solid:false});
+              box(x+du,zz-.065,.032,.13,y+.57,.022,tone,{solid:false});
+            }
+            box(x,zz,.078,.023,y+.591,.02,tone,{solid:false});
           }
         }
         return;
@@ -6192,8 +6197,6 @@ export function build(K) {
       });
     }
     for(const [name,pixels,fronts]of jewelleryWedges)curvedBoutique(name,pixels,fronts);
-    const gentlePixels=[[631,947],[810,947],[795,964],[772,984],[746,1003],[713,1021],[676,1036],[631,1048]];
-    curvedBoutique('젠틀몬스터',gentlePixels,[0,1,2,3,4,5,6],true);
     // L01: service walls were stored as local coordinates, so transform them too.
     const remap=(u,v)=>[67*(1-v/84.7),84.7*(1-u/67)];
     for(const [u,v,U,V]of[[54.3,0,54.3,13.3],[54.3,13.3,61.1,13.3],[61.1,13.3,61.1,9.5],[61.1,9.5,67,9.5]])wall(...remap(u,v),...remap(U,V),0,3.1,{mat:0xe8e2d7,thick:.14});

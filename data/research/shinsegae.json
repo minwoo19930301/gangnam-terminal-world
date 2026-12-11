@@ -652,6 +652,12 @@
     "guide": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/11/10/pLc2zpesvkoW.png",
     "layout": "The main wing has two sloping passages between the atrium and the outer fashion aisle. One passes between BEAKER and ENFÖLD. The other passes between Sea New York and Maison Kitsuné. Each shop's floor finish and map outline follow the continuous diagonal on the guide. Display positions are schematic."
   },
+  "ground_floor_eyewear_and_jewellery_20261212": {
+    "source": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/03/9FpT8dkycVeB.png",
+    "directory": "https://www.shinsegae.com/store/floor.do?storCd=SC00002",
+    "observation": "12월 3일 강남점 1F 도면은 탬버린즈 옆 모서리가 잘린 셀에 젠틀몬스터를 표시한다. 예전 젠틀몬스터 곡선 매장을 대신해 어니스트서울·루미너스랩·아가트·두브니/베베르가 각각 표시된 주얼리 섬이 있다. 공식 입점 목록에는 베베르가 있으며 도면의 두브니/베베르를 두 개의 개별 매장으로 분리하지 않는다.",
+    "model": "1F 케이스스터디 간판과 구 젠틀몬스터 독립 구역을 제거한다. 기존 케이스스터디 베이의 모서리와 보행 폭을 유지하면서 젠틀몬스터 이름과 눈에 띄는 단순 안경 진열을 사용한다. 주얼리 섬은 도면에 식별되는 네 회색 폴리곤에 표시하고 두브니/베베르 공동 셀은 공식 목록에 있는 베베르로만 표시한다. 4F 케이스스터디에는 변경이 없다. 모형 집기·간판은 평면을 참고한 표현이며 실제 점포 내부 실측이나 로고 복제는 아니다."
+  },
   "ground_floor_visitor_map_arrivals_20261117": {
     "guide": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/08/06/DWUvdakUS5Xd.png",
     "layout": "The ground floor map destination is in the public entrance aisle facing the popup hall. The eyewear hall destination is on the shared customer approach. The east and west escalator map destinations are on the level aprons for their adjoining flights. The individual shops and the popup retain their own entries. The precise map arrival points are in-game walking positions.",
