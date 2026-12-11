@@ -938,7 +938,6 @@ async function boot() {
     if (driving) driverFigure ??= createDriverFigure(THREE);
     driverFigure?.update(driving ? drive.car : null, driving && !avatarPin, camera);
     daylight.sky.position.copy(camera.position);
-    daylight.sync();
     for (const f of K._.frameFns) { try { f(dt, t, player); } catch (e) { } }
     if (traffic) traffic.update(dt, camera, trafficNear());
     if (crowdMotion) visitorClock.value = t;
@@ -960,6 +959,8 @@ async function boot() {
       coverAt = { x: player.x, y: player.y, z: player.z }; coverReach(phys, player.x, player.y, player.z, coverRing);
     }
     weather.update(dt, { shelter, camera, height: renderer.domElement.height, reach: coverRing });
+    // after the weather: the sky reads this frame's weatherCloudiness / weatherHaze, not last frame's
+    daylight.sync();
     if (sound) {
       const W = weather.state;
       sound.update(dt, { rain: W.rain, snow: W.snow, wet: W.wet, shelter, inCar: driving });
