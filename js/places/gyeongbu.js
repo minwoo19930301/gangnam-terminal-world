@@ -2885,20 +2885,21 @@ export function build(K) {
     ];
     for(const [type,b] of cutTypes.entries()){
       const heads=[],stems=[],centres=[];
-      for(let k=0;k<3;k++){
-        const a=k*2.39996, y=b.long*(1+(k-1.5)*.225);
-        const x=Math.cos(a)*b.spread, z=Math.sin(a)*b.spread;
+      for(let k=0;k<4;k++){
+        const a=k*2.39996, y=b.long*(k===3?.57:1+(k-1.5)*.225);
+        const spread=b.spread*(k===3?.69:1);
+        const x=Math.cos(a)*spread, z=Math.sin(a)*spread;
         const yy=y+(type===1?.045:0);
-        const r=b.crown*(.85+(k%3)*.08);
+        const r=b.crown*(k===3?.78:1.06+(k%3)*.12);
         const petal=[],faces=[];
         for(let row=0;row<(k<2?b.rows:1);row++){
-          const rr=r*(1-row*.275),wide=type===1?.043:.02;
+          const rr=r*(1-row*.275),wide=type===1?.053:.029;
           for(let j=0;j<b.petals;j++){
             const a0=j*2*PI/b.petals+row*.56;
             const a1=a0-.46,a2=a0+.46, i=petal.length;
-            petal.push([x+Math.cos(a0)*rr*.22,yy+row*.014,z+Math.sin(a0)*rr*.22],
+            petal.push([x+Math.cos(a0)*rr*.22,yy+row*.019,z+Math.sin(a0)*rr*.22],
               [x+Math.cos(a1)*rr*.88,yy+wide,z+Math.sin(a1)*rr*.88],
-              [x+Math.cos(a0)*rr,yy+wide*.78,z+Math.sin(a0)*rr],
+              [x+Math.cos(a0)*rr,yy+wide*.84,z+Math.sin(a0)*rr],
               [x+Math.cos(a2)*rr*.88,yy+wide,z+Math.sin(a2)*rr*.88]);
             faces.push([i,i+2,i+1],[i,i+3,i+2]);
           }
@@ -3133,12 +3134,14 @@ export function build(K) {
         return {y:y+h*.76,type};
       }
       const h=(.32+(tier===1?.065:0))*variation;
+      const tall=(.9+.17*Math.sin(slot*1.07+lot))*(tier===2?1.16:1)*variation;
       deco('marketBucket',u,v,y,.30,.33,h,lot%5===0?0x294963:0x282e2c,false,spin);
-      const lean=-face*(.16+.07*Math.sin(slot*1.29+lot));
-      deco('marketStems',u,v,y+h*.84,variation*profile.spread/cutTypes[0].spread,variation*profile.spread/cutTypes[0].spread,variation*profile.long/cutTypes[0].long,lot%2?0x547d3e:0x52734c,false,spin,lean);
-      deco('marketPetals'+type,u,v,y+h*.84,variation,variation,variation,tone,false,spin,lean);
-      if(slot%4===2)deco('marketSleeve',u,v,y+h*.67,.30,.30,.24+profile.long*.13,lot%2?0xd7caaa:0xd6d7c9,false,spin+face*PI/2,lean);
-      return {y:y+h*.76, type};
+      const lean=-face*(.33+.10*Math.sin(slot*1.29+lot));
+      deco('marketStems',u,v,y+h*.84,variation*profile.spread/cutTypes[0].spread,variation*profile.spread/cutTypes[0].spread,tall*profile.long/cutTypes[0].long,lot%2?0x547d3e:0x52734c,false,spin,lean);
+      deco('marketPetals'+type,u,v,y+h*.84,variation,variation,tall,tone,false,spin,lean);
+      if(slot%4===2)deco('marketSleeve',u,v,y+h*.68,.31,.315,.21+profile.long*.27,lot%2?0xd7caaa:0xd6d7c9,false,spin+face*PI/2,lean);
+      else if(tier!==2&&slot%3===0)deco('marketSleeve',u,v,y+h*.71,.32,.302,.29+profile.long*.22,0xe6f2e6,'glass',spin+face*PI/2,lean);
+      return {y:y+h*.76,type};
     }
     // Customer views identify the open timber arch, nursery shelves and cut-wood bins at shop 185.
     // All local parts share the marked stall origin. The central passage remains open.
@@ -3213,9 +3216,9 @@ export function build(K) {
             const vn=v-1.68+k*.48+Math.sin(k*3.92+n)*.035;
             const detailed=v===95.8 || (u>=55.8&&v>=66&&v<85);
             const stock=bunch(bu,vn,by,lot,tier,s,k,detailed);
-            if(stock&&tier===0&&(k===1||k===5)){
-              if((u===55.8||u===61.6||v===95.8)&&v>=66&&v<=95.8)
-                lsign(cutTypes[stock.type].name,bu+s*.162,vn,stock.y,.152,.080,s>0?'+u':'-u',{bg:'#f7f3e4',fg:'#33453b',pxPerM:390,padding:.035});
+            if(stock && ((tier===0&&(k===1||k===5)) || (detailed&&tier===2&&k%3===0))){
+              if(detailed)
+                lsign([cutTypes[stock.type].name,k%3===0?'한 단':'절화'],bu+s*.162,vn,stock.y+.015,.163,.114,s>0?'+u':'-u',{bg:'#f9f7ed',fg:'#334872',pxPerM:420,padding:.014,bold:false});
               else db(bu+s*.155,vn,stock.y-.04,.012,.137,.078,0xe8e4d2);
             }
           }
@@ -3223,7 +3226,19 @@ export function build(K) {
       }
 
       db(u,v,fy+1.52,.54,3.6,.05,0x9a8466);
-      if(u!==cutU || v!==cutV)for(let k=0;k<6;k++){const bv=v-1.48+k*.59;if(!nearColumn(u,bv,.7))dp(u,bv,fy+1.57,.14,.6,0x1e2222);}
+      if(u!==cutU || v!==cutV)for(let k=0;k<6;k++){
+        const bv=v-1.48+k*.59;if(nearColumn(u,bv,.7))continue;
+        if(u>=55.8&&v>=66&&v<85&&k%3!==2){
+          // Extra bundles lie on the stall's existing shelf, never in the
+          // public aisle. Tall leaves project vertically behind the blooms.
+          const c=2+Math.floor((n+k)%3);
+          const s=k%2?1:-1,yy=fy+1.56, lean=s*.46;
+          const profile=cutTypes[c];
+          deco('marketSleeve',u+s*.12,bv,yy,.29,.28,.25,0xe8e3ca,k%3===0?'glass':false,k*.7,lean);
+          deco('marketStems',u+s*.12,bv,yy,.72,.72,profile.long*3.1,0x63774c,false,k*.7,lean);
+          deco('marketPetals'+c,u+s*.12,bv,yy,.88,.88,.97,profile.tones[(k+n)%4],false,k*.7,lean);
+        }else dp(u,bv,fy+1.57,.14,.23+(k%2)*.19,0x1e2222);
+      }
       if(n%2===0){db(u+1.5,v+1.55,fy,.6,.4,.3,0x2f6fb4);db(u-1.5,v+1.55,fy,.6,.4,.35,0x6e5640);}
     }
     function artificial(u,v,n){
