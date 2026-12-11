@@ -32,6 +32,8 @@ export const meta = {
     'https://creatrip.com/en/blog/1665',
     'https://www.localnaeil.com/News/View/641446/10',
     'https://mediahub.seoul.go.kr/archives/2016771',
+    'https://gotomall.kr/stores?menu=fashion',
+    'https://culture.seoul.go.kr/culture/culture/cultureEvent/view.do?cultcode=153304',
     'https://www.koreatodo.com/express-bus-terminal-shopping',
     'https://blog.naver.com/s9917104/224463975835',
     'https://blog.naver.com/marketer_jyh/224465977099',
@@ -170,6 +172,7 @@ const directoryBays = [
   ['A', -265, 'A-012', '레몬상자', 'tarot', '#6d4334', '#ffe6b3'],
   ['A', -215, 'A-021', '미나키즈', 'junior', '#f5efe1', '#51777c'],
   ['D', -266, 'D-016', '클릭', 'apparel', '#454347', '#fff9ec'],
+  ['D', -98.25, 'D-057', '바글바글', 'apparel', '#30262a', '#fff0f5'],
   ['C', -181, 'C-028', '제원 · 블레스드진', 'apparel', '#374753', '#f4e7ce'],
   ['B', -107, 'B-052', '보니따', 'apparel', '#705a50', '#faf3e0'],
   ['D', 34, 'D-069·070', '스토리지21', 'apparel', '#324848', '#f7ebd2'],
@@ -1355,6 +1358,18 @@ export function build(K) {
       for (const side of [.16,W-.16]) lsign(loc,'ANY TIME',side,-.10,FL+2.37,.51,.19,outFace(loc),
         {rotY:FACE[outFace(loc)]+(side < W/2 ? .82 : -.82),bg:'#252629',fg:'#faf9ec',box:.035,twoSided:true,pxPerM:180});
       return;
+    }
+    if (loc.num === 'D-057' && info.name === '바글바글') {
+      // Photo: black projecting Korean blade, pink English letters across the
+      // glazing, warm open entrance and clothes rails just under the sign.
+      lsign(loc,'바글바글',W-.25,-.22,FL+2.43,.63,.23,outFace(loc),
+        {bg:info.bg,fg:info.fg,box:.065,twoSided:true,pxPerM:174});
+      lsign(loc,'Baggle Baggle',W*.50,.09,FL+2.05,Math.min(W*.94,2.42),.28,outFace(loc),
+        {bg:null,fg:'#ff99d4',font:'cursive',italic:true,pxPerM:190});
+      for (const a of [.14,W-.14]) {
+        lbox(loc,a-.018,a+.018,-.025,.018,FL,2.13,0x654d48,{solid:false});
+        lquadH(loc,a-.04,a+.04,.02,.25,FL+.007,0x785c55,true);
+      }
     }
     const myeong = loc.num === 'A-144' && info.name === '명플라워';
     placeShopStock(K,info.specialty,[x,FL+.02,z],ROT,[sx,1,sz*loc.fr.dv],
@@ -2667,7 +2682,8 @@ export function build(K) {
       K.slab(R(u0,v-.28,u1,front),FL,{mat:M.floor,edge:false});
       K.slab(R(u0-.10,v-.28,u1+.10,front),CY+.25,{under:M.ceil,walk:false,edge:false});
       for (const side of [u0,u1]) wallV(side,v-.28,front,FL,CY,{mat:M.wall});
-      sg('원베일리 · 고터세빛 관광안내센터',u,front,FL+2.70,2.6,.24,'+v',{bg:'#34353b',fg:'#fff2d4'});
+      sg('고터·세빛 관광안내센터',u,front,FL+2.70,2.60,.29,'+v',
+        {bg:'#902452',fg:'#fff0f5',sub:'반포한강공원 · 지하 공공보행통로',pxPerM:160,box:.045});
       K.zone({name:'원베일리 공공보행통로 연결부',floor:'B1',sub:'고터세빛 관광안내센터 · 반포한강공원',
         poly:R(u0,v-.28,u1,front),y0:FL-.5,y1:CY,priority:4});
     } else buildExit(X);
@@ -3400,6 +3416,48 @@ export function build(K) {
   { const X = EXITS.find(e => e.id === '1'); furnish(X.uc, () => {
     sg(['나가는 길 안내', 'G9 → 한가람문구 · 다이소'], X.uc - 2.7, lay(X.uc).fD - 0.11, FL + 1.85, 1.7, 1.05, '-v', { bg: '#fffdf5', fg: '#b45e1f', sub: '한가람문구를 지나 다이소 1번 출입구', pxPerM: 120 });
   }); }
+
+  // Seoul's photo has the D-057 sign on the left when walking west. Rebuild
+  // that south-aisle cue as a narrow printed panel formed across the transverse
+  // metal baffles, then repeat at the westward decision points. The precise
+  // spacing of signs beyond the photographed patch is a fit to our floor plan.
+  tx('gt_river_main',768,128,[3.9,.58],(g,w,h)=>{
+    g.fillStyle='#8b204b';g.fillRect(0,0,w,h);
+    g.fillStyle='#a6305c';g.fillRect(0,0,w,3);g.fillRect(0,h-3,w,3);
+    g.fillStyle='#fceff2';g.textAlign='center';g.textBaseline='middle';
+    g.font='bold 67px sans-serif';
+    [...'반포한강공원'].forEach((letter,i)=>{g.save();g.translate(w-140-i*78,h/2);g.rotate(Math.PI/2);g.fillText(letter,0,0);g.restore();});
+    g.font='21px sans-serif';g.fillText('Banpo Hangang Park',172,h*.62);
+    for (const center of [40,w-42]) {
+      g.lineWidth=5;g.strokeStyle='#fceff2';
+      for(const d of [-7,8]){g.beginPath();g.moveTo(center+d+12,h*.23);g.lineTo(center+d-11,h/2);g.lineTo(center+d+12,h*.77);g.stroke();}
+    }
+  });
+  tx('gt_river_arrow',256,96,[1.2,.46],(g,w,h)=>{
+    g.fillStyle='#8b204b';g.fillRect(0,0,w,h);
+    g.lineWidth=6;g.strokeStyle='#fceff2';
+    for(const x of [52,114,176]){g.beginPath();g.moveTo(x+16,16);g.lineTo(x-14,h/2);g.lineTo(x+16,h-16);g.stroke();}
+  });
+  const southPink = [-94,-116,-142,-166,-191,-215,-237,-261,-283,-301];
+  for (const [i,u] of southPink.entries()) furnish(u,()=>{
+    const L=lay(u),v=(L.fC+L.fD)/2,y=AY-.255;
+    if (blocked(u,v-.8,v+.8)) return;
+    if(i===0)for(let du=-2.8;du<=2.8;du+=.46){
+      bx(u+du-.083,u+du+.083,v-1.89,v+1.89,y+.018,.24,0xeeeae3,{solid:false});
+    }
+    const wide=i===0||i===4||i===8, length=wide?3.9:1.2;
+    bx(u-length/2,u+length/2,v-.29,v+.29,y+.007,.036,0x702040,{solid:false,skip:['bottom']});
+    // The printed underside uses one UV over the whole ribbon, not tiling.
+    K.quad(wide?'gt_river_main':'gt_river_arrow',
+      R(u-length/2,v-.29,u+length/2,v+.29).map(([x,z])=>[x,y,z]),
+      [0,-1,0],[[0,1],[1,1],[1,0],[0,0]]);
+  });
+  furnish(-307,()=>{
+    const L=lay(-307), v=(L.fC+L.fD)/2;
+    // West plaza: right turn when facing G1, past the public seating.
+    sg('고터·세빛 관광안내센터   →',-306.8,v,FL+2.58,3.12,.25,'+u',
+      {bg:'#902452',fg:'#fff0f5',sub:'반포한강공원 · 지하 공공보행통로',pxPerM:172,box:.046});
+  });
 
   // The city photograph shows burgundy panels on the underside of white metal
   // baffles. Fit the panels to the three existing indicative sign positions.
