@@ -9,6 +9,7 @@
 //   - wrapped in carBuilder(THREE) (see body.js: no three.js import here)
 //   - Korean number plates: the plate patch takes the spec's plate size (plateSize in specs.js)
 //   - the source's patrol-car equipment and its cab lettering are left out; a Seoul roof sign (갓등) instead
+import { addLightArchitecture, addExteriorHardware, carExterior, WHEEL_DESIGN } from './production-details.js';
 import { COACHWORK } from './coachwork-meshes.js';
 import { bodyKit, lerp, clamp } from './body.js';
 import { plateSize } from './specs.js';
@@ -18,7 +19,7 @@ export function carBuilder(THREE) {
   if (builders.has(THREE)) return builders.get(THREE);
   const { buildBody, Geo, xf } = bodyKit(THREE);
   const W = [1, 1, 1];
-  const DARK = [0.03, 0.03, 0.032], RUBBER = [0.028, 0.028, 0.03], CHROME = [0.84, 0.85, 0.87], ALLOY = [0.6, 0.61, 0.63], STEEL = [0.035, 0.035, 0.04];
+  const DARK = [0.03, 0.03, 0.032], RUBBER = [0.028, 0.028, 0.03], CHROME = [0.84, 0.85, 0.87], STEEL = [0.035, 0.035, 0.04];
   // (the cabin is seen through tinted glass, so its tones are lighter than real trim to survive the tint)
   const SEAT = [0.2, 0.165, 0.13], DASH = [0.045, 0.045, 0.05], DISC = [0.34, 0.33, 0.32];
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -59,7 +60,8 @@ export function carBuilder(THREE) {
     }
     // rim barrel with outer lip
     const steel = s.rim !== 'alloy';
-    const rc = steel ? (s.rim === 'steel' ? STEEL : [0.5, 0.51, 0.53]) : ALLOY;
+    const [sweep,spokeW,taper,dish,tone]=WHEEL_DESIGN[carExterior(s).rim];
+    const rc = steel ? (s.rim === 'steel' ? STEEL : s.type === 'cityEv' ? tone : [0.5, 0.51, 0.53]) : tone;
     const face = h - 0.035; // axial position of the wheel face
     rim.add(lathe([[Rr - 0.004, h - 0.02], [Rr + 0.002, h - 0.012], [Rr - 0.012, h - 0.03], [Rr - 0.02, face - 0.01], [Rr - 0.03, -h + 0.03], [Rr - 0.004, -h + 0.02]]), toX, rc);
     // dark back plate so the wheel is not see-through, and the brake disc in front of it
@@ -73,9 +75,9 @@ export function carBuilder(THREE) {
       const n = s.spokes, twin = n >= 10;
       for (let k = 0; k < n; k++) {
         const ang = (k / n) * Math.PI * 2 + (twin ? (k % 2 ? 0.1 : -0.1) : 0);
-        const len = Rr - 0.045, g = box(0.022, len, twin ? 0.026 : 0.05);
+        const len = Rr - 0.045, g = box(0.022, len, spokeW * (twin ? .65 : 1));
         // taper the spoke toward the rim
-        const p = g.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0) { p.setZ(i, p.getZ(i) * 0.62); p.setX(i, p.getX(i) + 0.012); } else p.setX(i, p.getX(i) - 0.006); }
+        const p = g.attributes.position; for (let i = 0; i < p.count; i++) { if (p.getY(i) > 0) { p.setZ(i, p.getZ(i) * taper + sweep * len * .42); p.setX(i, p.getX(i) + dish); } else p.setX(i, p.getX(i) - 0.006); }
         g.computeVertexNormals();
         const m = new THREE.Matrix4().makeRotationX(ang).multiply(xf(face - 0.012, 0.035 + len / 2, 0));
         rim.add(g, m, rc);
@@ -87,8 +89,8 @@ export function carBuilder(THREE) {
       // pressed steel wheel / wheel cover: a dished disc with a ring of vent slots and a centre cap
       rim.add(lathe([[0.001, face + 0.02], [0.07, face + 0.02], [0.085, face - 0.005], [Rr * 0.55, face - 0.03], [Rr * 0.8, face - 0.012], [Rr - 0.02, face - 0.018]].reverse(), [8, 16, 32][lvl]), toX, rc);
       const nv = s.rim === 'steel' ? 10 : 14;
-      if (hi) for (let k = 0; k < nv; k++) {
-        const m = new THREE.Matrix4().makeRotationX((k / nv) * Math.PI * 2).multiply(xf(face - 0.016, Rr * 0.68, 0, 0, 0, 0.12));
+      if (hi || (lvl && s.type === 'cityEv')) for (let k = 0; k < (s.type === 'cityEv' ? 5 : nv); k++) {
+        const m = new THREE.Matrix4().makeRotationX((k / (s.type === 'cityEv' ? 5 : nv)) * Math.PI * 2).multiply(xf(face - 0.016, Rr * 0.68, 0, 0, 0, 0.12));
         tyre.add(box(0.012, s.rim === 'steel' ? 0.03 : 0.07, s.rim === 'steel' ? 0.045 : 0.014), m, [0.01, 0.01, 0.01]);
       }
       rim.add(cyl(0.052, 0.06, 0.02, 16), xf(face + 0.03, 0, 0, 0, 0, -Math.PI / 2), s.rim === 'steel' ? CHROME : rc);
@@ -98,92 +100,7 @@ export function carBuilder(THREE) {
 
   // ---- lamps ----------------------------------------------------------------------------------------
   function addLamps(k) {
-    const { s, hi, parts, zF, zR, jC0, jS1, NS } = k;
-    const p = new THREE.Vector3(), nz = [2, 5, 10][k.lvl];
-    const anchors = { head: [], tail: [] };
-    const LENSR = [0.3, 0.01, 0.016], HOUSE = [0.34, 0.35, 0.37], HOUSE_D = [0.02, 0.02, 0.023];
-    const lens = parts.get('lens');
-    const tall = s.style === 'pickup' || s.style === 'suv', seg = [6, 10, 20][k.lvl];
-    // light inside a projector: a hot core, then the dimmer bowl of the reflector out to the bezel
-    const EYE = [[0, W], [0.36, W], [0.62, [0.42, 0.42, 0.44]], [0.86, [0.13, 0.13, 0.14]], [1, [0.03, 0.03, 0.035]]];
-    const BEZEL = [[0.84, [0.5, 0.51, 0.53]], [1.0, CHROME], [1.16, [0.3, 0.3, 0.32]]];
-    for (const side of [1, -1]) {
-      // front: a smoked unit wrapping the corner, with two round projector lenses in chrome bezels behind
-      // the cover, a running-light blade along the top that hooks down inboard, and an amber indicator
-      const slim = ['woven', 'splitIntake', 'evPanel', 'mpvLattice'].includes(s.grille);
-      const rT = jS1 + 0.3, z0 = zF - (slim ? 0.42 : 0.36), z1 = zF - 0.003;
-      k.surf(z1, rT, p); const y1 = p.y, y0 = y1 - (s.grille === 'uprightSlots' ? .19 : slim ? .108 : tall ? .165 : .135), fy = (f) => lerp(y0, y1, f);
-      const rB = k.rowAtY(z1, y0), fr = (f) => lerp(rB, rT, f);
-      const low = (t) => lerp(fr(0.5), rB, Math.min(1, t * 1.5));
-      // the unit is a clear cover over a bright, silvered housing (HOUSE) set in a black surround, so it
-      // reads as a lamp with something inside it and not as a dark patch with a strip floating on it
-      if (hi) k.patch(parts.get('trim'), z0 - 0.012, z1, (t) => low(t) - 0.12, rT + 0.1, nz, 3, 0.0018, W, side);
-      k.patch(lens, z0, z1, low, rT, nz, 3, 0.003, HOUSE, side);
-      if (hi) k.patch(lens, z0 + 0.015, z1, (t) => lerp(low(t), rT, 0.12), (t) => lerp(low(t), rT, 0.5), nz, 1, 0.004, HOUSE_D, side);
-      k.patch(parts.get('lamp_drl'), z0 + 0.02, z1, fr(0.84), fr(0.94), nz, 1, 0.0045, W, side);
-      k.patch(parts.get('lamp_ind'), z0 + 0.02, z0 + 0.12, fr(0.58), fr(0.72), 2, 1, 0.0045, W, side);
-      const cap = k.caps[1], xo = Math.min(cap.xe(y0), cap.xe(y1)) - 0.004, xi = xo - (s.style === 'pickup' ? 0.25 : 0.3);
-      const sx = (a, b) => (side > 0 ? [a, b] : [-b, -a]);
-      if (hi) k.capPatch(parts.get('trim'), 1, ...sx(xi - 0.012, xo), y0 - 0.012, y1 + 0.006, 3, 2, 0.0028, W);
-      k.capPatch(lens, 1, ...sx(xi, xo), y0, y1, 3, 2, 0.004, HOUSE);
-      // the floor of the housing: a dark shelf under the lamp units gives the unit depth
-      if (hi) k.capPatch(lens, 1, ...sx(xi + 0.006, xo), fy(0.03), fy(0.14), 3, 1, 0.0048, HOUSE_D);
-      k.capPatch(parts.get('lamp_drl'), 1, ...sx(xi + 0.012, xo), fy(0.84), fy(0.94), 3, 1, 0.0055, W);
-      if (slim) {
-        k.capPatch(parts.get('lamp_drl'), 1, ...sx(xi + 0.012, xo), fy(0.13), fy(0.24), 3, 1, 0.0055, W);
-        k.patch(parts.get('lamp_drl'), z0 + 0.02, z1, fr(0.20), fr(0.30), nz, 1, 0.0045, W, side);
-      } else {
-        k.capPatch(parts.get('lamp_drl'), 1, ...sx(xi + 0.012, xi + 0.026), fy(0.16), fy(0.84), 1, 2, 0.0055, W);
-      }
-      // two projector units in deep bowls with chrome bezels, and a smaller side lamp inboard of them
-      const er = Math.min(0.056, (y1 - y0) * 0.37), cyL = fy(0.46);
-      for (const cx of [xo - er - 0.016, xo - er * 3.25 - 0.016]) {
-        if (hi) k.capDisc(parts.get('matte'), 1, side * cx, cyL, er * 1.2, seg, 0.0049, 0, [[0, HOUSE_D], [1, HOUSE_D]]);
-        k.capDisc(parts.get('metal'), 1, side * cx, cyL, er, seg, 0.0054, 0, BEZEL);
-        k.capDisc(parts.get('lamp_head'), 1, side * cx, cyL, er * 0.86, seg, 0.006, er * 0.3, EYE);
-      }
-      if (s.style !== 'pickup') {
-        const cx = xo - er * 4.9 - 0.016, r3 = er * 0.5;
-        if (cx - r3 > xi + 0.03) {
-          k.capDisc(parts.get('metal'), 1, side * cx, cyL, r3, seg, 0.0054, 0, BEZEL);
-          k.capDisc(parts.get('lamp_drl'), 1, side * cx, cyL, r3 * 0.8, seg, 0.006, r3 * 0.3, [[0, [0.7, 0.7, 0.7]], [0.4, [0.5, 0.5, 0.5]], [0.8, [0.1, 0.1, 0.1]], [1, [0.02, 0.02, 0.02]]]);
-        }
-      }
-      anchors.head.push([side * (xo - 0.12), fy(0.4), zF + 0.16]);
-      // rear: a deep red lens wrapping the corner. Lit signature: a blade along the top and one along the
-      // bottom; between them the brake lamp (which also glows faintly with the tail lamps), indicator, reversing lamp.
-      const tT = jS1 + 0.6, zr0 = zR + 0.003, zr1 = zR + (s.bed ? 0.09 : 0.34);
-      k.surf(zr0, tT, p); const ty1 = p.y;
-      let tB = jC0 + NS * 0.4; if (!s.bed) tB = k.rowAtY(zr0, ty1 - (tall ? 0.21 : 0.175));
-      k.surf(zr0, tB, p); const ty0 = p.y, ty = (f) => lerp(ty0, ty1, f), tr = (f) => lerp(tB, tT, f);
-      k.patch(lens, zr0, zr1, (t) => lerp(tB, tr(0.45), s.bed ? 0 : t * t), tT, [2, 6, 8][k.lvl], 3, 0.003, LENSR, side);
-      k.patch(parts.get('lamp_tail'), zr0, zr1 - 0.02, tr(0.74), tr(0.9), [2, 6, 8][k.lvl], 1, 0.0045, W, side);
-      k.patch(parts.get('lamp_tail'), zr0, zr0 + (s.bed ? 0.07 : 0.11), tr(0.1), tr(0.25), 2, 1, 0.0045, W, side);
-      const rc = k.caps[-1], rxo = Math.min(rc.xe(ty0), rc.xe(ty1)) - 0.004, rxi = rxo - (s.bed ? 0.1 : 0.34), rw = rxo - rxi;
-      // black surround behind the lens, then the lens; the lit signature is a closed loop (top blade,
-      // bottom blade, an upright joining them at the inboard end) round the darker brake optic
-      if (hi) k.capPatch(parts.get('trim'), -1, ...sx(rxi - 0.012, rxo), ty0 - 0.012, ty1 + 0.006, 3, 2, 0.0028, W);
-      k.capPatch(parts.get('lamp_tail'), -1, ...sx(rxi + 0.01, rxi + 0.03), ty(0.25), ty(0.74), 1, 2, 0.0055, W);
-      k.capPatch(lens, -1, ...sx(rxi, rxo), ty0, ty1, 3, 2, 0.004, LENSR);
-      k.capPatch(parts.get('lamp_tail'), -1, ...sx(rxi + 0.01, rxo), ty(0.74), ty(0.9), 3, 1, 0.0055, W);
-      k.capPatch(parts.get('lamp_tail'), -1, ...sx(rxi + 0.01, rxo), ty(0.1), ty(0.25), 3, 1, 0.0055, W);
-      if (s.bed) k.capPatch(parts.get('lamp_brake'), -1, ...sx(rxi + 0.012, rxo - 0.012), ty(0.34), ty(0.64), 1, 2, 0.0055, W);
-      else {
-        k.capPatch(parts.get('lamp_brake'), -1, ...sx(rxi + rw * 0.36, rxo - 0.014), ty(0.36), ty(0.63), 2, 1, 0.0055, W);
-        k.capPatch(parts.get('lamp_ind'), -1, ...sx(rxi + rw * 0.17, rxi + rw * 0.32), ty(0.36), ty(0.63), 1, 1, 0.0055, W);
-        k.capPatch(parts.get('lamp_rev'), -1, ...sx(rxi + 0.012, rxi + rw * 0.13), ty(0.36), ty(0.63), 1, 1, 0.0055, W);
-      }
-      anchors.tail.push([side * (rxi + rxo) / 2, (ty0 + ty1) / 2, zR - 0.1]);
-      anchors.tailY = [ty0, ty1]; anchors.tailXi = rxi;
-    }
-    // an unlit dark-red garnish joining the tail lamps on cars with a boot lid or hatch
-    if (!s.bed) {
-      const [ty0, ty1] = anchors.tailY, ym = lerp(ty0, ty1, 0.82);
-      k.capPatch(lens, -1, -anchors.tailXi, anchors.tailXi, ym - 0.02, ym + 0.02, hi ? 12 : 3, 1, 0.004, LENSR);
-    }
-    // high-mounted brake light at the top of the rear window
-    parts.get('lamp_brake').add(box(0.26, 0.016, 0.022), xf(0, k.centre(s.roofEndZ - 0.06) - 0.012, s.roofEndZ - 0.07, -0.5, 0, 0), W);
-    return anchors;
+    return addLightArchitecture(THREE,k);
   }
 
   // ---- fascia: grille, intake, plates, exhausts -------------------------------------------------------
@@ -238,7 +155,7 @@ export function carBuilder(THREE) {
     k.capPatch(parts.get('plate_r'), -1, -px, px, pyR - py, pyR + py, 2, 1, 0.012, W, [0, 0, 1, 1]);
     // the licence-plate lamp: a short lit bar under the lip above the plate
     k.capPatch(parts.get('lamp_plate'), -1, -0.11, 0.11, pyR + py + 0.008, pyR + py + 0.021, 2, 1, 0.013, W);
-    if (hi) {
+    if (hi && s.bed) {
       const vy1 = r.yBot + 0.13, vx = r.xe(vy1) - 0.08;
       k.capPatch(matte, -1, -vx, vx, r.yBot + 0.02, vy1, 6, 1, 0.004, [0.014, 0.014, 0.015]);
       for (const sd of [1, -1]) {
@@ -251,6 +168,7 @@ export function carBuilder(THREE) {
       k.capPatch(trim, -1, -0.1, 0.1, r.yBelt - 0.17, r.yBelt - 0.13, 1, 1, 0.012, W);
       k.capPatch(matte, -1, -r.xmax + 0.14, r.xmax - 0.14, r.yBelt - 0.06, r.yBelt - 0.052, 4, 1, 0.003, DARK);
     }
+    addExteriorHardware(THREE,k,anchors);
     anchors.plateF = pyF; anchors.plateR = pyR;
   }
 
@@ -391,10 +309,6 @@ export function carBuilder(THREE) {
     const hi = lvl === 2, k = buildBody(spec, lvl);
     const anchors = addLamps(k);
     addFascia(k, anchors);
-    // The minivan's rear sliding-door track runs horizontally below the glass.
-    if (spec.thirdRow && lvl >= 1) for (const side of [1,-1]) {
-      k.patch(k.parts.get('trim'), -1.87, -.31, k.jS1 - .48, k.jS1 - .21, 12, 1, .0026, DARK, side);
-    }
     if (hi) { addLines(k); Object.assign(anchors, addInterior(k)); }
     else anchors.seat = [0.37, spec.yb + 1.0, k.zBp + 0.08];
     if (spec.sign) addTaxiSign(k, anchors);

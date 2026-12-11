@@ -30,3 +30,9 @@
 Blend 원본에 기본 차체까지 합쳐 총 10개 완성 차량 컬렉션과 7개 Blender 제어 곡선·그릴 메시를 담았다. 게임에서 로드하는 것은 가벼운 메시 데이터와 곡선이다. 화면 가까운 곳에서 약 6,500–7,400 삼각형(차체만), 30 m 밖 약 2,900–3,250, 110 m 밖 약 700–1,000(휠 합침)이다. 차종별 인스턴스 배치는 늘지만 180대 상한과 LOD는 그대로다.
 
 Blender 연락판용 렌더는 `node tools/build_luxury_workshop.mjs --contacts shots/ten-body`로 뽑는다.
+
+## 차종별 실제 외장 디테일
+
+가까이서 같은 회색으로 보더라도 전후면을 구분할 수 있도록 10종의 램프 형상과 휠 도면을 분리했다. 플래그십의 이중 램프·터빈형 휠, 도심형 EV의 픽셀 램프·막힌 공기흡입구·공력 휠, 박스형 SUV의 십자형 램프·스키드 플레이트·사이드 스텝, 패밀리 MPV의 전폭 상단 램프·높은 수직 램프·뒷문 레일을 비롯해 렌즈, 번호판 포켓, 범퍼 하단, 측면 몰딩의 형상을 차종별로 다르게 했다. 전기차에는 장식용 배기구를 달지 않았다.
+
+[제네시스 G90](https://newsroom.genesis.com/genesis-unveils-exterior-images-of-the-g90/), [현대 아이오닉 5](https://www.hyundai.com/worldwide/en/eco/ioniq5/design), [현대 스타리아](https://www.hyundai.com/worldwide/en/newsroom/detail/0000000545)의 디자인 언어를 비교 참고했으며, 실제 차량이나 상표를 복제하지 않았다. 램프의 입체 경로와 휠·범퍼 부품은 게임과 동일한 곡면에서 생성되어 편집용 Blender 조립본에 담긴다. 한글 번호판, 주야간 램프, 기존 페인트 팔레트, 인스턴싱과 거리별 LOD는 유지한다. 검증: `node tests/car-exterior.mjs`.
