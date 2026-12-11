@@ -12,8 +12,9 @@ assert.equal(crowdModels.length,18);
 assert.equal(crowdModels[0].name,'p56','the seated driver keeps its existing ID');
 assert.equal(streetModels.length,6);
 assert.equal(streetModels.filter(m=>m.fem).length,3);
-assert.deepEqual(streetModels.map(m=>m.style), ['denim','cardigan','knit','overshirt','bomber','stripe']);
+assert.deepEqual(streetModels.map(m=>m.style), ['shirt','cardigan','knit','blouse','suit','stripe']);
 
+assert.deepEqual(streetModels.filter(m=>m.character).map(m=>m.character), ['jiho','sujin','dongho']);
 const signatures=[];
 for (const [mi,m] of streetModels.entries()) {
   const b=crowdBatch(THREE,mi,5,{street:true}), far=crowdBatch(THREE,mi,5,{street:true,far:true});
@@ -40,7 +41,21 @@ for (const [mi,m] of streetModels.entries()) {
     assert.ok([0,1,2,3,4,5].every(r=>roles.has(r)), 'anatomy and costume regions');
     assert.ok(bones.size >= 19 && Math.max(...bones) < 22);
     assert.ok(g.boundingBox.min.y > -.0041 && g.boundingBox.min.y < .005,'feet sit level with other models');
-    const groomQuadrant = { 'seoul-f01':[1,0], 'seoul-f02':[1,1], 'seoul-f03':[0,1] }[m.name];
+    if (m.character) {
+      // Guard against the trousers bleeding onto a sleeve and a white suit shoulder.
+      const bottoms=[], insert=[];
+      for (let i=0;i<P.count;i++) {
+        if (R.getX(i)===4) bottoms.push(P.getY(i));
+        if (R.getX(i)===6) insert.push(Math.abs(P.getX(i)));
+      }
+      assert.ok(Math.max(...bottoms)<1.11, 'no leg palette on the sleeves');
+      assert.ok(m.style==='blouse' ? Math.min(...bottoms)>.5 : Math.min(...bottoms)<.13,
+        'skirt hem distinct from full-length trousers at both LODs');
+      if (m.style==='suit') assert.ok(insert.length>20 && Math.max(...insert)<.10,
+        'the white shirt stays within the lapels');
+      assert.ok(Math.abs(g.boundingBox.max.y-m.height)<.01,'both LODs match the character height');
+    }
+    const groomQuadrant = { 'seoul-f01':[1,0], 'seoul-f03':[0,1] }[m.name];
     if (groomQuadrant) {
       const uv=g.attributes.uv, importedHair=[];
       for (let i=0;i<P.count;i++) if(R.array[i]===2 && uv.getX(i)<1/3 && uv.getY(i)>1/3 && uv.getY(i)<2/3) {

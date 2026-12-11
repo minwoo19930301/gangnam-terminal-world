@@ -46,15 +46,15 @@ try {
   assert.ok(world.stats.alive > 25, 'walkers spawn: ' + JSON.stringify(world.stats));
   assert.ok(world.moving > 8, 'walkers actually move on the lit street');
   assert.equal(world.unique, 6, 'all near batches use the street-specific rendered geometry/material');
-  assert.ok(['denim','cardigan','knit','overshirt','bomber','stripe'].every(s=>world.styles.includes(s)));
+  assert.ok(['shirt','cardigan','knit','blouse','suit','stripe'].every(s=>world.styles.includes(s)));
   const fits = await page.evaluate(() => {
     const w = window.__world, p = w.player, c = w.pedestrians;
-    const names = ['seoul-m01', 'seoul-f01', 'seoul-m02', 'seoul-f02', 'seoul-f03'];
+    const names = ['seoul-m01', 'seoul-f01', 'seoul-m02', 'seoul-f02', 'seoul-m03', 'seoul-f03'];
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     const picks = names.map(name => c.walkers.find(q => q.alive && q.model.name === name));
     if (picks.some(q => !q)) throw new Error('Missing active outfits');
     picks.forEach((q, i) => {
-      const off = (i - 2) * .78, d = 3.2 + (i % 2) * .15;
+      const off = (i - 2.5) * .70, d = 3.2 + (i % 2) * .15;
       q.x = p.x + fx * d + rx * off;
       q.z = p.z + fz * d + rz * off;
       const ground = w.phys.support(q.x,q.z,p.y+.45);

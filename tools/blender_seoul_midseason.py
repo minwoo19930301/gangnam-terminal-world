@@ -71,12 +71,6 @@ def read_glb(path):
     return json.loads(b[20:20+n]), b[28+n:]
 
 
-G, SOURCE = read_glb(HERO / "minjun.glb")
-NODES = {x["name"]: x for x in G["nodes"] if "mesh" in x}
-BY_NAME = {q["name"]: q for q in G["nodes"]}
-PARENT = {G["nodes"][child]["name"]: q["name"] for q in G["nodes"] for child in q.get("children", [])}
-
-
 def hand_matrices():
     # Same relaxed pose as js/character/fingers.js; bake before collapsing to the 22 crowd bones.
     direction, relaxed = Vector((.3,-.5,.8)).normalized(), Vector((.42,-.66,.62)).normalized()
@@ -113,7 +107,14 @@ def hand_matrices():
     return {n:world(n,True) @ world(n,False).inverted() for n in pose}
 
 
-FINGERS = hand_matrices()
+def load_base():
+    # The independent commuter exporter only needs save_blend(), not a player mesh.
+    global G, SOURCE, NODES, BY_NAME, PARENT, FINGERS
+    G, SOURCE = read_glb(HERO / "minjun.glb")
+    NODES = {x["name"]: x for x in G["nodes"] if "mesh" in x}
+    BY_NAME = {q["name"]: q for q in G["nodes"]}
+    PARENT = {G["nodes"][child]["name"]: q["name"] for q in G["nodes"] for child in q.get("children", [])}
+    FINGERS = hand_matrices()
 
 
 def curl_fingers(pos, norm, names, weights):
@@ -805,6 +806,7 @@ def body_pack(items, indices, stream):
 
 
 def main():
+    load_base()
     ap=argparse.ArgumentParser()
     ap.add_argument("--blend",type=Path)
     opt=ap.parse_args(sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else [])
