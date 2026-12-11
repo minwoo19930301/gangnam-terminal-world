@@ -12,10 +12,13 @@ const MODEL = 0;            // a man with short hair and a coat (assets/models/p
 // sit on the cushion
 const DROP = 1.09;
 const LEAN = -0.14;         // reclined with the seat back (radians about the car's x axis)
+// the player's clothes: the mean of the jacket and jeans in assets/characters/minjun/minjun_cloth_albedo.jpg
+// (tests/people-look.mjs checks the row's hair, skin and shoes)
+export const DRESS_ROW = 17, JACKET = 0x232630, JEANS = 0x1e2540;
 
 export function createDriverFigure(THREE) {
   const b = crowdBatch(THREE, MODEL, 1, { rigid: true });
-  b.dress(0, 17, { shirt: 0x2e323e, pants: 0x1e2540 });   // (look row 17 of this model: black hair, skin #e6c0a2, white shoes)
+  b.dress(0, DRESS_ROW, { shirt: JACKET, pants: JEANS });   // (look row 17 of this model: black hair, skin #e6c0a2, white shoes)
   b.play(0, 'sit', 0.3, 0.25);
   const mesh = b.mesh;
   mesh.name = 'driver'; mesh.frustumCulled = false; mesh.visible = false;
