@@ -47,6 +47,38 @@ assert.ok(Math.hypot(s.gx - s.px, s.gz - s.pz) < 0.01, 'stands where the walker 
 const camGap = Math.hypot(s.cam[0] - s.px, s.cam[2] - s.pz);
 assert.ok(camGap > 1.5 && camGap < 3.6, 'camera behind the shoulder: ' + camGap);
 await shot(page, '0-third-person-standing');
+// the model: the Korean man of assets/characters/minjun, every mesh skinned to the rig's skeleton; his skin light and
+// warm, his hair and brows near black (the textures' mean colour where they are opaque), and his face rendered from
+// the front in daylight a skin colour
+const look = await page.evaluate(() => {
+  const a = window.__world.character.avatar, h = a.hero, cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+  const mean = (img, alphaMin = 0.5) => { cv.width = cv.height = 128; g.clearRect(0, 0, 128, 128); g.drawImage(img, 0, 0, 128, 128); const d = g.getImageData(0, 0, 128, 128).data; let r = 0, gg = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > alphaMin * 255) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; } return [r / n, gg / n, b / n].map(Math.round); };
+  const meanAny = (img) => { cv.width = cv.height = 128; g.clearRect(0, 0, 128, 128); g.drawImage(img, 0, 0, 128, 128); const d = g.getImageData(0, 0, 128, 128).data; let r = 0, gg = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; } return [r / n, gg / n, b / n].map(Math.round); };
+  const meshes = []; a.group.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
+  const m = h.meshes, T = (part) => m[part].material.map.image;
+  // the face from 0.6 m in front at eye height: the middle of the picture (nose and cheeks)
+  const G = a.group, eyeY = h.eyeMat.userData.eye.uEyeL.value.y, w = window.__world, cam = w.camera.clone(), r = G.rotation.y;
+  cam.fov = 30; cam.aspect = 1; cam.updateProjectionMatrix();
+  cam.position.set(G.position.x + Math.sin(r) * 0.6, G.position.y + eyeY, G.position.z + Math.cos(r) * 0.6); cam.lookAt(G.position.x, G.position.y + eyeY - 0.03, G.position.z); cam.updateMatrixWorld();
+  w.renderer.render(w.scene, cam); const src = w.renderer.domElement; cv.width = src.width; cv.height = src.height; g.drawImage(src, 0, 0);
+  const cx = src.width >> 1, cy = src.height >> 1, face = []; for (let y = -40; y <= 40; y += 8) for (let x = -24; x <= 24; x += 8) { const d = g.getImageData(cx + x, cy + y, 1, 1).data; face.push([d[0], d[1], d[2]]); }
+  return { key: h.levels.length && m.body.material.name, parts: Object.keys(m).sort(), lods: h.levels.map(L => Object.keys(L.meshes).length),
+    bound: meshes.every(x => x.skeleton === a.rig.skeleton), bones: a.rig.skeleton.bones.length, blink: m.body.geometry.userData.morphs?.blink === 0 && m.lashes.geometry.userData.morphs?.blink === 0 && m.body.morphTargetInfluences?.length === 1,
+    skin: meanAny(T('body')), hair: mean(T('hair')), brows: mean(T('brows'), 0.5), face };
+});
+assert.equal(look.key, 'ch_hero_minjun_body', 'the minjun model');
+assert.deepEqual(look.parts, ['body', 'brows', 'cloth', 'eyes', 'hair', 'lashes', 'shoes'], 'its parts');
+assert.deepEqual(look.lods, [7, 6, 5], 'parts per level of detail');
+assert.ok(look.bound && look.bones === 52, 'every mesh on the rig\'s 52 bones');
+assert.ok(look.blink, 'the blink morph on the skin and the lashes');
+const [sr, sg, sb] = look.skin;
+assert.ok(sr > 170 && sr > sg && sg > sb && sr - sb > 25 && sr - sb < 90, 'light warm skin: ' + look.skin);
+assert.ok(Math.max(...look.hair) < 45 && Math.max(...look.brows) < 45, 'black hair and brows: ' + look.hair + ' / ' + look.brows);
+const skinPx = look.face.filter(c => c[0] > 120 && c[0] >= c[1] && c[1] >= c[2] && c[0] - c[2] > 15).length;
+assert.ok(skinPx > look.face.length * 0.6, `the face in daylight is skin-coloured (${skinPx} of ${look.face.length}): ` + JSON.stringify(look.face.slice(0, 8)));
+console.log(`model: minjun, ${look.parts.join(', ')}; skin rgb ${look.skin}, hair ${look.hair}, brows ${look.brows}; face samples skin-coloured ${skinPx}/${look.face.length}`);
 await page.keyboard.down('KeyW');
 const seen = new Set(); let maxSp = 0, feetLow = Infinity, feetHigh = -Infinity, down = 0, samples = 0;
 for (let i = 0; i < 40; i++) {

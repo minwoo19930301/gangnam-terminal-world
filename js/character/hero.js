@@ -1,25 +1,25 @@
 // Adapted from GTA-Times-Square by Patrick Sun (MIT)
 // Source: src/characters/hero.js (loadHeroes, makeHero). Licence: LICENSES/GTA-Times-Square-MIT.txt
 //
-// The player character at modern detail: a MakeHuman-based model (CC0, MakeHuman through MPFB 2.0.18, fitted,
-// dressed and reduced in Blender by the source's tools/blender/hero.py; assets/characters/hero/). Several skinned
-// meshes bound to the skeleton of ./rig.js: the skin of the head (a blink morph), the skin of the body, the clothes,
-// a leather jacket (off by default), hair cards with lashes and brows, fur shells for short hair, the eyes; at three
-// levels of detail (about 30k, 7k and 2.7k triangles).
+// The player character at modern detail: a MakeHuman-based model (CC0: MakeHuman's base mesh and system assets through
+// MPFB 2.0.18, posed onto this skeleton, dressed and reduced in Blender by tools/make_hero_mpfb.py;
+// assets/characters/minjun/). Several skinned meshes bound to the skeleton of ./rig.js: the skin (a blink morph), the
+// clothes, the shoes, hair cards, brows, lashes (a blink morph), the eyes; at three levels of detail (about 30k, 7k and
+// 2.2k triangles). Parts the model does not have (a separate head, a jacket, fur) are simply not built.
 // Life: blinks at irregular intervals, eyes that look at the camera when it is near and in front (with small saccades)
 // or straight ahead, and breathing that quickens after a run.
-// Changes for this repo: loaded from assets/characters/hero/ with the r160 GLTFLoader of the importmap; the source's
-// other leads (the scanned lead3 surface, its fitted finger joints, the expression morph) and the second hero are left out.
+// Changes for this repo: loaded from assets/characters/minjun/ with the r160 GLTFLoader of the importmap; the source's
+// own heroes, its other leads (the scanned lead3 surface, its fitted finger joints, the expression morph) are left out.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BONE_INDEX, REST } from './rig.js';
 import { heroMaterials, eyeMaterial } from './hero-mat.js';
 
-export const HERO_URL = 'assets/characters/hero/';
+export const HERO_URL = 'assets/characters/minjun/';
 const LOD_IN = [9, 24], LOD_HYST = 1.5;     // metres: full detail within 9 m, the middle model to 24 m, then the far one
 
 // -> { key, lods: [{ part: geometry }], tex, mats, info } or null
-export async function loadHero(key = 'kofi', { url = HERO_URL, fade = { value: 1 }, look = null } = {}) {
+export async function loadHero(key = 'minjun', { url = HERO_URL, fade = { value: 1 } } = {}) {
   const man = await fetch(url + 'hero.json').then(r => r.ok ? r.json() : null).catch(() => null);
   const info = man?.[key]; if (!info) return null;
   const loader = new GLTFLoader(), tl = new THREE.TextureLoader(), T = {}, cache = {};
@@ -38,7 +38,7 @@ export async function loadHero(key = 'kofi', { url = HERO_URL, fade = { value: 1
     if (!geo.attributes.normal) geo.computeVertexNormals();
     lods[m[3] ? +m[3] : 0][m[2]] = geo;
   });
-  return { key, lods, tex: T, mats: heroMaterials(T, key, fade, look), info, fade };
+  return { key, lods, tex: T, mats: heroMaterials(T, key, fade), info, fade };
 }
 
 const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;

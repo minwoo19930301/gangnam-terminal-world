@@ -747,7 +747,7 @@ async function boot() {
   // ---- the player's character in third person (js/character/): V switches the view. First person stays the default:
   // the interiors are built for it (narrow shops, stairs, lifts), and a boom pressed against a wall there would put the
   // camera in the character's head. In third person the boom is pulled in front of walls; shorter than 1 m, the
-  // character is hidden and the view is the walker's own. The model (about 6 MB) loads on the first V (or ?view=3).
+  // character is hidden and the view is the walker's own. The model (about 3 MB) loads on the first V (or ?view=3).
   let view = 1, avatar = null, avatarP = null, boarding = null, avatarPin = null, camBlend = null;
   const tpCC = makeCamCollide(phys, relief), tpPivot = new THREE.Vector3(), tpDir = new THREE.Vector3(), tpPos = new THREE.Vector3();
   const WALK_RUN = player.run;

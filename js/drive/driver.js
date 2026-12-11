@@ -1,6 +1,7 @@
 // The driver of the player's car, seen through the glass from the chase camera. The player's own character dissolves
 // at the door (js/main.js) and has no seated pose here; this is one of the crowd's people (js/crowd.js) in its seated
-// pose, dressed like the player (dark jacket and jeans), sat in the driver's seat (left, +x in the car's frame).
+// pose, dressed like the player (assets/characters/minjun: black hair, light warm skin, a dark navy jacket, dark indigo
+// jeans, white trainers), sat in the driver's seat (left, +x in the car's frame).
 // It is a child of the car's group, so it pitches and rolls with the body; its material is rigid on the terrain like
 // the car's. Hidden when the camera comes within a metre of the head (a chase camera pressed against a wall).
 import { crowdBatch } from '../crowd.js';
@@ -14,7 +15,7 @@ const LEAN = -0.14;         // reclined with the seat back (radians about the ca
 
 export function createDriverFigure(THREE) {
   const b = crowdBatch(THREE, MODEL, 1, { rigid: true });
-  b.dress(0, 11, { shirt: 0x1d1f24, pants: 0x283245 });
+  b.dress(0, 17, { shirt: 0x2e323e, pants: 0x1e2540 });   // (look row 17 of this model: black hair, skin #e6c0a2, white shoes)
   b.play(0, 'sit', 0.3, 0.25);
   const mesh = b.mesh;
   mesh.name = 'driver'; mesh.frustumCulled = false; mesh.visible = false;
