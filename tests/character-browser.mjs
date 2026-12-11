@@ -138,6 +138,8 @@ await page.keyboard.press('KeyF');
 await page.waitForFunction(() => !window.__world.drive.active, null, { timeout: 10000 });
 await frames(page, 2);
 s = await S(page); assert.ok(s.visible && s.state.fade < 0.6, 'appearing beside the car: ' + s.state.fade);
+// out of the car he stands: no stop clip left over from the walk to the door or the drive
+assert.ok(s.state.standing && !s.state.transition && s.state.speed < 0.3, 'standing when out of the car: ' + JSON.stringify(s.state));
 await shot(page, '3-getting-out');
 await page.waitForTimeout(600);
 s = await S(page); assert.ok(s.state.fade > 0.99, 'out and shown');

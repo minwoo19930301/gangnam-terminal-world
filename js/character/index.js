@@ -100,8 +100,8 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
     const cam = p.camera.position;
     st.hero.update(dt, cam, cam.distanceTo(group.position));
   }
-  // standing still at once (out of the car: the car's speed is not his)
-  function still() { ch.speed = 0; st.last = null; }
+  // standing still at once (out of the car: the car's speed and the walk to the door are not carried over)
+  function still() { ch.speed = 0; st.last = null; s.mo = null; }   // (s.mo: the clip state, fresh and standing)
   return {
     group, load, update, fadeTo, still, rig, ch,
     get loaded() { return st.loaded; },
