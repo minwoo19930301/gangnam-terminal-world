@@ -64,6 +64,21 @@ await page.keyboard.press('KeyY'); await frames(3);
 s = await S();
 assert.equal(s.name, 'rain'); assert.match(s.hud, /날씨 비 · Y/);
 assert.ok(s.ctx && s.sound.state === 'running', 'audio runs after the first key: ' + JSON.stringify(s.sound));
+// the sky reads the weather's cloud of the frame it draws (js/main.js syncs js/daylight.js after the weather update):
+// while the rain's cloud builds, at every render of the scene the sky's cloud uniform is the one this frame's
+// weatherCloudiness gives, never the frame before's
+const skySync = await page.evaluate(() => new Promise((done) => {
+  const w = window.__world, r = w.renderer, render = r.render, u = w.daylight.sky.material.uniforms, ud = w.scene.userData, got = [];
+  r.render = function (sc, cam) {
+    if (sc === w.scene) { const c = Math.min(1, Math.max(ud.riverCloudiness || 0, ud.weatherCloudiness || 0)); got.push([c, u.cloud.value, Math.min(0.92, Math.max(0, 0.48 + c * 0.45))]); }
+    return render.call(this, sc, cam);
+  };
+  let k = 0; const f = () => { if (++k >= 40) { r.render = render; done(got); } else requestAnimationFrame(f); }; requestAnimationFrame(f);
+}));
+const skyOff = skySync.filter(([, have, want]) => Math.abs(have - want) > 1e-6);
+assert.ok(new Set(skySync.map(g => g[0])).size > 3, 'the cloud builds over these frames: ' + JSON.stringify(skySync.slice(0, 5)));
+assert.deepEqual(skyOff, [], 'the sky has this frame\'s cloud');
+lines.push(`sky in step with the weather: ${skySync.length} frames, cloud ${skySync[0][0].toFixed(3)} to ${skySync[skySync.length - 1][0].toFixed(3)}`);
 // soak it at once for the look, the grip and the timing (the easing itself is tests/weather.mjs)
 await page.evaluate(() => window.__world.weather.state.set('rain', { instant: true }));
 await page.waitForTimeout(1500); await frames(5);
