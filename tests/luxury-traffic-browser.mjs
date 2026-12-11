@@ -1,0 +1,68 @@
+// Linux example: CHROMIUM_EXECUTABLE=/usr/bin/chromium node tests/luxury-traffic-browser.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { serve } from './serve.mjs';
+
+const out=process.env.SHOT_DIR || 'shots/luxury-traffic';
+await fs.mkdir(out, {recursive:true});
+const server=await serve();
+let browser;
+try {
+  browser=await chromium.launch({
+    executablePath:process.env.CHROMIUM_EXECUTABLE || undefined,
+    args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'],
+  });
+  const page=await browser.newPage({viewport:{width:1120,height:630}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?pos=29,0.15,-116.5&yaw=0&fixedres&peds=0',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__world?.ready || window.__world?.errors?.some(s=>s.startsWith('boot')),null,{timeout:240000,polling:500});
+  const result=await page.evaluate(async()=>{
+    const w=window.__world;
+    if (!w.ready || !w.traffic) return {ready:w.ready, errors:w.errors};
+    const {routeAt}=await import('/js/traffic-react.js');
+    const cars=w.traffic.cars;
+    const info={ready:w.ready,errors:w.errors,existingPlayerCar:w.drive.cars[0].kind, n:cars.length, kinds:{}};
+    for (const model of ['executive','grandSuv']) {
+      const filtered=cars.filter(c=>c.body===model);
+      let closest;
+      for(const c of filtered) {
+        const p=routeAt(c.route,c.t,c.lat,{}), distance=Math.hypot(p.x-w.player.x,p.z-w.player.z);
+        if (!closest || distance<closest.distance) closest={...p,distance};
+      }
+      info.kinds[model]={count:filtered.length,wheelbatch:filtered[0]?.fleet[2].isInstancedMesh,
+        levels:filtered[0]?.fleet.length,closest};
+    }
+    return info;
+  });
+  assert.equal(result.ready,true,JSON.stringify(result.errors));
+  assert.equal(result.existingPlayerCar,'car');
+  for (const kind of Object.values(result.kinds)) {
+    assert.ok(kind.count>0 && kind.count<result.n/4);
+    assert.equal(kind.wheelbatch,true);
+    assert.equal(kind.levels,8);
+  }
+  assert.deepEqual(result.errors,[]);
+  assert.deepEqual(errors,[]);
+  await page.screenshot({path:out+'/terminal-street.png',timeout:60000});
+  // Capture the actual traffic cars by teleporting the test camera to a view beside each.
+  for (const model of Object.keys(result.kinds)) {
+    await page.evaluate(async body=>{
+      const w=window.__world, {routeAt}=await import('/js/traffic-react.js');
+      const c=w.traffic.cars.find(c=>c.body===body && !c.route.streamDeck);
+      const to=routeAt(c.route,c.t,0,{});
+      c.wait=45; c.stun=45; c.v=0;
+      const x=to.x-to.dz*3.6-to.dx*3.5,z=to.z+to.dx*3.6-to.dz*3.5;
+      w.player.teleport(x,0.14,z,Math.atan2(-(to.x-x),-(to.z-z)));
+      w.player.pitch=-0.12;
+      w.setTimeMode('day');
+    },model);
+    await page.waitForTimeout(1500);
+    await page.screenshot({path:out+'/'+model+'.png',timeout:60000});
+  }
+  console.log('OK actual street:',JSON.stringify(result));
+} finally {
+  await browser?.close();
+  server.close();
+}

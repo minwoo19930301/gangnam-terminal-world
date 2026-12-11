@@ -23,7 +23,7 @@ const SEDAN = {
 // sign: the roof lamp's lettering, a rectangle [u0, v0, u1, v1] of the car atlas (js/cars/materials.js)
 export const SIGN_UV = { taxi: [0, 0.375, 0.25, 0.5], taxiPrivate: [0.25, 0.375, 0.5, 0.5] };
 
-export const CAR_SPECS = {
+const SPECS = {
   car: SEDAN,
   hatch: {
     style: 'hatch', L: 4.25, W: 1.8, H: 1.47, wb: 2.62, fo: 0.87, wr: 0.325, tw: 0.225, yb: 0.165,
@@ -42,7 +42,25 @@ export const CAR_SPECS = {
   taxi: { ...SEDAN, style: 'taxi', rim: 'steelcap', fixedColor: 0xd8742a, taxiPlate: true, sign: { uv: SIGN_UV.taxi, glow: [1, 0.78, 0.45] } },
   taxiPrivate: { ...SEDAN, style: 'taxi', rim: 'steelcap', fixedColor: 0xeceeea, taxiPlate: true, sign: { uv: SIGN_UV.taxiPrivate, glow: [1, 0.86, 0.6] } },
 };
-for (const k in CAR_SPECS) CAR_SPECS[k] = { ...CAR_SPECS[k], type: k };
+// Original silhouettes, using real flagship dimensions only as reference points.
+SPECS.executive = {
+  ...SEDAN, L: 5.015, W: 1.93, H: 1.49, wb: 3.18, fo: 0.91,
+  wr: 0.365, tw: 0.245, yb: 0.175, noseH: 0.875, cowlZ: 0.96, cowlH: 1.01,
+  wsTopZ: 0.21, peakZ: -0.34, roofEndZ: -1.29, rwBaseZ: -1.93, tailH: 0.945,
+  beltRear: 1.025, bPillarZ: -0.14, sideGlassRear: -1.57, tumble: 0.33,
+  tipF: 0.82, tipR: 0.78, noseR: 0.37, noseRoll: 0.49, noseDrop: 0.80,
+  noseBulge: 0.075, tailBulge: 0.065, spokes: 14, mass: 2120,
+  grille: 'woven',
+};
+SPECS.grandSuv = {
+  ...SPECS.suv, L: 4.72, W: 1.975, H: 1.715, wb: 2.955, fo: 0.835,
+  wr: 0.395, tw: 0.275, yb: 0.217, cowlZ: 0.93, cowlH: 1.14, noseH: 0.99,
+  wsTopZ: 0.22, peakZ: -0.32, roofEndZ: -1.76, rwBaseZ: -2.30, tailH: 1.13,
+  beltRear: 1.145, bPillarZ: -0.09, sideGlassRear: -1.69, tumble: 0.285,
+  tipF: 0.80, tipR: 0.78, noseRoll: 0.37, noseDrop: 0.87, noseBulge: 0.059,
+  spokes: 10, rails: false, mass: 2250, grille: 'bridged',
+};
+export const CAR_SPECS = Object.fromEntries(Object.entries(SPECS).map(([k, s]) => [k, { ...s, type: k }]));
 export const CAR_TYPES = Object.keys(CAR_SPECS);
 
 // Korean plates: the long white plate of a private car (520 x 110 mm) and the two-line yellow plate of a
@@ -55,7 +73,7 @@ const SIGN_H = 0.2;
 // Length over the bumpers, twice the farther end from the axles' midpoint (the bumpers bulge past the nominal L,
 // and the body is not centred on its axles). Measured from the baked bodies; tests/car-bodies.mjs keeps it true.
 // The drive physics puts its collision circles on this length (js/drive/specs.js), and the city cars' boxes too.
-const LEN = { car: 5.15, hatch: 4.74, suv: 5.19, taxi: 5.15, taxiPrivate: 5.15 };
+const LEN = { car: 5.15, hatch: 4.74, suv: 5.19, taxi: 5.15, taxiPrivate: 5.15, executive: 5.34, grandSuv: 5.04 };
 export const carLength = (type) => LEN[type] ?? LEN.car;
 
 // [width, height, length] like js/fleet.js vehicleSize
@@ -95,3 +113,10 @@ export function seoulPaint(u) {
 }
 // u in [0, 1): the body of an ordinary car on a Seoul street. Saloons, then SUVs, a few hatchbacks.
 export const seoulBody = (u) => (u < 0.52 ? 'car' : u < 0.86 ? 'suv' : 'hatch');
+
+
+// Art direction, not a measured traffic survey. Other callers keep the ordinary Seoul body mix.
+export const banpoTrafficBody = (u) => u < 0.06 ? 'executive'
+  : u < 0.11 ? 'grandSuv' : seoulBody((u - 0.11) / 0.89);
+export const banpoParkedBody = (u) => u < 0.17 ? 'executive'
+  : u < 0.32 ? 'grandSuv' : seoulBody((u - 0.32) / 0.68);

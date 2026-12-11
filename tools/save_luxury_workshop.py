@@ -1,0 +1,158 @@
+"""Build a labeled Blender workshop from the assembled browser meshes; called by build_luxury_workshop.mjs."""
+import json
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+infile, master, output, *render = sys.argv[sys.argv.index('--') + 1:]
+data = json.loads(Path(infile).read_text())
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.preferences.filepaths.save_version = 0
+
+
+def mat(name, rgb, metal=0.0, rough=0.5):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*rgb, 1)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes.get('Principled BSDF')
+    bsdf.inputs['Base Color'].default_value = (*rgb, 1)
+    bsdf.inputs['Metallic'].default_value = metal
+    bsdf.inputs['Roughness'].default_value = rough
+    return m
+
+
+COLORS = {
+    'paint-executive': mat('Executive · mica midnight blue', (.037, .072, .115), .60, .28),
+    'paint-grandSuv': mat('Grand SUV · quartz silver', (.39, .44, .49), .60, .29),
+    'glass': mat('Smoked neutral safety glass', (.023, .044, .065), .32, .21),
+    'trim': mat('Gloss graphite trim', (.019, .022, .024), .3, .28),
+    'matte': mat('Satin graphite', (.032, .034, .036), .18, .52),
+    'tyre': mat('Tyre tread', (.014, .015, .016), .04, .72),
+    'metal': mat('Brushed alloy', (.44, .47, .48), .83, .24),
+    'lens': mat('Lamp housing', (.24, .28, .32), .63, .25),
+    'plate': mat('Plate blanks · numbers assigned in game', (.68, .68, .63), .24, .3),
+    'lamps': mat('LED silver', (.58, .64, .72), .35, .21),
+    'rear': mat('Ruby rear optics', (.34, .012, .018), .24, .2),
+    'cabin': mat('Cabin warm charcoal', (.12, .082, .052), .02, .6),
+}
+
+
+def object_mesh(name, part, col, material, loc, flip=False):
+    raw = part['v']
+    vs = [(-raw[i] if flip else raw[i], raw[i+2] if flip else -raw[i+2], raw[i+1])
+          for i in range(0, len(raw), 3)]
+    triangles = part['t']
+    fs = [triangles[i:i+3] for i in range(0, len(triangles), 3)
+          if len(set(triangles[i:i+3])) == 3]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(vs, [], fs)
+    me.validate()
+    me.update()
+    o = bpy.data.objects.new(name, me)
+    col.objects.link(o)
+    o.location = loc
+    me.materials.append(material)
+    # Keep shade smooth for silhouette, but do not merge the independent material parts.
+    for poly in me.polygons:
+        poly.use_smooth = True
+    return o
+
+
+def slot(n, key):
+    n = n.split(':')[-1]
+    if n == 'paint':
+        return 'paint-' + key
+    if n in ['lamp_tail', 'lamp_brake']:
+        return 'rear'
+    if n.startswith('lamp'):
+        return 'lamps'
+    if n.startswith('plate'):
+        return 'plate'
+    if n in ['interior', 'seat']:
+        return 'cabin'
+    return n if n in COLORS else 'matte'
+
+
+scene = bpy.context.scene
+scene.unit_settings.system = 'METRIC'
+design = bpy.data.collections.new('Authoring masters · normalized fascia and section curves (hidden)')
+scene.collection.children.link(design)
+with bpy.data.libraries.load(master, link=False) as (source, editable):
+    editable.objects = source.objects
+for obj in editable.objects:
+    if obj is not None:
+        design.objects.link(obj)
+design.hide_render = True
+design.hide_viewport = True
+for key, car_name, (X, Y) in [
+    ('executive', '01 • 반포 이그제큐티브 세단', (-1.65, -.56)),
+    ('grandSuv', '02 • 반포 그랜드 SUV', (1.63, .65)),
+]:
+    c = bpy.data.collections.new(car_name)
+    scene.collection.children.link(c)
+    entry = data[key]
+    for name, part in entry['parts']:
+        object_mesh(key + ' · ' + name, part, c, COLORS[slot(name, key)], (X,Y,0))
+    for x, y, z in entry['wheels']:
+        for name, part in entry['wheelGeo']:
+            object_mesh(key+' · Wheel '+('front ' if z > 0 else 'rear ')+('left' if x > 0 else 'right')+' · '+name,
+                        part, c, COLORS['tyre' if name == 'tyre' else 'metal'], (X+x,Y-z,y), x<0)
+
+text = bpy.data.texts.new('ABOUT • 실차 참고 및 내보내기')
+text.write('Two original unbranded silhouettes for Gangnam Terminal World.\n'
+           'Units metres; +Z up, -Y forward. The two collections are complete edit-ready assembled vehicles.\n'
+           'Artwork: original wheelbase, body proportion and Blender-authored grille inserts;\n'
+           'the game loft, assembly and materials adapt GTA-Times-Square (MIT).\n'
+           'In browser: tools/model_luxury_coachwork.py regenerates the projected grille meshes and two profile curves.\n'
+           'Body dimensions and profiles live in js/cars/specs.js; browser thumbnails are not textures.\n'
+           'No manufacturer logos, OEM art, textures, or real registration numbers are included.\n')
+
+show = bpy.data.collections.new('Studio · preview only')
+scene.collection.children.link(show)
+floor = object_mesh('Photo sweep', {'v':[-200,0,-200,-200,0,200,200,0,200,200,0,-200],'t':[0,1,2,0,2,3]},
+                    show, mat('Neutral floor',(.12,.14,.17),.25,.48), (0,0,-.012))
+
+
+def camera_object(name, arg, ty):
+    obj = bpy.data.objects.new(name, arg)
+    show.objects.link(obj)
+    obj.location = ty
+    return obj
+
+
+camera = camera_object('Studio camera',bpy.data.cameras.new('Studio camera'),(7.2,-12.4,5.64))
+camera.rotation_euler = (Vector((0, .1, .65))-camera.location).to_track_quat('-Z','Y').to_euler()
+camera.data.lens = 56
+scene.camera = camera
+for name, loc, focus, watts, size in [
+    ('Key softbox', (-4,-5,7), (0,0,0), 1800, 7),
+    ('Rim softbox', (3,6,6), (0,0,1), 2100, 6),
+    ('Bounce panel', (2,-6,4), (0,0,1), 850, 7),
+]:
+    light_data = bpy.data.lights.new(name,type='AREA')
+    light_data.energy = watts
+    light_data.shape = 'DISK'
+    light_data.size = size
+    light = camera_object(name,light_data,loc)
+    light.rotation_euler=(Vector(focus)-light.location).to_track_quat('-Z','Y').to_euler()
+
+scene.world = bpy.data.worlds.new('Studio sky')
+scene.world.use_nodes = True
+scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.24,.28,.34,1)
+scene.world.node_tree.nodes['Background'].inputs[1].default_value=.4
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 36
+scene.cycles.use_denoising = False
+scene.render.resolution_x = 1200
+scene.render.resolution_y = 740
+scene.render.resolution_percentage = 100
+for screen in bpy.data.screens:
+    for area in screen.areas:
+        if area.type == 'VIEW_3D':
+            area.spaces.active.region_3d.view_perspective='CAMERA'
+bpy.ops.wm.save_as_mainfile(filepath=output,compress=True)
+if render:
+    scene.render.filepath=render[0]
+    bpy.ops.render.render(write_still=True)

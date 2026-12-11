@@ -9,6 +9,7 @@
 //   - wrapped in carBuilder(THREE) (see body.js: no three.js import here)
 //   - Korean number plates: the plate patch takes the spec's plate size (plateSize in specs.js)
 //   - the source's patrol-car equipment and its cab lettering are left out; a Seoul roof sign (갓등) instead
+import { COACHWORK } from './coachwork-meshes.js';
 import { bodyKit, lerp, clamp } from './body.js';
 import { plateSize } from './specs.js';
 
@@ -109,8 +110,9 @@ export function carBuilder(THREE) {
     for (const side of [1, -1]) {
       // front: a smoked unit wrapping the corner, with two round projector lenses in chrome bezels behind
       // the cover, a running-light blade along the top that hooks down inboard, and an amber indicator
-      const rT = jS1 + 0.3, z0 = zF - 0.36, z1 = zF - 0.003;
-      k.surf(z1, rT, p); const y1 = p.y, y0 = y1 - (tall ? 0.165 : 0.135), fy = (f) => lerp(y0, y1, f);
+      const slim = s.grille === 'woven';
+      const rT = jS1 + 0.3, z0 = zF - (slim ? 0.42 : 0.36), z1 = zF - 0.003;
+      k.surf(z1, rT, p); const y1 = p.y, y0 = y1 - (tall ? 0.165 : slim ? 0.112 : 0.135), fy = (f) => lerp(y0, y1, f);
       const rB = k.rowAtY(z1, y0), fr = (f) => lerp(rB, rT, f);
       const low = (t) => lerp(fr(0.5), rB, Math.min(1, t * 1.5));
       // the unit is a clear cover over a bright, silvered housing (HOUSE) set in a black surround, so it
@@ -127,7 +129,12 @@ export function carBuilder(THREE) {
       // the floor of the housing: a dark shelf under the lamp units gives the unit depth
       if (hi) k.capPatch(lens, 1, ...sx(xi + 0.006, xo), fy(0.03), fy(0.14), 3, 1, 0.0048, HOUSE_D);
       k.capPatch(parts.get('lamp_drl'), 1, ...sx(xi + 0.012, xo), fy(0.84), fy(0.94), 3, 1, 0.0055, W);
-      k.capPatch(parts.get('lamp_drl'), 1, ...sx(xi + 0.012, xi + 0.026), fy(0.16), fy(0.84), 1, 2, 0.0055, W);
+      if (slim) {
+        k.capPatch(parts.get('lamp_drl'), 1, ...sx(xi + 0.012, xo), fy(0.13), fy(0.24), 3, 1, 0.0055, W);
+        k.patch(parts.get('lamp_drl'), z0 + 0.02, z1, fr(0.20), fr(0.30), nz, 1, 0.0045, W, side);
+      } else {
+        k.capPatch(parts.get('lamp_drl'), 1, ...sx(xi + 0.012, xi + 0.026), fy(0.16), fy(0.84), 1, 2, 0.0055, W);
+      }
       // two projector units in deep bowls with chrome bezels, and a smaller side lamp inboard of them
       const er = Math.min(0.056, (y1 - y0) * 0.37), cyL = fy(0.46);
       for (const cx of [xo - er - 0.016, xo - er * 3.25 - 0.016]) {
@@ -188,8 +195,26 @@ export function carBuilder(THREE) {
     const hy = anchors.head[0][1], gx = Math.abs(anchors.head[0][0]) - 0.2;
     const tall = s.style === 'pickup' || s.style === 'suv';
     const gy0 = tall ? hy - 0.24 : hy - 0.14, gy1 = hy + 0.045;
-    k.capPatch(matte, 1, -gx, gx, gy0, gy1, hi ? 8 : 2, 1, 0.004, [0.012, 0.012, 0.013]);
-    if (hi) {
+    if (s.grille) {
+      // Blender-authored fascia parts follow the native curved bumper, so plates, shadow,
+      // car lamps, wheel animation and the single trim instance batch all remain native.
+      const n = new THREE.Vector3(), lift = [3, 2, 1.4][k.lvl];
+      const tones = { matte: [0.012, 0.013, 0.016],
+        metal: s.grille === 'woven' ? [0.52, 0.53, 0.55] : [0.34, 0.37, 0.41],
+        lens: [0.11, 0.12, 0.15] };
+      for (const [slot, verts, faces] of COACHWORK[s.grille][k.lvl]) {
+        const geom = parts.get(slot), ix = verts.map(([u, v, depth]) => {
+          const y = lerp(gy0, gy1, v);
+          const x = u * Math.min(gx * 1.08, f.xe(y) - 0.015);
+          f.nAt(x, y, n);
+          return geom.v(x, y, f.zAt(x, y) + depth * lift, n.x, n.y, n.z, tones[slot]);
+        });
+        for (const [a, b, c] of faces) geom.idx.push(ix[a], ix[b], ix[c]);
+      }
+    } else {
+      k.capPatch(matte, 1, -gx, gx, gy0, gy1, hi ? 8 : 2, 1, 0.004, [0.012, 0.012, 0.013]);
+    }
+    if (hi && !s.grille) {
       const ns = tall ? 6 : 4;
       for (let i = 0; i < ns; i++) { const y = lerp(gy0, gy1, (i + 0.5) / ns); k.capPatch(trim, 1, -gx + 0.012, gx - 0.012, y - 0.007, y + 0.007, 8, 1, 0.012, W); }
       k.capPatch(metal, 1, -gx - 0.006, gx + 0.006, gy1 - 0.002, gy1 + 0.01, 8, 1, 0.012, CHROME);

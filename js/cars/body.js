@@ -14,6 +14,19 @@
 //   - the patrol-car livery and the supercar's crease normals are left out
 // Coordinates: the car faces local +z, x to its left, y up, origin on the ground at the footprint centre.
 
+import { COACHWORK_SECTIONS } from './coachwork-meshes.js';
+
+function sectionOffset(sample, x, axis) {
+  if (!sample || x <= -1 || x >= 1) return 0;
+  let lo = 0, hi = sample.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (sample[m][0] <= x) lo = m; else hi = m;
+  }
+  const a = sample[lo], b = sample[hi];
+  return lerp(a[axis], b[axis], (x - a[0]) / (b[0] - a[0]));
+}
+
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -98,7 +111,9 @@ export function bodyKit(THREE) {
     // ---- profile curves -------------------------------------------------------------------------
     // the bonnet rolls over into the nose (and the boot lid into the tail) instead of ending in an edge
     const eTop = (z) => endS(zF - z, s.noseRoll ?? 0.34, s.noseDrop ?? 0.86, 2.2) * endS(z - zR, s.bed ? 0.06 : 0.24, s.bed ? 0.97 : 0.84, 2.2);
-    const halfW = (z) => W2 * (1 - s.barrel * (z / zF) * (z / zF)) * endS(zF - z, s.noseR, s.tipF, 2.5) * endS(z - zR, s.tailR, s.tipR, 2.6);
+    const coachwork = COACHWORK_SECTIONS[s.grille];
+    const halfW = (z) => W2 * (1 - s.barrel * (z / zF) * (z / zF)) * endS(zF - z, s.noseR, s.tipF, 2.5) * endS(z - zR, s.tailR, s.tipR, 2.6)
+      + sectionOffset(coachwork, z / zF, 1);
     const bot = (z) => s.yb + (yMid - s.yb) * (1 - endS(zF - z, 0.32, 0.72, 2.0) * endS(z - zR, 0.3, s.bed ? 0.85 : 0.62, 2.0));
     function beltRaw(z) {
       if (z >= s.cowlZ) { const t = (zF - z) / (zF - s.cowlZ); return s.noseH + (s.cowlH - s.noseH) * (1 - Math.pow(1 - t, 1.7)); }
@@ -121,8 +136,12 @@ export function bodyKit(THREE) {
       const r = 0.4 * roofRaw(z) + 0.24 * (roofRaw(z - 0.035) + roofRaw(z + 0.035)) + 0.06 * (roofRaw(z - 0.07) + roofRaw(z + 0.07));
       return Math.max(deck, r);
     }
-    const belt = (z) => yMid + (beltRaw(z) - yMid) * eTop(z);
-    const centre = (z) => yMid + (centreRaw(z) - yMid) * eTop(z);
+    const belt = (z) => yMid + (beltRaw(z) - yMid + sectionOffset(coachwork, z / zF, 2)) * eTop(z);
+    const centre = (z) => {
+      // Hood/boot follow the Blender side profile; roof peak remains the measured spec height.
+      const deckFade = 1 - sstep(s.rwBaseZ - 0.08, s.rwBaseZ + 0.25, z) * (1 - sstep(s.cowlZ - 0.26, s.cowlZ + 0.08, z));
+      return yMid + (centreRaw(z) - yMid + sectionOffset(coachwork, z / zF, 2) * deckFade) * eTop(z);
+    };
     const flare = (z, y) => {
       let f = 0;
       // (a spec may flare its arch lips harder and wider: flareF / flareR in metres, flareW the spread)
