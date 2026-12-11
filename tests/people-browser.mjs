@@ -95,8 +95,9 @@ const facePx = await page.evaluate(() => {
   return out;
 });
 assert.ok(facePx.length >= 2, 'faces sampled: ' + JSON.stringify(facePx));
-// (a face turned a little from the camera or in shade shows less skin down the strip: two samples each, ten in all)
-for (const f of facePx) assert.ok(f.skin >= 2, 'a skin-coloured face: ' + JSON.stringify(f));
+// (a face turned from the camera, in shade or behind another walker shows little skin down the strip: two of the
+// faces at least, ten skin samples in all; a broken role-to-colour path gives none)
+assert.ok(facePx.filter(f => f.skin >= 2).length >= 2, 'skin-coloured faces: ' + JSON.stringify(facePx));
 assert.ok(facePx.reduce((n, f) => n + f.skin, 0) >= 10, 'skin down the faces: ' + JSON.stringify(facePx));
 console.log('faces (rendered rgb, skin samples)', facePx.map(f => `${f.model} ${f.rgb.join(',')} ${f.skin}/${f.of}`).join('; '));
 
