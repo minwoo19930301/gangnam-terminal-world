@@ -14,7 +14,7 @@
 // batched mesh; here every pose is baked once, the GPU skins every instance, and the far level is the same skinned
 // draw on the simplified mesh.
 import { lookFor } from './people-look.js';
-import { decodeStreetMeshes, streetMesh, streetSewing, streetStyle } from './seoul-wardrobe.js';
+import { streetLook } from './seoul-wardrobe.js';
 
 const base = new URL('../assets/models/people/', import.meta.url);
 const isFile = base.protocol === 'file:';
@@ -28,11 +28,43 @@ async function read(name) {
   if (!response.ok) throw new Error(name + ': HTTP ' + response.status);
   return response.arrayBuffer();
 }
-const [manifest, bin, streetBytes] = await Promise.all([read('people.json'), read('people.bin'), read('seoul-wardrobe.bin').catch(() => null)]);
-const MAN = JSON.parse(new TextDecoder().decode(manifest));
-const streetMeshes = decodeStreetMeshes(MAN.models, streetBytes);
+const decode = new TextDecoder();
+// The photo/visitor-only path does not need to download street models.
+const query = !isFile && typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
+const wantsStreet = !query || query.get('peds') !== '0' && (!query.has('shot') || query.get('peds') === '1');
+const [manifest, bin, streetFiles] = await Promise.all([
+  read('people.json'), read('people.bin'),
+  wantsStreet ? Promise.all([read('street-people.json'), read('street-people.bin')]).catch(() => null) : null,
+]);
+const MAN = JSON.parse(decode.decode(manifest));
+let STREET = null;
+if (streetFiles) {
+  try {
+    const data = JSON.parse(decode.decode(streetFiles[0])), byteLength = streetFiles[1].byteLength;
+    const fits = g => g && g.vertexCount > 0 && g.indexCount > 0
+      && ['position', 'normal','uv','role','skinIndex','skinWeight','index'].every(k => Number.isInteger(g[k]) && g[k] >= 0)
+      && g.position + g.vertexCount*12 <= byteLength && g.normal + g.vertexCount*3 <= byteLength
+      && g.uv + g.vertexCount*4 <= byteLength && g.role + g.vertexCount <= byteLength
+      && g.skinIndex + g.vertexCount*4 <= byteLength && g.skinWeight + g.vertexCount*4 <= byteLength
+      && g.index + g.indexCount*(g.index32 ? 4 : 2) <= byteLength;
+    if (data.version === 1 && data.models?.length && data.models.every(m => fits(m) && fits(m.far))) STREET = data;
+  } catch {}  // A CDN may briefly leave a mismatched asset during an update.
+}
 // every model shares the rig and the clips: give each the fields the walkers and visitors read
-export const crowdModels = MAN.models.map((m) => ({ ...m, clips: MAN.clips, bones: MAN.bones, speed: MAN.speed }));
+const withClips = m => ({ ...m, clips: MAN.clips, bones: MAN.bones, speed: MAN.speed });
+export const crowdModels = MAN.models.map(withClips);
+const fallback = ['p67', 'p6', 'p62', 'p66', 'p11'].map(n => crowdModels.findIndex(m => m.name === n));
+async function streetAtlas() {
+  if (isFile || !STREET) return null;
+  try {
+    const response = await fetch(new URL(STREET.atlas, base));
+    if (response.ok) return await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  } catch {}
+  return null;
+}
+const streetImage = await streetAtlas();
+const hasStreet = !!STREET && (isFile || !!streetImage);
+export const streetModels = hasStreet ? STREET.models.map(withClips) : fallback.map(i => crowdModels[i]);
 // the painted atlases, decoded before the first frame (in a page only)
 const atlases = isFile ? [] : await Promise.all(crowdModels.map(async (m) => {
   const blob = await (await fetch(new URL(m.atlas, base))).blob();
@@ -61,12 +93,11 @@ function flattenBelly(pos, role, n) {
   }
   return out;
 }
-function geometryOf(THREE, g, top, street) {
-  const n = g.vertexCount, view = (T, at, len) => new T(bin, at, len), geo = new THREE.BufferGeometry();
+function geometryOf(THREE, g, top, bytes = bin) {
+  const n = g.vertexCount, view = (T, at, len) => new T(bytes, at, len), geo = new THREE.BufferGeometry();
   const pos = view(Float32Array, g.position, n * 3);
-  const fit = street ? streetMesh(pos, street) : null;
-  geo.setAttribute('position', new THREE.BufferAttribute(fit?.pos ?? (top === 'parka' ? flattenBelly(pos, view(Uint8Array, g.role, n), n) : pos), 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(fit?.normal ?? view(Int8Array, g.normal, n * 3), 3, true));
+  geo.setAttribute('position', new THREE.BufferAttribute(top === 'parka' ? flattenBelly(pos, view(Uint8Array, g.role, n), n) : pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(view(Int8Array, g.normal, n * 3), 3, true));
   geo.setAttribute('uv', new THREE.BufferAttribute(view(Uint16Array, g.uv, n * 2), 2, true));
   geo.setAttribute('role', new THREE.BufferAttribute(view(Uint8Array, g.role, n), 1));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(view(Uint8Array, g.skinIndex, n * 4), 4));
@@ -77,95 +108,68 @@ function geometryOf(THREE, g, top, street) {
   geo.boundingSphere.radius = Math.max(geo.boundingSphere.radius, 1.1);
   return geo;
 }
-const lin = (THREE, c, hex) => c.setHex(hex);   // (THREE.Color.setHex converts sRGB to the working linear space)
-function library(THREE) {
-  if (libraries.has(THREE)) return libraries.get(THREE);
+const boneTextures = new WeakMap(), streetLibraries = new WeakMap();
+function bonesOf(THREE) {
+  if (boneTextures.has(THREE)) return boneTextures.get(THREE);
   const bones = new THREE.DataTexture(new Float32Array(bin, MAN.anim, MAN.frames * MAN.bones * 12), MAN.bones * 3, MAN.frames, THREE.RGBAFormat, THREE.FloatType);
   bones.needsUpdate = true;
-  const c = new THREE.Color(), s = new THREE.Color();
-  const lib = crowdModels.map((m, mi) => {
-    // the palette: per look, the skin as a multiplier of the painted one, then hair, shoes, accent and bag colours
-    const pal = new Float32Array(PAL.length * LOOKS * 4);
-    for (let r = 0; r < LOOKS; r++) {
-      const L = lookFor(m, mi * 7919 + r * 104729 + 1);   // (lookOf's seed for row r)
-      PAL.forEach((k, j) => {
-        lin(THREE, c, L[k]);
-        if (k === 'skin') { s.setRGB(...m.skinMean); c.r /= s.r; c.g /= s.g; c.b /= s.b; }
-        pal.set([c.r, c.g, c.b, 1], (r * PAL.length + j) * 4);
-      });
-    }
-    const palette = new THREE.DataTexture(pal, PAL.length, LOOKS, THREE.RGBAFormat, THREE.FloatType);
-    palette.needsUpdate = true;
-    let map = null;
-    if (atlases[mi]) {
-      map = new THREE.Texture(atlases[mi]); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false;
-      map.anisotropy = 4; map.needsUpdate = true;
-    }
-    // (rigid: the same material for a person carried by something that already stands on the terrain, made on demand)
-    const entry = { model: m, geometry: geometryOf(THREE, m, m.top), far: geometryOf(THREE, m.far, m.top), material: material(THREE, bones, palette, map) };
-    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true); } });
-    Object.defineProperty(entry, 'street', { get() {
-      if (!streetMeshes) return null;
-      return this._street ??= {
-        near: geometryOf(THREE, m, m.top, streetMeshes[mi][0]),
-        far: geometryOf(THREE, m.far, m.top, streetMeshes[mi][1]),
-        material: material(THREE, bones, palette, map, false, streetSewing(streetStyle(m.name))),
-      };
-    } });
+  boneTextures.set(THREE, bones);
+  return bones;
+}
+function atlasOf(THREE, image) {
+  if (!image) return null;
+  const texture = new THREE.Texture(image);
+  texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = false;
+  texture.anisotropy = 4; texture.needsUpdate = true;
+  return texture;
+}
+function paletteOf(THREE, model, mi, street) {
+  const pal = new Float32Array(PAL.length * LOOKS * 4);
+  const c = new THREE.Color(), ref = new THREE.Color().setRGB(...model.skinMean);
+  for (let r = 0; r < LOOKS; r++) {
+    const base = lookFor(model, mi * 7919 + r * 104729 + 1);
+    const L = street ? streetLook(model, r, base) : base;
+    PAL.forEach((k, j) => {
+      c.setHex(L[k]);
+      if (k === 'skin') { c.r /= ref.r; c.g /= ref.g; c.b /= ref.b; }
+      pal.set([c.r, c.g, c.b, 1], (r * PAL.length + j) * 4);
+    });
+  }
+  const palette = new THREE.DataTexture(pal, PAL.length, LOOKS, THREE.RGBAFormat, THREE.FloatType);
+  palette.needsUpdate = true;
+  return palette;
+}
+function library(THREE, street = false) {
+  if (street && !hasStreet) return fallback.map(i => library(THREE)[i]);
+  const cache = street ? streetLibraries : libraries;
+  if (cache.has(THREE)) return cache.get(THREE);
+  const bones = bonesOf(THREE), sharedMap = street ? atlasOf(THREE, streetImage) : null;
+  const lib = (street ? streetModels : crowdModels).map((m, mi) => {
+    const palette = paletteOf(THREE, m, mi, street);
+    const map = street ? sharedMap : atlasOf(THREE, atlases[mi]);
+    const bytes = street ? streetFiles[1] : bin;
+    const entry = {
+      model: m, geometry: geometryOf(THREE, m, m.top, bytes), far: geometryOf(THREE, m.far, m.top, bytes),
+      material: material(THREE, bones, palette, map, false, street),
+    };
+    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true, street); } });
     return entry;
   });
-  libraries.set(THREE, lib);
+  cache.set(THREE, lib);
   return lib;
 }
 
 // rigid: no terrain lift per vertex (js/banpo_relief.js), for a person whose parent already stands on the relief
-function material(THREE, bones, palette, map, rigid = false, sewing = 0) {
-  const m = new THREE.MeshLambertMaterial({ map });
-  m.name = rigid ? 'people (rigid)' : 'people';
-  m.defines = { STREET_FIGURE: '', ...(rigid ? { BANPO_RIGID: 1 } : {}) };   // lit round its sides by the street lamps at night (js/night-lighting.js)
-  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '') + (sewing ? 's' : '');
-  const clothVarying = sewing ? 'varying vec4 vStreetCloth;\nvarying vec4 vStreetHemTint;\n' : '';
-  const clothVS = sewing ? `uniform float streetSewing;
-float streetSleeveBone(float i) {
-  return step(6.5, i) * (1.0 - step(9.5, i)) + step(14.5, i) * (1.0 - step(17.5, i));
-}
-` : '';
-  const clothFR = sewing ? `uniform float streetSewing;
-float clothLine(float d, float width) {
-  float aa = clamp(fwidth(d), .001, .020);
-  return (1.0 - smoothstep(width, width + aa, abs(d))) * (1.0 - smoothstep(.010, .040, aa));
-}
-float clothShade(vec4 p) {
-  float x = abs(p.x), y = p.y, z = p.z;
-  float front = smoothstep(.050, .13, z), torso = 1.0 - smoothstep(.155, .235, x);
-  float mid = smoothstep(.80, .99, y) * (1.0 - smoothstep(1.36, 1.47, y));
-  float zip = clothLine(x, .0035) * mid * front;
-  if (p.w > 2.5 && p.w < 3.5) {
-    if (streetSewing < 2.5) {
-      // Quilted channels, still visible under a street lamp but softly filtered past a few metres.
-      float pitch = streetSewing < 1.5 ? .083 : .105;
-      float channel = abs(fract((y + .015 * x) / pitch) - .5) * pitch;
-      float top = (1.0 - smoothstep(1.34, 1.47, y)) * smoothstep(streetSewing < 1.5 ? .88 : .47, streetSewing < 1.5 ? 1.02 : .58, y);
-      return 1.0 - (.17 * clothLine(channel, .003) * top * torso + .20 * zip);
-    }
-    if (streetSewing < 3.5) {
-      float lapel = clothLine(x - (.042 + (y - 1.13) * .34), .007) * smoothstep(1.13, 1.20, y) * (1.0 - smoothstep(1.40, 1.48, y)) * front;
-      return 1.0 - .16 * lapel - .095 * zip;
-    }
-    return 1.0 - .11 * zip;
-  }
-  if (p.w > 3.5 && p.w < 4.5) {
-    float crease = clothLine(x - .096, .0035) * smoothstep(.16, .31, y) * (1.0 - smoothstep(.68, .87, y));
-    return 1.0 - .11 * crease * smoothstep(.024, .090, z);
-  }
-  return 1.0;
-}
-` : '';
+function material(THREE, bones, palette, map, rigid = false, street = false) {
+  // A cutout only for eyebrows/hair tiles. The body and clothing are opaque in the same instanced draw.
+  const m = new THREE.MeshLambertMaterial({ map, ...(street ? { alphaTest: .43 } : {}) });
+  m.name = rigid ? 'people (rigid)' : street ? 'street people (midseason)' : 'people';
+  m.defines = { STREET_FIGURE: '', ...(rigid ? { BANPO_RIGID: 1 } : {}) };   // lit by the street lamps at night
+  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '') + (street ? 's' : '');
   m.onBeforeCompile = shader => {
     shader.uniforms.crowdBones = { value: bones };
     shader.uniforms.crowdTime = crowdClock;
     shader.uniforms.peoplePalette = { value: palette };
-    if (sewing) shader.uniforms.streetSewing = { value: sewing };
     shader.vertexShader = `attribute vec4 skinIndex;
 attribute vec4 skinWeight;
 attribute float role;
@@ -179,7 +183,7 @@ uniform highp sampler2D peoplePalette;
 uniform float crowdTime;
 varying vec3 vPeopleTint;
 varying float vPeopleGrey;
-${clothVarying}${clothVS}mat4 crowdBone(float bone, float frame) {
+mat4 crowdBone(float bone, float frame) {
   int x = int(bone) * 3, y = int(frame);
   vec4 a = texelFetch(crowdBones, ivec2(x, y), 0), b = texelFetch(crowdBones, ivec2(x + 1, y), 0), c = texelFetch(crowdBones, ivec2(x + 2, y), 0);
   return mat4(a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0);
@@ -205,7 +209,6 @@ mat4 crowdSkin(float frame) {
         // the colour of this vertex's role: skin multiplies the painted skin, the others multiply a grey shade
         int peopleRole = int(role + 0.5), peopleRow = int(look + 0.5);
         vPeopleGrey = peopleRole >= 2 ? 1.0 : 0.0;
-        ${sewing ? 'vStreetCloth = vec4(position, role); vStreetHemTint = vec4(bottomColor, 0.0);' : ''}
         if (peopleRole == 3) vPeopleTint = topColor;
         else if (peopleRole == 4) vPeopleTint = bottomColor;
         else if (peopleRole == 0) vPeopleTint = vec3(1.0);
@@ -213,44 +216,29 @@ mat4 crowdSkin(float frame) {
           int col = peopleRole == 1 ? 0 : peopleRole == 2 ? 1 : peopleRole == 5 ? 2 : peopleRole == 6 ? 3 : 4;
           vPeopleTint = texelFetch(peoplePalette, ivec2(col, peopleRow), 0).rgb;
         }
-        ${sewing ? `if (streetSewing < 1.5 && (peopleRole == 3 || peopleRole == 4)) {
-          // The stock painted mesh splits a few trouser triangles into its shirt role.
-          // On cropped jackets define a level waistband, except along elbows/wrists.
-          float sleeve = dot(skinWeight, vec4(streetSleeveBone(skinIndex.x), streetSleeveBone(skinIndex.y),
-            streetSleeveBone(skinIndex.z), streetSleeveBone(skinIndex.w)));
-          vStreetHemTint.a = smoothstep(.10, .55, sleeve) * (peopleRole == 3 ? 1.0 : -1.0);
-          vPeopleTint = topColor;
-        }` : ''}`);
+        `);
     shader.fragmentShader = `varying vec3 vPeopleTint;
 varying float vPeopleGrey;
-${clothVarying}${clothFR}` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        vec3 streetTint = vPeopleTint;
-        ${sewing ? `if (streetSewing < 1.5 && vStreetCloth.w > 2.5 && vStreetCloth.w < 4.5) {
-          float hem = smoothstep(.895, .925, vStreetCloth.y);
-          float topPct = mix(hem, step(0.0, vStreetHemTint.a), abs(vStreetHemTint.a));
-          streetTint = mix(vStreetHemTint.rgb, vPeopleTint, topPct);
-        }` : ''}
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * streetTint;
-        ${sewing ? 'diffuseColor.rgb *= clothShade(vStreetCloth);' : ''}`);
+` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * vPeopleTint;`);
   };
   return m;
 }
 
 export const modelFor = hash => hash % crowdModels.length;
 // the palette row and the look (js/people-look.js) a hash gives a person of model modelIndex
-export function lookOf(modelIndex, hash) {
-  const row = hash % LOOKS;
-  return { row, look: lookFor(crowdModels[modelIndex], modelIndex * 7919 + row * 104729 + 1) };
+export function lookOf(modelIndex, hash, { street = false } = {}) {
+  const row = hash % LOOKS, idx = street && !hasStreet ? fallback[modelIndex] : modelIndex;
+  const m = (street ? streetModels : crowdModels)[modelIndex];
+  const L = lookFor(m, idx * 7919 + row * 104729 + 1);
+  return { row, look: street && hasStreet ? streetLook(m, row, L) : L };
 }
 
-// count instances of one person model. far: draw the simplified mesh (the walkers keep a near and a far batch apart;
-// the visitors' batches carry both meshes in userData.lod and js/kit.js swaps them by distance).
-// rigid: the material without the per-vertex terrain lift (a person in a car: js/drive/driver.js).
+// A shared material and batched near/far meshes. Street indices address only streetModels;
+// visitors and the vehicle's seated driver still use the original stock roster.
 export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = false, street = false } = {}) {
-  const entry = library(THREE)[modelIndex], { model } = entry;
-  const fit = street && !rigid ? entry.street : null;
-  const near = fit?.near ?? entry.geometry, farGeo = fit?.far ?? entry.far;
-  const material = rigid ? entry.rigid : (!far && fit?.material) || entry.material;
+  const entry = library(THREE, street)[modelIndex], { model, geometry: near, far: farGeo } = entry;
+  const material = rigid ? entry.rigid : entry.material;
   const tints = tintNames.map(() => new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
   const look = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
   const anim = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
@@ -269,7 +257,7 @@ export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = fals
   const color = new THREE.Color();
   // dress(j, hash, { shirt, pants }): the look of row hash % LOOKS; shirt and pants (hex) override top and legs
   function dress(j, hash, o = {}) {
-    const { row, look: L } = lookOf(modelIndex, hash);
+    const { row, look: L } = lookOf(modelIndex, hash, { street });
     look.setX(j, row);
     color.setHex(o.shirt ?? L.top); tints[0].setXYZ(j, color.r, color.g, color.b);
     color.setHex(o.pants ?? L.legs); tints[1].setXYZ(j, color.r, color.g, color.b);

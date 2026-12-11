@@ -1,52 +1,52 @@
-// Source-view geometry and collision/animation compatibility of the Blender-fitted city wardrobe.
+// The replacement street roster stays distinct from the stock visitor and driver assets.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import * as THREE from 'three';
-import { crowdModels, crowdBatch, lookOf } from '../js/crowd.js';
-import { decodeStreetMeshes, streetLook, streetStyle } from '../js/seoul-wardrobe.js';
-const bytes = await fs.readFile(new URL('../assets/models/people/seoul-wardrobe.bin', import.meta.url));
-const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-assert.ok(decodeStreetMeshes(crowdModels, data), 'the Blender bake matches all 18 near/far arrays');
-assert.equal(decodeStreetMeshes(crowdModels, data.slice(0, -1)), null, 'old or truncated bake falls back');
-assert.ok(data.byteLength < 370 * 1024, 'the supplemental geometry stays small');
-const styles = new Set(), tops = new Set(), colors = new Set();
-for (const [mi, model] of crowdModels.entries()) {
-  const street = crowdBatch(THREE, mi, 4, { street: true });
-  const far = crowdBatch(THREE, mi, 4, { street: true, far: true });
-  const stock = crowdBatch(THREE, mi, 4);
-  const rigid = crowdBatch(THREE, mi, 1, { street: true, rigid: true });
-  assert.ok(street.mesh.isInstancedMesh && street.mesh.count === 4);
-  assert.equal(far.mesh.material, stock.mesh.material, 'distant geometry skips cloth shader details');
-  assert.equal(rigid.levels[0].getAttribute('position'), stock.levels[0].getAttribute('position'), 'driver uses stock audience mesh');
-  styles.add(streetStyle(model.name));
-  for (let j = 0; j < 12; j++) {
-    const { row, look: old } = lookOf(mi, j);
-    const look = streetLook(model, row, old);
-    assert.ok(look.topKind && look.legsKind && look.style, model.name);
-    assert.equal(look.skin, old.skin);
-    assert.equal(look.hair, old.hair);
-    if (model.sameTopLegs) assert.equal(look.top, look.legs, 'tonal coat has no false contrast on a shared atlas');
-    tops.add(look.topKind); colors.add(look.top);
-  }
-  for (const [level, g] of street.levels.entries()) {
-    const orig = stock.levels[level];
-    for (const name of ['uv', 'role', 'skinIndex', 'skinWeight']) {
-      assert.deepEqual(g.getAttribute(name).array, orig.getAttribute(name).array, model.name + ' keeps ' + name);
+import { crowdModels, streetModels, crowdBatch, lookOf } from '../js/crowd.js';
+import { createPedestrians, WALKER_FAR_LOD } from '../js/pedestrians.js';
+
+const payload = await fs.readFile(new URL('../assets/models/people/street-people.bin', import.meta.url));
+const texture = await fs.readFile(new URL('../assets/models/people/street-people.png', import.meta.url));
+assert.ok(payload.byteLength + texture.byteLength < 2.2 * 1024 * 1024);
+assert.equal(crowdModels.length,18);
+assert.equal(crowdModels[0].name,'p56','the seated driver keeps its existing ID');
+assert.equal(streetModels.length,6);
+assert.equal(streetModels.filter(m=>m.fem).length,3);
+assert.deepEqual(streetModels.map(m=>m.style), ['denim','cardigan','knit','overshirt','bomber','stripe']);
+
+const signatures=[];
+for (const [mi,m] of streetModels.entries()) {
+  const b=crowdBatch(THREE,mi,5,{street:true}), far=crowdBatch(THREE,mi,5,{street:true,far:true});
+  assert.equal(b.model.name,m.name);
+  assert.ok(b.mesh.isInstancedMesh && b.mesh.count===5);
+  assert.equal(b.mesh.material,far.mesh.material,'the same texture and palette survive the LOD switch');
+  assert.equal(b.mesh.material.alphaTest,.43,'only transparent hair/brow texture tiles are clipped');
+  const looks=Array.from({length:9},(_,i)=>lookOf(mi,i,{street:true}).look);
+  assert.equal(new Set(looks.map(x=>x.topKind)).size,3);
+  assert.ok(looks.every(x=>x.style===m.style&&!/패딩|롱코트/.test(x.topKind)));
+  const {clips}=m; assert.ok(clips.walk.frames>20 && clips.idle.frames>20);
+  for (const [lod,g] of b.levels.entries()) {
+    const P=g.attributes.position,N=g.attributes.normal,J=g.attributes.skinIndex,W=g.attributes.skinWeight,R=g.attributes.role;
+    assert.ok(g.index.count/3 < (lod ? 2500 : 7100), 'near and far budget');
+    const positions=new Set(),roles=new Set(), bones=new Set();
+    for(let i=0;i<P.count;i++) {
+      const vals=[P.getX(i),P.getY(i),P.getZ(i),N.getX(i),N.getY(i),N.getZ(i)];
+      assert.ok(vals.every(Number.isFinite),'geometry is finite');
+      assert.ok(W.array[4*i]+W.array[4*i+1]+W.array[4*i+2]+W.array[4*i+3]===255, 'normalised weights');
+      for(let j=0;j<4;j++) if(W.array[4*i+j]) bones.add(J.array[4*i+j]);
+      positions.add(vals.slice(0,3).map(v=>Math.round(v*1e4)).join(','));
+      roles.add(R.array[i]);
     }
-    assert.deepEqual(g.index.array, orig.index.array, model.name + ' keeps indices and draw budget');
-    const p = g.getAttribute('position'), q = orig.getAttribute('position');
-    let modified = 0, lo = 1e9, hi = -1e9;
-    for (let i = 0; i < p.count; i++) {
-      const d = Math.hypot(p.getX(i) - q.getX(i), p.getY(i) - q.getY(i), p.getZ(i) - q.getZ(i));
-      assert.ok(Number.isFinite(d) && d < .16, model.name + ': sane fitted range');
-      modified += d > .003;
-      lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i));
-    }
-    assert.ok(modified > 24, model.name + ': both LODs have a geometry change');
-    assert.ok(Math.abs(lo - orig.boundingBox.min.y) < 1e-6 && Math.abs(hi - orig.boundingBox.max.y) < 1e-6,
-      model.name + ': keeps the same floor contact and height');
+    assert.ok([0,1,2,3,4,5].every(r=>roles.has(r)), 'anatomy and costume regions');
+    assert.ok(bones.size >= 19 && Math.max(...bones) < 22);
+    assert.ok(g.boundingBox.min.y > -.0041 && g.boundingBox.min.y < .005,'feet sit level with other models');
+    if (!lod) signatures.push([...positions].filter(p=>Number(p.split(',')[1])>15100).join(':'));
   }
 }
-assert.deepEqual([...styles].sort(), ['casual', 'office', 'quilt', 'short', 'wool']);
-assert.ok(tops.size >= 19 && colors.size >= 20);
-console.log(`OK: ${crowdModels.length} skinned models × 2 LODs, ${tops.size} outfit names, ${colors.size} outerwear shades; no extra indices or draws`);
+assert.equal(new Set(signatures).size,6,'six distinct face/hair meshes, not a palette clone');
+const sc=new THREE.Scene();
+const peds=createPedestrians({THREE,scene:sc,count:120,phys:{resolve(){},support(){return {y:0};}},osm:{roads:[]}});
+assert.equal(peds.walkers.length,120);
+assert.equal(sc.children.length,12,'6 styles, two batches each (not per-person draw calls)');
+assert.equal(WALKER_FAR_LOD,24);
+console.log('OK: six midseason silhouettes with new mesh roles, 120 agents / 12 near-far draws');

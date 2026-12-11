@@ -10,11 +10,11 @@
 
 게임(`js/crowd.js`)은 모든 사람을 GPU에서 스키닝하고 사람마다 색을 따로 줍니다. 피부는 칠한 피부색에 배수를 곱하고, 옷과 머리는 명암에 색을 곱합니다. 색은 `js/people-look.js`가 정합니다.
 
-## 반포 보행자 겨울 옷차림
+## 반포 거리 보행자: 봄·가을
 
-거리 보행자에는 같은 뼈대의 **Blender 실루엣 변형**을 적용합니다. 짧고 각진 숏패딩, 종아리 쪽으로 떨어지는 롱패딩·울코트, 여유 있는 일자 데님·슬랙스를 구분합니다. 가까운 거리에서는 패딩 봉제선·코트 라펠을 표시하고 기존 얼굴, 헤어, 신발, 가방, 걷기·대기 동작은 유지합니다. 장소에 배치한 직원·손님과 차량 안 운전자는 기존 모델을 사용합니다.
+길을 걷는 인물은 봄·가을에 입는 데님 재킷, 카디건, 얇은 니트, 오버셔츠, 경량 재킷, 스트라이프 긴팔 6종입니다. 겨울옷 메시를 입혀서 색만 바꾼 것이 아니라, 이 저장소의 고해상도 [MakeHuman 기반 얼굴·손·운동화와 의상 자료](../../characters/minjun/CREDITS.md)를 바탕으로 몸과 머리 모양을 바꾸고, 일부 상의와 머리 메시를 새로 Blender에서 만들었습니다. 원래 목의 어깨 쪽 메시를 새 옷 안으로 넣고, 재킷과 안쪽 셔츠의 영역을 분리하고, 손가락은 걷는 자세에 맞게 구부려 굽습니다. 실물 인물 스캔은 아닙니다.
 
-- 편집 원본: [seoul-wardrobe.blend](seoul-wardrobe.blend). 다시 만들려면 `blender -b -t 2 --factory-startup --python-exit-code 1 --python tools/blender_seoul_wardrobe.py -- --blend assets/models/people/seoul-wardrobe.blend`를 실행합니다. Blender에서 기존과 새 실루엣은 각 오브젝트의 `Original rest geometry` / `Banpo winter fit` 셰이프 키로 확인합니다. 계속 만들 때는 같은 스크립트의 `FITS` 및 `sculpt`를 수정합니다.
-- 배포 파일: `seoul-wardrobe.bin` (18종의 근·원거리 위치 차이와 법선, 원본을 덮지 않음). `people.bin`의 인덱스·UV·본 가중치 그대로라 인스턴스의 재질·드로 호출 수는 같습니다. `people.bin`을 다시 굽는 경우 이 파일도 같은 버전에서 다시 생성합니다.
-- 옷차림 조합과 색은 `js/seoul-wardrobe.js`에서 정합니다. 특정 사람의 사진이나 실제 상표, 화보 텍스처를 복사하지 않았습니다. 참고: [Young Chul Kim의 서울 패션위크 사진](https://www.vogue.com/slideshow/the-best-street-style-photos-from-the-fall-2026-shows-in-seoul), [Matin Kim 룩북](https://www.igds.org/fileadmin/uploads/igds/Documents/Events/2025/WDSS_2025/Matin_Kim_Brand_Introduction_EN_KR.pdf#page=71). 실제 착용 빈도에 대한 통계가 아닌 디자인 참고입니다.
-- 테스트: `node tests/seoul-wardrobe.mjs`, `node tests/people-look.mjs`, `node tests/seoul-wardrobe-browser.mjs` (설치한 Chrome 또는 `GANGNAM_BROWSER`로 Chromium 경로 지정).
+- [편집용 Blender 원본](seoul-midseason.blend). 재생성: `blender -b -t 2 --factory-startup --python-exit-code 1 --python tools/blender_seoul_midseason.py -- --blend assets/models/people/seoul-midseason.blend`.
+- 웹 모델 형태와 공용 텍스처: `street-people.{bin,json,png}`. `js/seoul-wardrobe.js`는 상의와 하의를 짝지어 색을 고릅니다. 기존 22본 걷기와 대기 동작, 높이 스케일과 인스턴스 배치를 유지합니다. 25 m 밖에서 원거리 모델로, 20 m 안에서 가까운 모델로 돌아옵니다. 옷이 먼 곳에서도 같은 색으로 보입니다.
+- 문 앞에 고정해 놓은 손님·직원과 차량 운전자는 기존 `people.bin` 모델을 유지합니다.
+- 확인: `node tests/seoul-wardrobe.mjs`, `node tests/people-look.mjs`, `node tests/seoul-wardrobe-browser.mjs` (`GANGNAM_BROWSER`로 Chromium을 지정할 수 있음).

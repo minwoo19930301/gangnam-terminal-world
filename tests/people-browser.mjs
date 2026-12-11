@@ -1,5 +1,5 @@
 // The people in the real page (?peds=1): walkers on the terminal street by day and at night, close up, inside 파미에 1F,
-// the player in third person; the walkers' switch to the simplified mesh beyond 46 m; no console errors.
+// the player in third person; the walkers' switch to the simplified mesh beyond 25 m; no console errors.
 // Screenshots in shots/people/.
 // usage: node tests/people-browser.mjs [--out shots/people] [--channel chrome]
 import { chromium } from 'playwright';
@@ -49,17 +49,17 @@ assert.ok(s.alive >= 100 && s.near >= 8, 'walkers about: ' + JSON.stringify(s));
 await shot('1-terminal-street-day');
 console.log('street by day', JSON.stringify(s));
 
-// 2) the near/far switch: walkers set 60 m down the street go to the simplified mesh, and come back at 30 m
+// 2) the near/far switch: walkers set 60 m down the street go to the simplified mesh, and come back at 16 m
 const lod = await page.evaluate(async () => {
   const w = window.__world, p = w.player, yaw = p.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), some = w.pedestrians.walkers.filter(q => q.alive).slice(0, 10);
   const put = (d) => some.forEach((q, i) => { q.x = p.x + fx * d + Math.cos(yaw) * (i - 5); q.z = p.z + fz * d - Math.sin(yaw) * (i - 5); q.waitCar = 1e9; });
   const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   put(56); await frames(); const far = some.filter(q => q.far).length, farDrawn = w.scene.children.filter(o => / far$/.test(o.name) && o.visible).reduce((n, o) => n + o.count, 0);
-  put(30); await frames(); const near = some.filter(q => !q.far).length;
+  put(16); await frames(); const near = some.filter(q => !q.far).length;
   return { far, farDrawn, near };
 });
 assert.equal(lod.far, 10, 'all ten far at 56 m: ' + JSON.stringify(lod)); assert.ok(lod.farDrawn >= 10, 'far meshes drawn');
-assert.equal(lod.near, 10, 'all ten near again at 30 m');
+assert.equal(lod.near, 10, 'all ten near again at 16 m');
 console.log('near/far switch', JSON.stringify(lod));
 
 // 3) close up: six people side by side, facing the camera

@@ -22,3 +22,8 @@
 `people.bin`의 걷기와 서 있기 동작은 `js/character/mocap-clips.js`의 CMU Graphics Lab Motion Capture Database 자료(http://mocap.cs.cmu.edu/)를 이 뼈대에서 샘플링한 것입니다. 시험 번호는 서 있기 139_02, 느린 걷기 16_15, 걷기 16_21입니다. 앉은 자세는 코드로 만들었습니다. 이 자료는 공용 저작물이 아닙니다. 제품에 넣을 수는 있지만 자료 자체를 그대로 재판매할 수는 없습니다. 사이트가 요청하는 감사 문구는 다음과 같습니다.
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+
+## 봄·가을 거리 보행자
+
+`street-people.{bin,json,png}`와 `seoul-midseason.blend`는 이 저장소의 [MakeHuman 기반 민준 원본](../../characters/minjun/CREDITS.md)의 CC0 모델·텍스처를 바탕으로 만들었습니다. 얼굴 변형·봉제 패턴·상의 메시·머리 형태를 더했으며, 외부 사진·상표는 복사하지 않았습니다. 도구는 `tools/blender_seoul_midseason.py`입니다. 위에 명시한 동일한 CMU 걷기·대기 애니메이션을 사용합니다.

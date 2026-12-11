@@ -1,18 +1,18 @@
 // Ambient pedestrians around the player, in the manner of an open-world game:
 // a fixed pool walks the floor the player is on, turns at walls, kerbs and
 // drops, keeps off the carriageway outdoors, and is recycled ahead of the
-// player once it falls far behind. The people are those of js/crowd.js (Seoul in December, js/seoul-wardrobe.js):
-// within FAR_LOD metres of the camera the full skinned mesh, beyond it the simplified one (the source's near and
-// far crowd, with its 46 / 41 m hysteresis); two instanced draws per person model, packed every frame with the
+// player once it falls far behind. The people are those of js/crowd.js (Seoul in spring and autumn, js/seoul-wardrobe.js):
+// within WALKER_FAR_LOD metres of the camera the full skinned mesh, beyond it the simplified one (the source's near and
+// far crowd, with its 25 / 20 m hysteresis); two instanced draws per person model, packed every frame with the
 // walkers in view only.
 // A car the player drives or left in their way: they step aside or stop (carThreat below).
-import { crowdBatch, crowdModels, lookOf, FAR_LOD } from './crowd.js';
+import { crowdBatch, streetModels, lookOf } from './crowd.js';
 import { visitorScale } from './visitors.js';
 import { heightFor } from './people-look.js';
-import { streetLook } from './seoul-wardrobe.js';
 
 const CAR = new Set(['motorway','trunk','trunk_link','primary','primary_link','secondary','secondary_link',
   'tertiary','tertiary_link','residential','unclassified','service','busway','living_street']);
+export const WALKER_FAR_LOD = 24; // detailed pedestrians only near the camera
 const CELL = 20, NEAR = 10, FAR = 48, LOSE = 62, RADIUS = .3;
 
 // Carriageway centre lines with their half widths, in 20 m cells.
@@ -42,9 +42,9 @@ function carriageways(osm) {
 
 export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief = () => 0 }) {
   const onRoad = carriageways(osm);
-  const per = Math.ceil(count/crowdModels.length);
+  const per = Math.ceil(count/streetModels.length);
   // per model: a near and a far batch, each filled from slot 0 with the walkers in view at that level
-  const batches = crowdModels.map((m, i) => [false, true].map(far => {
+  const batches = streetModels.map((m, i) => [false, true].map(far => {
     const b = crowdBatch(THREE, i, per, { far, street: true });
     b.mesh.name = 'Pedestrians ' + m.name + (far ? ' far' : '');
     b.mesh.frustumCulled = false; b.mesh.count = 0;
@@ -55,7 +55,7 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
   const point = new THREE.Vector3(), scale = new THREE.Vector3();
   const forward = new THREE.Vector3(), frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 1.2);
   const walkers = [];
-  crowdModels.forEach((model, mi) => { for (let j = 0; j < per; j++)
+  streetModels.forEach((model, mi) => { for (let j = 0; j < per; j++)
     walkers.push({ mi, model, alive: false, wait: Math.random()*2, far: false, anim: [0, 0, 0, 0], look: 0, top: [0, 0, 0], bottom: [0, 0, 0], m: new Float32Array(16) }); });
   // the clip a walker plays: as js/crowd.js play(), kept on the walker until it is packed into a batch
   function play(w, clip, phase, pace = 1) {
@@ -63,7 +63,7 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
   }
   const color = new THREE.Color();
   function dress(w, hash) {
-    const { row, look: original } = lookOf(w.mi, hash), look = streetLook(w.model, row, original); w.look = row;
+    const { row, look } = lookOf(w.mi, hash, { street: true }); w.look = row;
     color.setHex(look.top); w.top[0] = color.r; w.top[1] = color.g; w.top[2] = color.b;
     color.setHex(look.legs); w.bottom[0] = color.r; w.bottom[1] = color.g; w.bottom[2] = color.b;
     w.lookInfo = look;
@@ -79,8 +79,8 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
     for (const w of walkers) {
       if (!w.alive) continue;
       const d = Math.hypot(w.x - cx, w.z - cz);
-      // the source's hysteresis: far beyond FAR_LOD + 1 m, near again inside FAR_LOD - 4 m
-      if (!w.far && d > FAR_LOD + 1) w.far = true; else if (w.far && d < FAR_LOD - 4) w.far = false;
+      // far beyond 25 m, near again inside 20 m
+      if (!w.far && d > WALKER_FAR_LOD + 1) w.far = true; else if (w.far && d < WALKER_FAR_LOD - 4) w.far = false;
       sphere.center.set(w.x, w.y + relief(w.x, w.z) + .9, w.z);
       if (d > 3 && !frustum.intersectsSphere(sphere)) { stat.out++; continue; }
       const b = batches[w.mi][w.far ? 1 : 0], k = b.mesh.count++;

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { crowdModels, crowdBatch, lookOf, LOOKS, FAR_LOD } from '../js/crowd.js';
 import { lookFor, heightFor, SKIN } from '../js/people-look.js';
-import { createPedestrians } from '../js/pedestrians.js';
+import { createPedestrians, WALKER_FAR_LOD } from '../js/pedestrians.js';
 import { visitorInstances } from '../js/visitors.js';
 
 const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
@@ -78,7 +78,7 @@ const vm = visitorInstances(THREE, people, people.map((_, i) => i));
 assert.ok(vm.length <= 8, 'visitors use eight of the people: ' + vm.length);
 for (const m of vm) { assert.equal(m.userData.lodDistance, FAR_LOD); assert.equal(m.userData.lod.length, 2); assert.equal(m.geometry, m.userData.lod[0]); }
 
-// ---- 4) the walkers: near within FAR_LOD of the camera, far beyond (46 m out, 41 m back), none out of view ----
+// ---- 4) the walkers: near within FAR_LOD of the camera, far beyond (25 m out, 20 m back), none out of view ----
 const scene = new THREE.Scene();
 const phys = { support: () => ({ y: 0 }), resolve: () => {} };
 const peds = createPedestrians({ THREE, scene, phys, osm: { roads: [] }, count: 36 });
@@ -88,11 +88,11 @@ for (let i = 0; i < 40; i++) peds.update(0.05, player, camera);
 const alive = peds.walkers.filter((w) => w.alive);
 assert.ok(alive.length > 20, 'walkers spawned: ' + alive.length);
 const at = (d) => { alive.forEach((w, i) => { w.x = (i % 7 - 3) * 1.5; w.z = -d; w.waitCar = 1e9; }); peds.update(0.016, player, camera); return peds.stats(); };
-let s = at(20); assert.equal(s.far, 0); assert.equal(s.near, alive.length, 'all near at 20 m');
-s = at(44); assert.equal(s.far, 0, 'still near at 44 m');
+let s = at(16); assert.equal(s.far, 0); assert.equal(s.near, alive.length, 'all near at 16 m');
+s = at(24); assert.equal(s.far, 0, 'still near at 24 m');
 s = at(50); assert.equal(s.near, 0); assert.equal(s.far, alive.length, 'all far at 50 m');
-s = at(43); assert.equal(s.near, 0, 'far kept at 43 m (hysteresis)');
-s = at(39); assert.equal(s.far, 0, 'near again at 39 m');
+s = at(23); assert.equal(s.near, 0, 'far kept at 23 m (hysteresis)');
+s = at(19); assert.equal(s.far, 0, 'near again at 19 m');
 const drawn = (far) => scene.children.filter((o) => o.isInstancedMesh && o.visible && (far ? / far$/.test(o.name) : !/ far$/.test(o.name))).reduce((k, o) => k + o.count, 0);
 assert.equal(drawn(false), alive.length); assert.equal(drawn(true), 0);
 s = at(-20); assert.equal(s.near + s.far, 0, 'behind the camera: nothing drawn'); assert.equal(s.out, alive.length);
@@ -109,5 +109,5 @@ for (let mi = 0; mi < crowdModels.length; mi++) {
   }
   assert.ok(belly <= chest + 0.005, `${crowdModels[mi].name}: belly ${belly.toFixed(3)} m forward, chest ${chest.toFixed(3)} m`);
 }
-console.log(`walkers: ${alive.length}; near/far switch at ${FAR_LOD + 1} m out and ${FAR_LOD - 4} m back; out of view not drawn`);
+console.log(`walkers: ${alive.length}; near/far switch at ${WALKER_FAR_LOD + 1} m out and ${WALKER_FAR_LOD - 4} m back; out of view not drawn`);
 console.log('OK');
