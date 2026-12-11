@@ -36,6 +36,8 @@ export async function loadHero(key = 'minjun', { url = HERO_URL, fade = { value:
     geo.boundingBox = new THREE.Box3(new THREE.Vector3(-2, -0.2, -2), new THREE.Vector3(2, 2.4, 2));
     geo.userData.morphs = o.morphTargetDictionary ? { ...o.morphTargetDictionary } : null;
     if (!geo.attributes.normal) geo.computeVertexNormals();
+    // (the skin and strand materials multiply a vertex colour: white where a model has none)
+    if (!geo.attributes.color) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
     lods[m[3] ? +m[3] : 0][m[2]] = geo;
   });
   return { key, lods, tex: T, mats: heroMaterials(T, key, fade), info, fade };
@@ -56,7 +58,8 @@ export function makeHero(H, c, mdlG, skeleton, IDENT) {
     for (const [part, geo] of Object.entries(parts)) {
       const mat = part === 'eyes' ? eyeMat : H.mats[part]; if (!mat) continue;
       const m = new THREE.SkinnedMesh(geo, mat); m.name = 'hero_' + part; m.bind(skeleton, IDENT);
-      m.castShadow = !NO_SHADOW.includes(part) && part !== 'hair'; m.receiveShadow = true;
+      m.castShadow = !NO_SHADOW.includes(part) && part !== 'hair';
+      m.receiveShadow = part !== 'eyes';   // (the brow's shadow from a low sun put the eyes in black by day; the lids' shade is in the eye's shader)
       m.frustumCulled = false;   // (the bounds are of the rest pose; the group is small and always near the camera)
       if (part === 'jacket' && !H.info.always_jacket) m.visible = false;
       meshes[part] = m; g.add(m);

@@ -1,5 +1,9 @@
 # The player character, built with MPFB 2.0.18 (MakeHuman for Blender) from the MakeHuman CC0 system assets.
 #
+# Licence note: this script imports MPFB's modules (GPL-3.0-or-later) inside Blender; MPFB itself is not in this
+# repository. What it writes (assets/characters/minjun/) is made only from MakeHuman's CC0 data (base mesh, targets,
+# rig weights, system assets): see assets/characters/minjun/CREDITS.md.
+#
 #   blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage face  --out <dir>   (preview renders)
 #   blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage build --out assets/characters/minjun
 #
@@ -7,15 +11,16 @@
 # (makehuman_system_assets_cc0.zip) loaded into MPFB's user data folder. See tools/HERO.md for the steps.
 #
 # What it does (stage build):
-#  1. a man of 175 cm: MPFB macros (male, 27 years, average build, Asian 100 %) and a few small face targets
-#  2. the CC0 assets: skin young_asian_male, eyes high-poly (brown), eyebrows, eyelashes, hair short02, clothes
-#     male_casualsuit05 and shoes05; the body under the clothes is deleted by the clothes' delete groups
+#  1. a man of 175 cm: MPFB macros (male, 29 years, average build, Asian 100 %) and small face targets (FACE)
+#  2. the CC0 assets: skin young_asian_male, eyes high-poly (brown), eyebrows eyebrow010, eyelashes, hair short02,
+#     clothes male_casualsuit05 and shoes05; the body under the clothes is deleted by the clothes' delete groups
 #  3. MPFB's game_engine rig, posed into the rest pose of js/character/rig.js (arms hanging, palms to the thighs, thumbs
 #     forward, legs straight), and every mesh frozen in that pose
 #  4. the weights of the game_engine bones renamed to the bones of js/character/rig.js; the torso's weight shared out
 #     again over hips/spine1-3 by height round the rig's own joints
 #  5. a blink morph from MPFB's asian eye-closure expression units (the lashes refitted with the lids closed)
-#  6. three levels of detail (Decimate), the textures recoloured and packed small, one .glb and hero.json
+#  6. a vertex colour on the skin (the scalp under the hair and the line where the lips meet darkened), three levels of
+#     detail (Decimate), the textures recoloured and packed small, one .glb and hero.json
 import bpy, bmesh, sys, os, json, math, subprocess
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion
@@ -42,19 +47,26 @@ HEIGHT_M = 1.75
 MACRO = {"gender": 1.0, "age": 0.5 + (29 - 25) / (90 - 25) * 0.5, "muscle": 0.6, "weight": 0.42, "proportions": 0.6,
          "height": 0.5, "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 1.0, "caucasian": 0.0, "african": 0.0}}
 # face targets (MakeHuman modifier targets, symmetric pairs as l-/r-): small values on top of the Asian macro
-FACE = json.loads(arg('face', 'null') or 'null') or {
-    'head-fat-decr': 0.7, 'head-oval': 0.3,
-    'l-cheek-volume-decr': 0.5, 'r-cheek-volume-decr': 0.5, 'l-cheek-bones-incr': 0.25, 'r-cheek-bones-incr': 0.25,
-    'chin-prominent-incr': 0.5, 'chin-height-incr': 0.2, 'chin-width-decr': 0.2, 'chin-bones-incr': 0.3,
-    'mouth-lowerlip-volume-decr': 0.8, 'mouth-upperlip-volume-decr': 0.5, 'mouth-lowerlip-height-decr': 0.3, 'mouth-scale-horiz-decr': 0.15,
-    'nose-scale-horiz-decr': 0.15, 'nose-flaring-decr': 0.2,
-    'l-eye-height2-incr': 0.25, 'r-eye-height2-incr': 0.25,
+FACE = json.loads(arg('face')) if arg('face') else {   # (--face '{}' renders the macros alone)
+    # a broad, soft-jawed face: the cheekbones out, the cheeks a little lean, a short chin that is not pointed
+    'head-fat-decr': 0.45, 'head-round': 0.15, 'head-oval': 0.1,
+    'l-cheek-bones-incr': 0.35, 'r-cheek-bones-incr': 0.35, 'l-cheek-volume-decr': 0.3, 'r-cheek-volume-decr': 0.3,
+    'chin-width-incr': 0.1, 'chin-height-decr': 0.1, 'chin-prominent-incr': 0.2, 'chin-bones-incr': 0.15,
+    # a low, soft bridge and a rounder tip that does not turn up
+    'nose-scale-depth-decr': 0.3, 'nose-hump-decr': 0.3, 'nose-point-width-incr': 0.15, 'nose-point-down': 0.15,
+    # the Asian macro's full lips thinned and set back, the corners a touch up; thinned lips part, so their middles are
+    # brought together again (a closed, neutral mouth)
+    'mouth-upperlip-volume-decr': 0.6, 'mouth-lowerlip-volume-decr': 0.75, 'mouth-lowerlip-height-decr': 0.3, 'mouth-upperlip-height-decr': 0.2, 'mouth-scale-vert-decr': 0.15,
+    'mouth-scale-depth-decr': 0.5, 'mouth-trans-backward': 0.25, 'mouth-upperlip-middle-down': 0.35, 'mouth-lowerlip-middle-up': 0.35, 'mouth-cupidsbow-incr': 0.3, 'mouth-angles-up': 0.12,
+    # fuller upper lids over a slightly more open eye, no bags
+    'l-eye-eyefold-down': 0.1, 'r-eye-eyefold-down': 0.1, 'l-eye-height2-incr': 0.3, 'r-eye-height2-incr': 0.3,
+    'l-eye-bag-decr': 0.2, 'r-eye-bag-decr': 0.2,
     'neck-double-decr': 0.5, 'measure-neck-circ-decr': 0.3,
 }
 ASSETS = {
     'skin': ('skins', 'young_asian_male/young_asian_male.mhmat'),
     'eyes': ('eyes', 'high-poly/high-poly.mhclo'),
-    'eyebrows': ('eyebrows', 'eyebrow001/eyebrow001.mhclo'),
+    'eyebrows': ('eyebrows', 'eyebrow010/eyebrow010.mhclo'),
     'eyelashes': ('eyelashes', 'eyelashes01/eyelashes01.mhclo'),
     'hair': ('hair', 'short02/short02.mhclo'),
     'suit': ('clothes', 'male_casualsuit05/male_casualsuit05.mhclo'),
@@ -139,12 +151,22 @@ def make_textures(d):
     os.makedirs(d, exist_ok=True); T = {}
     # skin: the CC0 young asian male skin, kept as it is (light, warm); 2048 for the face
     a = load_px(tex_path('skin', 'young_lightskinned_male_diffuse3.png'))
-    # the painted lips are a strong pink that reads as swollen lips in the game's light: their redness over the skin's
-    # own is halved
+    # the painted lips are a strong pink that reads as swollen lips in the game's light: they are turned to a muted
+    # rose brown a little darker than the skin (not to the skin's own colour: the mouth then has no edge)
     c = a[..., :3]; red = c[..., 0] - c[..., 1]; base = np.median(red[lum(a) > 0.3])
-    k = smooth(base + 0.04, base + 0.14, red)[..., None] * 0.5
-    mix = c * (1 - k) + (lum(a)[..., None] * np.array([1.12, 0.93, 0.86])) * k
+    # (only round the mouth: the texture's lips sit at row 990, column 1852 of the 2048 image, rows counted from the
+    # bottom; the same redness elsewhere is the skin's own blotches, which this would darken into freckles)
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]] * (2048 / a.shape[0])
+    near = 1 - smooth(0.8, 1.15, np.hypot((yy - 990) / 62, (xx - 1852) / 58))
+    k = (smooth(base + 0.04, base + 0.14, red) * near)[..., None] * 0.6
+    skin = np.median(c[(lum(a) > 0.3) & (near > 0.5) & (red < base + 0.02)], 0)   # (the skin round the mouth)
+    mix = c * (1 - k) + (skin * np.array([0.9, 0.7, 0.64]) * np.clip(lum(a) / max(lum(skin[None])[0], 1e-3), 0.7, 1.2)[..., None]) * k
     a[..., :3] = mix
+    # the mouth's inside (gums, tongue and cheeks inside: the strong red islands of the texture away from the lips) a dark
+    # red brown, so the line where the lips part reads as shade, not as a pink strip
+    # (not on the head's own island, right of column 1300 and above row 330: the ears' bowls are as red there)
+    inside = (smooth(base + 0.1, base + 0.16, red) * (1 - near) * ~((xx > 1300) & (yy > 330)))[..., None]
+    a[..., :3] = a[..., :3] * (1 - inside) + np.array([0.11, 0.05, 0.045]) * inside
     T['body_albedo'] = save_px(a, os.path.join(d, f'{KEY}_skin.jpg'), quality=86)
     # a fine normal map from the albedo's own small detail (pores, creases): the high-pass of its luminance as a height
     # (the CC0 skin has no normal map; without one the skin reads as plastic)
@@ -162,27 +184,28 @@ def make_textures(d):
     a[..., :3] = np.array([0.072, 0.060, 0.053]) * (0.45 + 0.75 * rel)   # (near the crowd's darkest black, #1b1613, with the strands' light kept)
     a[..., 3] = smooth(0.2, 0.62, a[..., 3])   # (a narrower soft edge: less of the hashed stipple at the hairline)
     T['hair'] = save_px(a, os.path.join(d, f'{KEY}_hair.png'), 'PNG')
-    for kind, fn, name, base in (('eyebrows', None, 'brows', (0.07, 0.058, 0.05)), ('eyelashes', None, 'lashes', (0.03, 0.025, 0.022))):
+    for kind, fn, name, base in (('eyebrows', None, 'brows', (0.11, 0.09, 0.075)), ('eyelashes', None, 'lashes', (0.03, 0.025, 0.022))):
         src = [f for f in os.listdir(os.path.dirname(asset(kind))) if f.endswith('.png')][0]
         a = load_px(tex_path(kind, src), 256 if kind == 'eyelashes' else 512)
         m = a[..., 3] > 0.3; L = lum(a); mean = L[m].mean() if m.any() else 0.2
         a[..., :3] = np.array(base) * (0.6 + 0.6 * np.clip(L / mean, 0, 2.5))[..., None]
         # (the game draws them with a plain alpha test: the strokes' soft alpha made solid, the gaps kept)
         al = a[..., 3]
-        if kind == 'eyebrows':   # thin strokes: spread 2 texels so the brow reads as a full brow, not a pencil line
-            for _ in range(2):
+        if kind == 'eyebrows':   # thin strokes: spread a texel so the brow reads as hair, not a pencil line
+            for _ in range(1):
                 al = np.maximum.reduce([al, np.roll(al, 1, 0), np.roll(al, -1, 0), np.roll(al, 1, 1), np.roll(al, -1, 1)]) * 0.97
-            al = smooth(0.04, 0.3, al)
+            al = smooth(0.02, 0.5, al)   # (soft: drawn with alpha to coverage, the strokes' edges stay feathered)
         else:
             al = smooth(0.15, 0.6, al)
         a[..., 3] = al
         T[name] = save_px(a, os.path.join(d, f'{KEY}_{name}.png'), 'PNG')
-    # eyes: the brown eye with its iris darkened to a deep brown; the cornea patch (bottom right) is not used
+    # eyes: the brown eye with its iris made a neutral dark brown (the asset's is a red brown that read as red-black
+    # beads); its light and dark kept, so the pupil and the iris's rays stay; the cornea patch (bottom right) is not used
     a = load_px(os.path.join(os.path.dirname(asset('eyes')), '..', 'materials', 'brown_eye.png'), 512)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
     sat = a[..., :3].max(-1) - a[..., :3].min(-1)
     iris = smooth(0.12, 0.25, sat) * smooth(0.0, 0.05, r - b)
-    dark = np.stack([r * 0.42, g * 0.36, b * 0.34], -1) * 0.85
+    dark = lum(a)[..., None] * np.array([0.62, 0.47, 0.34])
     a[..., :3] = a[..., :3] * (1 - iris[..., None]) + dark * iris[..., None]
     # the white of the eye lifted (the asset's is a mid grey): the eyeball sits deep behind the lids and reads as a dark
     # slit under the street lamps otherwise
@@ -487,6 +510,32 @@ def export(ro, objs, closed, report, tex):
     for part in ('hair', 'brows', 'lashes'):
         me = objs[part].data; ca = me.color_attributes.new('Col', 'BYTE_COLOR', 'POINT')
         ca.data.foreach_set('color', np.ones(len(me.vertices) * 4, np.float32))
+    # the scalp under the hair darkened (a vertex colour the skin material multiplies): the hair cards' alpha-tested
+    # strands then lie over dark, not over bare skin, and the hairline reads soft instead of cut out. A skin vertex is
+    # scalp when a ray out along its normal meets the hair within 3 cm; the weight is smoothed once over the mesh.
+    from mathutils.bvhtree import BVHTree
+    hm = objs['hair'].data; bvh = BVHTree.FromPolygons([v.co.copy() for v in hm.vertices], [tuple(p.vertices) for p in hm.polygons])
+    me = objs['body'].data; n = len(me.vertices); wgt = np.zeros(n, np.float32)
+    top = float(np.array([v.co for v in objs['eyes'].data.vertices])[:, 2].mean())
+    for v in me.vertices:
+        if v.co.z < top - 0.06: continue
+        hit = bvh.ray_cast(v.co + v.normal * 0.0005, v.normal, 0.03)
+        if hit[0] is not None: wgt[v.index] = 1.0
+    # the mouth's inside (skin faces turned backwards round the lips) dark too: once smoothed, the line where the lips
+    # meet is drawn, so the closed mouth does not read as one swollen pad
+    # (in the mouth's box near the lips' front, Blender's -y forward: the faces where the closed lips meet, turned up or
+    # down, and the mouth behind them, turned back; the lower lip's top caught the light from above as a pale line)
+    box = [v for v in me.vertices if abs(v.co.x) < 0.024 and top - 0.095 < v.co.z < top - 0.05]
+    yf = min(v.co.y for v in box); box = [v for v in box if v.co.y < yf + 0.015]
+    for v in box:
+        if (abs(v.normal.z) > 0.7 and v.normal.y > -0.75 and top - 0.085 < v.co.z < top - 0.065) or v.normal.y > 0.3: wgt[v.index] = 1.0
+    nb = [[] for _ in range(n)]
+    for e in me.edges: a_, b_ = e.vertices; nb[a_].append(b_); nb[b_].append(a_)
+    wgt = np.array([(wgt[i] + sum(wgt[j] for j in nb[i])) / (1 + len(nb[i])) for i in range(n)], np.float32)
+    scalp = np.array([0.16, 0.15, 0.15], np.float32)
+    col = np.ones((n, 4), np.float32); col[:, :3] = 1 - wgt[:, None] * (1 - scalp)
+    me.color_attributes.new('Col', 'BYTE_COLOR', 'POINT').data.foreach_set('color', col.ravel())
+    report['scalp_verts'] = int((wgt > 0.5).sum())
     for ob in objs.values():
         for p in ob.data.polygons: p.use_smooth = True
     # levels of detail

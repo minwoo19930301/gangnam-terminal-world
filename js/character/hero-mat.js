@@ -6,7 +6,7 @@
 //   skin    a cheap subsurface warmth (light wraps a little past the terminator, reddened), a sheen of oil, pores and
 //           lines from a normal map if there is one
 //   cloth   cotton, denim, trainers and leather from their maps (leather gets a thin clear coat), two-sided
-//   hair    hair cards, brows and lashes: hashed alpha, an anisotropic highlight along the strand, vertex-coloured;
+//   hair    hair cards, brows and lashes: alpha tested (the hair to coverage), an anisotropic highlight along the strand, vertex-coloured;
 //           fur: stacked shells of short coiled hair
 //   eye     the eyeball turned to where it looks in the vertex shader, a wet clear coat, the lids' shadow over its
 //           top, a small catch-light so the eyes are never dead
@@ -95,7 +95,8 @@ export function heroMaterials(T, key, fade) {
   const N = (n) => { n.name = 'ch_hero_' + key + '_' + n.name; return n; };
   const breath = { value: 0 };
   const skin = (a, n, r, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
-    map: tex(a, true), normalMap: tex(n), normalScale: new THREE.Vector2(1.4, -1.4), roughnessMap: tex(r), aoMap: r || null, aoMapIntensity: 0.65,
+    map: tex(a, true), vertexColors: true,   // (the vertex colour darkens the scalp under the hair: tools/make_hero_mpfb.py)
+    normalMap: tex(n), normalScale: new THREE.Vector2(1.4, -1.4), roughnessMap: tex(r), aoMap: r || null, aoMapIntensity: 0.65,
     roughness: r ? 1 : SKIN_ROUGH, metalness: 0, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.22, 0.2),
   }), { name })), 'skin', { breath, fade, env: 0.45, sss: [0.32, 0.1, 0.04], amb: 1.5 });
   const cloth = (a, n, orm, name, leather) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
@@ -103,10 +104,11 @@ export function heroMaterials(T, key, fade) {
     roughness: orm ? 1 : CLOTH_ROUGH, metalness: orm ? 1 : 0,
     side: THREE.DoubleSide, sheen: leather ? 0 : 0.12, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.3, 0.3, 0.31), clearcoat: leather ? 0.15 : 0, clearcoatRoughness: 0.5,
   }), { name })), leather ? 'leather' : 'cloth', { breath, fade, env: leather ? 0.45 : 0.25 });
-  // hair cards (hashed alpha, an anisotropic highlight along the strand), brows and lashes (a plain alpha test: hashing
-  // thinned them to a few dots); vertex-coloured
+  // hair cards, brows and lashes: alpha to coverage (a soft edge with the canvas's multisampling and no sorting; the
+  // hashed alpha it replaces made a stippled hairline and thinned the brows to dots), an anisotropic highlight along
+  // the hair's strands; vertex-coloured
   const strands = (map, name, alphaTest, aniso) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
-    map: tex(map, true), vertexColors: true, alphaHash: !!aniso, alphaTest, side: THREE.DoubleSide, roughness: aniso ? 0.42 : 0.6, metalness: 0,
+    map: tex(map, true), vertexColors: true, alphaTest, alphaToCoverage: true, side: THREE.DoubleSide, roughness: aniso ? 0.42 : 0.6, metalness: 0,
     anisotropy: aniso ? 0.75 : 0, anisotropyRotation: Math.PI / 2, specularIntensity: aniso ? 0.7 : 0.3,
   }), { name })), 'hair', { sat: 0.6, env: 0.35, fade, key: aniso ? '' : '_plain' });
   const mats = {
@@ -116,7 +118,7 @@ export function heroMaterials(T, key, fade) {
     shoes: T.shoes_albedo ? cloth(T.shoes_albedo, T.shoes_normal, T.shoes_orm, 'shoes', false) : null,
     jacket: T.jacket_albedo ? cloth(T.jacket_albedo, T.jacket_normal, T.jacket_orm, 'jacket', true) : null,
     hair: strands(T.hair, 'hair', 0.42, true),
-    brows: T.brows ? strands(T.brows, 'brows', 0.5, false) : null,
+    brows: T.brows ? strands(T.brows, 'brows', 0.3, false) : null,
     lashes: T.lashes ? strands(T.lashes, 'lashes', 0.5, false) : null,
     fur: T.fur ? hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
       color: 0xffffff, alphaMap: (() => { const t = tex(T.fur); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })(), vertexColors: true, alphaHash: true, alphaTest: 0.25,
