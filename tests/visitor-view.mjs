@@ -24,6 +24,7 @@ for(const direction of [-1,1,-1,1]){
   draw(direction*15);
   for(const mesh of group){
     const [[mat,matrices],...attributes]=original.get(mesh);
+    if(matrices.length/16<6)continue;   // (visitor-view leaves batches of fewer than six alone)
     const indices=[];
     for(let i=0;i<matrices.length/16;i++)if(direction*matrices[i*16+14]>0)indices.push(i);
     assert.equal(mesh.count,indices.length);

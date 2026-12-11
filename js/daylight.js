@@ -154,11 +154,14 @@ export function createDaylight(THREE, scene, site, bounce, initialMode, onChange
   scene.fog=new THREE.Fog(0xcfe0ee,350,2600);
   const handlers = [], scratch = new THREE.Color(), overcast = new THREE.Color(0x89959d);
   let mode = timeModes.includes(initialMode) ? initialMode : 'live';
-  let cacheDate, preview, lastSecond, lastCloud, state;
+  let cacheDate, preview, lastSecond, lastCloud, lastHaze, state;
   function sync(now=Date.now(), force=false) {
-    const cloud=clamp(scene.userData.riverCloudiness || 0), second=Math.floor(now/1000);
-    if (!force && second===lastSecond && cloud===lastCloud) return;
-    lastSecond=second; lastCloud=cloud;
+    // Cloud: the river corridor's own overcast or the weather's (js/weather/), whichever is thicker. The
+    // weather also thickens the haze. Neither moves the sun: the time of day stays this module's.
+    const cloud=clamp(Math.max(scene.userData.riverCloudiness || 0, scene.userData.weatherCloudiness || 0));
+    const haze=clamp(scene.userData.weatherHaze || 0), second=Math.floor(now/1000);
+    if (!force && second===lastSecond && cloud===lastCloud && haze===lastHaze) return;
+    lastSecond=second; lastCloud=cloud; lastHaze=haze;
     if (mode!=='live' && midnight(now)!==cacheDate) {
       cacheDate=midnight(now); preview=previewTime(mode,now,site);
     }
@@ -184,7 +187,7 @@ export function createDaylight(THREE, scene, site, bounce, initialMode, onChange
     overcast.setHex(0x0c1018).lerp(scratch.setHex(0x89959d),clamp((altitude+9)/12));
     uniforms.zenith.value.lerp(overcast,cloud*.72);
     uniforms.horizon.value.lerp(overcast,cloud*.8);
-    scene.fog.color.lerp(overcast,cloud*.8); scene.fog.near=350-160*cloud; scene.fog.far=2600-1350*cloud;
+    scene.fog.color.lerp(overcast,cloud*.8); scene.fog.near=(350-160*cloud)*(1-.75*haze); scene.fog.far=(2600-1350*cloud)*(1-.6*haze);
     ambient.intensity=.012+.238*clamp((altitude+10)/10);
     hemi.intensity=mix(7)*(1-.16*cloud);
     sun.position.fromArray(direction).multiplyScalar(700);

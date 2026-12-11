@@ -79,11 +79,14 @@ const reference=createTraffic({THREE,phys:roads,scene:referenceScene,rand:()=>()
   roads:[{pts:[[x0,z0],[x0,z1]],hw:'primary',width:4,lanes:1,oneway:true}]
 },1);
 for(let i=0;i<40;i++) reference.update(.13);
-camera.position.set(x0+100,asphalt(x0,70)+3,70);
-camera.lookAt(x0+200,asphalt(x0,70)+3,70);
+// 70 m off the car: past the near level of the car bodies (30 m), short of their far level (110 m), which
+// carries its wheels in the body and has no wheel instances
+const ahead=new THREE.Vector3().setFromMatrixPosition(new THREE.Matrix4().fromArray(referenceScene.children[0].instanceMatrix.array));
+camera.position.set(x0+70,asphalt(x0,ahead.z)+3,ahead.z);
+camera.lookAt(x0+200,asphalt(x0,ahead.z)+3,ahead.z);
 reference.update(.37); traffic.update(.37,camera);
 assert.ok(trafficScene.children.every(batch=>batch.count===0),'behind the camera');
-camera.lookAt(x0,asphalt(x0,70),70);
+camera.lookAt(x0,asphalt(x0,ahead.z),ahead.z);
 traffic.update(0,camera);
 const lowWheels=trafficScene.children.find(m=>m.name.endsWith('distant-wheels'));
 const referenceWheels=referenceScene.children.find(m=>m.count===4);

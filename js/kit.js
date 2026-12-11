@@ -8,7 +8,8 @@ import { makeStep, drawStepRails } from '../assets/models/staircase/render.js';
 import { createEscalatorRenderer } from '../assets/models/escalator/render.js';
 import { treeInstances } from './streetscape.js';
 import { createRiverWater } from './river-water.js';
-import { fleetInstances, vehicleContacts, vehicleSize } from './fleet.js';
+import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty, carMaterials } from './fleet.js';
+import { CAR_SPECS } from './cars/specs.js';
 import { relief, terrainPieces } from './banpo_relief.js';
 import { wheelContacts } from './vehicle_ground.js';
 // K = construction kit handed to every place module.  See docs/PLACE_API.md for the contract.
@@ -60,13 +61,14 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     else if (key.startsWith('arr:')) {
       m = new THREE.MeshLambertMaterial({ map: dummyMap, vertexColors: true });
       m.userData.arr = texArrays[+key.slice(4)];
+      groundMask(m, null, m.userData.arr.userData.groundLayers);
       addBounce(m, '', true);
       const layer=m.userData.arr.userData.apartmentLayer;
       if(layer!==undefined) lightApartmentWindows(m,apartmentNight(K),'paint',layer);
       materials.set(key, m); return m;
     }
-    else if (key.startsWith('tex:')) { const s = T.surface(key.slice(4)); m = new THREE.MeshLambertMaterial({ map: s.tex, vertexColors: true }); }
-    else if (key.startsWith('ctex:')) { const s = customTex.get(key.slice(5)); m = new THREE.MeshLambertMaterial({ map: s.tex, vertexColors: true, transparent: !!s.transparent, alphaTest: s.transparent ? 0.3 : 0, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide }); }
+    else if (key.startsWith('tex:')) { const s = T.surface(key.slice(4)); m = new THREE.MeshLambertMaterial({ map: s.tex, vertexColors: true }); groundMask(m, key); }
+    else if (key.startsWith('ctex:')) { const s = customTex.get(key.slice(5)); m = new THREE.MeshLambertMaterial({ map: s.tex, vertexColors: true, transparent: !!s.transparent, alphaTest: s.transparent ? 0.3 : 0, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide }); if (!s.transparent) groundMask(m, key); }
     else if (/^gl\d+:/.test(key)) { // polished surface: the base material plus a blurred warm-interior reflection
       const i = key.indexOf(':'), g = +key.slice(2, i) / 10, base = key.slice(i + 1);
       if (base === 'vc') m = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -115,6 +117,45 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   vec4 sampledDiffuseColor = texture(uTexArr, vec3(vMapUv, vLayer));
   diffuseColor *= sampledDiffuseColor;
 #endif`;
+  // Weather on the outdoor ground (js/weather/): wet asphalt and paving go darker with a sky sheen at grazing
+  // angles, snow lies on up-facing outdoor surfaces. Only the materials (or texture-array layers) named in
+  // WET_TEX / COVER_TEX, and only faces that look up; at wet 0 and cover 0 the output is unchanged.
+  const ground = { wet: { value: 0 }, cover: { value: 0 }, sky: { value: new THREE.Color() } };
+  const WET_TEX = { asphalt: 1, sidewalk: 0.85, 'streets-pavers': 0.85, concrete: 0.7 }, COVER_TEX = { asphalt: 0.55, sidewalk: 0.9, 'streets-pavers': 0.9, concrete: 0.85, grass: 0.95, roofgravel: 1 };
+  const groundName = key => key.replace(/^c?tex:/, '');
+  function groundMask(m, key, layers) {
+    const name = key ? groundName(key) : null;
+    const expr = (table) => {
+      if (name) return table[name] ? table[name].toFixed(2) : '';
+      const terms = Object.entries(table).filter(([n]) => layers?.[n] !== undefined).map(([n, w]) => `(abs(vLayer - ${layers[n].toFixed(1)}) < 0.5 ? ${w.toFixed(2)} : 0.0)`);
+      return terms.join(' + ');
+    };
+    const wet = expr(WET_TEX), cover = expr(COVER_TEX);
+    if (wet || cover) m.userData.groundWeather = { wet: wet || '0.0', cover: cover || '0.0' };
+  }
+  // gN: a world-space value noise (from the view position, no extra varying) for puddles and patchy snow
+  const GROUND_PARS = `
+uniform float uGroundWet, uGroundCover;
+uniform vec3 uGroundSky;
+float gHash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y); }`;
+  const GROUND_COLOR = (g) => `
+  float gUp = smoothstep(0.75, 0.95, -vDown);
+  float gWet = uGroundWet * (${g.wet}) * gUp, gCover = uGroundCover * (${g.cover}) * gUp, gPud = 0.0;
+  if (gWet + gCover > 0.0) {
+    vec3 gW = cameraPosition + transpose(mat3(viewMatrix)) * (-vViewPosition);
+    float gN = gNoise(gW.xz * 0.31) * 0.65 + gNoise(gW.xz * 1.9) * 0.35;
+    gPud = smoothstep(0.52, 0.7, gN) * uGroundWet;
+    gCover *= smoothstep(0.15, 0.55, gN + uGroundCover * 0.45 - 0.2);
+    diffuseColor.rgb *= 1.0 - (0.38 + 0.22 * gPud) * gWet;
+    vec3 gSnow = vec3(0.86, 0.88, 0.93) * (0.82 + 0.5 * dot(diffuseColor.rgb, vec3(0.333)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, gSnow, gCover * (1.0 - 0.5 * gWet));
+  }`;
+  const GROUND_SHEEN = `
+  if (gWet > 0.0) { vec3 gV = normalize(vViewPosition); float gF = 0.03 + 0.97 * pow(1.0 - clamp(dot(normal, gV), 0.0, 1.0), 5.0);
+    outgoingLight += uGroundSky * gF * gWet * (0.45 + 0.6 * gPud); }
+`;
   // The gloss reflection is a picture of a lit interior. After dark it stays only where the room light is on:
   // a glass front or wet paving under the night sky must not shine like a mall floor. By day nothing changes.
   // The room light fades over a cell of its grid at the edge of a room: the reflection stays full well into that fade.
@@ -126,10 +167,17 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   if (glossDark > 0.0) outgoingLight = mix(outgoingLight, glossBase, glossDark * (1.0 - smoothstep(.04, .3, roomAt(cameraPosition - (vViewPosition * mat3(viewMatrix)) + .48 * (normal * mat3(viewMatrix))))));
 #endif`;
   function addBounce(m, extra = '', isAtlas = false, envmap = '') {
+    const gw = m.userData.groundWeather;
     const withEnvmap = () => envmap && (envmap !== GLOSS_NIGHT || THREE.ShaderLib.lambert.fragmentShader.includes('float roomAt('));
     m.onBeforeCompile = (sh) => {
       if (withEnvmap()) sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_fragment>', envmap);
       sh.uniforms.uBounce = bounce;
+      if (gw) {
+        Object.assign(sh.uniforms, { uGroundWet: ground.wet, uGroundCover: ground.cover, uGroundSky: ground.sky });
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + GROUND_PARS)
+          .replace('#include <color_fragment>', '#include <color_fragment>' + GROUND_COLOR(gw))
+          .replace('#include <opaque_fragment>', GROUND_SHEEN + '#include <opaque_fragment>');
+      }
       if (isAtlas) {
         sh.uniforms.uTexArr = { value: m.userData.arr };
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float layer;\nvarying float vLayer;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvLayer = layer;');
@@ -140,7 +188,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDown;\nuniform float uBounce;')
         .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uBounce * smoothstep(0.35, 0.95, vDown);\n' + extra + '#include <opaque_fragment>');
     };
-    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (withEnvmap() ? (envmap === GLOSS_NIGHT ? 'n' : 'f') : '');
+    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? 'w' + gw.wet + '|' + gw.cover : '') + (withEnvmap() ? (envmap === GLOSS_NIGHT ? 'n' : 'f') : '');
   }
   const customTex = new Map();
   const customMats = new Map();
@@ -831,18 +879,27 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     // A little off square, as people look along a display rather than straight into it.
     if (best < Infinity) p.rotY = heading + (((p.x * 13 + p.z * 7) % 1) - .5) * .5;
   }
-  function person(x, y, z, o = {}) { if (keep && !keep(current, x, y, z, 1)) return; people.push({ place: current, x, y:y + (anchorHeight===null ? 0 : terrainAt(anchorHeight,x,z)-relief(x,z)), z, rotY: o.rotY ?? ((x * 7 + z * 3) % 6.28), shirt: o.shirt, pants: o.pants, h: o.h ?? (1.6 + ((x * 31 + z * 17) % 0.25)), sit: !!o.sit, browse: !o.sit && (o.browse ?? o.rotY === undefined) }); }
+  // h: the person's height in metres. Left out, a standing person takes a height for the model (js/visitors.js:
+  // men 1.68 to 1.82, women 1.58 to 1.68, as the walkers). A seated one keeps the old formula, which the seats were
+  // fitted to (JS % keeps the sign, so it spans 1.35 to 1.85 m).
+  function person(x, y, z, o = {}) { if (keep && !keep(current, x, y, z, 1)) return; people.push({ place: current, x, y:y + (anchorHeight===null ? 0 : terrainAt(anchorHeight,x,z)-relief(x,z)), z, rotY: o.rotY ?? ((x * 7 + z * 3) % 6.28), shirt: o.shirt, pants: o.pants, h: o.h ?? (o.sit ? 1.6 + ((x * 31 + z * 17) % 0.25) : null), sit: !!o.sit, browse: !o.sit && (o.browse ?? o.rotY === undefined) }); }
   function crowd(poly, y, n, o = {}) { const rnd = rand(o.seed ?? (poly[0][0] * 1000 + poly[0][1])); const bb = polyBBox(poly); let k = 0, guard = 0; while (k < n && guard++ < n * 30) { const x = bb[0] + rnd() * (bb[2] - bb[0]), z = bb[1] + rnd() * (bb[3] - bb[1]); if (pointInPoly(x, z, poly)) { person(x, y, z, { rotY: rnd() * 6.28, browse: true }); k++; } } }
-  // Parked vehicles share the traffic meshes. kind: car|taxi|bus|cityBus|truck|van
+  // Parked vehicles share the traffic meshes. kind: car|suv|hatch|taxi|taxiPrivate|bus|cityBus|truck|van
+  // A plain 'car' is a saloon, an SUV or a hatchback as on a Seoul street (o.body picks one); a 'taxi' given a
+  // light colour is a private cab (white with the 개인 roof sign), otherwise the orange company cab.
   function vehicle(o) {
-    const { x = 0, y = 0, z = 0, rotY = 0, kind = 'car' } = o;
+    const { x = 0, y = 0, z = 0, rotY = 0 } = o;
+    const u = (k) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+    let kind = o.kind ?? 'car';
+    if (kind === 'car') kind = o.body ?? seoulBody(u(1));
+    if (kind === 'taxi' && o.color !== undefined) { const r = (o.color >> 16) & 255, g = (o.color >> 8) & 255, b = o.color & 255; if (Math.min(r, g, b) > 150) kind = 'taxiPrivate'; }
     const [w, h, d] = vehicleSize(kind), [halfTrack, halfAxle] = vehicleContacts(kind);
     const c = Math.cos(rotY), s = Math.sin(rotY);
-    const color = o.color ?? ({ taxi: 0xf2a33a, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? [0xf2f2f2, 0x1c1c1c, 0x8a9096, 0x24324a, 0x9b1b1b, 0xd9d9d9][Math.abs(Math.round(x * 3 + z * 7)) % 6]);
+    const color = o.color ?? ({ taxi: CAR_SPECS.taxi.fixedColor, taxiPrivate: CAR_SPECS.taxiPrivate.fixedColor, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? seoulPaint(u(2)));
     return withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
       let pose;
       if (!keep || keep(current, x, y + h / 2, z, 0)) {
-        pose = { x, y, z, rotY, kind, color, wheels, tilt, place: current };
+        pose = { x, y, z, rotY, kind, color, wheels, tilt, place: current, lamps: !!o.lamps };
         parked.push(pose);
       }
       if (o.label && (kind === 'bus' || kind === 'cityBus')) {
@@ -984,8 +1041,8 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   // per-car visibility. Include all four separately levelled wheel transforms.
   function prepareParkedBounds(group) {
     const {paint, trim, near, far, source, vehicles} = group;
-    group.bodyMatrices = paint.instanceMatrix.array.slice();
-    group.bodyColors = paint.instanceColor.array.slice();
+    group.bodyMatrices ??= paint.instanceMatrix.array.slice();
+    group.bodyColors ??= paint.instanceColor.array.slice();
     group.shown = new Uint8Array(vehicles.length).fill(1);
     const body = new THREE.Box3(), wheel = new THREE.Box3();
     for (const [mesh, shape] of [[paint,body], [trim,body], [near,wheel], [far,wheel]]) {
@@ -1007,13 +1064,19 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     // Share visibility across each car's parts. Track its tire LOD even while
     // hidden so a camera turn preserves the original distance hysteresis.
     for (const group of wheelBatches) {
-      const {paint,trim,near,far,source,vehicles,close} = group;
+      const {paint,trim,near,far,source,vehicles,close,bodies,bodyLevel,plates} = group;
       if (frustum && !group.bounds) prepareParkedBounds(group);
       let changed = false, bodyChanged = false;
       for (let i=0;i<vehicles.length;i++) {
         const car = vehicles[i], dx = car.x-x, dz = car.z-z;
-        const nearWheel = Number(dx*dx+dz*dz < (close[i] === 1 ? 68 : 62)**2);
+        const nearWheel = Number(dx*dx+dz*dz < (near.userData.lodDistance ?? 65)**2*(close[i] === 1 ? 1.094 : .91));
         if (close[i] !== nearWheel) { close[i] = nearWheel; changed = true; }
+        if (bodyLevel) {
+          // 0 near, 1 far, 2 farther (a little hysteresis at both steps)
+          const d = Math.sqrt(dx*dx+dz*dz), was = bodyLevel[i];
+          const lvl = d < CAR_BODY_LOD*(was === 0 ? 1.08 : .92) ? 0 : d < CAR_FAR2_LOD*(was <= 1 ? 1.05 : .95) ? 1 : 2;
+          if (was !== lvl) { bodyLevel[i] = lvl; bodyChanged = changed = true; }
+        }
         if (group.shown) {
           const bounds = group.bounds[i];
           const shown = Number(!frustum || (frustum.intersectsBox(bounds) && !(deckVisibility?.active && deckVisibility.hides(bounds))));
@@ -1022,25 +1085,31 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       }
       if (!changed) continue;
       near.count = far.count = 0;
-      if (bodyChanged) paint.count = trim.count = 0;
+      if (bodyChanged) { paint.count = trim.count = 0; if (bodies) for (const [p, t] of bodies) p.count = t.count = 0; }
       for (let i=0;i<vehicles.length;i++) {
         if (group.shown && !group.shown[i]) continue;
         if (bodyChanged) {
           const matrix = group.bodyMatrices.subarray(16*i, 16*(i+1));
-          paint.instanceMatrix.array.set(matrix, 16*paint.count);
-          trim.instanceMatrix.array.set(matrix, 16*trim.count);
-          paint.instanceColor.array.set(group.bodyColors.subarray(3*i, 3*(i+1)), 3*paint.count);
-          paint.count++;
-          trim.count++;
+          const [bp, bt] = bodies ? bodies[bodyLevel[i]] : [paint, trim];
+          bp.instanceMatrix.array.set(matrix, 16*bp.count);
+          bt.instanceMatrix.array.set(matrix, 16*bt.count);
+          bp.instanceColor.array.set(group.bodyColors.subarray(3*i, 3*(i+1)), 3*bp.count);
+          if (plates) bt.instanceColor.array.set(plates.subarray(3*i, 3*(i+1)), 3*bt.count);
+          bp.count++;
+          bt.count++;
         }
+        if (bodyLevel && bodyLevel[i] === 2) continue;   // (the far body carries its own wheels)
         const batch = close[i] ? near : far;
         batch.instanceMatrix.array.set(source.subarray(64*i,64*(i+1)),16*batch.count);
         batch.count += 4;
       }
       near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true;
       if (bodyChanged) {
-        paint.instanceMatrix.needsUpdate = trim.instanceMatrix.needsUpdate = true;
-        paint.instanceColor.needsUpdate = true;
+        for (const m of bodies ? bodies.flat() : [paint, trim]) {
+          if (!m) continue;
+          m.instanceMatrix.needsUpdate = true;
+          if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        }
       }
     }
   }
@@ -1136,6 +1205,8 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       const t = new THREE.DataArrayTexture(data, w, h, list.length);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
       t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+      t.userData.layerKeys=list.map(entry=>entry.k);
+      t.userData.groundLayers=Object.fromEntries(list.map((entry,i)=>[groundName(entry.k),i]).filter(([n])=>n in COVER_TEX));
       const apartmentLayer=list.findIndex(entry=>entry.k==='tex:apt');
       if(apartmentLayer>=0)t.userData.apartmentLayer=apartmentLayer;
       texArrays.push(t);
@@ -1393,13 +1464,23 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
         const kinds = new Map();
         for (const i of group.idx) {
           const v = parked[start + i];
-          if (!kinds.has(v.kind)) kinds.set(v.kind, []);
-          kinds.get(v.kind).push(v);
+          // (cars standing in a traffic lane, o.lamps, keep their lamps on after dusk: a batch of their own)
+          const key = v.kind + (v.lamps ? '/lit' : '');
+          if (!kinds.has(key)) kinds.set(key, []);
+          kinds.get(key).push(v);
         }
-        for (const [kind, list] of kinds) {
+        for (const [key, list] of kinds) {
+          const kind = list[0].kind;
           const meshes = fleetInstances(THREE, kind, list.length, {separateWheels:true});
           const [paint,trim,tires] = meshes;
           tires.name = kind + ' wheels';
+          // car bodies: a coarser body beyond CAR_BODY_LOD (updateParkedFleet swaps them per car)
+          // and beyond CAR_FAR2_LOD a welded one with its wheels in it
+          const farBody = isCarBody(kind) ? [...fleetInstances(THREE, kind, list.length, {separateWheels:true, level:CAR_FAR_LEVEL}).slice(0,2), ...fleetInstances(THREE, kind, list.length, {level:CAR_FAR2_LEVEL})] : null;
+          if (farBody) for (const [k, n] of ['distant paint','distant trim','far paint','far trim'].entries()) farBody[k].name = kind + ' ' + n;
+          // a parked car's lamps are off, day and night (not those standing in a lane, o.lamps)
+          if (farBody && !list[0].lamps) for (const m of [trim, farBody[1], farBody[3]]) m.material = carMaterials(THREE).parked;
+          const plate = new THREE.Color();
           const [halfTrack,halfAxle] = vehicleContacts(kind);
           const hubTurn = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI);
           const leftFacing = new THREE.Quaternion();
@@ -1409,6 +1490,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
             M.compose(V.set(v.x,v.wheels.height,v.z),Q,S);
             paint.setMatrixAt(i,M); trim.setMatrixAt(i,M);
             paint.setColorAt(i,C.setHex(v.color));
+            if (farBody) trim.setColorAt(i,plateColor(kind,v.x*7.31+v.z*3.17,plate));   // its own number plate
             leftFacing.copy(Q).multiply(hubTurn);
             const sin=Math.sin(v.rotY), cos=Math.cos(v.rotY);
             for (let j=0; j<4; j++) {
@@ -1425,13 +1507,31 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
             track(mesh, group.cell);
             if (mesh === tires) {
               const far = new THREE.InstancedMesh(mesh.userData.lod[1],mesh.material,mesh.count);
+              if (farBody) hideWhenEmpty(far);
               far.name = kind + ' distant wheels';
               far.userData.parkedFleet = far.userData.split = true;
               far.instanceMatrix.array.set(mesh.instanceMatrix.array);
               scene.add(far);
               track(far,group.cell);
               far.count = 0;
-              wheelBatches.push({paint,trim,near:mesh,far,source:mesh.instanceMatrix.array.slice(),vehicles:list,close:new Uint8Array(list.length).fill(255)});
+              const batch = {paint,trim,near:mesh,far,source:mesh.instanceMatrix.array.slice(),vehicles:list,close:new Uint8Array(list.length).fill(255),
+                bodyMatrices:paint.instanceMatrix.array.slice(),bodyColors:paint.instanceColor.array.slice(),plates:trim.instanceColor?.array.slice()};
+              if (farBody) {
+                for (const m of farBody) {
+                  m.instanceMatrix.array.set(paint.instanceMatrix.array);
+                  m.userData.parkedFleet = m.userData.split = true;
+                  // bounds (track) over every car of the batch before it starts empty: bounds taken at count 0
+                  // would cull the mesh for good
+                  scene.add(m);
+                  track(m, group.cell);
+                  m.count = 0;
+                }
+                for (const k of [0, 2]) farBody[k].instanceColor.array.set(paint.instanceColor.array);
+                for (const k of [1, 3]) farBody[k].instanceColor.array.set(trim.instanceColor.array);
+                batch.bodies = [[paint, trim], [farBody[0], farBody[1]], [farBody[2], farBody[3]]];
+                batch.bodyLevel = new Uint8Array(list.length).fill(0);
+              }
+              wheelBatches.push(batch);
             }
           }
         }
@@ -1644,7 +1744,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     // own buildings and of the buildings drawn on a street page.
     areaMayKeep: (x0, z0, x1, z1, y0 = -Infinity, y1 = Infinity) => !keep || !mayKeep || !canSkip?.(current) || mayKeep(current, x0, z0, x1, z1, y0, y1, sharedShell),
     // internals for engine
-    _: { bounce, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
+    _: { bounce, ground, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
   };
   return K;
 }

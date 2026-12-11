@@ -255,6 +255,11 @@ float roomAt(vec3 worldPos) {
 }
 vec3 electricDiffuse(vec3 worldPos, vec3 surfaceNormal, float room) {
   vec3 light=room*vec3(.90,.81,.71)*(.74+.19*surfaceNormal.y);
+  #ifdef STREET_FIGURE
+    // A figure on the street (the walkers, the player): the lit shop fronts, the headlights and the city sky reach
+    // every side a little, so a coat is never pure black between two lamps.
+    light+=vec3(.55,.58,.70)*.035*(1.0-room);
+  #endif
   ivec2 cell=ivec2(floor((worldPos.xz-streetOrigin)/10.0));
   ivec2 dims=textureSize(streetLightMap,0);
   if(cell.x<0||cell.y<0||cell.x*4>=dims.x||cell.y>=dims.y||room>.98)return light;
@@ -279,6 +284,16 @@ vec3 electricDiffuse(vec3 worldPos, vec3 surfaceNormal, float room) {
     float beam=smoothstep(.12,.58,toLight.y*inversesqrt(dist2));
     float fade=1.0-smoothstep(185.0,529.0,dist2);
     light+=vec3(1.0,.81,.60)*(lamp.w*50.0*beam*fade*incidence/dist2)*(1.0-room);
+    #ifdef STREET_FIGURE
+    {
+      // A standing figure is round and stands on lit paving: the lamp reaches round to its flanks and far side,
+      // which the incidence above leaves black, and the pavement throws some of it back onto the front, the back
+      // and the underside of the arms. (Without this a walker seen with a lamp behind it is a black cut-out.)
+      float facing=dot(surfaceNormal,toLight*inversesqrt(dist2));
+      float around=.16*(1.0-smoothstep(-.2,.9,facing))+.10*(1.0-surfaceNormal.y);
+      light+=vec3(1.0,.81,.60)*(lamp.w*50.0*beam*fade*around/dist2)*(1.0-room);
+    }
+    #endif
     #ifdef STREET_TREE
       // The coarse canopy represents many leaves facing different directions.
       // Spread the lamp across its near side and let a little reach the bark.
@@ -327,6 +342,16 @@ export function installElectricLighting(THREE, kit, physics, lamps, maxSize, bud
             outgoingLight+=diffuseColor.rgb*electricDiffuse(worldPos,worldN,room)*afterDark;
           if(interiorFill>afterDark && room>0.0)
             outgoingLight+=diffuseColor.rgb*electricDiffuse(worldPos,worldN,1.0)*room*(interiorFill-afterDark);
+          #ifdef HERO_FIGURE
+          {
+            // The player's own character (js/character/hero-mat.js) outdoors after dark: a low floor of the city's
+            // glow and a cool rim where his outline turns from the camera, so a dark coat away from the lamps still
+            // reads as a person in third person.
+            // (the rim on dark surfaces only: on the light skin it drew a pale outline round the nose)
+            float heroRim=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),2.5)*(1.0-smoothstep(.06,.25,dot(diffuseColor.rgb,vec3(.3333))));
+            outgoingLight+=diffuseColor.rgb*vec3(.55,.62,.80)*(.12+1.1*heroRim)*afterDark*(1.0-room);
+          }
+          #endif
         }
         #include <opaque_fragment>`);
   }

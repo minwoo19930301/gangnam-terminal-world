@@ -1,4 +1,5 @@
 import {drawStreamBridge} from '../assets/models/banpo-stream-bridge/model.js';
+import { REACT_R, STUN, reactCar, relaxCar } from './traffic-react.js';
 import {streamDeckIds,streamWalk,streamWaterBase} from './banpo_stream_profile.js';
 import { applyRoadEdits } from './blender-roads.js';
 import { drawHardware } from '../assets/models/street-and-lift/draw.js';
@@ -7,7 +8,8 @@ import { drawBlenderBuilding } from './blender-buildings.js';
 import { addStreetLamps } from './streetscape.js';
 import { withJamwonInlet } from './river-water.js';
 import { height as perstigeHeight, panels as perstigePanels } from '../assets/models/perstige/panels.js';
-import { fleetInstances, vehicleContacts, vehicleSize } from './fleet.js';
+import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty } from './fleet.js';
+import { CAR_SPECS } from './cars/specs.js';
 // Generic city layer from OpenStreetMap: everything not claimed by a detailed place module.
 import { pointInPoly, polyBBox, polyArea } from './physics.js';
 import { maxReliefInBounds, relief } from './banpo_relief.js';
@@ -1386,11 +1388,14 @@ export function createTraffic(K, roadsInfo, n = 160) {
     for (let s = 2; s <= departure; s += 2) pts.push(lanePoint(b, s, true, lane));
     return { ...path(pts), entry, exit };
   }
-  const palette = [0xf2f2f2, 0x20242a, 0x89919a, 0x263a50, 0x982f32, 0xd9d9d9];
+  // Seoul street mix (js/cars/specs.js): saloons, SUVs and a few hatchbacks in white, black, grey and silver;
+  // taxis are the orange company cab or, more often, the white private cab. body: the fleet kind drawn.
+  const look = K.rand(4111);
   function add(route, t, speed, kind, junction = false) {
     if (cars.length >= n) return;
-    const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? (counts.taxis % 2 ? 0xf6f4e9 : 0xed862c) : palette[cars.length % palette.length];
-    cars.push({ route, t, speed, kind, color });
+    const body = kind === 'bus' ? 'cityBus' : kind === 'minibus' ? 'minibus' : kind === 'taxi' ? (look() < 0.4 ? 'taxi' : 'taxiPrivate') : seoulBody(look());
+    const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? CAR_SPECS[body === 'taxi' ? 'taxi' : 'taxiPrivate'].fixedColor : seoulPaint(look());
+    cars.push({ route, t, speed, v: speed, cruise: speed, kind, body, color, lat: 0, latT: 0, stun: 0, wait: 0 });
     counts[kind === 'bus' ? 'cityBuses' : kind === 'minibus' ? 'villageBuses' : kind === 'taxi' ? 'taxis' : 'cars']++;
     if (junction) counts.junctionVehicles++;
   }
@@ -1452,9 +1457,8 @@ export function createTraffic(K, roadsInfo, n = 160) {
   if (!cars.length) return null;
 
   const fleets = [], deck = K._?.deckVisibility;
-  for (const kind of ['car', 'taxi', 'bus', 'minibus']) {
-    const list = cars.filter(c => c.kind === kind); if (!list.length) continue;
-    const model = kind === 'bus' ? 'cityBus' : kind;
+  for (const model of [...new Set(cars.map(c => c.body))]) {
+    const list = cars.filter(c => c.body === model); if (!list.length) continue;
     const [halfTrack, halfWheelbase] = vehicleContacts(model);
     const meshes = fleetInstances(THREE, model, list.length, {separateWheels:true});
     const [width,height,length] = vehicleSize(model);
@@ -1471,15 +1475,26 @@ export function createTraffic(K, roadsInfo, n = 160) {
       }));
     }
     const farWheels = new THREE.InstancedMesh(meshes[2].userData.lod[1],meshes[2].material,list.length*4);
-    farWheels.name = 'traffic-' + kind + '-distant-wheels';
+    farWheels.name = 'traffic-' + model + '-distant-wheels';
+    if (isCarBody(model)) hideWhenEmpty(farWheels);
     meshes.push(farWheels);
-    for (const c of list) {
-      c.fleet = meshes; c.halfWheelbase = halfWheelbase; c.halfTrack = halfTrack;
-      c.radius = radius; c.paint = new THREE.Color(c.color);
-      c.bodyBounds = body; c.wheelRadius = wheelRadius;
+    // the car bodies have a body of their own level of detail beyond CAR_BODY_LOD (js/cars/body.js level 0)
+    if (isCarBody(model)) {
+      const [farPaint, farTrim] = fleetInstances(THREE, model, list.length, {separateWheels:true, level:CAR_FAR_LEVEL});
+      farPaint.name = 'traffic-' + model + '-distant-paint'; farTrim.name = 'traffic-' + model + '-distant-trim';
+      // and beyond CAR_FAR2_LOD a welded body with its wheels in it
+      const [far2Paint, far2Trim] = fleetInstances(THREE, model, list.length, {level:CAR_FAR2_LEVEL});
+      far2Paint.name = 'traffic-' + model + '-far-paint'; far2Trim.name = 'traffic-' + model + '-far-trim';
+      meshes.push(farPaint, farTrim, far2Paint, far2Trim);
     }
+    list.forEach((c, i) => {
+      c.fleet = meshes; c.halfWheelbase = halfWheelbase; c.halfTrack = halfTrack; c.hl = length / 2; c.hw = width / 2;
+      c.radius = radius; c.paint = new THREE.Color(c.color);
+      c.plate = isCarBody(model) ? plateColor(model, cars.indexOf(c) + 1, new THREE.Color()) : null;
+      c.bodyBounds = body; c.wheelRadius = wheelRadius; c.wheelLod = meshes[2].userData.lodDistance ?? 65;
+    });
     meshes.forEach((mesh, i) => {
-      if (i === 2) mesh.name = 'traffic-' + kind + '-wheels';
+      if (i === 2) mesh.name = 'traffic-' + model + '-wheels';
       mesh.userData.dynamic = true; // Lazy detail loads must keep the live instance matrices.
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
@@ -1502,18 +1517,40 @@ export function createTraffic(K, roadsInfo, n = 160) {
   // All four road contacts stay within .45 m of the surveyed asphalt. Full
   // survey bounds allow the early test to cover both a slope and a level deck.
   const gradeLimit = maxReliefInBounds(-Infinity,-Infinity,Infinity,Infinity) + .5;
-  function update(dt, camera) {
+  // near: { x, z, boxes } the player's position and the boxes city cars must not drive into (js/traffic-react.js)
+  let nearBoxes = [], lastNear = [];
+  const allNear = [];   // the player's boxes and last frame's city cars near the player (reused every frame)
+  // within REACT_R of the player, or of one of the player's cars (a car left in a lane while the player walks off)
+  const nearAny = (n, x, z, R2) => {
+    if ((x - n.x) ** 2 + (z - n.z) ** 2 < R2) return true;
+    for (const o of n.boxes || []) if (o.ref !== 'walker' && (x - o.x) ** 2 + (z - o.z) ** 2 < R2) return true;
+    return false;
+  };
+  const api = { update, counts, onHonk: null, get near() { return lastNear; }, cars };
+  function update(dt, camera, near) {
     deck?.update(camera);
+    const react = near && Number.isFinite(near.x), R2 = REACT_R * REACT_R;
+    let boxes = null;
+    if (react) { boxes = allNear; boxes.length = 0; for (const o of near.boxes || []) boxes.push(o); for (const o of lastNear) boxes.push(o); }
+    nearBoxes.length = 0;
     if (camera) {
       camera.updateWorldMatrix(true,false);
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     }
     for (const meshes of fleets) for (const mesh of meshes) mesh.count = 0;
     for (const c of cars) {
-      const r = c.route; c.t = (c.t + c.speed * dt) % r.L;
+      const r = c.route; c.t = (c.t + c.v * dt) % r.L;
       let k = 1; while (k < r.cum.length - 1 && r.cum[k] < c.t) k++;
       const a = r.pts[k - 1], b = r.pts[k], length = r.cum[k] - r.cum[k - 1] || 1, t = (c.t - r.cum[k - 1]) / length;
-      const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+      let x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+      if (c.lat) { x += (b[1] - a[1]) / length * c.lat; z -= (b[0] - a[0]) / length * c.lat; }
+      // near the player: look ahead and brake, wait, go round (before culling: a car behind the camera stops too)
+      if (react && nearAny(near, x, z, R2)) {
+        const box = c.box ??= { ref: c, x: 0, z: 0, sh: 0, ch: 1, hl: c.hl, hw: c.hw, speed: 0 };
+        box.x = x; box.z = z; box.sh = (b[0] - a[0]) / length; box.ch = (b[1] - a[1]) / length; box.speed = c.v;
+        nearBoxes.push(box);
+        if (reactCar(c, boxes, dt) === 'honk') api.onHonk?.(x, z, c);
+      } else if (c.v !== c.cruise || c.lat) relaxCar(c, dt);
       if (camera) {
         box.min.set(x-c.radius,-gradeLimit-c.radius,z-c.radius);
         box.max.set(x+c.radius,gradeLimit+c.radius,z+c.radius);
@@ -1533,11 +1570,17 @@ export function createTraffic(K, roadsInfo, n = 160) {
         box.max.y = Math.max(bodyInWorld.max.y,Math.max(...contacts)+c.wheelRadius);
         if (deck.hides(box)) continue;
       }
-      const [paint,trim,nearWheels,farWheels] = c.fleet;
+      const [nearPaint,nearTrim,nearWheels,farWheels,farPaint,farTrim,far2Paint,far2Trim] = c.fleet;
+      const eye = camera?.matrixWorld.elements, d2 = eye ? (x-eye[12])**2 + (z-eye[14])**2 : 0;
+      // (a little hysteresis, so a car pacing the player at a step does not flip between levels every frame)
+      const was = c.lod ?? 0, near1 = CAR_BODY_LOD*(was === 0 ? 1.08 : .92), near2 = CAR_FAR2_LOD*(was <= 1 ? 1.05 : .95);
+      const lod = c.lod = !farPaint || !eye || d2 <= near1**2 ? 0 : d2 <= near2**2 ? 1 : 2;
+      const paint = lod === 0 ? nearPaint : lod === 1 ? farPaint : far2Paint, trim = lod === 0 ? nearTrim : lod === 1 ? farTrim : far2Trim;
       paint.setColorAt(paint.count,c.paint);
+      if (c.plate) trim.setColorAt(trim.count,c.plate);
       paint.setMatrixAt(paint.count++,M); trim.setMatrixAt(trim.count++,M);
-      const eye = camera?.matrixWorld.elements;
-      const distant = eye && (x-eye[12])**2 + (z-eye[14])**2 > 65**2;
+      if (lod === 2) continue;   // (the far body carries its own wheels)
+      const distant = farPaint ? lod > 0 : d2 > c.wheelLod**2;
       const wheels = distant ? farWheels : nearWheels;
       leftWheel.copy(Q).multiply(flipWheel);
       for (let i=0; i<4; i++) {
@@ -1546,14 +1589,17 @@ export function createTraffic(K, roadsInfo, n = 160) {
         wheels.setMatrixAt(wheels.count++, M);
       }
     }
-    for (const meshes of fleets) {
-      meshes[0].instanceColor.needsUpdate = true;
-      for (const mesh of meshes) if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
+    for (const meshes of fleets) for (const mesh of meshes) {
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
     }
+    const swap = lastNear; lastNear = nearBoxes; nearBoxes = swap;
   }
   update(0);
-  for (const meshes of fleets) meshes[0].instanceColor.setUsage(THREE.DynamicDrawUsage);
-  return { update, counts };
+  for (const meshes of fleets) for (const mesh of meshes) mesh.instanceColor?.setUsage(THREE.DynamicDrawUsage);
+  // the player's car ran into city car c: it stops where it is for a few seconds and honks
+  api.hit = c => { if (!c || c.stun > 0) return; c.stun = STUN; c.honked = false; c.v = Math.min(c.v, 0.5); };
+  return api;
 }
 
 // Geometry-only road graph. Claimed ways participate in topology/clearance, but
