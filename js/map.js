@@ -152,12 +152,42 @@ export function createMap(opts) {
     const r = p.zones.find(r => r.y0 >= -1) || p.zones[0]; p.surfaceZone = r; const s = p.spawns[0];
     if (r || s) { p.x = r ? r.x : s.x; p.z = r ? r.z : s.z; p.y = r ? r.y0 : s.y; p.label = label(p.name, p.x, p.z, 14, true); placeMarks.push(p); }
   }
+  // A place can annotate any OSM footprint containing one of its zone
+  // centres. Index those points once instead of scanning every built room for
+  // every building on the map. Keep the original place order for overlaps.
+  const zoneCell = 48, zoneGrid = new Map();
+  for (const [order, place] of placeMarks.entries()) {
+    for (const zone of place.zones) {
+      if (!(zone.y0 >= -1) || !Number.isFinite(zone.x) || !Number.isFinite(zone.z)) continue;
+      const key = Math.floor(zone.x / zoneCell) + ',' + Math.floor(zone.z / zoneCell);
+      let points = zoneGrid.get(key);
+      if (!points) zoneGrid.set(key, points = []);
+      points.push({x:zone.x, z:zone.z, order});
+    }
+  }
+  function placeOrderAt(r, poly, order) {
+    if (order === 0) return order;
+    for (let j = Math.floor(r.z0 / zoneCell); j <= Math.floor(r.z1 / zoneCell); j++) {
+      for (let i = Math.floor(r.x0 / zoneCell); i <= Math.floor(r.x1 / zoneCell); i++) {
+        const points = zoneGrid.get(i + ',' + j);
+        if (!points) continue;
+        for (const p of points) {
+          if (p.order < order && p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1 &&
+              pointIn(p.x, p.z, poly)) order = p.order;
+        }
+      }
+    }
+    return order;
+  }
   const claimed = new Set(K?._?.claims || []);
   for (const p of places) for (const id of p.claims || p.meta?.claims || []) claimed.add(id);
   const buildingRecords = (osm.buildings || []).filter(b => (b.layer || 0) >= 0).map(b => {
     const r = Object.assign(record(b.poly, b.holes), { name: b.name, id: b.id, detailed: claimed.has(b.id) });
-    for (const p of placeMarks) {
-      if ((b.name && (b.name.includes(p.name) || p.name.includes(b.name))) || p.zones.some(z => z.y0 >= -1 && pointIn(z.x, z.z, b.poly))) { r.detailed = true; r.place = p.id; break; }
+    // A name match wins over geometry from any later place, as before.
+    const named = b.name ? placeMarks.findIndex(p => b.name.includes(p.name) || p.name.includes(b.name)) : -1;
+    const order = placeOrderAt(r, b.poly, named < 0 ? placeMarks.length : named);
+    if (order < placeMarks.length) {
+      r.detailed = true; r.place = placeMarks[order].id;
     }
     r.label = b.name ? label(b.name, r.x, r.z, r.detailed ? 13 : 11, r.detailed) : null; return r;
   }).sort((a, b) => b.area - a.area);
