@@ -23,9 +23,10 @@ try {
     const w=window.__world;
     if (!w.ready || !w.traffic) return {ready:w.ready, errors:w.errors};
     const {routeAt}=await import('/js/traffic-react.js');
+    const {PASSENGER_BODIES}=await import('/js/cars/specs.js');
     const cars=w.traffic.cars;
-    const info={ready:w.ready,errors:w.errors,existingPlayerCar:w.drive.cars[0].kind, n:cars.length, kinds:{}};
-    for (const model of ['executive','grandSuv']) {
+    const info={ready:w.ready,errors:w.errors,existingPlayerCar:w.drive.cars[0].kind, n:cars.length, kinds:{}, draw:w.stats.draw()};
+    for (const model of PASSENGER_BODIES) {
       const filtered=cars.filter(c=>c.body===model);
       let closest;
       for(const c of filtered) {
@@ -40,10 +41,11 @@ try {
   assert.equal(result.ready,true,JSON.stringify(result.errors));
   assert.equal(result.existingPlayerCar,'car');
   for (const kind of Object.values(result.kinds)) {
-    assert.ok(kind.count>0 && kind.count<result.n/4);
+    assert.ok(kind.count > 0 && kind.count < result.n / 2);
     assert.equal(kind.wheelbatch,true);
     assert.equal(kind.levels,8);
   }
+  assert.equal(Object.keys(result.kinds).length,10);
   assert.deepEqual(result.errors,[]);
   assert.deepEqual(errors,[]);
   console.log('OK actual street:', JSON.stringify(result));

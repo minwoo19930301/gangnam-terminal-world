@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import * as THREE from 'three';
-import { CAR_SPECS, carContacts } from '../js/cars/specs.js';
+import { CAR_SPECS, PASSENGER_BODIES, carContacts } from '../js/cars/specs.js';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
 const tmp = await mkdtemp(join(tmpdir(),'banpo-coachwork-'));
@@ -21,7 +21,7 @@ try {
   const entries = {};
   const { buildCar } = carBuilder(THREE);
   const compact = g => ({v:g.p, t:g.idx});
-  for (const id of ['executive','grandSuv']) {
+  for (const id of PASSENGER_BODIES) {
     const spec=CAR_SPECS[id], c=buildCar(spec,2), [t]=carContacts(id);
     entries[id] = {
       parts: [...c.parts.map].filter(([,g])=>g.idx.length).map(([n,g])=>[n,compact(g)]),
@@ -33,7 +33,7 @@ try {
   await writeFile(interchange, JSON.stringify(entries));
   const result = spawnSync(blender, [
     '-b','-t','4','--python-exit-code','1','--python',join(root,'tools/save_luxury_workshop.py'),
-    '--',interchange,authoring,join(root,'assets/models/fleet/banpo-luxury-workshop.blend'), ...process.argv.slice(2,3)
+    '--',interchange,authoring,join(root,'assets/models/fleet/banpo-luxury-workshop.blend'), ...process.argv.slice(2)
   ], {stdio:'inherit'});
   if (result.error || result.status) throw result.error || new Error('Blender process exited: '+result.status);
 } finally {

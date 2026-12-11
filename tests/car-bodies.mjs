@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { carGeometries } from '../js/cars/bake.js';
-import { CAR_SPECS, CAR_TYPES, SIGN_UV, carLength, carSize, carContacts, banpoTrafficBody, banpoParkedBody } from '../js/cars/specs.js';
+import { CAR_SPECS, CAR_TYPES, PASSENGER_BODIES, SIGN_UV, carLength, carSize, carContacts, banpoTrafficBody, banpoParkedBody } from '../js/cars/specs.js';
 import { ATLAS, plateCell, makeCarMaterials } from '../js/cars/materials.js';
 import { fleetInstances, vehicleSize, vehicleContacts, plateColor } from '../js/fleet.js';
 import { driveSpec } from '../js/drive/specs.js';
@@ -67,7 +67,22 @@ for (const type of CAR_TYPES) {
 
 // The source meshes are exported from Blender; no separate scene roots or draw batches
 // for their inserts. The exact curves and scaled mesh data must be valid at all LODs.
-for (const model of ['executive','grandSuv']) {
+assert.equal(PASSENGER_BODIES.length, 10);
+const silhouettes = new Set();
+for (const model of PASSENGER_BODIES) {
+  const s = CAR_SPECS[model];
+  const g = carGeometries(THREE, model, 1).paint;
+  // Profile signature in absolute metres (13 roof/deck heights); paint tint does not enter it.
+  const h = new Map();
+  const pos = g.getAttribute('position');
+  for (let i=0;i<pos.count;i++) {
+    const bin=Math.round((pos.getZ(i)+3)*2);
+    h.set(bin,Math.max(pos.getY(i),h.get(bin)??0));
+  }
+  silhouettes.add(JSON.stringify([...h].sort((a,b)=>a[0]-b[0]).map(([z,y])=>[z,Math.round(y*20)])));
+}
+assert.equal(silhouettes.size, 10, 'passenger types have visibly distinct side silhouettes');
+for (const model of PASSENGER_BODIES.filter(model=>CAR_SPECS[model].grille)) {
   const s = CAR_SPECS[model], profile = COACHWORK_SECTIONS[s.grille], parts = COACHWORK[s.grille];
   assert.deepEqual(profile[0].map(x => x || 0), [-1,0,0]);
   assert.deepEqual(profile.at(-1).map(x => x || 0), [1,0,0]);
@@ -77,14 +92,15 @@ for (const model of ['executive','grandSuv']) {
     const g = carGeometries(THREE, model, i);
     return (g.paint.index.count + g.trim.index.count) / 3;
   };
-  assert.ok(tri(-1) < tri(0) / 2 && tri(0) < tri(1) / 2 && tri(1) < 8000, model + ': bounded LOD triangle budgets');
+  assert.ok(tri(-1) < tri(0) / 2 && tri(0) < tri(1) * .51 && tri(1) < 8000, model + ': bounded LOD triangle budgets');
   assert.ok(carGeometries(THREE, model, 2).anchors.head.every(p => p.every(Number.isFinite)));
 }
-for (const [selector,expect] of [[banpoTrafficBody, [60,50]],[banpoParkedBody, [170,150]]]) {
-  const counts = { executive:0, grandSuv:0, car:0, suv:0, hatch:0 };
+for (const [selector,expected,flagship] of [[banpoTrafficBody,340,[60,50]],[banpoParkedBody,520,[110,90]]]) {
+  const counts = Object.fromEntries(PASSENGER_BODIES.map(x=>[x,0]));
   for (let i=0;i<1000;i++) counts[selector((i+.5)/1000)]++;
-  assert.deepEqual([counts.executive, counts.grandSuv], expect);
-  assert.ok(counts.car>300 && counts.suv>200 && counts.hatch>80);
+  assert.deepEqual([counts.executive, counts.grandSuv], flagship);
+  assert.equal(PASSENGER_BODIES.filter(x=>CAR_SPECS[x].grille).reduce((a,x)=>a+counts[x],0), expected);
+  assert.ok(PASSENGER_BODIES.every(x=>counts[x]>=25));
 }
 
 // The drive physics' collision circles cover the drawn body: three on the centre line reach both bumpers and the

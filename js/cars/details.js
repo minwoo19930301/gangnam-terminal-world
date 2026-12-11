@@ -110,9 +110,9 @@ export function carBuilder(THREE) {
     for (const side of [1, -1]) {
       // front: a smoked unit wrapping the corner, with two round projector lenses in chrome bezels behind
       // the cover, a running-light blade along the top that hooks down inboard, and an amber indicator
-      const slim = s.grille === 'woven';
+      const slim = ['woven', 'splitIntake', 'evPanel', 'mpvLattice'].includes(s.grille);
       const rT = jS1 + 0.3, z0 = zF - (slim ? 0.42 : 0.36), z1 = zF - 0.003;
-      k.surf(z1, rT, p); const y1 = p.y, y0 = y1 - (tall ? 0.165 : slim ? 0.112 : 0.135), fy = (f) => lerp(y0, y1, f);
+      k.surf(z1, rT, p); const y1 = p.y, y0 = y1 - (s.grille === 'uprightSlots' ? .19 : slim ? .108 : tall ? .165 : .135), fy = (f) => lerp(y0, y1, f);
       const rB = k.rowAtY(z1, y0), fr = (f) => lerp(rB, rT, f);
       const low = (t) => lerp(fr(0.5), rB, Math.min(1, t * 1.5));
       // the unit is a clear cover over a bright, silvered housing (HOUSE) set in a black surround, so it
@@ -201,7 +201,7 @@ export function carBuilder(THREE) {
       const n = new THREE.Vector3(), lift = [3, 2, 1.4][k.lvl];
       const tones = { matte: [0.012, 0.013, 0.016],
         metal: s.grille === 'woven' ? [0.52, 0.53, 0.55] : [0.34, 0.37, 0.41],
-        lens: [0.11, 0.12, 0.15] };
+        lens: [0.11, 0.12, 0.15], trim: [0.38, 0.41, 0.46], lamp_drl: W };
       for (const [slot, verts, faces] of COACHWORK[s.grille][k.lvl]) {
         const geom = parts.get(slot), ix = verts.map(([u, v, depth]) => {
           const y = lerp(gy0, gy1, v);
@@ -315,10 +315,10 @@ export function carBuilder(THREE) {
       parts.get('trim').add(box(0.03, 0.02, 0.05), xf(x0, y, s.cowlZ - 0.02), W);
     }
     // roof aerial fin
-    if (!s.bed) parts.get('trim').add(box(0.04, 0.05, 0.16), xf(0, k.centre(s.roofEndZ + 0.18) + 0.015, s.roofEndZ + 0.18, 0.25, 0, 0), W);
+    if (!s.bed && s.aerial !== false) parts.get('trim').add(box(0.04, 0.05, 0.16), xf(0, k.centre(s.roofEndZ + 0.18) + 0.015, s.roofEndZ + 0.18, 0.25, 0, 0), W);
     if (s.rails) for (const side of [1, -1]) {
       k.surf(s.peakZ, jTop + 0.4, p, side);
-      parts.get('metal').add(box(0.035, 0.03, s.wsTopZ - s.roofEndZ - 0.4), xf(p.x, p.y + 0.04, (s.wsTopZ + s.roofEndZ) / 2, 0, 0, 0), [0.55, 0.56, 0.58]);
+      parts.get('metal').add(box(0.035, 0.03, s.wsTopZ - s.roofEndZ - 0.4), xf(p.x, p.y + (s.railH ?? .04), (s.wsTopZ + s.roofEndZ) / 2, 0, 0, 0), [0.55, 0.56, 0.58]);
     }
   }
 
@@ -344,15 +344,19 @@ export function carBuilder(THREE) {
     m.add(box(0.3, 0.035, 0.025), xf(0.37, by - 0.04, dz - 0.36, -0.42, 0, 0), [0.03, 0.03, 0.032]);
     m.add(cyl(0.025, 0.03, 0.26, 8), xf(0.37, by - 0.06, dz - 0.25, 1.15, 0, 0), DASH);
     // seats
-    const seat = (x, z, w) => {
-      m.add(box(w, 0.13, 0.5), xf(x, fy + 0.2, z + 0.05, -0.06, 0, 0), SEAT);
-      m.add(box(w - 0.02, 0.62, 0.12), xf(x, fy + 0.54, z - 0.25, -0.2, 0, 0), SEAT);
-      m.add(box(0.26, 0.17, 0.1), xf(x, fy + 0.94, z - 0.33, -0.15, 0, 0), SEAT);
+    const seat = (x, z, w, drop = 0) => {
+      m.add(box(w, 0.13, 0.5), xf(x, fy + 0.2 - drop * 0.6, z + 0.05, -0.06, 0, 0), SEAT);
+      m.add(box(w - 0.02, 0.62, 0.12), xf(x, fy + 0.54 - drop, z - 0.25, -0.2, 0, 0), SEAT);
+      m.add(box(0.26, 0.17, 0.1), xf(x, fy + 0.94 - drop, z - 0.33, -0.15, 0, 0), SEAT);
     };
     const zs = zBp + 0.2;
     seat(0.37, zs, 0.5); seat(-0.37, zs, 0.5);
-    const zrs = zs - 0.86;
-    if (zrs - 0.4 > zr) { seat(0.38, zrs, 0.62); seat(-0.38, zrs, 0.62); m.add(box(0.2, 0.5, 0.12), xf(0, fy + 0.5, zrs - 0.25, -0.2, 0, 0), SEAT); }
+    const zrs = zs - 0.86 + (s.rearSeatAdvance ?? 0), drop = s.rearSeatDrop ?? 0;
+    if (zrs - 0.4 > zr) { seat(0.38, zrs, 0.62, drop); seat(-0.38, zrs, 0.62, drop); m.add(box(0.2, 0.5, 0.12), xf(0, fy + 0.5 - drop, zrs - 0.25, -0.2, 0, 0), SEAT); }
+    if (s.thirdRow) {
+      const last = zrs - .91;
+      seat(.365, last, .55, .065); seat(-.365, last, .55, .065);
+    }
     m.add(box(0.2, 0.16, 0.6), xf(0, fy + 0.17, zs + 0.15), DASH); // centre console
     return { seat: [0.37, fy + 0.84, zs - 0.12] };
   }
@@ -387,6 +391,10 @@ export function carBuilder(THREE) {
     const hi = lvl === 2, k = buildBody(spec, lvl);
     const anchors = addLamps(k);
     addFascia(k, anchors);
+    // The minivan's rear sliding-door track runs horizontally below the glass.
+    if (spec.thirdRow && lvl >= 1) for (const side of [1,-1]) {
+      k.patch(k.parts.get('trim'), -1.87, -.31, k.jS1 - .48, k.jS1 - .21, 12, 1, .0026, DARK, side);
+    }
     if (hi) { addLines(k); Object.assign(anchors, addInterior(k)); }
     else anchors.seat = [0.37, spec.yb + 1.0, k.zBp + 0.08];
     if (spec.sign) addTaxiSign(k, anchors);

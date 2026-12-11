@@ -67,7 +67,7 @@ function bake(THREE, type, lvl) {
     return acc.build(THREE);
   };
   // near: the player's car its full wheel; a city car the level-1 wheel with 14 segments round
-  const wheel = lvl === 2 ? wheelOf(2) : wheelOf(1, 14), far = farWheel(THREE, spec, up);
+  const wheel = lvl === 2 ? wheelOf(2) : wheelOf(1, spec.wr > .40 ? 16 : 14), far = farWheel(THREE, spec, up);
   // the distant wheel takes exactly the near wheel's bounds (tread contact and silhouette do not jump)
   fitBox(THREE, far, wheel);
   const a = car.anchors, at = (p) => [p[0], p[1], p[2] + dz];

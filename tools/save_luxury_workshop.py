@@ -23,9 +23,20 @@ def mat(name, rgb, metal=0.0, rough=0.5):
     return m
 
 
+STYLES = [
+    ('car', '기본 세단', 'Sedan', (.22,.24,.28)),
+    ('suv', '기본 SUV', 'SUV', (.15,.18,.23)),
+    ('hatch', '5도어 해치백', 'Hatchback', (.47,.36,.20)),
+    ('executive', '플래그십 세단', 'Executive', (.037,.072,.115)),
+    ('grandSuv', '그랜드 SUV', 'Grand SUV', (.39,.44,.49)),
+    ('sportback', '스포츠 패스트백', 'Sportback', (.46,.035,.031)),
+    ('cityEv', '도심형 전기차', 'City EV', (.22,.32,.26)),
+    ('squareSuv', '박스형 SUV', 'Square SUV', (.14,.16,.115)),
+    ('familyMpv', '패밀리 MPV', 'Family MPV', (.57,.55,.50)),
+    ('touring', '투어링 왜건', 'Touring wagon', (.06,.13,.21)),
+]
 COLORS = {
-    'paint-executive': mat('Executive · mica midnight blue', (.037, .072, .115), .60, .28),
-    'paint-grandSuv': mat('Grand SUV · quartz silver', (.39, .44, .49), .60, .29),
+    **{'paint-'+key:mat(name+' · lacquer',rgb,.60,.28) for key, _, name, rgb in STYLES},
     'glass': mat('Smoked neutral safety glass', (.023, .044, .065), .32, .21),
     'trim': mat('Gloss graphite trim', (.019, .022, .024), .3, .28),
     'matte': mat('Satin graphite', (.032, .034, .036), .18, .52),
@@ -86,11 +97,11 @@ for obj in editable.objects:
         design.objects.link(obj)
 design.hide_render = True
 design.hide_viewport = True
-for key, car_name, (X, Y) in [
-    ('executive', '01 • 반포 이그제큐티브 세단', (-1.65, -.56)),
-    ('grandSuv', '02 • 반포 그랜드 SUV', (1.63, .65)),
-]:
-    c = bpy.data.collections.new(car_name)
+workshop = {}
+for n,(key, car_name, eng, _) in enumerate(STYLES):
+    X,Y = (n % 5 - 2) * 3.40, (n // 5 - .5) * 6.1
+    c = bpy.data.collections.new(f'{n+1:02} • {car_name}')
+    workshop[key] = (c,Vector((X,Y,0)))
     scene.collection.children.link(c)
     entry = data[key]
     for name, part in entry['parts']:
@@ -101,8 +112,8 @@ for key, car_name, (X, Y) in [
                         part, c, COLORS['tyre' if name == 'tyre' else 'metal'], (X+x,Y-z,y), x<0)
 
 text = bpy.data.texts.new('ABOUT • 실차 참고 및 내보내기')
-text.write('Two original unbranded silhouettes for Gangnam Terminal World.\n'
-           'Units metres; +Z up, -Y forward. The two collections are complete edit-ready assembled vehicles.\n'
+text.write('Ten unbranded passenger silhouettes for Gangnam Terminal World (no taxi duplicates).\n'
+           'Units metres; +Z up, -Y forward. The ten numbered collections are complete editable assembled vehicles.\n'
            'Artwork: original wheelbase, body proportion and Blender-authored grille inserts;\n'
            'the game loft, assembly and materials adapt GTA-Times-Square (MIT).\n'
            'In browser: tools/model_luxury_coachwork.py regenerates the projected grille meshes and two profile curves.\n'
@@ -122,9 +133,10 @@ def camera_object(name, arg, ty):
     return obj
 
 
-camera = camera_object('Studio camera',bpy.data.cameras.new('Studio camera'),(7.2,-12.4,5.64))
+camera = camera_object('Studio camera',bpy.data.cameras.new('Studio camera'),(6.2,-19.0,13.7))
 camera.rotation_euler = (Vector((0, .1, .65))-camera.location).to_track_quat('-Z','Y').to_euler()
-camera.data.lens = 56
+camera.data.type = "ORTHO"
+camera.data.ortho_scale = 20.5
 scene.camera = camera
 for name, loc, focus, watts, size in [
     ('Key softbox', (-4,-5,7), (0,0,0), 1800, 7),
@@ -153,6 +165,26 @@ for screen in bpy.data.screens:
         if area.type == 'VIEW_3D':
             area.spaces.active.region_3d.view_perspective='CAMERA'
 bpy.ops.wm.save_as_mainfile(filepath=output,compress=True)
-if render:
+if render and render[0] == '--contacts':
+    folder = Path(render[1])
+    folder.mkdir(parents=True,exist_ok=True)
+    light_locations = [(o,o.location.copy(),o.rotation_euler.copy()) for o in show.objects if o.type=='LIGHT']
+    scene.cycles.samples = 14
+    scene.render.resolution_x = 500
+    scene.render.resolution_y = 258
+    camera.data.ortho_scale = 6.6
+    for key, _, _, _ in STYLES:
+        c,origin = workshop[key]
+        for other, _ in workshop.values():
+            other.hide_render = other!=c
+        camera.location = origin + Vector((6.3,-5.3,3.35))
+        target = origin + Vector((0,0,.81))
+        camera.rotation_euler = (target-camera.location).to_track_quat('-Z','Y').to_euler()
+        for obj, loc, rot in light_locations:
+            obj.location = loc+origin
+            obj.rotation_euler = rot
+        scene.render.filepath=str(folder/(key+'.png'))
+        bpy.ops.render.render(write_still=True)
+elif render:
     scene.render.filepath=render[0]
     bpy.ops.render.render(write_still=True)

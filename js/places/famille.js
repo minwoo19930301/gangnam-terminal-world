@@ -512,10 +512,14 @@ function buildDeck(K) {
         box(s+1.25,6.3,5.04,1.4,.012,1.4,0x337bb4);
         const [x,z]=P(s+1.25,6.3);K.floorText('♿',{x,z,y:5.06,w:1.15,h:1.15,rotY:faceSouth,fg:'#ffffff'});
       }else if(s>=46&&(s+1.25<46.5||s+1.25>67)){
-        // The 6.8 m perpendicular bays comfortably hold the flagship models.
-        // Replace ordinary parked cars; keep the aisle and accessible stalls open.
-        const [x,z]=P(s+1.25,3.6), body=s>68&&s<71.3?'executive':s>74&&s<77?'grandSuv':undefined;
-        const color=body==='executive'?0x1d2a44:body==='grandSuv'?0xabb4bb:[0xe5e7e4,0x26292c,0x777b7e,0xeae5dc][Math.round(s)%4];
+        // Seven deliberately staged bodies in existing 6.8 m perpendicular
+        // stalls. Replace occupied places only; don't place cars in the aisle.
+        const show = {
+          16:['executive',0x1d2a44], 17:['sportback',0x862524], 18:['grandSuv',0xabb4bb],
+          19:['cityEv',0xb0bbad], 20:['squareSuv',0x44473e], 21:['familyMpv',0xeceae1], 22:['touring',0x445e72],
+        };
+        const [x,z]=P(s+1.25,3.6), [body, showColor]=show[Math.round((s-25)/2.8)] || [];
+        const color=showColor ?? [0xe5e7e4,0x26292c,0x777b7e,0xeae5dc][Math.round(s)%4];
         K.vehicle({x,z,y:5,rotY:faceSouth,kind:'car',body,color});
       }
     }

@@ -67,11 +67,19 @@ def xx(profile, y):
 
 WOVEN = [(0.06, 0.43), (0.21, 0.65), (0.78, 0.95), (0.90, 0.99), (0.95, 0.86)]
 BRIDGED = [(0.08, 0.69), (0.22, 0.91), (0.70, 0.99), (0.88, 0.98), (0.93, 0.89)]
+PROFILES = {
+    'woven': WOVEN, 'bridged': BRIDGED,
+    'splitIntake': [(0.12,.96),(.27,.92),(.55,.74),(.71,.61)],
+    'evPanel': [(.50,.95),(.63,.99),(.78,.97),(.85,.91)],
+    'uprightSlots': [(.08,.87),(.19,.96),(.80,.96),(.93,.86)],
+    'mpvLattice': [(.09,.72),(.27,.91),(.73,.96),(.90,.91)],
+    'touringTwin': [(.25,.50),(.39,.88),(.69,.97),(.85,.93)],
+}
 
 
 def make(name, family, level):
     backing, rim, inserts = [], [], []
-    rows = WOVEN if family == 'woven' else BRIDGED
+    rows = PROFILES[family]
     n = 6 if level == 0 else 14
     for (y0, w0), (y1, w1) in zip(rows, rows[1:]):
         for i in range(n):
@@ -99,16 +107,42 @@ def make(name, family, level):
                     if start and math.hypot(last[0] - start[0], last[1] - start[1]) > .04:
                         inserts.extend(path(start, last, .013 if level == 1 else .008, .010 + (sign + 1) * .00035))
                     offset += gap
-        else:
-            # Distinct broad grille with dark floating bridges and exposed silver center fins.
+        elif family == 'bridged':
+            # Broad grille with dark floating bridges and exposed silver centre fins.
             nbar = 7 if level == 2 else 4
             for i in range(nbar):
                 y = .15 + (.71 * i / (nbar - 1))
                 x = xx(rows, y) - .059
                 inserts.extend(path((-x, y), (x, y), .027 if i % 2 == 0 else .019, .010))
-    return [create(name + '_inlet', backing, 'matte'),
-            create(name + '_rim', rim, 'metal')] + (
-                [create(name + '_insert', inserts, 'metal' if family == 'woven' else 'lens')] if inserts else [])
+        elif family == 'splitIntake':
+            for sign in [-1,1]:
+                inserts.extend(path((sign*.13,.54),(sign*.57,.54),.026,.010))
+                inserts.extend(path((sign*.57,.54),(sign*.84,.26),.027,.010))
+            rim.extend(path((-.88,.19),(.88,.19),.024,.010))
+        elif family == 'evPanel':
+            for x in [-.78,-.63,-.48,-.33,.33,.48,.63,.78]:
+                inserts.extend(path((x-.040,.65),(x+.040,.65),.058,.011))
+        elif family == 'uprightSlots':
+            for x in [-.67,-.45,-.225,0,.225,.45,.67]:
+                inserts.extend(path((x,.18),(x,.80),.029,.010))
+        elif family == 'mpvLattice':
+            for y in [.31,.47,.63,.79]:
+                w=xx(rows,y)-.045
+                inserts.extend(path((-w,y),(w,y),.029,.010))
+                if level == 2:
+                    for c in range(9):
+                        x=w*(c/4-1)
+                        inserts.extend(path((x,y-.06),(x,y+.06),.019,.011))
+        elif family == 'touringTwin':
+            inserts.extend(path((0,.33),(0,.80),.048,.011))
+            for sign in [-1,1]:
+                for x in [.17,.34,.51,.68]:
+                    inserts.extend(path((sign*x,.43),(sign*x,.75),.017,.010))
+    family_slot = ('lamp_drl' if family == 'evPanel' else
+                   'metal' if family in ['woven','uprightSlots','touringTwin'] else 'lens')
+    return [create(name + '_inlet', backing, 'trim' if family == 'evPanel' else 'matte'),
+            create(name + '_rim', rim, 'trim' if family in ['evPanel','splitIntake'] else 'metal')] + (
+                [create(name + '_insert', inserts, family_slot)] if inserts else [])
 
 
 
@@ -148,11 +182,31 @@ SECTIONS = {
         (-1.0,0,0), (-.82,.005,.025), (-.62,.01,.031), (-.36,-.008,.011),
         (.05,-.014,.004), (.38,-.006,.006), (.67,.005,.017), (.86,-.022,.016), (1.0,0,0),
     ]),
+    'splitIntake': section_curve('Sportback · dropped bonnet and broad rear haunches', [
+        (-1,0,0),(-.79,.008,.008),(-.60,.02,.022),(-.34,-.011,.010),
+        (.14,-.031,-.009),(.42,-.005,-.012),(.69,.016,-.043),(.86,-.02,-.022),(1,0,0),
+    ]),
+    'evPanel': section_curve('City EV · pod cabin and blunt bumper', [
+        (-1,0,0),(-.87,.006,.012),(-.58,-.006,-.02),(-.26,-.003,-.010),
+        (.19,.006,.025),(.50,.025,.035),(.74,.016,.032),(.87,.009,.018),(1,0,0),
+    ]),
+    'uprightSlots': section_curve('Square SUV · broad high straight bonnet shoulder', [
+        (-1,0,0),(-.84,.008,.006),(-.53,.014,.014),(-.24,.012,.008),
+        (.15,.01,.013),(.46,.009,.027),(.69,.005,.032),(.87,-.004,.012),(1,0,0),
+    ]),
+    'mpvLattice': section_curve('Family MPV · tall doors and tapered short bonnet', [
+        (-1,0,0),(-.85,.01,.021),(-.52,.017,.029),(-.18,.009,.021),
+        (.17,.001,.008),(.41,-.006,-.005),(.65,-.012,-.027),(.86,-.025,-.018),(1,0,0),
+    ]),
+    'touringTwin': section_curve('Touring wagon · long straight shoulder and full tail', [
+        (-1,0,0),(-.88,.011,.025),(-.62,.016,.021),(-.33,.004,.016),
+        (.13,-.012,.008),(.39,-.015,-.009),(.66,.011,-.012),(.84,-.01,-.023),(1,0,0),
+    ]),
 }
 
 
 data = {family: [make(f'{family}_lod{lod}', family, lod) for lod in range(3)]
-        for family in ['woven', 'bridged']}
+        for family in PROFILES}
 target = ROOT / 'js/cars/coachwork-meshes.js'
 target.write_text('// Blender mesh data (normalized X, height, depth in metres). Generated by\n'
                   '// tools/model_luxury_coachwork.py; original, no badges or textures.\n'
