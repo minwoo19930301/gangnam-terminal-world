@@ -1091,17 +1091,36 @@ function buildPlace(K) {
   const dx=houseLanding[0]-houseCourt[0],dz=houseLanding[1]-houseCourt[1];
   const hx=(dx*gx+dz*gy)/guideLength2,hz=(dz*gx-dx*gy)/guideLength2;
   const houseEast=(px,py)=>[houseCourt[0]+hx*(px-1632)-hz*(py-457),houseCourt[1]+hz*(px-1632)+hx*(py-457)];
-  const HP=(px,py)=>{
-    if(px<=1400)return P(...BPst(px,py));
-    if(px>=1587)return houseEast(px,py);
-    const west=P(...BPst(1400,py)),east=houseEast(1587,py),u=(px-1400)/187;
+  const houseSeam=1587, houseBlend=20, houseBlendStart=houseSeam-houseBlend, houseBlendEnd=houseSeam+houseBlend;
+  const houseMid=(px,py)=>{
+    const west=P(...BPst(1400,py)),east=houseEast(houseSeam,py),u=(px-1400)/(houseSeam-1400);
     return west.map((value,i)=>value+(east[i]-value)*u);
   };
+  // The December 10 guide's north aisle is straight through this registration
+  // seam. Smooth only the join at the aisle; the two photo anchors, Sweet Park,
+  // the food-hall perimeter and the rooms farther from this aisle remain fixed.
+  const houseBlendWeight=py=>{
+    const t=Math.max(0,1-Math.max(0,(300-py)/30,(py-360)/40));
+    return t*t*(3-2*t);
+  };
+  const HP=(px,py)=>{
+    if(px<=1400)return P(...BPst(px,py));
+    const prev=px<houseSeam?houseMid(px,py):houseEast(px,py);
+    if(px<=houseBlendStart||px>=houseBlendEnd)return prev;
+    const weight=houseBlendWeight(py);
+    if(!weight)return prev;
+    const t=(px-houseBlendStart)/(2*houseBlend),u=1-t;
+    const a=houseMid(houseBlendStart,py),joint=houseEast(houseSeam,py),b=houseEast(houseBlendEnd,py);
+    // Quadratic corner rounding matches both unaltered edge tangents.
+    return prev.map((v,i)=>v+weight*(u*u*a[i]+2*u*t*joint[i]+t*t*b[i]-v));
+  };
   const HPst=(px,py)=>{const q=HP(px,py);return[localS(q),localT(q)];};
-  // Include the two registration seams on long edges when projecting a room.
+  const houseCuts=[1400,houseBlendStart,houseBlendStart+5,houseBlendStart+10,houseBlendStart+15,houseSeam,
+    houseSeam+5,houseSeam+10,houseSeam+15,houseBlendEnd];
+  // Shared floor, ceilings and walls use the same sampled curved join.
   const HRect=(x0,y0,x1,y1)=>{
-    const xs=[x0,1400,1587,x1].filter((x,i)=>i===0||i===3||(x>x0&&x<x1));
-    return [...xs.map(x=>HP(x,y0)),...xs.reverse().map(x=>HP(x,y1))];
+    const edge=y=>[x0,...(houseBlendWeight(y)?houseCuts:[1400,houseSeam]).filter(x=>x>x0&&x<x1),x1].map(x=>HP(x,y));
+    return [...edge(y0),...edge(y1).reverse()];
   };
   const BP=(px,py)=>P(...BPst(px,py));
   const BRect=(x0,y0,x1,y1)=>[BP(x0,y0),BP(x1,y0),BP(x1,y1),BP(x0,y1)];
@@ -1121,8 +1140,11 @@ function buildPlace(K) {
     }
   };
   const BWall=(a,b,mat=0xd8cdb9,project=BP,top=-1.8)=>{
-    if(project===HP)for(const px of [1400,1587]){
-      if((a[0]-px)*(b[0]-px)<0){const cut=[px,a[1]+(b[1]-a[1])*(px-a[0])/(b[0]-a[0])];BWall(a,cut,mat,project,top);BWall(cut,b,mat,project,top);return;}
+    if(project===HP)for(const px of houseCuts){
+      if((a[0]-px)*(b[0]-px)>=0)continue;
+      const py=a[1]+(b[1]-a[1])*(px-a[0])/(b[0]-a[0]);
+      if(px!==1400&&px!==houseSeam&&!houseBlendWeight(py))continue;
+      const cut=[px,py];BWall(a,cut,mat,project,top);BWall(cut,b,mat,project,top);return;
     }
     const qa=project(...a),qb=project(...b),L=Math.hypot(qb[0]-qa[0],qb[1]-qa[1]),n=Math.max(1,Math.ceil(L/.22));
     let run=null;
