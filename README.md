@@ -66,6 +66,7 @@ Y를 누르면 날씨가 맑음, 비, 눈 순서로 바뀌고 왼쪽 위 안내�
 - `node tests/traffic-react.mjs`: 다른 차의 반응(멈춤, 줄서기, 돌아가기, 들이받힌 뒤 정지와 경적)과 플레이어 차가 다른 차에 부딪혀 밀려나는지를 페이지 없이 확인합니다. `node tests/traffic-browser.mjs`는 실제 페이지에서 같은 장면과 보행자가 비켜서는 장면을 확인하고 `shots/traffic/`에 화면을 남깁니다.
 - `node tests/drive-districts.mjs`: 신반포로를 서쪽으로 달려 고속터미널 구역에서 반포 구역으로 넘어간 뒤에도 같은 차로 계속 달리는지 확인합니다. `node tests/drive-roads.mjs`는 자동 운전으로 주요 도로의 모든 차로를 달려 보고 달릴 수 있는 길이와 막힌 지점을 셉니다(`--legacy`는 1단계 규칙).
 - `node tests/weather.mjs`: 날씨 전환과 젖는 속도, 맑음·비·눈의 제동 거리, 실내·지하 판정, 합성 소리 버퍼를 확인합니다. `node tests/weather-browser.mjs`는 실제 페이지에서 Y·V·F를 눌러 비와 눈, 소리, 지하·실내를 확인하고 프레임 시간을 잰 뒤 `shots/weather/`에 화면을 남깁니다.
+- `node tests/vehicle-audio.mjs`: 녹음 파일 6개의 레벨·연결부, 한 번만 로드하는지, 파일이 없을 때의 처리 확인. `node tests/vehicle-audio-browser.mjs`: 실제 페이지에서 탑승 후 엔진과 충돌 녹음 재생, 음소거, 하차를 확인합니다.
 - `node tests/keys.mjs`: `js/keys.js`의 키 표에서 같은 상황(걷기, 비행, 운전, 무기를 든 상태, 엘리베이터 메뉴, 가게, 지도)에 한 키가 두 동작에 묶였는지, F는 차, G는 비행인지, 다른 파일에 키 코드나 키 글자가 직접 적혀 있지 않은지, 도움말이 표에서 만들어지는지 확인합니다.
 - `node tests/walk.mjs`: 연결 통로, 엘리베이터 각 층 출입, 스폰, 지하상가 장거리 경로를 실제로 걸어서(경로 탐색) 확인합니다.
 - `node tests/shot.mjs --gpu --out shots/x --views "이름:x,y,z,yaw,pitch"`: 1인칭 스크린샷을 찍습니다.
