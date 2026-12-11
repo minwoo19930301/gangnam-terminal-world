@@ -2827,7 +2827,7 @@ export function build(K) {
     const fy=11,fc=13.8,fp=floorPoly(2),cp=floorPoly(3);
     let fr=K.rand(305);
     const colors=[0xf5eee0,0xeeafbd,0xe12b75,0xf4cd47,0xb88bd0,0xf5a995,0x8eafe2,0xd8263f,0xf4b6c6,0xc8a2e6];
-    // Repeated visual stock shares four small geometries. Structural furniture
+    // Repeated visual stock shares small batched geometries. Structural furniture
     // stays in the kit; instances are static and create no extra collision walls.
     let instances=new Map();
     const TH=K.THREE;
@@ -2859,6 +2859,66 @@ export function build(K) {
     // cluster while keeping each lazy room below the detail geometry budget.
     { const p=geometries.round.attributes.position,n=geometries.round.attributes.normal;
       for(let i=0;i<p.count;i++){const v=new TH.Vector3().fromBufferAttribute(p,i).normalize();n.setXYZ(i,v.x,v.y,v.z);} }
+    // Lightweight cut-flower bunch silhouettes. Each stock type has a shallow
+    // folded petal surface, not a flat disk or a large flower painted onto a pot.
+    // A second shared mesh holds the stems and leaves, separate from the bloom
+    // tint. Different stem heights angle outward from the same bucket mouth.
+    function cutMesh(parts){
+      const points=[], faces=[], shades=[];
+      for(const [poly,facesOfPart,shade=1] of parts){
+        const base=points.length/3;points.push(...poly.flat());
+        for(let i=0;i<poly.length;i++)shades.push(shade,shade,shade);
+        for(const f of facesOfPart)faces.push(...f.map(i=>i+base));
+      }
+      const mesh=new TH.BufferGeometry();
+      mesh.setAttribute('position',new TH.Float32BufferAttribute(points,3));
+      mesh.setAttribute('color',new TH.Float32BufferAttribute(shades,3));
+      mesh.setIndex(faces);mesh.computeVertexNormals();
+      return mesh;
+    }
+    const cutTypes=[
+      {name:'장미', petals:4, rows:2, crown:.093, long:.32, spread:.115, tones:[0xcf4c59,0xf5d5c3,0xe78e9f,0xf4a469]},
+      {name:'튤립', petals:4, rows:2, crown:.078, long:.40, spread:.12, tones:[0xd95462,0xe6bb4f,0xedbaad,0xad799c]},
+      {name:'국화', petals:6, rows:2, crown:.105, long:.25, spread:.112, tones:[0xf6ebca,0xe5bc55,0xf2dacd,0xb397bd]},
+      {name:'리시안셔스', petals:5, rows:2, crown:.082, long:.38, spread:.108, tones:[0xc0acd3,0xe9e3d4,0xb897c3,0xe9b4c9]},
+      {name:'거베라', petals:7, rows:2, crown:.094, long:.29, spread:.11, tones:[0xe88067,0xe3a336,0xe7d09f,0xd485a8]},
+    ];
+    for(const [type,b] of cutTypes.entries()){
+      const heads=[],stems=[],centres=[];
+      for(let k=0;k<3;k++){
+        const a=k*2.39996, y=b.long*(1+(k-1.5)*.225);
+        const x=Math.cos(a)*b.spread, z=Math.sin(a)*b.spread;
+        const yy=y+(type===1?.045:0);
+        const r=b.crown*(.85+(k%3)*.08);
+        const petal=[],faces=[];
+        for(let row=0;row<(k<2?b.rows:1);row++){
+          const rr=r*(1-row*.275),wide=type===1?.043:.02;
+          for(let j=0;j<b.petals;j++){
+            const a0=j*2*PI/b.petals+row*.56;
+            const a1=a0-.46,a2=a0+.46, i=petal.length;
+            petal.push([x+Math.cos(a0)*rr*.22,yy+row*.014,z+Math.sin(a0)*rr*.22],
+              [x+Math.cos(a1)*rr*.88,yy+wide,z+Math.sin(a1)*rr*.88],
+              [x+Math.cos(a0)*rr,yy+wide*.78,z+Math.sin(a0)*rr],
+              [x+Math.cos(a2)*rr*.88,yy+wide,z+Math.sin(a2)*rr*.88]);
+            faces.push([i,i+2,i+1],[i,i+3,i+2]);
+          }
+        }
+        heads.push([petal,faces]);
+        if(type===2||type===4)centres.push([[[x,yy+.022,z],[x-.032,yy+.01,z-.016],[x+.032,yy+.01,z-.016],[x,yy+.01,z+.034]],[[0,1,2],[0,2,3],[0,3,1]],type===4?.18:.51]);
+        // Tapered stems and long, deliberately asymmetric leaves.
+        stems.push([[[0,0,-.009],[0,0,.009],[x,y,z],[x+.012,y,z-.006],[.012,0,0]],[[0,1,2],[2,3,0],[1,4,3],[1,3,2],[4,0,3]]]);
+        for(const [dy,flip] of [[.49,k%2?1:-1]]){
+          const px=x*dy,pz=z*dy,h=y*dy, u=Math.cos(a)*flip,v=Math.sin(a)*flip;
+          stems.push([[[px,h,pz],[px+u*.065-v*.04,h+.034,pz+v*.065+u*.04],
+            [px+u*.12,h+.068,pz+v*.12],[px+u*.068+v*.039,h+.040,pz+v*.068-u*.039],[px+u*.062,h+.051,pz+v*.062]],
+            [[0,1,4],[1,2,4],[2,3,4],[3,0,4]]]);
+        }
+      }
+      geometries['marketPetals'+type]=cutMesh([...heads,...centres]);
+      if(type===0)geometries.marketStems=cutMesh(stems);
+    }
+    geometries.marketBucket=new TH.LatheGeometry([[.39,0],[.51,.90],[.51,1],[.43,1],[.39,.075]].map(p=>new TH.Vector2(...p)),6);
+    geometries.marketSleeve=new TH.LatheGeometry([[.22,0],[.36,.24],[.49,1]].map(p=>new TH.Vector2(...p)),6,0,PI*1.67);
     let stockLimit=Infinity;
     // The retained exterior wall is u=67.7. Its new perimeter row has a shallow
     // 2.05 m footprint ending at67.5; a full4 m stall would cross the facade.
@@ -2869,10 +2929,10 @@ export function build(K) {
     function stockbox(u,v,y,w,d,h,mat,o={}){
       const cut=clipStock(u,w);if(cut)lbox(cut[0],v,y,cut[1],d,h,mat,o);
     }
-    function deco(kind,u,v,y,w,d,h,color,glow=false){
+    function deco(kind,u,v,y,w,d,h,color,glow=false,spin=0,lean=0){
       const cut=clipStock(u,w,['dome','bloom','wallbloom','round'].includes(kind));if(!cut)return;u=cut[0];w=cut[1];
       const key=kind+(glow==='glass'?':glass':glow?':emit':'');if(!instances.has(key))instances.set(key,[]);
-      instances.get(key).push([u,v,y,w,d,h,color]);
+      instances.get(key).push([u,v,y,w,d,h,color,spin,lean]);
     }
     const db=(u,v,y,w,d,h,col,glow=false)=>deco('box',u,v,y,w,d,h,col,glow);
     const dp=(u,v,y,r,h,col)=>deco('pot',u,v,y,r*2,r*2,h,col);
@@ -2954,12 +3014,19 @@ export function build(K) {
       ldetail({floor:'3F',y0:fy,y1:16,poly:rect(...bounds),name},()=>{
         // Visiting one aisle first must not change the next aisle's stock placement.
         fr=K.rand(seed); instances=new Map(); stockLimit=Infinity; fn();
-    const matrix=new TH.Matrix4(),quat=new TH.Quaternion().setFromAxisAngle(new TH.Vector3(0,1,0),ROT),pos=new TH.Vector3(),scale=new TH.Vector3(),colour=new TH.Color();
+    const matrix=new TH.Matrix4(),quat=new TH.Quaternion(),tilt=new TH.Quaternion(),pos=new TH.Vector3(),scale=new TH.Vector3(),colour=new TH.Color();
+    const tiltAxis=new TH.Vector3(Math.sin(ROT),0,Math.cos(ROT));
     for(const [key,list] of instances){
-      const [kind,mode]=key.split(':'),mat=mode==='glass'?new TH.MeshPhongMaterial({color:0xe1ede7,specular:0xffffff,shininess:85,transparent:true,opacity:.3,depthWrite:false,side:TH.DoubleSide}):mode==='emit'?new TH.MeshBasicMaterial({color:0xffffff}):new TH.MeshLambertMaterial({color:0xffffff});
+      const [kind,mode]=key.split(':'),mat=mode==='glass'?new TH.MeshPhongMaterial({color:0xe1ede7,specular:0xffffff,shininess:85,transparent:true,opacity:.3,depthWrite:false,side:TH.DoubleSide}):mode==='emit'?new TH.MeshBasicMaterial({color:0xffffff}):new TH.MeshLambertMaterial({color:0xffffff,vertexColors:kind.startsWith('marketPetals'),side:/^market(?:Petals|Stems|Sleeve)/.test(kind)?TH.DoubleSide:TH.FrontSide});
       const mesh=new TH.InstancedMesh(geometries[kind],mat,list.length);
       mesh.name=`gyeongbu-flower-${name}-${key}`;
-      list.forEach(([u,v,y,w,d,h,col],i)=>{const [x,z]=W(u,v);matrix.compose(pos.set(x,y,z),quat,scale.set(w,h,d));mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,colour.setHex(col));});
+      list.forEach(([u,v,y,w,d,h,col,spin,lean],i)=>{
+        const [x,z]=W(u,v),o=(ROT+spin)/2;
+        quat.set(0,Math.sin(o),0,Math.cos(o));
+        if(lean)quat.premultiply(tilt.setFromAxisAngle(tiltAxis,lean));
+        matrix.compose(pos.set(x,y,z),quat,scale.set(w,h,d));
+        mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,colour.setHex(col));
+      });
       mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
       mesh.computeBoundingSphere();K.addMesh(mesh,{stationaryInstances:true});
     }
@@ -3024,7 +3091,15 @@ export function build(K) {
     }
     for(const u of aisleUs)for(let v=8;v<155;v+=2.4){
       if(blocked(u,v,.7)||inRect(lobby,u,v)||inRect([23,78,25,88],u,v))continue;
-      if(u<55&&v>=70||u>48&&u<54.3&&v>43&&v<65)continue;
+      if(u<55&&v>=70||u>48&&u<54.3&&v>43&&v<65){
+        // Exposed service ceiling: suspended double fittings instead of an
+        // empty fake ceiling grid. Skip the elevator, landing and stair bays.
+        if((Math.round((v-8)/2.4)%2)===0 && !elevs.some(e=>Math.abs(e.u-u)<2.6&&Math.abs(e.v-v)<3.5)){
+          db(u,v,fc-.18,.025,.76,.09,0x8b8b7d);
+          tray(u,v);
+        }
+        continue;
+      }
       tray(u,v);
     }
     for(let u=11;u<67;u+=2.4)if(!inRect(lobby,u,88.5))tray(u,88.5,true);
@@ -3039,20 +3114,31 @@ export function build(K) {
     const bands=[14.2,20,25.8,31.6,38.4,44.2,50,55.8,61.6,67.4];
     const rows=[14.4,20.2,26,31.8,37.6,43.4,49.2,55,60.8,66.6,72,77.8,83.6,93.4,100,105.8,111.6,117.4,123.2,131.2,137,142.8,148.6];
     const marketBlocked=(u,v)=>blocked(u,v,2.15)||inRect(lobby,u,v,1.95)||inRect([23,78,25,90],u,v,1.95)||elevs.some(e=>e.u<72&&Math.abs(u-e.u)<5.4&&Math.abs(v-e.v)<5.4)||inRect([43.45,47,47.15,65.5],u,v,1.95);
-    function bunch(u,v,y,col,blue,tier,hero=false){
-      // Zq_260 shows a bare wall here. Do not let the old right-hand bucket
-      // fronts protrude through the wall into the photographed narrow aisle.
-      if(u>53.85&&u<54.6&&v>43.5&&v<60.2)return;
-      if(nearColumn(u,v,.65))return;
-      if(tier===0){dp(u,v,y,.16,.3,0xa65a3a);y+=.3;}
-      dp(u,v,y,.15,.42,blue?0x2b5c9e:0x22292a);
-      const stem=.28+tier*.12;db(u,v,y+.37,.12,.12,stem,0x496a3c);
-      dd(u,v,y+.41+stem,.22,.1,.22,0x496a3c);
-      flower(u,v,y+.46+stem,.21,col);
-      if(hero)for(let k=0;k<5;k++){const a=k*PI*.4;cluster(u+Math.cos(a)*.14,v+Math.sin(a)*.14,y+.49+stem,.09,col);}
-      db(u-.12,v,y+.4,.025,.29,stem+.03,0xe0e2d2);
-      // Small white price cards clipped to the bucket edge, as in photo02.
-      if(tier===0)db(u-.155,v,y+.33,.012,.09,.12,0xf7f6ed);
+    function bunch(u,v,y,lot,tier,face,slot,full){
+      // Zq_260 shows a bare wall here; keep the old aisle clear.
+      if(u>53.85&&u<54.6&&v>43.5&&v<60.2||nearColumn(u,v,.65))return;
+      const type=Math.floor(lot/4)%cutTypes.length, profile=cutTypes[type];
+      const tone=profile.tones[lot%profile.tones.length];
+      const spin=(slot*2.399963+lot*.61)%PI, variation=.93+.16*Math.sin(slot*2.07+lot);
+      if(tier===0){dp(u,v,y,.15,.235,[0x93654d,0x353b3a,0x4c5250][lot%3]);y+=.235;}
+      if(!full){
+        // At peripheral bays, preserve readable clusters without paying the
+        // cost of the close display's extra parts in every market sightline.
+        const h=.35*variation, lift=profile.long*.86;
+        dp(u,v,y,.146,h,lot%5===0?0x294963:0x282e2c);
+        dd(u,v,y+h,.104,lift+.06,.111,0x506b41);
+        flower(u,v,y+h+lift,.145*variation,tone);
+        flower(u+.08,v+.063,y+h+lift*.8,.103*variation,tone);
+        if(slot%3===1)db(u-face*.10,v,y+h,.025,.18,.18,lot%2?0xd7caaa:0xc3c4b8);
+        return {y:y+h*.76,type};
+      }
+      const h=(.32+(tier===1?.065:0))*variation;
+      deco('marketBucket',u,v,y,.30,.33,h,lot%5===0?0x294963:0x282e2c,false,spin);
+      const lean=-face*(.16+.07*Math.sin(slot*1.29+lot));
+      deco('marketStems',u,v,y+h*.84,variation*profile.spread/cutTypes[0].spread,variation*profile.spread/cutTypes[0].spread,variation*profile.long/cutTypes[0].long,lot%2?0x547d3e:0x52734c,false,spin,lean);
+      deco('marketPetals'+type,u,v,y+h*.84,variation,variation,variation,tone,false,spin,lean);
+      if(slot%4===2)deco('marketSleeve',u,v,y+h*.67,.30,.30,.24+profile.long*.13,lot%2?0xd7caaa:0xd6d7c9,false,spin+face*PI/2,lean);
+      return {y:y+h*.76, type};
     }
     // Customer views identify the open timber arch, nursery shelves and cut-wood bins at shop 185.
     // All local parts share the marked stall origin. The central passage remains open.
@@ -3120,11 +3206,22 @@ export function build(K) {
           const bu=u+s*[1.66,1.25,.85][tier],by=fy+tier*.35;
           if(tier)db(bu,v,fy,.4,3.8,tier*.35,s===-1&&u===cutU&&v===cutV?0x969c99:0x6b5a46);
           if(s===-1 && u===cutU && v===cutV)continue;
-          for(let k=0;k<8;k++)bunch(bu,v-1.68+k*.48,by,colors[(n+k+tier*2)%colors.length],(n+k)%4===0,tier,(Math.abs(u-58.7)<4&&v>=66&&v<79)||v===95.8);
+          for(let k=0;k<8;k++){
+            // Wholesale inventory is grouped in lots rather than alternating
+            // every bucket between eight colours; keep photographed displays.
+            const lot=(n*7+Math.floor(k/3)*5+tier*2+(s===-1?0:3))%20;
+            const vn=v-1.68+k*.48+Math.sin(k*3.92+n)*.035;
+            const detailed=v===95.8 || (u>=55.8&&v>=66&&v<85);
+            const stock=bunch(bu,vn,by,lot,tier,s,k,detailed);
+            if(stock&&tier===0&&(k===1||k===5)){
+              if((u===55.8||u===61.6||v===95.8)&&v>=66&&v<=95.8)
+                lsign(cutTypes[stock.type].name,bu+s*.162,vn,stock.y,.152,.080,s>0?'+u':'-u',{bg:'#f7f3e4',fg:'#33453b',pxPerM:390,padding:.035});
+              else db(bu+s*.155,vn,stock.y-.04,.012,.137,.078,0xe8e4d2);
+            }
+          }
         }
-        if(s===-1 && u===cutU && v===cutV)continue;
-        for(let k=0;k<3;k++)db(u+s*1.82,v-1.3+k*1.2,fy+.82,.014,.13,.10,0xf1f0e5);
       }
+
       db(u,v,fy+1.52,.54,3.6,.05,0x9a8466);
       if(u!==cutU || v!==cutV)for(let k=0;k<6;k++){const bv=v-1.48+k*.59;if(!nearColumn(u,bv,.7))dp(u,bv,fy+1.57,.14,.6,0x1e2222);}
       if(n%2===0){db(u+1.5,v+1.55,fy,.6,.4,.3,0x2f6fb4);db(u-1.5,v+1.55,fy,.6,.4,.35,0x6e5640);}
