@@ -13,10 +13,10 @@ try {
     executablePath:process.env.CHROMIUM_EXECUTABLE || undefined,
     args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'],
   });
-  const page=await browser.newPage({viewport:{width:1120,height:630}});
+  const page=await browser.newPage({viewport:{width:900,height:540}});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?pos=29,0.15,-116.5&yaw=0&fixedres&peds=0',{waitUntil:'domcontentloaded'});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?pos=29,0.15,-116.5&yaw=0&fixedres&q=low&peds=0',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__world?.ready || window.__world?.errors?.some(s=>s.startsWith('boot')),null,{timeout:240000,polling:500});
   const result=await page.evaluate(async()=>{
     const w=window.__world;
@@ -45,6 +45,7 @@ try {
   }
   assert.deepEqual(result.errors,[]);
   assert.deepEqual(errors,[]);
+  console.log('OK actual street:', JSON.stringify(result));
   await page.screenshot({path:out+'/terminal-street.png',timeout:60000});
   // Capture the actual traffic cars by teleporting the test camera to a view beside each.
   for (const model of Object.keys(result.kinds)) {
@@ -61,7 +62,6 @@ try {
     await page.waitForTimeout(1500);
     await page.screenshot({path:out+'/'+model+'.png',timeout:60000});
   }
-  console.log('OK actual street:',JSON.stringify(result));
 } finally {
   await browser?.close();
   server.close();

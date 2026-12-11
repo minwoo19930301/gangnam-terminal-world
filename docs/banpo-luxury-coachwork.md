@@ -7,7 +7,7 @@
 
 ## Blender와 브라우저 연결
 
-`assets/models/fleet/banpo-luxury-workshop.blend`에 두 차의 편집 가능한 전체 조립 형상과 별도 소재, 그리고 숨겨진 Authoring masters 컬렉션(LODs의 그릴 메시와 숄더·보닛 제어 곡선)이 있다. 실제 게임 차체는 기존 엔진 로프트가 조립한다. Blender에서 생성한 곡선이 세로 구간별 폭·숄더·보닛 높이를 바꾸고, 그릴 메시도 기존 범퍼 곡면/trim 배치에 투영되므로 별도 draw call, 런타임 다운로드 또는 GLB 로더는 없다. 게임의 미러·측면 유리·실내·회전 휠·램프·한글 번호판 및 LOD는 기존 시스템을 재사용한다. 일반 차종 로프트의 MIT 출처는 `LICENSES/GTA-Times-Square-MIT.txt` 참고.
+`assets/models/fleet/banpo-luxury-workshop.blend`에 두 차의 편집 가능한 전체 조립 형상과 별도 소재, 그리고 숨겨진 Authoring masters 컬렉션(LODs의 그릴 메시와 숄더·보닛 제어 곡선)이 있다. 실제 게임 차체는 기존 엔진 로프트가 조립한다. Blender에서 생성한 곡선이 세로 구간별 폭·숄더·보닛 높이를 바꾸고, 그릴 메시도 기존 범퍼 곡면/trim 배치에 투영되므로 그릴 부품 전용 draw call, GLB 파일 다운로드 또는 별도 로더는 없다. 새 차종 두 종류의 인스턴스 배치는 추가된다. 게임의 미러·측면 유리·실내·회전 휠·램프·한글 번호판 및 LOD는 기존 시스템을 재사용한다. 일반 차종 로프트의 MIT 출처는 `LICENSES/GTA-Times-Square-MIT.txt` 참고.
 
 1. `tools/model_luxury_coachwork.py`의 Bezier 제어점과 그릴 패널을 수정한다.
 2. `node tools/build_luxury_workshop.mjs [선택: /path/preview.png]` (Blender 4.3에서 검증)으로 게임용 메시와 작업 원본을 다시 만든다.
