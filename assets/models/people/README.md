@@ -14,7 +14,7 @@
 
 거리 보행자에는 같은 뼈대의 **Blender 실루엣 변형**을 적용합니다. 짧고 각진 숏패딩, 종아리 쪽으로 떨어지는 롱패딩·울코트, 여유 있는 일자 데님·슬랙스를 구분합니다. 가까운 거리에서는 패딩 봉제선·코트 라펠을 표시하고 기존 얼굴, 헤어, 신발, 가방, 걷기·대기 동작은 유지합니다. 장소에 배치한 직원·손님과 차량 안 운전자는 기존 모델을 사용합니다.
 
-- 수정 원본 만들기: `blender -b -t 2 --factory-startup --python-exit-code 1 --python tools/blender_seoul_wardrobe.py -- --blend /tmp/seoul-wardrobe.blend`. Blender에서 기존과 새 실루엣은 각 오브젝트의 `Original rest geometry` / `Banpo winter fit` 셰이프 키로 확인합니다. 계속 만들 때는 같은 스크립트의 `FITS` 및 `sculpt`를 수정합니다.
+- 편집 원본: [seoul-wardrobe.blend](seoul-wardrobe.blend). 다시 만들려면 `blender -b -t 2 --factory-startup --python-exit-code 1 --python tools/blender_seoul_wardrobe.py -- --blend assets/models/people/seoul-wardrobe.blend`를 실행합니다. Blender에서 기존과 새 실루엣은 각 오브젝트의 `Original rest geometry` / `Banpo winter fit` 셰이프 키로 확인합니다. 계속 만들 때는 같은 스크립트의 `FITS` 및 `sculpt`를 수정합니다.
 - 배포 파일: `seoul-wardrobe.bin` (18종의 근·원거리 위치 차이와 법선, 원본을 덮지 않음). `people.bin`의 인덱스·UV·본 가중치 그대로라 인스턴스의 재질·드로 호출 수는 같습니다. `people.bin`을 다시 굽는 경우 이 파일도 같은 버전에서 다시 생성합니다.
 - 옷차림 조합과 색은 `js/seoul-wardrobe.js`에서 정합니다. 특정 사람의 사진이나 실제 상표, 화보 텍스처를 복사하지 않았습니다. 참고: [Young Chul Kim의 서울 패션위크 사진](https://www.vogue.com/slideshow/the-best-street-style-photos-from-the-fall-2026-shows-in-seoul), [Matin Kim 룩북](https://www.igds.org/fileadmin/uploads/igds/Documents/Events/2025/WDSS_2025/Matin_Kim_Brand_Introduction_EN_KR.pdf#page=71). 실제 착용 빈도에 대한 통계가 아닌 디자인 참고입니다.
 - 테스트: `node tests/seoul-wardrobe.mjs`, `node tests/people-look.mjs`, `node tests/seoul-wardrobe-browser.mjs` (설치한 Chrome 또는 `GANGNAM_BROWSER`로 Chromium 경로 지정).
