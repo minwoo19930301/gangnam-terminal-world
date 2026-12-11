@@ -53,6 +53,11 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
     else if (key === 'hanRiver') m = createRiverWater(THREE,scene,onFrame);
     else if (key === 'water') { const s = T.surface('water'); m = new THREE.MeshLambertMaterial({ map: s.tex, vertexColors: true, transparent: true, opacity: 0.92 }); }
     else if (key.startsWith('sign:')) { const p = atlas.pages[+key.slice(5)]; m = new THREE.MeshBasicMaterial({ map: p.t, side: THREE.FrontSide, alphaTest: 0.35 }); }
+    else if (key.startsWith('floortext:')) { // paint on a floor: unlit by day exactly like a sign, but it goes dark with its floor at night
+      m = new THREE.MeshLambertMaterial({ map: atlas.pages[+key.slice(10)].t, side: THREE.FrontSide, alphaTest: 0.35 });
+      addBounce(m, '', false, 'outgoingLight = mix(diffuseColor.rgb, outgoingLight, 1.0 - smoothstep(.012, .245, ambientLightColor.r));\n#include <envmap_fragment>');
+      materials.set(key, m); return m;
+    }
     else if (key.startsWith('arr:')) {
       m = new THREE.MeshLambertMaterial({ map: dummyMap, vertexColors: true });
       m.userData.arr = texArrays[+key.slice(4)];
@@ -73,6 +78,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       m.envMap = glossEnv(); m.combine = THREE.MixOperation; m.reflectivity = 0.5 * g;
     }
     else throw new Error('unknown material key ' + key);
+    // GLOSS_NIGHT is not applied: exit stairs and halls outside any lit zone lost the shine that keeps them readable at night.
     if (m.isMeshLambertMaterial) addBounce(m);
     if (key==='tex:apt') lightApartmentWindows(m,apartmentNight(K),'paint');
     materials.set(key, m); return m;
@@ -150,9 +156,21 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   if (gWet > 0.0) { vec3 gV = normalize(vViewPosition); float gF = 0.03 + 0.97 * pow(1.0 - clamp(dot(normal, gV), 0.0, 1.0), 5.0);
     outgoingLight += uGroundSky * gF * gWet * (0.45 + 0.6 * gPud); }
 `;
-  function addBounce(m, extra = '', isAtlas = false) {
+  // The gloss reflection is a picture of a lit interior. After dark it stays only where the room light is on:
+  // a glass front or wet paving under the night sky must not shine like a mall floor. By day nothing changes.
+  // The room light fades over a cell of its grid at the edge of a room: the reflection stays full well into that fade.
+  // (roomAt comes from night-lighting.js; without it the reflection is left alone.)
+  const GLOSS_NIGHT = `vec3 glossBase = outgoingLight;
+#include <envmap_fragment>
+#ifdef USE_ENVMAP
+  float glossDark = 1.0 - smoothstep(.012, .245, ambientLightColor.r);
+  if (glossDark > 0.0) outgoingLight = mix(outgoingLight, glossBase, glossDark * (1.0 - smoothstep(.04, .3, roomAt(cameraPosition - (vViewPosition * mat3(viewMatrix)) + .48 * (normal * mat3(viewMatrix))))));
+#endif`;
+  function addBounce(m, extra = '', isAtlas = false, envmap = '') {
     const gw = m.userData.groundWeather;
+    const withEnvmap = () => envmap && (envmap !== GLOSS_NIGHT || THREE.ShaderLib.lambert.fragmentShader.includes('float roomAt('));
     m.onBeforeCompile = (sh) => {
+      if (withEnvmap()) sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_fragment>', envmap);
       sh.uniforms.uBounce = bounce;
       if (gw) {
         Object.assign(sh.uniforms, { uGroundWet: ground.wet, uGroundCover: ground.cover, uGroundSky: ground.sky });
@@ -170,7 +188,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDown;\nuniform float uBounce;')
         .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uBounce * smoothstep(0.35, 0.95, vDown);\n' + extra + '#include <opaque_fragment>');
     };
-    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? 'w' + gw.wet + '|' + gw.cover : '');
+    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? 'w' + gw.wet + '|' + gw.cover : '') + (withEnvmap() ? (envmap === GLOSS_NIGHT ? 'n' : 'f') : '');
   }
   const customTex = new Map();
   const customMats = new Map();
@@ -574,16 +592,33 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     } else {
       quad(sp, [[ax + nx, ya, az + nz], [bx + nx, yb, bz + nz], [bx - nx, yb, bz - nz], [ax - nx, ya, az - nz]], [0, 1, 0], [[0, 0], [L / sp.scale[0], 0], [L / sp.scale[0], w / sp.scale[1]], [0, w / sp.scale[1]]]);
       quad(spec(o.under ?? 0x9a968f), [[ax - nx, ya - 0.25, az - nz], [bx - nx, yb - 0.25, bz - nz], [bx + nx, yb - 0.25, bz + nz], [ax + nx, ya - 0.25, az + nz]], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      // edge faces between deck and soffit, so a ramp seen from the side is a slab and not two loose sheets
+      const um = spec(o.under ?? 0x9a968f);
+      for (const sgn of [1, -1]) {
+        const ox = nx * sgn, oz = nz * sgn;
+        quad(um, [[ax + ox, ya - 0.25, az + oz], [bx + ox, yb - 0.25, bz + oz], [bx + ox, yb, bz + oz], [ax + ox, ya, az + oz]], [ox, 0, oz], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      }
     }
     if (o.rails !== false) {
       const rm = spec(o.railMat ?? 0x8a9096);
       const profiled = o.steps && !o.blenderTreads && !o.move;
       if (profiled) drawStepRails(quad,tri,ax,az,bx,bz,ya,yb,w,ux,uz,rm);
-      for (const sgn of [1, -1]) {
+      // railInset: [[A on the +n side, A on the -n side], [B +n, B -n]] in metres along the ramp. Pieces of a
+      // curve that overlap at a bend hold their inner rail back to where it meets the neighbour's.
+      const ri = !profiled && o.railInset, slope = (yb - ya) / L;
+      [1, -1].forEach((sgn, s) => {
         const ox = nx * sgn, oz = nz * sgn;
-        if (!profiled) quad(rm, [[ax + ox, ya + 0.9, az + oz], [bx + ox, yb + 0.9, bz + oz], [bx + ox, yb + 1.0, bz + oz], [ax + ox, ya + 1.0, az + oz]], [ox, 0, oz], [[0, 0], [1, 0], [1, 1], [0, 1]]);
-        if (o.railWalls !== false) slopedWall(ax + ox, az + oz, bx + ox, bz + oz, ya, yb, 1.0);
-      }
+        let rax = ax, raz = az, rya = ya, rbx = bx, rbz = bz, ryb = yb;
+        if (ri) {
+          const ta = Math.max(0, ri[0]?.[s] || 0), tb = Math.max(0, ri[1]?.[s] || 0);
+          if (ta + tb >= L) return;
+          rax += ux * ta; raz += uz * ta; rya += slope * ta; rbx -= ux * tb; rbz -= uz * tb; ryb -= slope * tb;
+        }
+        if (!profiled) quad(rm, [[rax + ox, rya + 0.9, raz + oz], [rbx + ox, ryb + 0.9, rbz + oz], [rbx + ox, ryb + 1.0, rbz + oz], [rax + ox, rya + 1.0, raz + oz]], [ox, 0, oz], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        // the same band seen from the walking side
+        if (!profiled) quad(rm, [[rbx + ox, ryb + 0.9, rbz + oz], [rax + ox, rya + 0.9, raz + oz], [rax + ox, rya + 1.0, raz + oz], [rbx + ox, ryb + 1.0, rbz + oz]], [-ox, 0, -oz], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+        if (o.railWalls !== false) slopedWall(rax + ox, raz + oz, rbx + ox, rbz + oz, rya, ryb, 1.0);
+      });
     }
     const mv = o.move ? [ux * o.move, uz * o.move] : null;
     phys.addRamp(ax, az, bx, bz, w / 2, ya, yb, { move: mv, tag: current });
@@ -594,10 +629,27 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     }
   }
   const fixedEscalators = [], indoorEscalators = [], indoorStock = [];
+  // Escalator instances carry their surveyed height in the matrix (see
+  // renderEscalatorParts), so the terrain shader must not lift them again.
+  const noGrade = () => 0;
   const drawEscalator = createEscalatorRenderer(THREE, (mesh,moving) => {
+    (mesh.material.defines ||= {}).BANPO_RIGID = 1;
+    // A landing plate is 0.9 m of flat sheet 2 cm above its flight end, so sloping pavement buried one side of
+    // it. Lean each plate with the ground it lies on. Level ground (every interior) leaves the matrix alone.
+    if (typeof anchorHeight !== 'number' && mesh.name.endsWith('Comb')) {
+      const m = new THREE.Matrix4(), e = m.elements, h = (x,z) => terrainAt(anchorHeight,x,z);
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i,m);
+        const x = e[12], z = e[14];
+        if (Math.abs(e[13] - h(x,z)) > .5) continue; // a plate on a floor below or above the street keeps level
+        const across = h(x+e[0]*.5,z+e[2]*.5) - h(x-e[0]*.5,z-e[2]*.5), along = (h(x,z) - h(x-e[8]*.9,z-e[10]*.9)) / .9;
+        if (Math.abs(across) < .002 && Math.abs(along) < .002) continue;
+        e[1] = across; e[9] = along; mesh.setMatrixAt(i,m);
+      }
+    }
     addMesh(mesh);
     if (streetVisibility) {
-      if (moving) streetVisibility.flight(mesh,true,relief);
+      if (moving) streetVisibility.flight(mesh,true,noGrade);
       else fixedEscalators.push(mesh);
     } else if (deckVisibility) {
       indoorEscalators.push({mesh,moving,bounds:null});
@@ -782,14 +834,14 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       const q = [[bx + ux * w / 2, y - h / 2, bz + uz * w / 2], [bx - ux * w / 2, y - h / 2, bz - uz * w / 2], [bx - ux * w / 2, y + h / 2, bz - uz * w / 2], [bx + ux * w / 2, y + h / 2, bz + uz * w / 2]];
       quad(sp, q, [-nx, 0, -nz], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
     }
-    if (o.box) box({ x, y: y - h / 2 - 0.02, z: z - nz * (o.box / 2), w: w + 0.06, h: h + 0.04, d: o.box, rotY, mat: o.boxMat ?? 0x2a2a2a, solid: false });
+    if (o.box) box({ x: x - nx * (o.box / 2), y: y - h / 2 - 0.02, z: z - nz * (o.box / 2), w: w + 0.06, h: h + 0.04, d: o.box, rotY, mat: o.boxMat ?? 0x2a2a2a, solid: false });
     stats.signs++;
   }
   // horizontal text on a floor / road (reads when looking down, top of text toward -z rotated by rotY)
   function floorText(text, o = {}) {
     const { x = 0, y = 0.02, z = 0, w = 2, h = 1, rotY = 0 } = o;
     const r = atlas.draw(text, { bg: null, ...o, w, h });
-    const sp = { key: 'sign:' + r.page.index, c: [1, 1, 1], scale: [1, 1] };
+    const sp = { key: 'floortext:' + r.page.index, c: [1, 1, 1], scale: [1, 1] };
     const c = Math.cos(rotY), s = Math.sin(rotY); const P = (lx, lz) => [x + lx * c + lz * s, y, z - lx * s + lz * c];
     const [u0, v0, u1, v1] = r.uv;
     quad(sp, [P(-w / 2, h / 2), P(w / 2, h / 2), P(w / 2, -h / 2), P(-w / 2, -h / 2)], [0, 1, 0], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
@@ -1109,7 +1161,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     if (deck || deckChanged) {
       for (const mesh of indoorStock) mesh.visible = !deck || !deck.hides(mesh.userData.deckBounds);
       for (const flight of indoorEscalators) {
-        if (deck) flight.bounds ??= staticVisibility.flightBounds(flight.mesh,flight.moving,relief);
+        if (deck) flight.bounds ??= staticVisibility.flightBounds(flight.mesh,flight.moving,noGrade);
         flight.mesh.visible = !deck || !deck.hides(flight.bounds);
       }
     }
@@ -1331,7 +1383,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       scene.add(m); out.push(m); track(m, s.cell);
     }
     pruneMeshes();
-    streetVisibility?.batchLandings(fixedEscalators,detailObjects,relief);
+    streetVisibility?.batchLandings(fixedEscalators,detailObjects,noGrade);
     splitModuleInstances();
     buildInstanced();
     return out;

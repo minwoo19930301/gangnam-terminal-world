@@ -154,7 +154,7 @@ export function build(K) {
   }
   for (const y of [secondDeck, thirdDeck, gardenLevel-.28]) slab(0, -4.5, 104.86, 1.3, y, {
     mat: y === gardenLevel-.28 ? { tex: 'roofgravel', color: 0xe5e3dc } : 'concrete',
-    under: 0x303538, thick: .3, walk: y !== gardenLevel-.28,
+    under: y === gardenLevel-.28 ? 0x777a78 : 0x5b5d5c, thick: .3, walk: y !== gardenLevel-.28,
     // The narrow overlap joins the existing wing slabs but stays out of their
     // ramp/stair voids, preserving the original headroom and landings.
     holes: y === secondDeck ? [rect(2.8, .8, 14.2, 1.3), rect(68.5, .65, 99.5, 1.3)] : [],
@@ -166,6 +166,9 @@ export function build(K) {
     slab(16.8,1.3,64.4,16.8,level,{mat:'concrete',thick:.22});
     for(let u=20;u<64;u+=8) box(u,14.4,level,.5,.5,Math.min(3.6,gardenLevel-level),0xc9c8c2);
   }
+  // Parking soffit under the dining hall floor, level with the wing roofs'
+  // undersides, so the top deck does not show the hall slabs' white ceiling.
+  slab(16.8,1.3,64.4,16.8,gardenLevel-.5,{mat:'concrete',under:0x777a78,thick:.04,walk:false,ceil:false,edge:false});
   wall(16.8,16.8,64.4,16.8,0,gardenLevel,{mat:'concrete'});
   K = diningKit;
   // An internal mezzanine, with a proper lounge depth, replaces the thin
@@ -296,8 +299,10 @@ export function build(K) {
   },[1.6,.8]);
   const stone='ge-stone-panel', glassBlue=0x3c666e, mullion=0x939fa1;
   wall(64.35,17.2,104.86,17.2,-.1,gardenLevel,{mat:stone,thick:.22});
+  // The hall's south wall (v=16.8) and this wing wall (v=17.2) are offset; close the corner between them.
+  wall(64.4,16.8,64.4,17.2,-.1,gardenLevel,{mat:stone,thick:.1});
   wall(104.86,-4.5,104.86,17.2,-.1,thirdDeck,{mat:stone,thick:.26,
-    openings:[{at:3.2,w:4.3,y0:-.1,y1:3.4}]});
+    openings:[{at:3.2,w:4.3,y0:-.1,y1:secondDeck-.3}]}); // head at the 2F slab soffit, so 2F sees no slot
   wall(104.86,4.7,104.86,17.2,thirdDeck,gardenLevel,{mat:stone,thick:.26});
   // The concrete end face of the garden bank continues this wall line south
   // of the corner; give its first bay collision so the bank top is guarded.
@@ -336,13 +341,14 @@ export function build(K) {
     if(u+4.3<104.7)box(u+2.15,16.31,gardenLevel+.18,3.66,.14,2.64,0x374944);
   }
   slab(63.94,4.65,105.22,17.55,gardenLevel+3.48,{mat:0x8c8c84,under:0x8b877d,thick:.29,walk:false});
+  zone('경부선 동측 주차빌딩','4F','정원 쪽 상점 · 회랑',64.4,5,104.78,17.55,gardenLevel,gardenLevel+3.47,2);
   box(84.55,17.56,gardenLevel+3.22,41.28,.14,.28,0xc1bba9,{solid:false});
 
   // Clear access in the south arcade and west/east ends; no continuous ground-level fence.
   sign('데블스도어 센트럴시티', 28, 13.5, gardenLevel+7.65, 5.2, .42, 0, { bg: null, fg: '#e1c496' });
   sign(['출구 ←', '잠원 · 논현 · 신사'], 102.8, 12.5, 2.45, 2.8, 1.1, -PI / 2, { bg: '#222a2c', fg: '#f2ca45' });
   for (const y of [0, secondDeck, thirdDeck]) {
-    for (const [a, b] of [[0, 17.1], [64.4, 104.8]]) zone('경부선 동측 주차빌딩', y === 0 ? '1F' : y === secondDeck ? '2F' : '3F', '주차장 · 계단 · 승강기', a, 0, b, 18.8, y, (y===0?secondDeck:y===secondDeck?thirdDeck:gardenLevel)-.01, 1);
+    for (const [a, b, c = 18.8] of [[0, 17.1], [17.1, 64.4, 16.8], [64.4, 104.8]]) zone('경부선 동측 주차빌딩', y === 0 ? '1F' : y === secondDeck ? '2F' : '3F', '주차장 · 계단 · 승강기', a, 0, b, c, y, (y===0?secondDeck:y===secondDeck?thirdDeck:gardenLevel)-.01, 1);
     zone('경부선 동측 주차빌딩', y === 0 ? '1F' : y === secondDeck ? '2F' : '3F', '북측 데크 · 연결 통로', 0, -4.5, 104.86, 1.3, y, (y===0?secondDeck:y===secondDeck?thirdDeck:gardenLevel)-.01, 1);
     sign(y === 0 ? '1층 주차장' : y === secondDeck ? '2층 주차장' : '3층 주차장', 66, 13.2, y + 2.3, 2.3, .5, 0);
   }
@@ -378,7 +384,9 @@ export function build(K) {
   slab(18, 1.5, 63, 15.9, 0, { mat: { tex: 'wood', color: 0x5a4030, gloss: .38 }, holes: [rect(31.9, 10.2, 40.2, 15.7)] });
   // Round 19 NEW-1: only the parking-facing side is dark. The inner brick
   // wall and its through-door remain intact for the photographed restaurant.
-  wall(18, 1.5, 63, 1.5, 0, 7.6, { mat: brick, mat2: 0x3a3f44, thick: .25, openings: [{ at: 35, w: 3, y0: 0, y1: 3.1 }] });
+  wall(18, 1.5, 63, 1.5, 0, 7.6, { mat: brick, mat2: 0x3a3f44, thick: .25 });
+  // R4 C016-1: the old through-door led onto the walk:false roof gravel (3 m drop); keep a shut leaf instead.
+  wall(51.5, 1.66, 54.5, 1.66, 0, 3.1, { mat: 0x3a3f44, thick: .06 });
   wall(18, 1.5, 63, 1.5, 7.6, 8.65, { mat: brick, thick: .25 });
   const endOps = [{ at: 7, w: 5, y0: 0, y1: 3.4 }];
   for (const u of [18, 63]) wall(u, 1.5, u, 15.9, 0, 8.65, { mat: brick, thick: .25, openings: u === 18 ? endOps : [{ at: 7, w: 2.5, y0: 0, y1: 2.8 }] });
@@ -779,10 +787,12 @@ export function build(K) {
   }
   // Nose-in surface spaces face the garden. Pitch each parked car to the
   // actual finished slope between its two axle positions.
-  for(const [i,s] of [230.,245.4,290.9,306.5,334.3,349.9,355.1].entries()){
+  // Only the stalls beside this building: further west the lot belongs to streets and is not
+  // drawn from below, so cars there appeared to float when seen from the ground-level strip.
+  for(const [i,s] of [306.5,334.3,349.9,355.1].entries()){
     const v=23.2,[x,z]=gardenPoint(s,v),dx=x-333.85,dz=z-16.3;
     const lo=gardenSurface(s,v-1.47),hi=gardenSurface(s,v+1.47);
-    parkingCar(dx*U[0]+dz*U[1],dx*V[0]+dz*V[1],(hi+lo)/2+.07,false,i,(hi-lo)/2.94);
+    parkingCar(dx*U[0]+dz*U[1],dx*V[0]+dz*V[1],(hi+lo)/2+.07,false,i+3,(hi-lo)/2.94);
   }
   function parkingBollard(u, v, red = true) {
     cylinder(u, v, 0, .13, .06, 0x494b48, { seg: 12 });

@@ -50,18 +50,36 @@ export function gardenReference(x,z,ground) {
     // Taper the corners at the two exterior service lanes. The long shop
     // fronts and their fittings share the same base as the pedestrian aisle.
     const wide=blend(-96,-81,across)*(1-blend(18,34,across));
-    const westLimit=-102+7*(1-blend(166,176,along))+8*blend(196,204,along);
+    // The west wall stands at across -98.6 and is drawn plumb on the floor datum.
+    // A 5 m node is lowered only when every triangle around it lies inside that
+    // wall, so the surveyed pavement meets the wall in one line instead of
+    // leaning a faceted bank on it. The gallery keeps its level floor out to
+    // the west door (along 187..195), where the lowered nodes reach the wall.
+    // Past along 197 the cycleway nodes outside the south-west corner stay on
+    // the survey above the roof deck, so the two corner nodes keep the earlier
+    // 5 m taper there; lifting them would lay more ground over the roof corner.
+    const corner=along>197;
+    const westLimit=corner?-102+8*blend(196,204,along):
+      -92.5-4.5*blend(186,187,along)*(1-blend(195,196,along));
     const wing=blend(161,165,along)*(1-blend(197+11*wide,200+15*wide,along))*
-      blend(westLimit,westLimit+5,across)*(1-blend(75,85,across));
+      blend(westLimit,westLimit+(corner?5:.5),across)*(1-blend(75,85,across));
     const entrance=blend(133,148,along)*(1-blend(190,200,along))*
       blend(6,16,across)*(1-blend(28,38,across));
     // The round atrium and its short glazed link are part of the same 1F.
     const curve=blend(214,219,along)*(1-blend(223,226,along));
-    const atrium=(1-blend(22,25,Math.hypot(x+47.05,z-214.45)))*
+    // The 16.8 m pavilion rim needs level nodes out to 22.03 m. Stop there, so
+    // the lot and footway 1481658411 beside it keep their surveyed grade.
+    // The north-east side (exterior stair and brick retaining wall) keeps the
+    // earlier 22..25 m taper, which those are built on.
+    const stairSide=across>20&&along<214;
+    const atrium=(1-blend(stairSide?22:22.1,stairSide?25:22.4,Math.hypot(x+47.05,z-214.45)))*
       (1-blend(26+3*curve,29+1.2*curve,across));
     const link=blend(188,196,along)*(1-blend(221,228,along))*
       blend(0,6,across)*(1-blend(20,26,across));
     reference=mix(reference,hotelBase-terminalSurveyHeight,Math.max(wing,entrance,atrium,link));
+    // Pavement kept inside the west wall stays under the roof deck (9 m above 1F).
+    if (across>-99.5 && across<-80 && along>169 && along<204.2)
+      reference=Math.min(reference,hotelBase-terminalSurveyHeight+8.6);
   }
   if (x<394 || x>495 || z< -82 || z>65) return reference;
 

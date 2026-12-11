@@ -113,7 +113,8 @@ export function build(K) {
     if(i<floors.length-1){
       const mid=(f.y+top)/2;
       stairs(37.1,25,37.1,33.5,f.y,mid,2.5);
-      slab(35.4,33.5,43.8,35.7,mid,{mat:'tile',thick:.18});
+      // No collision ceiling: the night room light stops at the first ceiling, which would leave the landing itself unlit.
+      slab(35.4,33.5,43.8,35.7,mid,{mat:'tile',thick:.18,ceil:false});
       // Half-landing guard: every edge except the two 2.5 m stair mouths (u 35.85..38.35, 40.85..43.35).
       for(const [a,b,c,d] of [[35.4,33.5,35.85,33.5],[38.35,33.5,40.85,33.5],[43.35,33.5,43.8,33.5],[35.4,33.5,35.4,35.7],[35.4,35.7,43.8,35.7],[43.8,33.5,43.8,35.7]])
         wall(a,b,c,d,mid,mid+1.05,{mat:0x5e6260,thick:.055});
@@ -196,16 +197,17 @@ export function build(K) {
       K.quad(0x426c38,[at(W+3.03,v,h),at(W+3.03+Math.cos(a)*.6,v+Math.sin(a)*.6,h+.3),at(W+3.03+Math.cos(a+.3)*.65,v+Math.sin(a+.3)*.65,h+.42),at(W+3.03,v,h+.1)],[0,1,0]);
     }
   }
-  // Parking sign / gate at the surveyed map pins; no new road or parking geometry claimed.
-  K.box({x:-269.3,z:-6.7,y:0,w:5.8,d:3.4,h:3.2,rotY:R,mat:0x222b2b});
-  K.box({x:-269.3,z:-6.7,y:3.2,w:6.3,d:3.8,h:.22,rotY:R,mat:0xc6c7b8});
-  K.sign('TODAI 토다이',{x:-269.8,z:-8.5,y:4.1,w:7,h:1.3,rotY:F.N,bg:null,fg:'#254b89'});
-  K.sign(['K-POP 롤러스케이트장','K-뷰티 카페 · 오픈 예정'],{x:-270,z:-8.55,y:2.35,w:5,h:.9,rotY:F.N,bg:'#ebe1ad',fg:'#3e3e3b'});
-  K.box({x:-276.4,z:-10.1,y:0,w:2.1,d:2,h:2.6,mat:0xbec4b1});
-  K.box({x:-276.4,z:-11.12,y:1.1,w:1.7,d:.04,h:1.15,mat:'glass',solid:false});
-  K.box({x:-277.5,z:-13.3,y:0,w:.55,d:.55,h:1.1,mat:0xeebf35});
-  K.box({x:-275.7,z:-13.3,y:.95,w:3.1,d:.12,h:.14,mat:0xf5f2df,solid:false});
-  for(let i=0;i<5;i++)K.box({x:-276.8+i*.55,z:-13.3,y:.95,w:.2,d:.13,h:.15,mat:0xc12d2d,solid:false});
+  // Parking sign / gate: the research position is an estimate, and the first pins fell on the 신반포로
+  // carriageway. The group stands on the open ground behind the sidewalk, toward the west car park.
+  box(-3.6,-10.7,0,5.8,3.4,3.2,0x222b2b);
+  box(-3.6,-10.7,3.2,6.3,3.8,.22,0xc6c7b8);
+  sign('TODAI 토다이',-3.6,-12.6,4.1,7,1.3,'N',{fg:'#254b89'});
+  sign(['K-POP 롤러스케이트장','K-뷰티 카페 · 오픈 예정'],-3.6,-12.43,2.35,5,.9,'N',{bg:'#ebe1ad',fg:'#3e3e3b'});
+  box(-8.3,-10.7,0,2.1,2,2.6,0xbec4b1);
+  box(-8.3,-11.72,1.1,1.7,.04,1.15,'glass',{solid:false});
+  box(-10.2,-11.5,0,.55,.55,1.1,0xeebf35);
+  box(-12,-11.5,.95,3.1,.12,.14,0xf5f2df,{solid:false});
+  for(let i=0;i<5;i++)box(-10.9-i*.55,-11.5,.95,.2,.13,.15,0xc12d2d,{solid:false});
 
   // Furnishing helpers: static rings and leaves are merged raw faces, not hundreds of separate meshes.
   const ring=(u,v,y,r,mat=gold,vertical=false)=>{
@@ -331,7 +333,9 @@ export function build(K) {
         for(const u of [4,13.5,29.5,41])for(const v of [10.2,22,33]){
           if(u>34&&v>19)continue;
           const ww=6.5,dd=4.6;
-          box(u,v,y,ww,dd,.28,0x6e7569);
+          // Display plinth: drawn only, with a 1.1 m collision edge, so nobody steps up among the pots.
+          box(u,v,y,ww,dd,.28,0x6e7569,{solid:false});
+          K.phys.addPolyWalls(rect(u-ww/2,v-dd/2,u+ww/2,v+dd/2),y,y+1.1,.02,'lebon');
           box(u,v+1.8,y+.28,ww,.7,.65,0xb4b9a7);
           sign(names[n]??(artificial?'조화 · 화병 · 리본':'생화 · 소재 · 바구니'),u,v-2.35,y+2.8,ww-.3,.5,'N',{bg:fi===5&&n===0?'#224b9a':artificial?'#e3dacb':'#e8eadd',fg:fi===5&&n===0?'#fff':'#24533b'});
           box(u,v,y+3.4,ww,dd,.1,{tex:'ceiling',color:0xe0dccb},{solid:false});

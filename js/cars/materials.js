@@ -154,7 +154,8 @@ vMat = aMat; vLamp = lampRadiance;
     setDaylight(day, altitude = 30) {
       M.daylight = day; M.altitude = altitude;
       night.value = Math.min(1, Math.max(0, (6 - altitude) / 10));
-      // (the cube is a daytime sky: after dark a white car must not mirror it, day runs 0.1 at night .. 1)
+      // (the cube is a daytime sky: after dark a white car must not mirror it; day runs .02 at night .. 1, and
+      // everything at or below .1 keeps the 0.04 floor)
       for (const m of all) m.envMapIntensity = 0.04 + 0.96 * Math.max(0, (day - 0.1) / 0.9);
     },
   };

@@ -22,7 +22,15 @@ function coveredShare(zone, physics) {
   return inside ? covered/inside : 0;
 }
 
-function roomLightVolume(THREE, zones, physics, maxSize, budget) {
+function roomLightVolume(THREE, zones, physics, maxSize, budget, groundHoles = []) {
+  // An exit stair climbs to the street through a narrow opening in the ground.
+  // Its light follows it up, past the last step. A wide opening is a sunken
+  // yard under the sky and keeps the rule for passages below.
+  const stairHoles = groundHoles.map(hole => {
+    const xs = hole.poly.map(p => p[0]), zs = hole.poly.map(p => p[1]);
+    return {poly:hole.poly, bb:[Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)]};
+  }).filter(hole => Math.min(hole.bb[2]-hole.bb[0], hole.bb[3]-hole.bb[1]) < 12);
+  const exitStair = (x, z) => stairHoles.some(hole => x >= hole.bb[0] && x <= hole.bb[2] && z >= hole.bb[1] && z <= hole.bb[3] && pointInPoly(x,z,hole.poly));
   // Cafés, convenience stores, police boxes and underpasses stand inside the
   // river parks and along the streets. Those modules are outdoor as a whole,
   // so one of their zones is a room only where a roof covers most of it;
@@ -92,7 +100,8 @@ function roomLightVolume(THREE, zones, physics, maxSize, budget) {
           if (!Number.isFinite(roof) && floor >= 2.5 && mostlyCovered(zone) &&
               physics.support(x,z,floor+1.2).y > floor-.6) roof = zoneTop;
         }
-        const top = Number.isFinite(roof) ? roof : outdoorRoom ? -Infinity : Math.min(zoneTop, -.7);
+        const top = Number.isFinite(roof) ? roof : outdoorRoom ? -Infinity
+          : floor < -.7 && exitStair(x,z) ? Math.max(zoneTop, 0)+1.6 : Math.min(zoneTop, -.7);
         if (top <= floor) continue;
         const ground = relief(x,z);
         const first = Math.max(0, Math.ceil((floor + ground - y0 - .45*dy)/dy));
@@ -111,7 +120,15 @@ function roomLightVolume(THREE, zones, physics, maxSize, budget) {
 
 // Keep the four nearest overhead luminaires per small street tile. The shader
 // can illuminate every visible lamp without adding hundreds of Three lights.
-function streetLightTiles(THREE, lamps) {
+// Two kinds of tile need more. Where one level stands over another (a bridge
+// over a road, a deck over a path), a lamp of the lower level hangs below the
+// floor of the upper one and the two levels fight for the same places. And
+// on a bridge deck lamps stand so close together that more than four reach
+// one tile: the one left out lights its neighbour and not this tile, in a
+// square with straight edges. Such a tile keeps up to eight lamps for each
+// level in a second table, and a surface takes those of its own level.
+const EXTRA_LAMPS = 8, EXTRA_ROW = 32;
+function streetLightTiles(THREE, lamps, physics) {
   const cell=10, reach=23;
   let west=0,north=0,east=0,south=0;
   if(lamps.length) {
@@ -119,28 +136,118 @@ function streetLightTiles(THREE, lamps) {
     north=Math.min(...lamps.map(p=>p[2]))-reach; south=Math.max(...lamps.map(p=>p[2]))+reach;
   }
   const w=Math.ceil((east-west)/cell)+1,h=Math.ceil((south-north)/cell)+1;
-  const values=new Float32Array(w*h*16), distances=new Float32Array(w*h*4).fill(Infinity);
-  for (const [x,y,z,strength=1] of lamps) {
-    const column=Math.floor((x-west)/cell), row=Math.floor((z-north)/cell);
-    for(let j=Math.max(0,row-3);j<=Math.min(h-1,row+3);j++) for(let i=Math.max(0,column-3);i<=Math.min(w-1,column+3);i++) {
-      const dx=west+(i+.5)*cell-x, dz=north+(j+.5)*cell-z, distance=(dx*dx+dz*dz)/strength;
-      const first=(j*w+i)*4;
-      let slot=first;
-      for(let k=1;k<4;k++) if(distances[first+k]>distances[slot])slot=first+k;
-      if(distance>=distances[slot])continue;
-      distances[slot]=distance; values.set([x,y,z,strength],slot*4);
+  const count=lamps.length;
+  const X=new Float64Array(count), Y=new Float64Array(count), Z=new Float64Array(count), S=new Float64Array(count);
+  lamps.forEach(([x,y,z,strength=1],n)=>{X[n]=x; Y[n]=y; Z[n]=z; S[n]=strength;});
+  // The floor under each lamp, in the same frame as the lamp. A lamp on the
+  // rail of a deck can stand just past its edge: the floor 1.2 m to each
+  // side counts too, where a walkway could lie higher than under the lamp.
+  const floors=new Float64Array(count);
+  for(let n=0;n<count;n++) {
+    const x=X[n], z=Z[n], ground=relief(x,z), top=Y[n]-ground-.3;
+    let floor=physics.support(x,z,top).y;
+    const higher=surface=>surface.heightOffset||(surface.kind==='poly'?surface.y>floor:Math.max(surface.ya,surface.yb)>floor);
+    if((floor<0&&top>=0) || physics.surfaceNear(x-1.2,z-1.2,x+1.2,z+1.2,higher))
+      for(const [dx,dz] of [[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]]) floor=Math.max(floor,physics.support(x+dx,z+dz,top).y);
+    floors[n]=floor+ground;
+  }
+  // The lamps within three tiles of each tile, tile by tile.
+  const tileOf=n=>[Math.floor((X[n]-west)/cell), Math.floor((Z[n]-north)/cell)];
+  const starts=new Int32Array(w*h+1);
+  const eachTile=(n,visit)=>{
+    const [column,row]=tileOf(n);
+    for(let j=Math.max(0,row-3);j<=Math.min(h-1,row+3);j++) for(let i=Math.max(0,column-3);i<=Math.min(w-1,column+3);i++) visit(j*w+i);
+  };
+  for(let n=0;n<count;n++) eachTile(n,at=>starts[at+1]++);
+  for(let at=0;at<w*h;at++) starts[at+1]+=starts[at];
+  const members=new Int32Array(starts[w*h]), filled=starts.slice(0,w*h);
+  for(let n=0;n<count;n++) eachTile(n,at=>{members[filled[at]++]=n;});
+  const values=new Float32Array(w*h*16);
+  // Lamps of a list nearest to the tile centre, weighted by strength.
+  const nearest=(list,i,j,most)=>{
+    const cx=west+(i+.5)*cell, cz=north+(j+.5)*cell;
+    return list.map(n=>[((X[n]-cx)**2+(Z[n]-cz)**2)/S[n],n])
+      .sort((p,q)=>p[0]-q[0]||p[1]-q[1]).slice(0,most).map(p=>p[1]);
+  };
+  // Light of one lamp on its own floor at the point of the tile nearest to
+  // it, as the shader adds it up.
+  const reaches=(n,i,j)=>{
+    const x=X[n], z=Z[n];
+    const dx=Math.max(west+i*cell-x,0,x-west-(i+1)*cell), dz=Math.max(north+j*cell-z,0,z-north-(j+1)*cell);
+    const up=Y[n]-floors[n], d2=Math.max(dx*dx+dz*dz+up*up,.8), d=Math.sqrt(d2);
+    const t=Math.min(1,Math.max(0,(up/d-.12)/.46)), u=Math.min(1,Math.max(0,(d2-185)/344));
+    return S[n]*50*t*t*(3-2*t)*(1-u*u*(3-2*u))*Math.max(up/d,0)/d2>.02;
+  };
+  const extra=[];
+  let i0=Infinity,j0=Infinity,i1=-Infinity,j1=-Infinity;
+  // The four nearest lamps of a tile go straight into the main table.
+  const best=new Float64Array(4), chosen=new Int32Array(4);
+  const firstFour=(list,from,to,i,j,at)=>{
+    const cx=west+(i+.5)*cell, cz=north+(j+.5)*cell;
+    let found=0;
+    for(let q=from;q<to;q++) {
+      const n=list[q], distance=((X[n]-cx)**2+(Z[n]-cz)**2)/S[n];
+      let k=found<4?found++:4;
+      while(k>0 && (best[k-1]>distance || best[k-1]===distance && chosen[k-1]>n)) { if(k<4){best[k]=best[k-1]; chosen[k]=chosen[k-1];} k--; }
+      if(k<4){best[k]=distance; chosen[k]=n;}
     }
+    for(let slot=0;slot<found;slot++){
+      const n=chosen[slot], o=(at*4+slot)*4;
+      values[o]=X[n]; values[o+1]=Y[n]; values[o+2]=Z[n]; values[o+3]=S[n];
+    }
+  };
+  for(let at=0;at<w*h;at++) {
+    const from=starts[at], to=starts[at+1];
+    if(from===to) continue;
+    const i=at%w, j=(at-i)/w;
+    // split: the floor of the upper level, where a lamp hangs below it.
+    let split=Infinity, lowest=Infinity;
+    for(let q=from;q<to;q++) lowest=Math.min(lowest,Y[members[q]]);
+    for(let q=from;q<to;q++) { const f=floors[members[q]]; if(f<split && lowest<f-.3) split=f; }
+    if(split===Infinity) {
+      let lit=0;
+      if(to-from>4) for(let q=from;q<to&&lit<=4;q++) lit+=reaches(members[q],i,j);
+      if(lit<=4) { firstFour(members,from,to,i,j,at); continue; }
+    }
+    // A lamp below the upper floor serves the level under it, a lamp
+    // standing on that floor the level on top. A tall post beside the
+    // upper level stands below it and reaches above it: it serves both.
+    const list=Array.from(members.subarray(from,to));
+    const lower=split===Infinity?list:list.filter(n=>Y[n]<split+.3);
+    const upper=split===Infinity?[]:list.filter(n=>floors[n]>=split-.3||Y[n]>=split+.3);
+    firstFour(lower,0,lower.length,i,j,at);
+    extra.push([i,j,split,nearest(lower,i,j,EXTRA_LAMPS),nearest(upper,i,j,EXTRA_LAMPS)]);
+    i0=Math.min(i0,i); i1=Math.max(i1,i); j0=Math.min(j0,j); j1=Math.max(j1,j);
   }
   const texture=new THREE.DataTexture(values,w*4,h,THREE.RGBAFormat,THREE.FloatType);
   texture.needsUpdate=true;
-  return {texture,origin:new THREE.Vector2(west,north)};
+  // Index of each tile in the second table, over the box of those tiles.
+  const iw=extra.length?i1-i0+1:1, ih=extra.length?j1-j0+1:1;
+  const index=new Float32Array(iw*ih).fill(-1);
+  // One entry: the upper floor and both counts, then the lamps of each level.
+  const width=1+2*EXTRA_LAMPS, table=new Float32Array(Math.max(1,Math.ceil(extra.length/EXTRA_ROW))*EXTRA_ROW*width*4);
+  extra.forEach(([i,j,split,lower,upper],e)=>{
+    index[(j-j0)*iw+i-i0]=e;
+    const base=e*width*4;
+    table.set([split===Infinity?1e9:split-.3,lower.length,upper.length,0],base);
+    [...lower.map((n,k)=>[n,1+k]),...upper.map((n,k)=>[n,1+EXTRA_LAMPS+k])].forEach(([n,slot])=>{
+      table[base+slot*4]=X[n]; table[base+slot*4+1]=Y[n]; table[base+slot*4+2]=Z[n]; table[base+slot*4+3]=S[n];
+    });
+  });
+  const indexTexture=new THREE.DataTexture(index,iw,ih,THREE.RedFormat,THREE.FloatType);
+  indexTexture.needsUpdate=true;
+  const extraTexture=new THREE.DataTexture(table,EXTRA_ROW*width,table.length/(EXTRA_ROW*width*4),THREE.RGBAFormat,THREE.FloatType);
+  extraTexture.needsUpdate=true;
+  return {texture,origin:new THREE.Vector2(west,north),indexTexture,extraTexture,
+    extraBox:new THREE.Vector4(extra.length?i0:-1,extra.length?j0:-1,extra.length?iw:0,extra.length?ih:0)};
 }
 
 const declarations = `
 uniform highp sampler3D roomLightMap;
 uniform vec3 roomOrigin, roomInverseSize;
-uniform highp sampler2D streetLightMap;
+uniform highp sampler2D streetLightMap, streetIndexMap, streetExtraMap;
 uniform vec2 streetOrigin;
+uniform vec4 streetExtraBox;
 float roomAt(vec3 worldPos) {
   vec3 uv=(worldPos.xzy-roomOrigin)*roomInverseSize;
   if(any(lessThan(uv,vec3(0.0)))||any(greaterThan(uv,vec3(1.0))))return 0.0;
@@ -156,8 +263,21 @@ vec3 electricDiffuse(vec3 worldPos, vec3 surfaceNormal, float room) {
   ivec2 cell=ivec2(floor((worldPos.xz-streetOrigin)/10.0));
   ivec2 dims=textureSize(streetLightMap,0);
   if(cell.x<0||cell.y<0||cell.x*4>=dims.x||cell.y>=dims.y||room>.98)return light;
-  for(int i=0;i<4;i++){
-    vec4 lamp=texelFetch(streetLightMap,ivec2(cell.x*4+i,cell.y),0);
+  // A tile of a bridge or of a deck over a way keeps more lamps elsewhere.
+  ivec2 extraCell=cell-ivec2(streetExtraBox.xy), entry=ivec2(-1);
+  int first=0, count=4;
+  if(all(greaterThanEqual(extraCell,ivec2(0)))&&all(lessThan(extraCell,ivec2(streetExtraBox.zw)))) {
+    int e=int(texelFetch(streetIndexMap,extraCell,0).r);
+    if(e>=0) {
+      entry=ivec2((e%${EXTRA_ROW})*${1+2*8},e/${EXTRA_ROW});
+      vec4 info=texelFetch(streetExtraMap,entry,0);
+      bool upper=worldPos.y>=info.x;
+      first=upper?${1+8}:1; count=int(upper?info.z:info.y);
+    }
+  }
+  for(int i=0;i<${8};i++){
+    if(i>=count)break;
+    vec4 lamp=entry.x>=0?texelFetch(streetExtraMap,entry+ivec2(first+i,0),0):texelFetch(streetLightMap,ivec2(cell.x*4+i,cell.y),0);
     vec3 toLight=lamp.xyz-worldPos;
     float dist2=max(dot(toLight,toLight),.8);
     float incidence=max(dot(surfaceNormal,toLight*inversesqrt(dist2)),0.0);
@@ -190,18 +310,19 @@ vec3 electricDiffuse(vec3 worldPos, vec3 surfaceNormal, float room) {
 // as the camera. This also works for moving vehicles and Blender instances.
 // budget: bytes for the room volume (one byte per cell).
 export function installElectricLighting(THREE, kit, physics, lamps, maxSize, budget = 24e6) {
-  const rooms=roomLightVolume(THREE,[...kit._.zonesList,...kit._.coveredWells],physics,maxSize,budget);
-  const streets=streetLightTiles(THREE,lamps);
+  const rooms=roomLightVolume(THREE,[...kit._.zonesList,...kit._.coveredWells],physics,maxSize,budget,kit._.groundHoles);
+  const streets=streetLightTiles(THREE,lamps,physics);
   // Three clones ShaderLib uniforms for each material. Texture.copy() marks the
   // shared source dirty, reuploading these same lookup tables on the next draw.
   // The tables belong to this scene and are read-only after construction.
-  for (const texture of [rooms.texture, streets.texture]) texture.clone = () => texture;
+  for (const texture of [rooms.texture, streets.texture, streets.indexTexture, streets.extraTexture]) texture.clone = () => texture;
   for(const name of ['lambert','phong','standard','physical','toon']) {
     const lib=THREE.ShaderLib[name];
     if(!lib)continue;
     Object.assign(lib.uniforms,{
       roomLightMap:{value:rooms.texture},roomOrigin:{value:rooms.origin},roomInverseSize:{value:rooms.inverseSize},
       streetLightMap:{value:streets.texture},streetOrigin:{value:streets.origin},
+      streetIndexMap:{value:streets.indexTexture},streetExtraMap:{value:streets.extraTexture},streetExtraBox:{value:streets.extraBox},
     });
     lib.fragmentShader=lib.fragmentShader.replace('#include <common>', '#include <common>\n'+declarations)
       .replace('#include <opaque_fragment>', `

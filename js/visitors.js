@@ -35,10 +35,13 @@ export function visitorInstances(THREE, people, indices) {
     mesh.userData.split = true;
     group.forEach((i, j) => {
       const p = people[i], hash = i * 2654435761 >>> 0;
+      // A seated person's hips sit at the model's origin (the seated pose of tools/bake_people.mjs puts them 2 cm
+      // behind it), so the seat centre a place gives is used as it is. (The old models had their hips 0.3 m behind.)
       matrix.compose(point.set(p.x, p.y, p.z), rotation.setFromAxisAngle(up, p.rotY || 0), visitorScale(hash, p.h, scale, m.height));
       mesh.setMatrixAt(j, matrix);
       batch.dress(j, hash, p);
       batch.play(j, p.sit ? 'sit' : 'idle', ((hash >>> 9) % 1000) / 1000, p.sit ? .25 : .8 + ((hash >>> 19) % 40) / 100);
+      // (Every frame of the people's sit clip is seated: no standing first frame to skip, unlike the old models.)
       if (p.browse) batch.browse(j, .35 + ((hash >>> 23) % 30) / 100);
     });
     mesh.instanceMatrix.needsUpdate = true;

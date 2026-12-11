@@ -106,7 +106,8 @@ export function createDaylight(THREE, scene, site, bounce, initialMode, onChange
         float cov=0.0;
         vec3 cloudCol=vec3(0.0);
         if(cloud>0.001 && d.y>0.0){
-          vec2 uv=d.xz/max(d.y,0.12);
+          // Below 7 degrees the divisor keeps falling (smoothly, down to 0.06) so the pattern never smears into columns.
+          vec2 uv=d.xz/(d.y<0.12?0.06+d.y*d.y/0.24:d.y);
           float n=fbm(uv*0.85+cloudShift)*0.62+fbm(uv*2.1+cloudShift*1.7)*0.38;
           cov=smoothstep(1.0-cloud,1.0-cloud+0.22,n)*smoothstep(0.0,0.10,d.y)*0.9;
           // After dark the cloud base keeps a little of the city's glow.

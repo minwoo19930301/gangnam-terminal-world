@@ -45,6 +45,16 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
   if (streetBounds) osm = streetsOutsideBuilding(osm,streetBounds);
   const { THREE } = K;
   const rnd = K.rand(42);
+  // East rim of the map export (x = bbox[2]). The drawn ground stops on that line, but physics has ground at
+  // y 0 everywhere, so a visitor walked off the modelled world. Collision only, nothing drawn, one wall.
+  // It starts at z -2060: north of that the 잠원 module closes its own stretch, and its park lies east of the line.
+  if (osm.bbox) K.phys.addWall?.(osm.bbox[2] + 0.2, -2060, osm.bbox[2] + 0.2, osm.bbox[3], -10, 60, 0.12, 'rim');
+  // The south and west rims likewise, over their whole length, and the north rim from the west corner to x -198.1:
+  // east of that the river and the 잠원 park carry on north of the line.
+  if (osm.bbox && K.phys.addWall) {
+    const [x0, z0, x1, z1] = osm.bbox, rim = (ax, az, bx, bz) => K.phys.addWall(ax, az, bx, bz, -10, 60, 0.12, 'rim');
+    rim(x1 + 0.2, z1 + 0.2, x0 - 0.2, z1 + 0.2); rim(x0 - 0.2, z1 + 0.2, x0 - 0.2, z0 - 0.2); rim(x0 - 0.2, z0 - 0.2, -198.1, z0 - 0.2);
+  }
   const streetLamps = [];
   const streetscape = streetPlacement(K, streetLamps, inspectStreetPlacement, streetPlacementEdits);
   // ---------- building index (for tree/POI placement tests) ----------
@@ -115,18 +125,57 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       bridgeEnds.set(key, connected);
     }
   }
-  function bridgeEndHeight(p) {
+  const bridgeMid = new Map(), deckLinks = new Set();
+  for (const r of osm.roads) if (elevatedWay(r) && CAR.has(r.hw)) for (const p of r.pts.slice(1, -1)) if (!bridgeMid.has(endKey(p))) bridgeMid.set(endKey(p), r);
+  // A car link that leaves a raised way at one of that way's interior nodes joins its deck there. Neither deck's
+  // side rail may run across the other: joins maps the link to that way, carried maps the way to its links.
+  const joins = new Map(), carried = new Map();
+  for (const r of osm.roads) {
+    if (!elevatedWay(r) || !CAR.has(r.hw) || claimedRoads.has(r.id)) continue;
+    const tops = [r.pts[0], r.pts.at(-1)].filter(p => bridgeEnds.get(endKey(p)).count === 1 && bridgeMid.has(endKey(p)));
+    if (tops.length !== 1) continue;
+    const join = { link: r, on: bridgeMid.get(endKey(tops[0])), top: tops[0] };
+    joins.set(r.id, join); carried.set(join.on.id, [...(carried.get(join.on.id) || []), join]);
+  }
+  const nearWay = (x, z, q, d) => q.pts.some((c, j) => j && segDist(x, z, q.pts[j - 1], c) < d);
+  const atJoin = (x, z, { top }) => Math.hypot(x - top[0], z - top[1]) < 100;
+  // Is (x,z) on the deck the link joins? A place module's deck is found by its collision, so ask before the
+  // link's own collision exists.
+  function onHostDeck(join) {
+    const { on, top } = join;
+    if (!claimedRoads.has(on.id)) return (x, z) => atJoin(x, z, join) && nearWay(x, z, on, on.width / 2 - 0.1);
+    // Collision heights are measured from the local ground, so compare at the deck's own (level) height.
+    const deck = K.phys.support(top[0], top[1], 60).y, level = relief(...top) + deck;
+    return (x, z) => deck > 3 && atJoin(x, z, join) && Math.abs(K.phys.support(x, z, level - relief(x, z) + 1).y - (level - relief(x, z))) < 0.3;
+  }
+  function bridgeEndHeight(p, host = false) {
     const node = bridgeEnds.get(endKey(p));
     const [x0,z0,x1,z1] = osm.bbox;
     const clipped = p[0] <= x0+.05 || p[0] >= x1-.05 || p[1] <= z0+.05 || p[1] >= z1-.05;
+    if (node.count === 1 && !clipped && !host) {
+      // A link that leaves another raised way at one of that way's interior nodes starts on its deck, not on the
+      // ground below it: the deck a place module built there, or the same straight profile the city gives the way.
+      const on = bridgeMid.get(endKey(p));
+      if (on) deckLinks.add(endKey(p));
+      if (on && claimedRoads.has(on.id)) {
+        const deck = K.phys.support(p[0], p[1], 60).y;
+        return relief(...p) + (deck > 3 ? deck : Math.max(1, on.layer || 1) * LAYER_H);
+      }
+      if (on) {
+        const d = [0]; for (let i = 1; i < on.pts.length; i++) d.push(d[i - 1] + Math.hypot(on.pts[i][0] - on.pts[i - 1][0], on.pts[i][1] - on.pts[i - 1][1]));
+        const a = bridgeEndHeight(on.pts[0], true), b = bridgeEndHeight(on.pts.at(-1), true);
+        return a + (b - a) * d[on.pts.findIndex(q => endKey(q) === endKey(p))] / (d.at(-1) || 1);
+      }
+    }
     return relief(...p) + (node.count > 1 || clipped ? node.layer * LAYER_H : 0);
   }
   // A footbridge that lands on nothing but OSM steps (the 신반포로 overpass) would otherwise sit at road
   // level as a waist-high wall across the lanes. Lift its deck to clear traffic and turn the steps into stairs.
   const FOOT_DECK = 6.6, FOOT_DEPTH = 0.8; // deck top above the street; 0.8 m girder leaves 5.8 m clearance
-  // Only the 신반포로 overpass gets this treatment; the 사평대로 footway (1064676098) stays as before.
-  const FOOT_OVERPASS = new Set([248405786]), FOOT_STAIR_W = 1.8;
+  // The 신반포로 overpass and the 사평대로 one (1064676098, two OSM steps ways at each end) get this treatment.
+  const FOOT_OVERPASS = new Set([248405786, 1064676098]), FOOT_STAIR_W = 1.8;
   const footBridges = new Set(), footSteps = new Map(), footEnds = new Map();
+  const footStairs = []; // the flights built by footStair, for their night lamps
   // How far past a bridge end (outward along the bridge) the landing must start so it clears the carriageway.
   const carClear = (p, o) => {
     for (let ext = 0; ext < 5; ext += 0.25) {
@@ -161,7 +210,38 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       distances.push(distances[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
     const start = bridgeEndHeight(pts[0]), end = bridgeEndHeight(pts.at(-1));
     const run = distances.at(-1) || 1;
-    return distances.map(s => start + (end-start)*s/run - datum);
+    const hs = distances.map(s => start + (end-start)*s/run);
+    // A link that comes down from another deck stays at deck height as far as its last node that has a ground
+    // path or cycleway beside it, and only then descends: a straight line from deck to ground would lay the
+    // low end of the ramp over that path as a wedge.
+    const up = deckLinks.has(endKey(pts[0])), down = deckLinks.has(endKey(pts.at(-1)));
+    if (up !== down) {
+      const order = pts.map((_, i) => up ? i : pts.length - 1 - i), top = order[0], foot = order.at(-1);
+      const beside = p => osm.roads.some(q => q !== r && !CAR.has(q.hw) && !q.tunnel && !elevatedWay(q) && !claimedRoads.has(q.id)
+        && q.pts.some((c, j) => j && segDist(p[0], p[1], q.pts[j - 1], c) < (r.width + q.width) / 2));
+      let hold = order.slice(1, -1).reverse().find(i => beside(pts[i]));
+      const rise = hs[top] - relief(...pts[top]);
+      if (hold !== undefined && !(rise < 8 && rise / Math.abs(distances[foot] - distances[hold]) <= 0.15)) hold = undefined;
+      // It also stays level across the deck it leaves, as far as its first node whose full width is clear of that
+      // deck: descending sooner would take it under the deck slab and up through the carriageway.
+      const join = joins.get(r.id), on = join && onHostDeck(join), far = i => Math.abs(distances[i] - distances[top]);
+      const touches = i => {
+        const [dx, dz] = norm(pts[Math.min(pts.length - 1, i + 1)][0] - pts[Math.max(0, i - 1)][0], pts[Math.min(pts.length - 1, i + 1)][1] - pts[Math.max(0, i - 1)][1]);
+        return [-1, 0, 1].some(s => on(pts[i][0] - dz * s * r.width / 2, pts[i][1] + dx * s * r.width / 2));
+      };
+      let clear = 0; while (on && clear < order.length - 2 && touches(order[clear])) clear++;
+      if (clear && !(hold !== undefined && far(hold) > far(order[clear]))) hold = order[clear];
+      if (hold !== undefined) {
+        // A place module's deck is level across the join whatever the ground below does; the city's own follows the ground.
+        const flat = clear && claimedRoads.has(join.on.id), drop = flat ? hs[top] - relief(...pts[hold]) : rise;
+        for (const i of order.slice(1, -1)) {
+          const g = relief(...pts[i]);
+          hs[i] = far(i) <= far(hold) ? (flat ? hs[top] : g + rise)
+            : g + drop * Math.abs(distances[foot] - distances[i]) / Math.abs(distances[foot] - distances[hold]);
+        }
+      }
+    }
+    return hs.map(h => h - datum);
   }
 
   // ---------- areas ----------
@@ -186,6 +266,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
   const channelCuts = osm.areas.filter(a => a.kind === 'natural:water' && !claimedAreas.has(a.id))
     .map(a => ({poly: waterOutline(a), inner: a.holes}));
   const cuts = [...K._.groundHoles, ...channelCuts].map(c => ({...c, bounds: polyBBox(c.poly)}));
+  const placeCuts = cuts.slice(0, K._.groundHoles.length); // openings place modules made themselves
   // Stair and escalator wells that place modules open in the street. A road, cycleway or sidewalk ribbon
   // drawn here must not lie over them like a lid; plazas and river banks are larger and keep their own paving.
   const wells = K._.groundHoles.filter(h => polyArea(h.poly) < 220).map(c => ({...c, bounds: polyBBox(c.poly)}));
@@ -194,6 +275,19 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     return wells.filter(({bounds: b}) => b[0] <= x1 && b[2] >= x0 && b[1] <= z1 && b[3] >= z0);
   }
   const inWell = (x, z) => wells.some(({bounds: b, poly}) => x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && pointInPoly(x, z, poly));
+  // A larger opening of a place (an open underpass cut) that a road only overhangs with its margin, its centre
+  // line staying on the ground beside the cut: lane paint out there hung in mid-air over the ramp below. Where the
+  // centre line itself crosses the opening the road is the lid of what lies under it and keeps its paint.
+  const bigCuts = placeCuts.filter(c => polyArea(c.poly) >= 220);
+  const inCut = (x, z, {bounds: b, poly, inner}) => x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && pointInPoly(x, z, poly) && !(inner || []).some(h => pointInPoly(x, z, h));
+  function rimCuts(e) { // e: one straight stretch of a road; lid: where along it the centre line is over the cut
+    const x0 = Math.min(e.a[0], e.b[0]), x1 = Math.max(e.a[0], e.b[0]), z0 = Math.min(e.a[1], e.b[1]), z1 = Math.max(e.a[1], e.b[1]), m = e.r.width / 2;
+    return bigCuts.filter(c => c.bounds[0] <= x1 + m && c.bounds[2] >= x0 - m && c.bounds[1] <= z1 + m && c.bounds[3] >= z0 - m).map(c => {
+      const lid = [];
+      for (let s = 0; s <= e.L; s += 0.5) if (inCut(e.a[0] + e.dx * s, e.a[1] + e.dz * s, c)) lid.push(s);
+      return { c, lid, reach: 2 * e.r.width };
+    });
+  }
   function cutsAt(poly) {
     const [x0,z0,x1,z1] = polyBBox(poly);
     return cuts.filter(({bounds: b}) => b[0] <= x1 && b[2] >= x0 && b[1] <= z1 && b[3] >= z0);
@@ -206,6 +300,8 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     const holes = [...nearby, ...(inner || []).map(r => ({poly:r}))];
     cutSurface(poly, holes, piece => K.hpoly(material,piece,y));
   }
+  const pierDecks = []; // jetties drawn here: their open edges get the same guard
+  const bankGuards = []; // bank wall pieces, raised into a guard once every floor that may cross them exists
   for (const a of osm.areas) {
     if (claimedAreas.has(a.id)) continue;
     if (a.kind === 'natural:water') {
@@ -221,6 +317,35 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
         K.hpoly(han ? 'hanRiver' : 'water', outline, level, true, a.holes);
         K.phys.addSurface(outline, level - 0.7, { holes: a.holes, slow: 0.7, tag: 'water' });
         const ns = K.orient(outline);
+        // The bank stops a wader: without it they walk under the lawn and drop out of the world. Collision only,
+        // from the bed to the bank top and no higher, so decks and bridges above stay open. A stretch that opens
+        // onto water (the river itself, or a place module's own water floor) is not a bank and stays open.
+        const wet = (x, z) => pointInPoly(x, z, outline) && !(a.holes || []).some(h => pointInPoly(x, z, h));
+        // A page that loads one area needs this only for the banks its visitor can reach before the next area loads.
+        const onPage = (x, z) => !shellBounds || x >= shellBounds[0] && x <= shellBounds[2] && z >= shellBounds[1] && z <= shellBounds[3];
+        // The stream's water follows its own bank profile, so its bank tops are measured from that, not from one datum.
+        const base = stream ? streamBase : () => datum;
+        const bankWall = (p, q) => {
+          const len = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.ceil(len / 8);
+          for (let j = 0; j < n; j++) {
+            const at = t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+            const [x, z] = at(j / n), [xx, zz] = at((j + 1) / n), mx = (x + xx) / 2, mz = (z + zz) / 2;
+            if (!onPage(mx, mz)) continue;
+            const ox = (q[1] - p[1]) / len * 0.8, oz = (p[0] - q[0]) / len * 0.8, s = wet(mx + ox, mz + oz) ? -1 : 1;
+            const lx = mx + ox * s, lz = mz + oz * s;
+            // A place module's cut counts as water only where it laid a floor at bed level (the 잠원 seam and inlet);
+            // a cut with nothing down there, like the poplar lawn band, is still a bank.
+            // Where the place keeps a sunken lawn across the shoreline instead, the wall ends at that lawn so people
+            // on it walk on while a wader below still stops.
+            const bed = level - 0.7 + base(lx, lz) - relief(lx, lz);
+            const cut = !wet(lx, lz) && placeCuts.some(({bounds: b, poly}) => lx >= b[0] && lx <= b[2] && lz >= b[1] && lz <= b[3] && pointInPoly(lx, lz, poly));
+            if (wet(lx, lz) || cut && Math.abs(K.phys.support(lx, lz, bed + 0.5).y - bed) < 0.5) continue;
+            const sunk = cut ? K.phys.support(lx, lz, 0.5).y : 0;
+            const top = relief(x, z) - base(x, z) + (sunk < 0 && sunk > -Infinity ? sunk : 0), rise = relief(xx, zz) - base(xx, zz) - relief(x, z) + base(x, z);
+            const wall = K.phys.addWall(x, z, xx, zz, level - 1 - Math.abs(rise), top, 0.12, 'water', rise);
+            bankGuards.push({wall, x, z, xx, zz, top, rise, ox: -ox * s / 0.8, oz: -oz * s / 0.8, land: sunk < 0 && sunk > -Infinity ? sunk : 0, anchor: outline[0], base: stream ? streamBase : null});
+          }
+        };
         for (let i = 0; i < outline.length; i++) {
           const p = outline[i], q = outline[(i + 1) % outline.length];
           if(stream){
@@ -232,11 +357,14 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
               K.quad({tex:'concrete',color:0x9a9890},[[x,level-1,z],[xx,level-1,zz],
                 [xx,relief(xx,zz)-streamBase(xx,zz)+.01,zz],[x,relief(x,z)-streamBase(x,z)+.01,z]],[-ns[i][0],0,-ns[i][1]]);
             }
+            bankWall(p, q);
           }else{
             K.quad({tex:'concrete',color:0x9a9890},[[p[0],level-1,p[1]],[q[0],level-1,q[1]],
               [q[0],relief(...q)-datum+.01,q[1]],[p[0],relief(...p)-datum+.01,p[1]]],[-ns[i][0],0,-ns[i][1]]);
+            bankWall(p, q);
           }
         }
+        if (!stream) for (const h of a.holes || []) h.forEach((p, i) => bankWall(p, h[(i + 1) % h.length]));
       }
       if (stream) K.withTerrainSurface(streamBase,waterMesh);
       else K.withTerrainAnchor(...outline[0], waterMesh);
@@ -253,6 +381,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     if (a.kind === 'man_made:pier') {
       K.hpoly(material, a.poly, y, true, a.holes);
       K.phys.addSurface(a.poly, y, {});
+      pierDecks.push({poly: a.poly, y});
     } else {
       groundCover(material, a.poly, y, a.holes, nearby);
     }
@@ -277,11 +406,16 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     const nx = -dir[1], nz = dir[0];
     const free = (x,z) => pointInPoly(x,z,a.poly) && !(a.holes || []).some(h => pointInPoly(x,z,h))
       && !inOpening(x,z,nearby) && !buildingAt(x,z) && !onRoad(x,z,false,.15);
+    // A stall on a bank steeper than a parking grade keeps its lines but no car: there it would lean into its neighbours.
+    const steep = (x, z) => Math.hypot(relief(x + nx * 2, z + nz * 2) - relief(x - nx * 2, z - nz * 2), relief(x + dir[0] * 2, z + dir[1] * 2) - relief(x - dir[0] * 2, z - dir[1] * 2)) > 0.6;
     for (let row = -R; row < R; row += 11) for (let t = -R; t < R; t += 2.5) {
       const x = cx + dir[0] * t + nx * row, z = cz + dir[1] * t + nz * row;
       if (![0,2.5,5].every(d => free(x+nx*d,z+nz*d))) continue;
       K.quad(0xf2f2f2, [[x, 0.022, z], [x + nx * 5, 0.022, z + nz * 5], [x + nx * 5 + dir[0] * 0.12, 0.022, z + nz * 5 + dir[1] * 0.12], [x + dir[0] * 0.12, 0.022, z + dir[1] * 0.12]], [0, 1, 0]);
-      if (rnd() < 0.55 && [0,2.5,5].every(d => free(x+nx*d+dir[0]*2.4,z+nz*d+dir[1]*2.4))) K.vehicle({ y: areaY['amenity:parking'], x: x + nx * 2.5 + dir[0] * 1.25, z: z + nz * 2.5 + dir[1] * 1.25, rotY: Math.atan2(nx, nz), kind: rnd() < 0.15 ? 'van' : 'car', solid: true });
+      if (rnd() < 0.55 && [0,2.5,5].every(d => free(x+nx*d+dir[0]*2.4,z+nz*d+dir[1]*2.4))) {
+        const kind = rnd() < 0.15 ? 'van' : 'car', px = x + nx * 2.5 + dir[0] * 1.25, pz = z + nz * 2.5 + dir[1] * 1.25;
+        if (!steep(px, pz)) K.vehicle({ y: areaY['amenity:parking'], x: px, z: pz, rotY: Math.atan2(nx, nz), kind, solid: true });
+      }
     }
   }
   // The surface courts beside Mido 306/307 have perpendicular parking on the
@@ -333,6 +467,17 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
   }
 
   // ---------- roads ----------
+  // Where a bridge takes off, the ground carriageway a place module claimed stops square under the deck.
+  // An unclaimed link that merges into it at that node is cut along the same line, not past it at its own angle.
+  const takeoffEnds = new Map();
+  for (const c of osm.roads) {
+    if (!claimedRoads.has(c.id) || !CAR.has(c.hw) || c.tunnel || elevatedWay(c) || c.pts.length < 2) continue;
+    for (const [p, q] of [[c.pts[0], c.pts[1]], [c.pts.at(-1), c.pts.at(-2)]]) {
+      const key = endKey(p), old = takeoffEnds.get(key);
+      if (bridgeEnds.has(key) && !(old && old.width >= c.width)) takeoffEnds.set(key, { width: c.width, line: norm(p[1] - q[1], q[0] - p[0]) });
+    }
+  }
+  const endLine = (r, p) => { const c = takeoffEnds.get(endKey(p)); return c && c.width > r.width ? c.line : null; };
   const hasStreamBridge=drawStreamBridge(K,roads);
   const roadMat = { tex: 'asphalt' };
   const busMat = { tex: 'asphalt', color: 0xd88870 };
@@ -343,17 +488,29 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     const elevated = elevatedWay(r);
     let mat, y0;
     if (car) { mat = r.hw === 'busway' ? busMat : roadMat; y0 = r.hw === 'service' ? 0.02 : 0.03; }
-    else if (r.hw === 'cycleway') { mat = { tex: 'asphalt', color: 0xc07060 }; y0 = 0.045; }
+    else if (r.hw === 'cycleway') { mat = { tex: 'concrete', color: 0xc07060 }; y0 = 0.045; }
     else if (r.hw === 'steps') { mat = 'darkstone'; y0 = 0.05; }
     else if (r.footway === 'crossing') { mat = null; y0 = 0.05; }
     else { mat = 'sidewalk'; y0 = 0.05; }
     const w = r.footway === 'crossing' ? 0 : (car ? r.width : Math.max(1.5, r.width));
     if (footSteps.has(r.id)) { footStair(r, footSteps.get(r.id), FOOT_STAIR_W); continue; }
     const depth = footBridges.has(r.id) ? FOOT_DEPTH : 1.2;
+    // 원베일리's park ramp head lies under the first metre of this cycleway, and the ribbon's square end showed on
+    // the ramp floor as a red triangle behind the raised paving. The ribbon starts 0.9 m in, under that paving.
+    const [s0, s1] = r.pts, lead = r.id === 1481658415 ? 0.9 / Math.hypot(s1[0] - s0[0], s1[1] - s0[1]) : 0;
+    const pts = lead ? [[s0[0] + (s1[0] - s0[0]) * lead, s0[1] + (s1[1] - s0[1]) * lead], ...r.pts.slice(1)] : r.pts;
     function drawRoad(hs, datum) {
-      if (mat && w > 0) ribbon(r.pts, hs, w, mat, y0, elevated,r.id===streamWalk,depth,footBridges.has(r.id));
+      if (mat && w > 0) ribbon(pts, hs, w, mat, y0, elevated,r.id===streamWalk,depth,footBridges.has(r.id),
+        car && !elevated && takeoffEnds.size ? [endLine(r, r.pts[0]), endLine(r, r.pts.at(-1))] : null, elevated ? joinHidden(r) : null);
       if (footBridges.has(r.id)) footPiers(r, hs, w, datum);
       else if (elevated) elevatedExtras(r, hs, w || r.width, datum);
+      // A deck cut off by the map's rim ends in mid-air there: collision across that end, nothing drawn.
+      if (elevated && osm.bbox) for (const i of [0, r.pts.length - 1]) {
+        const p = r.pts[i], q = r.pts[i ? i - 1 : 1], [x0, z0, x1, z1] = osm.bbox;
+        if (!(p[0] <= x0 + .05 || p[0] >= x1 - .05 || p[1] <= z0 + .05 || p[1] >= z1 - .05)) continue;
+        const [dx, dz] = norm(p[0] - q[0], p[1] - q[1]), h = (w || r.width) / 2;
+        K.phys.addWall(p[0] - dz * h, p[1] + dx * h, p[0] + dz * h, p[1] - dx * h, hs[i] - 0.2, hs[i] + 1.6, 0.1, 'rim');
+      }
       if (r.footway === 'crossing') countRoadDetail(() => zebra(r.pts, hs));
     }
     if (elevated) {
@@ -386,6 +543,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
         K.phys.addWall(ax, az, bx, bz, -0.2, 1.1, 0.1, 'rail', yb - 0.05);
       }
     });
+    footStairs.push({ x: (bottom[0] + top[0]) / 2, z: (bottom[1] + top[1]) / 2, ux, uz, w, out: -uz * o[0] + ux * o[1] < 0 ? -1 : 1 });
   }
   // A parapet wall seen from both sides, with a cap and a physics rail.
   function parapet(a, b, ya, yb, h = 1.0) {
@@ -414,7 +572,23 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       }
     }
   }
-  function ribbon(pts, hs, w, mat, y0, elevated,streamPath=false,depth=1.2,footDeck=false) {
+  // Where a link deck and the deck it leaves lie on each other: the part of this way's side that is on the other deck.
+  function joinHidden(r) {
+    const join = joins.get(r.id), links = carried.get(r.id);
+    if (join) return onHostDeck(join);
+    return links ? (x, z) => links.some(j => atJoin(x, z, j) && nearWay(x, z, j.link, j.link.width / 2 - 0.1)) : null;
+  }
+  // The stretches [t0,t1] of the line a-b that are not hidden, sampled every 0.25 m.
+  function openRuns(a, b, hidden) {
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 4)), out = [];
+    for (let k = 0, from = -1; k <= n; k++) {
+      const t = (k + 0.5) / n, open = k < n && !hidden(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t);
+      if (open && from < 0) from = k;
+      if (!open && from >= 0) { out.push([from / n, k / n]); from = -1; }
+    }
+    return out;
+  }
+  function ribbon(pts, hs, w, mat, y0, elevated,streamPath=false,depth=1.2,footDeck=false,endLines=null,hidden=null) {
     const n = pts.length; const L = [], R = [];
     for (let i = 0; i < n; i++) {
       const p = pts[i]; const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -423,27 +597,46 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       if (i > 0 && i < n - 1) { // miter
         const d1 = norm(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]), d2 = norm(pts[i + 1][0] - p[0], pts[i + 1][1] - p[1]);
         const m = norm(-(d1[1] + d2[1]), d1[0] + d2[0]); const dot = m[0] * -d1[1] + m[1] * d1[0]; if (dot > 0.3) { nx = m[0]; nz = m[1]; scale = 1 / dot; }
+      } else if (endLines && endLines[i ? 1 : 0]) { // end cut along a neighbouring carriageway's end line
+        const m = endLines[i ? 1 : 0], dot = m[0] * nx + m[1] * nz;
+        if (Math.abs(dot) > 0.5) { nx = m[0] * Math.sign(dot); nz = m[1] * Math.sign(dot); scale = 1 / Math.abs(dot); }
       }
       L.push([p[0] + nx * w / 2 * scale, p[1] + nz * w / 2 * scale]); R.push([p[0] - nx * w / 2 * scale, p[1] - nz * w / 2 * scale]);
     }
-    let u = 0;
+    // The paving texture is drawn 2.4 m wide like the sidewalks beside it; stretched over 6 m its blocks came out 2.5 times too big.
+    let u = 0; const uv = mat === 'sidewalk' ? 2.4 : 6;
+    // A deck join: the side rails stop at the other deck's edge, and a stretch lying wholly on the other deck is
+    // not drawn. Worked out before this way's own collision is added.
+    const runs = hidden && [L, R].map(A => A.slice(1).map((q, i) => openRuns(A[i], q, hidden)));
+    const within = hidden && pts.map((_, i) => hidden(...L[i]) && hidden(...R[i]));
     for (let i = 0; i < n - 1; i++) {
       const seg = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+      if (within && within[i] && within[i + 1]) { u += seg; continue; }
       const ya = hs[i] + y0, yb = hs[i + 1] + y0;
       const outline = [L[i], L[i + 1], R[i + 1], R[i]], open = elevated ? [] : wellsAt(outline);
       if (open.length) cutSurface(outline, open, piece => K.hpoly(mat, piece, ya));
-      else K.quad(mat, [[L[i][0], ya, L[i][1]], [L[i + 1][0], yb, L[i + 1][1]], [R[i + 1][0], yb, R[i + 1][1]], [R[i][0], ya, R[i][1]]], [0, 1, 0], [[u / 6, 0], [(u + seg) / 6, 0], [(u + seg) / 6, w / 6], [u / 6, w / 6]]);
+      else K.quad(mat, [[L[i][0], ya, L[i][1]], [L[i + 1][0], yb, L[i + 1][1]], [R[i + 1][0], yb, R[i + 1][1]], [R[i][0], ya, R[i][1]]], [0, 1, 0], [[u / uv, 0], [(u + seg) / uv, 0], [(u + seg) / uv, w / uv], [u / uv, w / uv]]);
       if(streamPath && Math.min(pts[i][0],pts[i+1][0])<-675 && Math.max(pts[i][0],pts[i+1][0])>-775 &&
           Math.min(pts[i][1],pts[i+1][1])<625 && Math.max(pts[i][1],pts[i+1][1])>525){
         K.phys.addSurface([L[i],L[i+1],R[i+1],R[i]],y0,{tag:'stream-greenway'});
       }
       if (elevated) {
         K.quad(0x8f8c86, [[R[i][0], ya - depth, R[i][1]], [R[i + 1][0], yb - depth, R[i + 1][1]], [L[i + 1][0], yb - depth, L[i + 1][1]], [L[i][0], ya - depth, L[i][1]]], [0, -1, 0]);
-        for (const [A, B, s] of [[L, L, 1], [R, R, -1]]) {
+        if (!runs) for (const [A, B, s] of [[L, L, 1], [R, R, -1]]) {
           K.quad({ tex: 'concrete', color: 0xc8c4bc }, [[A[i][0], ya - depth, A[i][1]], [B[i + 1][0], yb - depth, B[i + 1][1]], [B[i + 1][0], yb + 0.9, B[i + 1][1]], [A[i][0], ya + 0.9, A[i][1]]], [s * -(pts[i + 1][1] - pts[i][1]), 0, s * (pts[i + 1][0] - pts[i][0])]);
         }
         K.phys.addRamp(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w / 2, ya, yb, { tag: 'road' });
-        if (footDeck) for (const A of [L, R]) parapet(A[i], A[i + 1], ya, yb, 0.9);
+        if (i > 0) { // the two collision strips meeting at a bend leave a wedge open on its outer side, inside the mitred rail
+          const p = pts[i], d1 = norm(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]), d2 = norm(pts[i + 1][0] - p[0], pts[i + 1][1] - p[1]);
+          const turn = d1[0] * d2[1] - d1[1] * d2[0], h = (turn > 0 ? -1 : 1) * w / 2;
+          if (Math.abs(turn) > 1e-3) K.phys.addSurface([p, [p[0] - d1[1] * h, p[1] + d1[0] * h], (h > 0 ? L : R)[i], [p[0] - d2[1] * h, p[1] + d2[0] * h]], ya, { tag: 'road' });
+        }
+        if (runs) for (const [k, A, s] of [[0, L, 1], [1, R, -1]]) for (const [t0, t1] of runs[k][i]) {
+          const at = t => [A[i][0] + (A[i + 1][0] - A[i][0]) * t, ya + (yb - ya) * t, A[i][1] + (A[i + 1][1] - A[i][1]) * t], a = at(t0), b = at(t1);
+          K.quad({ tex: 'concrete', color: 0xc8c4bc }, [[a[0], a[1] - depth, a[2]], [b[0], b[1] - depth, b[2]], [b[0], b[1] + 0.9, b[2]], [a[0], a[1] + 0.9, a[2]]], [s * -(pts[i + 1][1] - pts[i][1]), 0, s * (pts[i + 1][0] - pts[i][0])]);
+          K.phys.addWall(a[0], a[2], b[0], b[2], a[1] - 0.2, a[1] + 0.9, 0.1, 'rail', b[1] - a[1]);
+        }
+        else if (footDeck) for (const A of [L, R]) parapet(A[i], A[i + 1], ya, yb, 0.9);
         else for (const A of [L, R]) K.phys.addWall(A[i][0], A[i][1], A[i + 1][0], A[i + 1][1], ya - 0.2, ya + 0.9, 0.1, 'rail', yb - ya);
       }
       u += seg;
@@ -458,6 +651,12 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
         const x = a[0] + (b[0] - a[0]) * t / seg, z = a[1] + (b[1] - a[1]) * t / seg;
         const ground = relief(x,z)-datum;
         if (h-ground < 3 || buildingAt(x, z)) continue;
+        // A link lifted onto another deck crosses roads and paths it used to lie beside: no column in their way.
+        if ((deckLinks.has(endKey(r.pts[0])) || deckLinks.has(endKey(r.pts.at(-1)))) && osm.roads.some(q => q !== r && !q.tunnel && q.pts.some((c, j) => {
+          const d = q.pts[j + 1]; if (!d) return false;
+          const ex = d[0] - c[0], ez = d[1] - c[1], u = Math.max(0, Math.min(1, ((x - c[0]) * ex + (z - c[1]) * ez) / (ex * ex + ez * ez || 1)));
+          return Math.hypot(x - c[0] - ex * u, z - c[1] - ez * u) < q.width / 2 + Math.min(1.4, w / 8) + 0.3;
+        }))) continue;
         K.cyl({ x, z, y: ground-1.5, r: Math.min(1.4, w / 8), h: h-1.2-(ground-1.5), mat: { tex: 'concrete', color: 0xc8c4bc }, seg: 10 });
       }
       acc += seg;
@@ -510,10 +709,14 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       const r = j.radius + width / 2;
       if (Math.abs(across) < r) { const d = Math.sqrt(r * r - across * across); cuts.push([along - d, along + d]); }
     }
-    if (wells.length) { // no lane paint across an open stair well
+    // ... nor over the rim of an open cut, unless a floor (a tunnel roof) lies there at the paint's height
+    const rim = e.rimCuts || (e.rimCuts = bigCuts.length ? rimCuts(e) : []);
+    const overRim = (px, pz, s) => rim.some(({c, lid, reach}) => inCut(px, pz, c) && !lid.some(t => Math.abs(t - s) < reach))
+      && K.phys.support(px, pz, y + 0.3).y < y - 0.1;
+    if (wells.length || rim.length) { // no lane paint across an open stair well
       const near = wellsAt([[x + e.dx * a, z + e.dz * a], [x + e.dx * b, z + e.dz * b]]);
-      if (near.length) for (let s = a, from = null; s <= b + 0.25; s += 0.25) {
-        const inside = s <= b && inWell(x + e.dx * s, z + e.dz * s);
+      if (near.length || rim.length) for (let s = a, from = null; s <= b + 0.25; s += 0.25) {
+        const inside = s <= b && (inWell(x + e.dx * s, z + e.dz * s) || overRim(x + e.dx * s, z + e.dz * s, s));
         if (inside && from === null) from = s - 0.25; else if (!inside && from !== null) { cuts.push([from, s]); from = null; }
       }
     }
@@ -903,6 +1106,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
 
   // ---------- buildings ----------
   let nb = 0;
+  const STREET_ANCHOR = new Map([[1177226165, 2]]); // 원베일리 스퀘어: the outline edge that fronts 신반포로
   for (const b of osm.buildings) {
     if (claimedBuildings.has(b.id) || b.layer < 0 || b.type === 'no' || b.type === 'roof') continue;
     const [x0,z0,x1,z1] = b._bb;
@@ -913,6 +1117,15 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       K.withTerrainAnchor(cx,cz,() => K.prism(b.poly,b.minHeight,b.height,{
         mat:{tex:facadeFor(b),color:0xe8e4df},top:'roofgravel',bottom:false,holes:b.holes,
       }));
+    } else if (STREET_ANCHOR.has(b.id)) {
+      // The bounding-box centre of this long block lies on the estate pad metres below the street it fronts, so its
+      // shopfronts were buried in the sidewalk. Stand it on the typical (median) pavement level of its street edge:
+      // most of the frontage then meets the sidewalk, and the plinth fills the lower estate side.
+      const e = STREET_ANCHOR.get(b.id), a = b.poly[e], c = b.poly[(e + 1) % b.poly.length], n = Math.max(1, Math.ceil(Math.hypot(a[0] - c[0], a[1] - c[1]) / 10));
+      const along = Array.from({ length: n + 1 }, (_, j) => [a[0] + (c[0] - a[0]) * j / n, a[1] + (c[1] - a[1]) * j / n]).sort((p, q) => relief(...p) - relief(...q));
+      const top = along[along.length >> 1];
+      b._anchor = top;
+      K.withTerrainAnchor(...top, () => buildBlock(b, relief(...top)));
     } else K.withTerrainAnchor(cx,cz,() => buildBlock(b,relief(cx,cz)));
     nb++;
   }
@@ -996,7 +1209,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
   }
   for (const [b, list] of byBuilding) {
     const [x0,z0,x1,z1]=b._bb;
-    K.withTerrainAnchor((x0+x1)/2,(z0+z1)/2,()=>storefrontSigns(b,list));
+    K.withTerrainAnchor(...(b._anchor || [(x0+x1)/2,(z0+z1)/2]),()=>storefrontSigns(b,list));
   }
   function storefrontSigns(b,list) {
     const ns = K.orient(b.poly);
@@ -1014,12 +1227,119 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       K.sign(p.name.replace(/\(.*?\)/g, '').trim().slice(0, 18), { x, y: b.minHeight + floor * fh + (floor === 0 ? 3.0 : fh * 0.5), z, w: Math.min(4.6, L * 0.85), h: 0.75, rotY: Math.atan2(ns[bi][0], ns[bi][1]), bg, fg, offset: 0.12 });
     });
   }
+  // Night: a footbridge stair that no street lamp reaches is a black block whose steps cannot be seen. Such a
+  // flight gets one street lamp on the pavement beside its middle, the head over the steps. (The lamps of the
+  // streets module are not known here, so only the city's own roadside lamps can spare a flight its lamp.)
+  const roadside = streetLamps.slice();
+  for (const { x, z, ux, uz, w, out } of footStairs) {
+    if (roadside.some(([px, pz, yaw]) => Math.hypot(px + 1.97 * Math.sin(yaw) - x, pz + 1.97 * Math.cos(yaw) - z) < 16)) continue;
+    for (const s of [out, -out]) { // the side away from the lanes first
+      const nx = -uz * s, nz = ux * s, lx = x + nx * (w / 2 + 1.2), lz = z + nz * (w / 2 + 1.2);
+      if (buildingAt(lx, lz, 1) || onRoad(lx, lz, true, 0.3) || inWell(lx, lz)) continue;
+      // the pole stands clear of the parapet on level pavement with no deck overhead, and never on the narrow walk
+      // between a flight and a stream: the walk must run on for 4 m beyond it without water or a sunken channel
+      if (K.phys.support(lx, lz, 12).y > 0.6 || [0, 0.8, 1.5, 2.5, 4].some(d => { const t = K.phys.support(lx + nx * d, lz + nz * d, 0.6); return !t.s || t.s.tag === 'water' || Math.abs(t.y) > 0.4 || inWell(lx + nx * d, lz + nz * d); })) continue;
+      streetscape.lamp(lx, lz, Math.atan2(-nx, -nz)); break;
+    }
+  }
   if (streetLamps.length) {
     const lens = new THREE.MeshLambertMaterial({color:0xb9c1c1,emissive:0xffddaa,emissiveIntensity:0});
     lens.name = '가로등 발광렌즈';
     K.onNight?.(night => { lens.emissiveIntensity = night ? 1.35 : 0; });
     addStreetLamps(K, streetLamps, lens);
   }
+  // People do not wade into the river: the bank collision rises 1.6 m above the floor beside it (a jump clears
+  // 0.75 m, a step 0.5 m), nothing drawn. Where a place module's paving overhangs the shoreline the guard follows
+  // that paving's edge instead. It stays open wherever a floor at about bank level carries on over the water
+  // (a bridge, a dock, a gangway, a deck), found from the physics now that all of it exists.
+  const GUARD = 1.6, REACH = 6;
+  let guardEnd = null; // where the previous piece's guard stopped, to join an overhang guard across two pieces
+  for (const g of bankGuards) {
+    const len = Math.hypot(g.xx - g.x, g.zz - g.z), n = Math.max(1, Math.ceil(len / 0.25));
+    // The river bed never counts as floor (beside a sunken lawn it lies within reach of the bank level), and neither
+    // does bare terrain right across the line: beside a sharp outline corner that is the bank past the next edge.
+    const floorY = (x, z, d, top = g.land + GUARD - 0.5) => { const s = K.phys.support(x + g.ox * d, z + g.oz * d, top); return s.s && (s.s.tag === 'water' || d < 0.5 && s.s.kind === 'ground') ? -Infinity : s.y; };
+    // A place module's deck that starts within a stride or two of the bank (a bridge end that is not flush with
+    // its island) is hopped onto today; a guard in that slot would only trip the hop, so it stays as it was.
+    const deckY = (x, z, d) => { const s = K.phys.support(x + g.ox * d, z + g.oz * d, g.land + GUARD - 0.5); return s.s && s.s.kind !== 'ground' && !(g.base && s.s.tag === 'water') ? s.y : -Infinity; }; // the stream's water lies at bank level by its bridge
+    // most of the shore has nothing on it. The looks below reach 1.2 m out over the water and 0.4 m inland: with no
+    // floor of any kind that close to the piece they would all find bare bank, so one box test settles it. Otherwise
+    // a look every 0.75 m settles the remaining bare pieces.
+    const pad = 1.3;
+    if (!guardEnd?.off && !K.phys.surfaceNear(Math.min(g.x, g.xx) - pad, Math.min(g.z, g.zz) - pad, Math.max(g.x, g.xx) + pad, Math.max(g.z, g.zz) + pad, s => s.tag !== 'water')) {
+      g.wall.y1 += GUARD; guardEnd = {x: g.xx, z: g.zz, at: [g.xx, g.zz]}; continue;
+    }
+    const plain = Math.ceil(len / 0.75);
+    let bare = true;
+    for (let i = 0; bare && i <= plain; i++) {
+      const t = Math.min(Math.max(i / plain, 0.05 / len), 1 - 0.05 / len), x = g.x + (g.xx - g.x) * t, z = g.z + (g.zz - g.z) * t;
+      bare = !(floorY(x, z, 0.4) > g.land - 0.6) && !(deckY(x, z, 0.8) > g.land - 0.6) && !(deckY(x, z, 1.2) > g.land - 0.6) && !(K.phys.support(x - g.ox * 0.4, z - g.oz * 0.4, 0.9).y > g.land + 0.02);
+    }
+    if (bare && !guardEnd?.off) { g.wall.y1 += GUARD; guardEnd = {x: g.xx, z: g.zz, at: [g.xx, g.zz]}; continue; }
+    const out = [], high = []; // per sample: how far bank-level floor runs out over the water (REACH = it crosses), and its height
+    for (let i = 0; i <= n; i++) {
+      // probed a little inside the piece's ends: an outline corner on the map's edge would otherwise look out past the water
+      const t = Math.min(Math.max(i / n, 0.05 / len), 1 - 0.05 / len), x = g.x + (g.xx - g.x) * t, z = g.z + (g.zz - g.z) * t;
+      let d = 0, h = Math.max(g.land, K.phys.support(x - g.ox * 0.4, z - g.oz * 0.4, 0.9).y), y = floorY(x, z, 0.4), near = 0.4;
+      if (!(y > g.land - 0.6)) y = deckY(x, z, near = 0.8);
+      if (!(y > g.land - 0.6)) y = deckY(x, z, near = 1.2);
+      if (y > g.land - 0.6) for (d = near + 0.25; d < REACH; d += 0.25) {
+        // the stream's bridges arch up from the bank: there the look follows the deck as it climbs
+        h = Math.max(h, y); y = floorY(x, z, d, g.base ? Math.max(g.land + GUARD - 0.5, y + 0.6) : undefined);
+        if (!(y > g.land - 1.6)) break;
+      }
+      out.push(d); high.push(h - g.land);
+    }
+    const at = i => [g.x + (g.xx - g.x) * i / n + g.ox * out[i], g.z + (g.zz - g.z) * i / n + g.oz * out[i]];
+    const from = guardEnd && Math.hypot(guardEnd.x - g.x, guardEnd.z - g.z) < 1e-6 && out[0] < REACH &&
+      Math.hypot(guardEnd.at[0] - at(0)[0], guardEnd.at[1] - at(0)[1]) > 0.01 ? guardEnd.at : null;
+    guardEnd = out[n] < REACH ? {x: g.xx, z: g.zz, at: at(n), off: out[n] > 0} : null;
+    if (!from && out.every(d => d === 0) && high.every(h => h < 0.02)) { g.wall.y1 += GUARD; continue; }
+    (g.base ? f => K.withTerrainSurface(g.base, f) : f => K.withTerrainAnchor(...g.anchor, f))(() => {
+      const wall = (a, b, i, j) => K.phys.addWall(a[0], a[1], b[0], b[1], g.top + g.rise * i / n - 0.2,
+        g.top + g.rise * i / n + Math.max(high[i], high[j]) + GUARD, 0.12, 'water', g.rise * (j - i) / n);
+      if (from) wall(from, at(0), 0, 0);
+      for (let i = 0; i < n; i++) {
+        // the guard ends at the last sample that has no crossing floor (within 0.25 m of the deck's edge): a wider
+        // margin left a slot beside decks that have no side rail at the bank
+        const open = k => k >= 0 && k <= n && out[k] >= REACH;
+        if (open(i) || open(i + 1)) {
+          // Beside a crossing deck the guard turns out along that deck's side for 2 m (to where its own rail
+          // starts), following the deck's real edge found from the physics, so it never runs across floor.
+          if (open(i) !== open(i + 1)) {
+            const c = open(i) ? i + 1 : i, s = open(i) ? -1 : 1, ux = (g.xx - g.x) / len * s, uz = (g.zz - g.z) / len * s;
+            const bx = g.x + (g.xx - g.x) * c / n, bz = g.z + (g.zz - g.z) * c / n, fl = (e, d) => floorY(bx + ux * e, bz + uz * e, d) > g.land - 0.6;
+            let pe = 0, pd = out[c];
+            for (let k = 0; k <= 8; k++) {
+              const d = out[c] + (k ? k * 0.25 : 0.05); let e = 0;
+              if (fl(0, d)) { while (e > -0.75 && fl(e - 0.05, d)) e -= 0.05; if (e <= -0.75) break; }
+              else { while (e <= 0.75 && !fl(e, d)) e += 0.05; if (e > 0.75) break; }
+              if (fl((pe + e) / 2 - 0.2, (pd + d) / 2)) break;
+              wall([bx + ux * pe + g.ox * pd, bz + uz * pe + g.oz * pd], [bx + ux * e + g.ox * d, bz + uz * e + g.oz * d], c, c);
+              pe = e; pd = d;
+            }
+          }
+          continue;
+        }
+        let j = i + 1; if (!out[i] && !out[j] && high[i] === high[j]) while (j < n && !out[j + 1] && high[j + 1] === high[i]) j++;
+        wall(at(i), at(j), i, j); i = j - 1;
+      }
+    });
+  }
+  for (const {poly, y} of pierDecks) poly.forEach((p, k) => {
+    const q = poly[(k + 1) % poly.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(len / 0.25));
+    if (!len) return;
+    let ox = (q[1] - p[1]) / len * 0.4, oz = (p[0] - q[0]) / len * 0.4;
+    if (pointInPoly((p[0] + q[0]) / 2 + ox, (p[1] + q[1]) / 2 + oz, poly)) { ox = -ox; oz = -oz; }
+    const at = i => [p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n];
+    const open = i => { const [x, z] = at(i); return K.phys.support(x + ox, z + oz, y + GUARD - 0.5).y > y - 0.6; };
+    for (let i = 0; i <= n; i++) {
+      if (open(i)) continue;
+      let j = i; while (j < n && !open(j + 1)) j++;
+      if (j > i) K.phys.addWall(...at(i), ...at(j), y - 0.2, y + GUARD, 0.12, 'water');
+      i = j;
+    }
+  });
   // OSM trees
   for (const [x, z] of osm.trees) streetscape.tree(x, z, { kind: 'zelkova' });
   log(`city: ${nb} buildings, ${roads.length} roads; ${roadStats.junctions} junctions, ${roadStats.signalised} signalised (${roadStats.renderedSignalised} unclaimed), ${roadStats.quads} road-detail quads`);

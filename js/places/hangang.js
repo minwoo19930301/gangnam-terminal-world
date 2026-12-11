@@ -18,7 +18,7 @@ const LAWNS = [769712603,769712604,769712605,769712606,769712607,919393791];
 const SEORAE_PATHS = [320797964,414267185,414267186,414267187,617417296,617417297,617417300,617417302,617417307,617417308,617417309,617417310,617417311,617417312,320797973,414267183,617417299];
 export const meta = {
   id: 'hangang', name: '반포한강공원 · 세빛섬',
-  claims: [414267182,320797228,320797229,320797969,560449164,1067146733],
+  claims: [414267182,320797228,320797229,320797969,560449164,1067146733,617417304,617417306,847013234],
   claimRoads: [...PATHS,...SEORAE_PATHS,37928409,674432572,1091571409,1091571410,596516315,560449165,713327919],
   claimAreas: [418249072,769712608,25979109,...LAWNS,...ISLETS,...PIERS,320797972,320797230,1091571021,1085504592,1538963197],
   sources: [
@@ -143,10 +143,14 @@ export function build(K) {
     box(x,y+0.66,z+0.26,2,0.35,0.08,'wood',false,rot);
     for(const dx of [-0.73,0.73])box(x+dx,y,z,0.09,0.45,0.55,dark);
   }
-  function lamp(x,z,y=0,h=4.7) {
+  // lit=false: drawn only. The caller registers the luminaire itself (a lamp inside a lazy detail group, which
+  // is built too late, or one on a bridge deck, whose datum is not the terrain).
+  function lamp(x,z,y=0,h=4.7,lit=true) {
     K.cyl({x,y,z,r:0.075,h,mat:dark,seg:6,solid:false});
     box(x,y+h,z,0.7,0.1,0.42,metal);
     box(x,y+h-0.04,z,0.56,0.04,0.32,{tex:'emit',color:0xffe9b3});
+    // Night light comes only from registered luminaires. K.streetLight adds the terrain height itself.
+    if(lit)K.streetLight?.(x,y+h-.08,z,.23);
   }
   function visitor(x,y,z,i=0,rot=0,sit=false) {
     K.person(x,y,z,{h:1.61+(i%5)*.035,rotY:rot,sit,shirt:[0xddd9ce,0x354551,0x9a7567,0x779390,0x272a30][i%5],pants:i%2?0x35424a:0x69685e});
@@ -194,7 +198,7 @@ export function build(K) {
     for(const [a,b] of [[p[0],p[1]],[p[1],p[2]],[p[3],p[0]]])K.wall(...a,...b,bot,top,{mat:o.mat??0xaebbc1,thick:.15});
     floors.forEach((f,i)=>{
       K.wall(...p[2],...p[3],f.y,i<floors.length-1?floors[i+1].y:top,{mat:0x96a7ad,thick:.15,openings:[{at:w/2,w:Math.min(1.3,w-.3),y0:f.y,y1:f.y+2.3}]});
-      K.slab(p,f.y,{mat:'metal',thick:.05,ceil:false});
+      K.slab(p,f.y+.012,{mat:'metal',thick:.05,ceil:false}); // a hair above the storey slab it stands on
       sign(f.label,x,f.y+2.6,z+d/2+.1,.65,.3,0,'#172b36','#f3c175');
       box(x+w/2+.18,f.y+1.05,z+d/2,.12,.25,.05,dark);
     });
@@ -293,18 +297,90 @@ export function build(K) {
   const accessL=Math.hypot(accessB[0]-accessA[0],accessB[1]-accessA[1]);
   const accessU=[(accessB[0]-accessA[0])/accessL,(accessB[1]-accessA[1])/accessL],accessN=[-accessU[1],accessU[0]];
   const accessPoint=(s,off=0)=>[accessA[0]+accessU[0]*s+accessN[0]*off,accessA[1]+accessU[1]*s+accessN[1]*off];
+  // At the fork each one-way lane starts from its own half of the 4.2 m path (1 m to its side of the fork node,
+  // so the two inner edges part exactly at the node) and begins .6 m early, tucked under the end of that path.
+  const forkN=[.6209,.7839]; // unit normal of the last segment of 815547954, pointing to the 919400909 side
+  const lanePts=r=>{
+    if(r.id!==919400909&&r.id!==919400910)return r.pts;
+    const p=r.pts.slice(),s=r.id===919400909?1:-1,i=s>0?0:p.length-1,n=p[s>0?1:p.length-2];
+    const q=[p[i][0]+s*forkN[0],p[i][1]+s*forkN[1]],L=Math.hypot(q[0]-n[0],q[1]-n[1]);
+    p[i]=[q[0]+(q[0]-n[0])/L*.6,q[1]+(q[1]-n[1])/L*.6];return p;
+  };
+  // 697678481/480 leave 919400911 and 697678486/487/488 cross between the two red lanes: red like the lanes they join.
+  const RED_LANES=[919400911,359930728,697678484,697678481,697678480,697678486,697678487,697678488];
   for(const id of PATHS) {
     const r=K.osm.roads.find(r=>r.id===id);if(!r)continue;
-    for(let i=1;i<r.pts.length;i++) {
-      const a=r.pts[i-1],b=r.pts[i],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    const P=lanePts(r);
+    for(let i=1;i<P.length;i++) {
+      let a=P[i-1],b=P[i];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
       if(!K.pointInPoly(...m,park))continue; // island connections use their exact pier polygons below
-      const cycle=r.hw==='cycleway',w=cycle?4.2:Math.max(3.2,r.width||3.2);
+      // The two one-way lanes are 2 m each, like their continuation in jamwon_hangang; the shared path is 4 m.
+      const oneWay=id===919400909||id===919400910;
+      // West of the fork at (-617.5,-620.6) 한강남자전거길 is two one-way lanes; this one and its links match its red twin.
+      const redLane=RED_LANES.includes(id);
+      const cycle=r.hw==='cycleway',w=cycle?(oneWay?2:redLane?Math.max(2,r.width||2):4.2):Math.max(3.2,r.width||3.2);
+      // The paving crossing in front of 반포나들목 lies over the lane ends of both parks (dashes are at .077).
+      if(id===802402467){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),e=[(b[0]-a[0])/L*1.3,(b[1]-a[1])/L*1.3];a=[a[0]-e[0],a[1]-e[1]];b=[b[0]+e[0],b[1]+e[1]];}
       // These short cross links join the two grey one-way lanes drawn by jamwon_hangang.
       const link=[697678235,697678237,697678238,697678239,697678240].includes(id);
-      strip(a,b,link?2.5:w,link?.067:id===697678251?.062:.065,link?0x777c78:cycle?{tex:'asphalt',color:0xaaa39d}:'sidewalk');parkPaths.push([a,b,w]);
-      if(cycle&&!link) {
+      strip(a,b,link?2.5:w,link?.067:cycle?.071:id===697678251?.062:id===802402467?.083:.065,link?0x777c78:cycle?(redLane?{tex:'concrete',color:0xc07060}:{tex:'asphalt',color:0xaaa39d}):'sidewalk');parkPaths.push([a,b,w]);
+      if(cycle&&!link&&!redLane) {
         const L=Math.hypot(b[0]-a[0],b[1]-a[1]);
-        for(let s=0;s<L-2;s+=6)strip([a[0]+(b[0]-a[0])*s/L,a[1]+(b[1]-a[1])*s/L],[a[0]+(b[0]-a[0])*(s+2)/L,a[1]+(b[1]-a[1])*(s+2)/L],.1,.071,0xf5e5aa);
+        // The two one-way lanes leave the same node of 815547954 and overlap there: no dash on either yet.
+        const lane=id===919400909||id===919400910,nearFork=s=>Math.hypot(a[0]+(b[0]-a[0])*(s+1)/L+456.19,a[1]+(b[1]-a[1])*(s+1)/L+729.8)<5;
+        for(let s=0;s<L-2;s+=6)if(!(lane&&nearFork(s)))strip([a[0]+(b[0]-a[0])*s/L,a[1]+(b[1]-a[1])*s/L],[a[0]+(b[0]-a[0])*(s+2)/L,a[1]+(b[1]-a[1])*(s+2)/L],.1,.077,0xf5e5aa);
+      }
+    }
+  }
+  // 한강남자전거길 east of the fork (two grey one-way lanes drawn by jamwon_hangang) runs through this park
+  // without a lamp: black at night. A lamp every 35 m on the outer side of the eastbound lane.
+  {
+    const r=K.osm.roads.find(r=>r.id===919393789),twin=K.osm.roads.find(r=>r.id===919393790);
+    let run=17;
+    for(let i=1;r&&twin&&i<r.pts.length;i++) {
+      const a=r.pts[i-1],b=r.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      for(;run<L;run+=35) {
+        const t=run/L,x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+        if(!inside([x,z],park,4))continue;
+        let nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;
+        const toTwin=(px,pz)=>Math.min(...twin.pts.slice(1).map((p,j)=>distSeg(px,pz,twin.pts[j],p)));
+        if(toTwin(x+nx*3,z+nz*3)<toTwin(x-nx*3,z-nz*3)){nx=-nx;nz=-nz;} // n now points away from the twin lane
+        const lx=x+nx*2.2,lz=z+nz*2.2;
+        if(!parkPaths.some(([p,q,w])=>distSeg(lx,lz,p,q)<w/2+.8))lamp(lx,lz);
+      }
+      run-=L;
+    }
+  }
+  // Each segment above is its own rectangle, so every bend leaves an open wedge on its outer side.
+  // Fill it, also where another mapped way of the same kind carries on from an end node.
+  {
+    const links=[697678235,697678237,697678238,697678239,697678240];
+    const ways=PATHS.filter(id=>!links.includes(id)).map(id=>K.osm.roads.find(r=>r.id===id)).filter(Boolean);
+    const look=r=>{const cycle=r.hw==='cycleway',red=RED_LANES.includes(r.id);return{cycle,w:cycle?(r.id===919400909||r.id===919400910?2:red?Math.max(2,r.width||2):4.2):Math.max(3.2,r.width||3.2),y:cycle?.071:r.id===697678251?.062:.065,mat:cycle?(red?{tex:'concrete',color:0xc07060}:{tex:'asphalt',color:0xaaa39d}):'sidewalk'};};
+    const drawn=(a,b)=>K.pointInPoly((a[0]+b[0])/2,(a[1]+b[1])/2,park);
+    const sameNode=(p,q)=>Math.abs(p[0]-q[0])<.01&&Math.abs(p[1]-q[1])<.01;
+    function bendWedge(a,b,c,w,y,mat) {
+      const l1=Math.hypot(b[0]-a[0],b[1]-a[1]),l2=Math.hypot(c[0]-b[0],c[1]-b[1]);
+      if(!l1||!l2||!drawn(a,b)||!drawn(b,c))return;
+      const d1=[(b[0]-a[0])/l1,(b[1]-a[1])/l1],d2=[(c[0]-b[0])/l2,(c[1]-b[1])/l2],turn=d1[0]*d2[1]-d1[1]*d2[0];
+      if(Math.abs(turn)<.005||d1[0]*d2[0]+d1[1]*d2[1]<.2)return;
+      const h=-Math.sign(turn)*w/2;
+      K.hpoly(mat,[b,[b[0]-d1[1]*h,b[1]+d1[0]*h],[b[0]-d2[1]*h,b[1]+d2[0]*h]],y);
+    }
+    for(const r of ways) {
+      const k=look(r),P=lanePts(r);
+      for(let i=1;i+1<P.length;i++)bendWedge(P[i-1],P[i],P[i+1],k.w,k.y,k.mat);
+      // Fork: taper the 4.2 m path end into the outer edge of each 2 m lane.
+      if(P!==r.pts) {
+        const s=r.id===919400909?1:-1,S=P[s>0?0:P.length-1],N=P[s>0?1:P.length-2],L=Math.hypot(N[0]-S[0],N[1]-S[1]);
+        const d=[(N[0]-S[0])/L,(N[1]-S[1])/L],o=[-d[1]*s,d[0]*s];
+        K.hpoly(k.mat,[[-456.19+s*2.1*forkN[0],-729.8+s*2.1*forkN[1]],[S[0]+o[0],S[1]+o[1]],[S[0]+d[0]*3.6+o[0],S[1]+d[1]*3.6+o[1]]],k.y);
+      }
+      for(const [b,a] of [[r.pts[0],r.pts[1]],[r.pts.at(-1),r.pts.at(-2)]])for(const o of ways) {
+        if(o.id<=r.id||(o.hw==='cycleway')!==k.cycle)continue;
+        const w=Math.min(k.w,look(o).w);
+        if(sameNode(o.pts[0],b))bendWedge(a,b,o.pts[1],w,k.y,k.mat);
+        if(sameNode(o.pts.at(-1),b))bendWedge(a,b,o.pts.at(-2),w,k.y,k.mat);
       }
     }
   }
@@ -332,6 +408,7 @@ export function build(K) {
   strip([-735,-741],[-677,-774],7,.065,'hangang_grey_pavers');
   // The city drone view shows open paving and planted bands at this point.
   // The unregistered pilotis building formerly here occupied the viewing area.
+  for(const [x,z] of[[-716,-743],[-687,-763]])K.streetLight?.(x,4.62,z,.23); // the two lamps of the 겨울 산책길 detail group
   K.detail({name:'달빛광장 남측 겨울 나무',floor:'수변',y0:0,y1:8,rect:[-714,-751,-668,-710]},K=>{
     for(const [x,z] of[[-709,-733],[-703,-719],[-671,-738],[-685,-748]]){
       rod3([x,0,z],[x,6.6,z],.12,0x645b50);
@@ -352,7 +429,7 @@ export function build(K) {
       }
       for(let a=0;a<5;a++)box(x-2.1+a*.9,.05,z-2,.8,.4+(a%3)*.25,1.1,[0xa59e90,0x96958b,0xb6ad9d][a%3]);
     }
-    lamp(-716,-743);lamp(-687,-763);
+    lamp(-716,-743,0,4.7,false);lamp(-687,-763,0,4.7,false);
     visitor(-699,.065,-750,0,2.9);visitor(-700,.065,-749.5,1,2.6);visitor(-720,.065,-744,2,.5);
   });
   // Folded stone seating follows the curved landward lip of the waterfront
@@ -372,6 +449,15 @@ export function build(K) {
   K.zone({name:'달빛광장',floor:'수변',sub:'달빛무지개분수 관람 · 잔디마당',poly:plaza,y0:-1,y1:6,priority:3});
   K.crowd(rect(-646,-744,-616,-715),.09,28,{seed:15});
   for(let x=-656;x<-604;x+=8){bench(x,-688);lamp(x,-684);}
+  // The paved promenade between the top of the seating and the water had no lamp: black at night.
+  // Lamps on a 30 m grid over it, kept off the edges and the mapped paths (moved up to 5 m when one lies there).
+  {
+    const prom=[...plaza.slice(18),plaza[0],...seatingSections.map(([,A])=>A)];
+    for(let gx=-815;gx<-695;gx+=30)for(let gz=-760;gz<-610;gz+=30)for(const [dx,dz] of[[0,0],[5,0],[-5,0],[0,5],[0,-5]]){
+      const x=gx+dx,z=gz+dz;
+      if(K.pointInPoly(x,z,prom)&&!prom.some((a,i)=>distSeg(x,z,a,prom[(i+1)%prom.length])<4)&&!parkPaths.some(([a,b,w])=>distSeg(x,z,a,b)<w/2+.8)){lamp(x,z);break;}
+    }
+  }
   // Facility positions below are plausible park-layout reconstructions: the
   // research confirms the names, but not surveyed playground/tent/taxi locations.
   const play=[];for(let i=0;i<32;i++){const a=i*Math.PI/16;play.push([-468+Math.cos(a)*17,-832+Math.sin(a)*13]);}
@@ -418,14 +504,64 @@ export function build(K) {
       if(r.bridge){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/L*2.15,nz=(b[0]-a[0])/L*2.15;for(const s of [-1,1])rail([a[0]+nx*s,a[1]+nz*s],[b[0]+nx*s,b[1]+nz*s],.07);}
     }
   }
+  const srShelters=[617417304,617417306].map(id=>building(id).poly);
+  // Park lamps along the island paths, one every 26 m of path, .55 m outside the paving edge.
+  for(const id of SEORAE_PATHS) {
+    const r=K.osm.roads.find(r=>r.id===id);if(r.bridge)continue;
+    for(let i=1,run=13;i<r.pts.length;i++) {
+      const a=r.pts[i-1],b=r.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      for(;run<L;run+=26) {
+        const x=a[0]+(b[0]-a[0])*run/L-(b[1]-a[1])/L*1.9,z=a[1]+(b[1]-a[1])*run/L+(b[0]-a[0])/L*1.9;
+        if(inside([x,z],sr,1)&&!srPaths.some(([p,q])=>distSeg(x,z,p,q)<1.8)&&!srShelters.some(q=>K.pointInPoly(x,z,q)||q.some((p,j)=>distSeg(x,z,p,q[(j+1)%q.length])<1)))lamp(x,z);
+      }
+      run-=L;
+    }
+  }
   for(let n=0,g=0;n<85&&g<2500;g++) {
     const x=-1605+rnd()*540,z=-495+rnd()*295;
     if(!inside([x,z],sr,4)||srPaths.some(([a,b])=>distSeg(x,z,a,b)<3))continue;
+    // no tree through a shelter: skip the drawing only, so every other tree keeps its place and kind
+    if(srShelters.some(q=>K.pointInPoly(x,z,q)||q.some((p,i)=>distSeg(x,z,p,q[(i+1)%q.length])<2.5))){rnd();n++;continue;}
     K.tree(x,z,{h:3.8+rnd()*3.8,kind:n%3?'ginkgo':'zelkova'});n++;
   }
   for(const [x,z] of [[-1500,-273],[-1415,-311],[-1224,-407],[-1144,-432]])bench(x,z);
+  // The two mapped buildings on the island are rest shelters (amenity=shelter): open pavilions, not blocks.
+  for(const id of [617417304,617417306]) {
+    const q=building(id).poly,cx=(q[0][0]+q[2][0])/2,cz=(q[0][1]+q[2][1])/2;
+    const W=Math.hypot(q[1][0]-q[0][0],q[1][1]-q[0][1]),D=Math.hypot(q[2][0]-q[1][0],q[2][1]-q[1][1]),rot=Math.atan2(q[2][0]-q[1][0],q[2][1]-q[1][1]);
+    K.hpoly({tex:'sidewalk',color:0xc1b091},q,.06);
+    for(const [i,j,t] of [[0,3,0],[0,3,.5],[0,3,1],[1,2,0],[1,2,.5],[1,2,1]])K.cyl({x:q[i][0]+(q[j][0]-q[i][0])*t,y:.06,z:q[i][1]+(q[j][1]-q[i][1])*t,r:.08,h:2.5,seg:8,mat:dark,solid:false});
+    box(cx,2.56,cz,W+.9,.14,D+.9,0x8d7a5f,false,rot);
+    box(cx,.06,cz,1.7,.42,D-3,'wood',false,rot);
+  }
   sign('서래섬',-1130,2.2,-409,5,1);
   K.zone({name:'서래섬',floor:'산책로',sub:'한강 수변 · 나무그늘 쉼터',poly:sr,y0:0,y1:8,priority:3});
+  // 서래나루 (OSM 847013234) stands on its own pier 848771872, which city.js decks at .25 with its two gangways.
+  // Two glazed storeys set 1.5 m back from the deck edge; the plan inside is not known, so the volume is closed.
+  {
+    const P=building(847013234).poly,n=P.length;let A=0;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];A+=a[0]*b[1]-b[0]*a[1];}
+    const sg=A>0?1:-1,nrm=(a,b)=>{const L=Math.hypot(b[0]-a[0],b[1]-a[1]);return[-(b[1]-a[1])/L*sg,(b[0]-a[0])/L*sg];};
+    const off=d=>P.map((v,i)=>{const p=P[(i+n-1)%n],q=P[(i+1)%n],n1=nrm(p,v),n2=nrm(v,q),m=[n1[0]+n2[0],n1[1]+n2[1]],k=d/Math.max(.35,(m[0]*n1[0]+m[1]*n1[1]));return[v[0]+m[0]*k,v[1]+m[1]*k];});
+    const inner=off(1.5),skin=off(1.44);
+    K.prism(inner,.25,7.6,{mat:0x6f929b,top:false}); // tinted glazing seen as a solid volume; the plan inside is unknown
+    K.prism(skin,.7,7.6,{mat:{tex:'glass',color:0xb9d6de},top:false,bottom:false,solid:false});
+    // Window division: slim dark mullions about every 1.6 m on each glazed face.
+    for(let i=0;i<n;i++){const a=skin[i],b=skin[(i+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1]),r=Math.atan2(-(b[1]-a[1]),b[0]-a[0]),c=Math.max(1,Math.round(L/1.6));
+      for(let j=1;j<c;j++){const t=j/c;box(a[0]+(b[0]-a[0])*t,.7,a[1]+(b[1]-a[1])*t,.08,6.9,.1,0x3a4a50,false,r);}}
+    // A closed glazed door with frame and canopy faces each gangway landing (847013236 north, 847013235 east); no way in.
+    for(const L of[[-1034.5,-496.4],[-1010.6,-519.2]]){let best=null;
+      for(let i=0;i<n;i++){const a=inner[i],b=inner[(i+1)%n],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<2.6)continue;
+        const t=Math.min(l-1.2,Math.max(1.2,((L[0]-a[0])*dx+(L[1]-a[1])*dz)/l)),x=a[0]+dx/l*t,z=a[1]+dz/l*t,d=Math.hypot(L[0]-x,L[1]-z);
+        if(!best||d<best.d)best={d,x,z,r:Math.atan2(-dz,dx),o:nrm(b,a)};} // nrm(a,b) points into the volume here
+      const {x,z,r,o}=best,X=x+o[0]*.08,Z=z+o[1]*.08;
+      box(X,.25,Z,2.1,2.65,.14,0x2b3337,false,r);
+      box(X+o[0]*.04,.3,Z+o[1]*.04,1.8,2.5,.08,{tex:'glass',color:0x9fc0c8},false,r);
+      box(X+o[0]*.1,1.1,Z+o[1]*.1,.04,.5,.04,0xc9ccce,false,r);
+      box(x+o[0]*.6,2.95,z+o[1]*.6,2.8,.12,1.2,0xe8e4da,false,r);}
+    for(const y of[.25,3.9])K.prism(off(1.4),y,y+.45,{mat:0xe8e4da,top:false,solid:false});
+    K.slab(P.map(v=>[v[0],v[1]]),7.6,{mat:0xd9d4c8,thick:.4});
+    {const a=inner[2],b=inner[3],o=nrm(a,b),r=Math.atan2(-(b[1]-a[1]),b[0]-a[0]);sign('서래나루',(a[0]+b[0])/2-o[0]*.12,5.6,(a[1]+b[1])/2-o[1]*.12,6,1,r,'#2d4a52');} // face toward the bank gangways
+  }
 
   // OSM island/deck outlines and simple connecting footbridges (도교).
   // The source does not establish whether each connecting bridge floats or is fixed.
@@ -440,7 +576,14 @@ export function build(K) {
     const normals=K.orient(p);
     for(let i=0;i<p.length;i++) {
       const a=p[i],b=p[(i+1)%p.length],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
-      if(!pierPolys.some(q=>q.some((v,j)=>distSeg(...m,v,q[(j+1)%q.length])<5)))rail(a,b,0,true);
+      if(!pierPolys.some(q=>q.some((v,j)=>distSeg(...m,v,q[(j+1)%q.length])<5))){
+        // 예빛섬: both bank piers land on the ends of this long edge, far from its midpoint. Leave their mouths open.
+        const L=Math.hypot(b[0]-a[0],b[1]-a[1]),at=t=>[a[0]+(b[0]-a[0])*t/L,a[1]+(b[1]-a[1])*t/L];
+        const mouths=id!==305692221?[]:pierPolys.map(q=>q.filter(v=>distSeg(...v,a,b)<.6).map(v=>((v[0]-a[0])*(b[0]-a[0])+(v[1]-a[1])*(b[1]-a[1]))/L)).filter(t=>t.length>1).map(t=>[Math.min(...t),Math.max(...t)]).sort((c,d)=>c[0]-d[0]);
+        let t0=0;
+        for(const [lo,hi] of mouths){rail(at(t0),at(lo),0,true);t0=hi;}
+        rail(at(t0),b,0,true);
+      }
       if(i%3===0)box(m[0]+normals[i][0]*.08,-.5,m[1]+normals[i][1]*.08,.25,.16,.25,{tex:'emit',color:0xffd7a2});
     }
   }
@@ -457,6 +600,11 @@ export function build(K) {
       // Retain only the real branching landing west of the main span.
       K.slab([[-853.01,-708.97],[-854.72,-704.33],[-864.43,-697.86],[-861.24,-692.81],[-851.41,-699.51],[-847.67,-698.39]],0,{mat:0xb48677,thick:.35});
       K.slab([at(35,-3),at(46.85,-3),at(46.85,-5.2),at(35,-5.2)],0,{mat:0xb48677,thick:.35});
+      // East of the landing the deck stopped short of the building: open water between rail end and glass.
+      const skinEnd=[-854.6,-731.0];
+      K.slab([at(L,3),skinEnd,[-856.73,-725.96],b],0,{mat:0xb48677,thick:.35});
+      rail(at(L,3),skinEnd,0,false,0x9da6a4);
+      for(let t=0,G=Math.hypot(skinEnd[0]-at(L,3)[0],skinEnd[1]-at(L,3)[1]);t<G;t+=.16)box(at(L,3)[0]+(skinEnd[0]-at(L,3)[0])*t/G,.15,at(L,3)[1]+(skinEnd[1]-at(L,3)[1])*t/G,.028,.86,.028,0x9da6a4);
       for(const side of[-1,1]){
         const spans=side===-1?[[0,35],[46.85,L]]:[[0,L]];
         for(const [lo,hi] of spans){
@@ -476,6 +624,8 @@ export function build(K) {
       // Land to the right of the shell, then turn on the islet to the retained
       // south drum opening. Keep the occupied interior and its original door.
       strip(b,[-890,-819],4.3,0,0xc9b597);
+      // The two square-ended strips part on the west of the bend: a sliver of open water in the bridge mouth.
+      K.slab([b,at(L,-2.15),[-892.55,-813.25]],0,{mat:0xc9b597,thick:.2});
       for(const off of[-.72,.72])strip(at(0,off),at(L,off),.10,.012,0x5b5851);
       for(const side of[-1,1]){
         const end=side===-1?L-1.8:L; // opening toward the drum-entry landing
@@ -499,9 +649,23 @@ export function build(K) {
       const nx=-(b[1]-a[1])/length,nz=(b[0]-a[0])/length;
       strip(a,b,4.3,0,'hangang_weathered_deck');
       for(const side of[-1,1])cableRail([a[0]+side*2.15*nx,a[1]+side*2.15*nz],[b[0]+side*2.15*nx,b[1]+side*2.15*nz],0);
+      // The square deck end stopped short of the oblique bank: carry deck and south rail on to the bank line.
+      const bankEnd=[-821.85,-828.95];
+      K.slab([[b[0]+2.15*nx,b[1]+2.15*nz],[b[0]-2.15*nx,b[1]-2.15*nz],bankEnd],0,{mat:'hangang_weathered_deck',thick:.2});
+      cableRail([b[0]-2.15*nx,b[1]-2.15*nz],bankEnd,0);
+      // The west end too parts from the oblique island bank in a wedge of water: deck it over.
+      K.slab([[-867.9,-833.6],[-868.3,-835.7],[a[0]-2.15*nx,a[1]-2.15*nz]],0,{mat:'hangang_weathered_deck',thick:.2});
       continue;
     }
     K.slab(p,0,{mat:'hangang_weathered_deck',thick:.45,under:0x777c78});
+    // The bank's edge guard stops a metre short of this pier's railed west corner: close that slot to the water.
+    if(id===850389024)K.phys.addWall(-709.3,-788.9,p[16][0],p[16][1],-.2,1.6,.04,'hangang');
+    // The same pier's east corner left a hand-wide sliver of water against the bank at the rail end; deck it over.
+    if(id===850389024)K.slab([p[17],[-702.5,-794.9],[-700.6,-795.5]],0,{mat:'hangang_weathered_deck',thick:.2});
+    // A hand-wide crack of open water ran between this pier's landing edge and the islet; deck it over and tie the rail end to the islet's edge guard.
+    if(id===850389027){K.slab([p[6],p[0],[-821.7,-791.5]],0,{mat:'hangang_weathered_deck',thick:.2});K.phys.addWall(p[0][0],p[0][1],-821.7,-791.42,-.2,1.6,.04,'hangang');}
+    // The same landing's east end parted from the islet bank in a hand-wide wedge of water up to the rail end; deck it over.
+    if(id===850389027)K.slab([p[5],p[4],[-807.95,-789.72]],0,{mat:'hangang_weathered_deck',thick:.2});
     for(let i=0;i<p.length;i++){
       const a=p[i], b=p[(i+1)%p.length], length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       const opening=id===850389024 && (i===0||i===16);
@@ -600,12 +764,14 @@ export function build(K) {
       if(i<ys.length-1) {
         const a=ys[i],b=ys[i+1],m=(a+b)/2;
         K.stairs(cx-2,cz+7.5,cx-2,cz-7.5,{w:3.6,ya:a,yb:m,mat:'darkstone'});
-        K.slab(rect(cx-4,cz-10,cx+4,cz-7.5),m,{mat:'tile',thick:.2});
+        K.slab(rect(cx-4,cz-10,cx+4,cz-7.5),m,{mat:'tile',thick:.2,ceil:false}); // no ceiling: keeps the night light column of the well whole
         // guard the three free sides of the mid landing; the flights meet it on the fourth
         rail([cx-4,cz-10],[cx+4,cz-10],m,true);rail([cx-4,cz-10],[cx-4,cz-7.5],m,true);rail([cx+4,cz-10],[cx+4,cz-7.5],m,true);
         K.stairs(cx+2,cz-7.5,cx+2,cz+7.5,{w:3.6,ya:m,yb:b,mat:'darkstone'});
       }
       sign(['계단 · 승강기',names[i]],cx,ys[i]+2.2,cz+10.7,5,.8);
+      // the roof copy has no ceiling to hang from: stand it on two posts
+      if(i===ys.length-1)for(const s of[-2.55,2.55])K.cyl({x:cx+s,y:ys[i],z:cz+10.7,r:.05,h:2.6,seg:8,mat:metal,solid:false});
     }
     const ex=cx+7.1,ez=cz+4;
     lift({name:'세빛섬 '+names[0]+' 승강기',x:ex,z:ez,w:2.6,d:2.6,floors:ys.map((y,i)=>({label:(i+1)+'층',y,name:names[i]})),mat:0xaebbc1});
@@ -682,14 +848,21 @@ export function build(K) {
     // upper floors/terrace can project outside this glazed crown.
     for(let j=0;j<10;j++){
       const t=j/10,u=(j+1)/10,a0=crown(a,t),a1=crown(a,u),b0=crown(b,t),b1=crown(b,u);
-      K.quad(gGlass,[a0,b0,b1,a1],[n[0],t,n[1]]);
-      rod3(a0,a1,.045,0xa5b5b3);
+      // no pane between the roof deck (23m) and head height: people walk between the ribs there
+      if(j<4||j>5)K.quad(gGlass,[a0,b0,b1,a1],[n[0],t,n[1]]);
+      if(j<4||j>5)rod3(a0,a1,.045,0xa5b5b3);
+      // instead of slanted ribs through the walking height, every fourth bay gets a straight post under the j=5 ring
+      if(j===5&&i%4===0){const c=crown(a,u);if(K.pointInPoly(c[0],c[2],gp))K.cyl({x:c[0],y:23,z:c[2],r:.06,h:c[1]-23,seg:8,mat:0xa5b5b3});}
       if(j%2===1)rod3(a1,b1,.045,0xa5b5b3);
     }
   }
   sign('가빛섬',gDoor.x,4.2,gDoor.z,7,.85,gDoor.rot,'#274956');
   const arch=t=>[-858-7*Math.sin(t*Math.PI),17.9+10.1*Math.sin(t*Math.PI),-769+44*t];
   for(let i=0;i<36;i++)rod3(arch(i/36),arch((i+1)/36),.30,0xeef0f2);
+  // The arch leans up through 3F and the roof deck: block the stretch that is lower than a head, so nobody walks through the beam.
+  for(const [t0,t1,y]of [[0,.06,18],[.94,1,18],[.168,.24,23],[.76,.832,23]]){const a=arch(t0),b=arch(t1);K.phys.addWall(a[0],a[2],b[0],b[2],y,y+1.9,.3,'hangang');}
+  // Where the arch comes up through the roof deck, a low concrete planter seats its foot and shows the blocked stretch.
+  for(const [t0,t1]of [[.168,.24],[.76,.832]]){const a=arch(t0),b=arch(t1),dx=b[0]-a[0],dz=b[2]-a[2];box((a[0]+b[0])/2,23,(a[2]+b[2])/2,1.3,.45,Math.hypot(dx,dz)+.9,0xbdb8ae,true,Math.atan2(dx,dz));}
   // The rotated hall fits the broad southwest wing and leaves the existing core accessible.
   const hr=-.30,hc=Math.cos(hr),hs=Math.sin(hr);
   const hp=(x,z)=>[-888+x*hc+z*hs,-746-x*hs+z*hc];
@@ -698,7 +871,7 @@ export function build(K) {
   const hb=(x,y,z,w,h,d,mat,solid=false)=>{const p=hp(x,z);box(p[0],y,p[1],w,h,d,mat,solid,hr);};
   const hsign=(text,x,y,z,w,h,bg='#20343e',fg='#f6e7cb')=>{const p=hp(x,z);sign(text,p[0],y,p[1],w,h,hr,bg,fg);};
   columns(gp,gy,(x,z)=>gc.avoid(x,z)||hallAt(x,z,1));
-  for(let i=0;i<4;i++)K.zone({name:'가빛섬',floor:(i+1)+'층',sub:['이솔라 · 카페돌체 · 튜브스터 접수 · 편의점','FIC 컨벤션홀 · 기업연회','비스타 레스토랑','비스타 루프탑 · 한강 전망'][i],poly:gp,y0:gy[i],y1:i<3?gy[i+1]-.15:28,priority:6});
+  for(let i=0;i<4;i++)K.zone({name:'가빛섬',floor:(i+1)+'층',sub:['이솔라 · 카페돌체 · 튜브스터 접수 · 편의점','FIC 컨벤션홀 · 기업연회','비스타 레스토랑','비스타 루프탑 · 한강 전망'][i],poly:i<2?gSkin:gp,y0:gy[i],y1:i<3?gy[i+1]-.15:28,priority:6}).roofLimit=i<3?26.5:undefined; // night light: the stairwell reaches the canopy; 1F/2F reach out to the glass skin so the cells along the glazing stay lit
 
   // 1F: cafe service, bakery display, lounge clusters and a marina reception.
   roomLights(gp,4.65,8,gc.avoid);
@@ -811,8 +984,13 @@ export function build(K) {
   gp.forEach((a,i)=>rail(a,gp[(i+1)%gp.length],18,true));
   furnishGrid(gp,23,(x,z)=>gc.avoid(x,z)||x>-884||z<-751,'dining',7.5);
   for(const [x,z]of [[-899,-740],[-884,-714],[-861,-761]])planter(x,z,23,2.6);
-  for(const [x,z,rx,rz]of [[-897,-747,7,14],[-887,-720,7,9],[-859,-758,5,9]])K.dome({x,y:23.6,z,rx,ry:3.4,rz,mat:{tex:'glass',color:0xc3d9df},seg:24,rings:6});
+  for(const [x,z,rx,rz]of [[-897,-747,7,14],[-887,-720,7,9],[-859,-758,5,9]])K.dome({x,y:25.4,z,rx,ry:1.6,rz,mat:{tex:'glass',color:0xc3d9df},seg:24,rings:6}); // rims overhead, not across the deck at eye height
   sign('4층 비스타 루프탑 · 한강 전망',-884,25,-727,10,.8);
+  for(const s of[-5.06,5.06])K.cyl({x:-884+s,y:23,z:-727,r:.06,h:2.4,seg:8,mat:metal,solid:false});
+  // P018-3: a glazed canopy over the stair arrival closes the well. The night
+  // room light needs a ceiling over each storey of the stairwell to reach it.
+  K.slab(rect(-877.1,-756,-868.9,-736),26,{mat:{tex:'glass',color:0xc3d9df},under:{tex:'glass',color:0xc3d9df},thick:.12});
+  for(const [x,z]of [[-877.1,-756],[-868.9,-756],[-877.1,-736],[-868.9,-736]])K.cyl({x,y:23,z,r:.06,h:2.88,seg:8,mat:metal,solid:false});
   sign('튜브스터',-857,2.1,-704,4.8,.8);sign('골든블루마리나',-917,2.2,-718,6,.8,Math.PI/2);
   for(let i=0;i<5;i++) {
     const x=-913-i*3,z=-686-i*2;
@@ -829,7 +1007,7 @@ export function build(K) {
   shell(cp,cy,19,'채빛섬',[-777,-804],0x599ee8);columns(cp,[0,19],cc.avoid);
   K.slab(cp,19,{mat:'roofgravel',thick:.3});
   for(let i=0;i<3;i++) {
-    K.zone({name:'채빛섬',floor:(i+1)+'층',sub:['애니버셔리 · 비어가든','채빛퀴진 · 뷔페 다이닝','채빛 PDR · 연회실'][i],poly:cp,y0:cy[i],y1:i===2?19:cy[i+1]-.1,priority:6});
+    K.zone({name:'채빛섬',floor:(i+1)+'층',sub:['애니버셔리 · 비어가든','채빛퀴진 · 뷔페 다이닝','채빛 PDR · 연회실'][i],poly:cp,y0:cy[i],y1:i===2?19:cy[i+1]-.1,priority:6}).roofLimit=19.5; // night light: the stairwell reaches the roof slab
     roomLights(cp,cy[i]+(i===2?4.65:6.65),8,cc.avoid);
   }
   box(-779,0,-813,4,.95,1.2,0xc9b99c,true);sign(['비어가든','맥주 · 한강 테라스'], -779,2.8,-813,6,1.1,0,'#405a45','#f1e2bc');
@@ -977,8 +1155,13 @@ export function build(K) {
     g.fillStyle='#f1ead3';g.font='bold 64px "Noto Sans KR", sans-serif';g.textAlign='center';g.fillText('세빛섬',w/2,125);g.font='28px "Noto Sans KR", sans-serif';g.fillText('한강 위에 피어난 빛',w/2,182);
   },[23,12]);
   box(ex,0,ez,23,12,.25,'hangang-screen',false,er);
-  sign('예빛섬 수상무대',-907,1.7,-615,8,.85,er);
+  sign('예빛섬 수상무대',-910,1.7,-618.6,8,.85,er);
   for(let j=0;j<4;j++)for(let i=0;i<6;i++)bench(-908+i*4,-593+j*3,er);
+  // The pontoon is a lit stage at night: a lamp near each corner of the deck, 2.5 m in from the rail.
+  {
+    const cx=ep.reduce((m,p)=>m+p[0],0)/ep.length,cz=ep.reduce((m,p)=>m+p[1],0)/ep.length;
+    for(const [x,z] of ep){const L=Math.hypot(cx-x,cz-z);if(L>5)lamp(x+(cx-x)/L*2.5,z+(cz-z)/L*2.5);}
+  }
 
   // Main bridge frame, at the real centerline between the two one-way OSM carriageways.
   const bridge=[[-521.6,-441.74,0],[-552.5,-557.4,15],[-577.9,-624.7,15],[-651.2,-813.2,15],[-779.1,-1140.6,15],[-920.5,-1500.5,15],[-944.5,-1586.4,15],[-1003.65,-1959.55,0]];
@@ -1011,16 +1194,47 @@ export function build(K) {
     const blend = Math.min(1,Math.max(0,(southDistance-120)/70),Math.max(0,northDistance/50));
     return blend === 1 ? lowSpanDatum : (1-blend)*relief(x,z) + blend*lowSpanDatum;
   }
-  function bridgeSection(a,b) {
+  // The two 강변북로 link ramps (drawn by the city layer) join the deck at the north bank. Where a ramp lies on the
+  // deck edge its own outer rail guards the drop, so the deck has no rail, post, lamp or raised kerb strip there.
+  const deckLinks=[1494606035,622707267].map(id=>K.osm.roads.find(r=>r.id===id)).filter(Boolean);
+  const onDeckLink=(x,z)=>deckLinks.some(r=>r.pts.some((p,i)=>{
+    const q=r.pts[i+1];if(!q)return false;
+    const ex=q[0]-p[0],ez=q[1]-p[1],t=((x-p[0])*ex+(z-p[1])*ez)/(ex*ex+ez*ez);
+    if((t<0&&i===0)||(t>1&&i===r.pts.length-2))return false; // not past the ramp's square ends
+    const c=Math.max(0,Math.min(1,t));return Math.hypot(x-p[0]-ex*c,z-p[1]-ez*c)<r.width/2-.15;
+  }));
+  const deckLampAt=[]; // the top deck's lamp heads, so the lower deck's luminaires can sit halfway between them
+  function bridgeSection(a,b,surface) {
     const L=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,nx=-uz,nz=ux,rot=Math.atan2(ux,uz);
     K.ramp(...a.slice(0,2),...b.slice(0,2),{w:25,ya:a[2],yb:b[2],mat:{tex:'asphalt',color:0xb4b8b7},under:0xa8a39b,rails:false});
+    const near=deckLinks.some(r=>r.pts.some(p=>distSeg(p[0],p[1],a,b)<16)),at=(s,off)=>[a[0]+ux*s+nx*off,a[1]+uz*s+nz*off],yAt=s=>a[2]+(b[2]-a[2])*s/L;
+    // The stretches of this edge that no link ramp lies on (the whole section anywhere else), sampled every 0.25 m.
+    const clear=(side,offs)=>{
+      if(!near)return[[0,L]];
+      const n=Math.ceil(L*4),out=[];
+      for(let k=0,from=-1;k<=n;k++){
+        const free=k<n&&!offs.some(o=>onDeckLink(...at(L*(k+.5)/n,side*o)));
+        if(free&&from<0)from=k;
+        if(!free&&from>=0){out.push([L*from/n,L*k/n]);from=-1;}
+      }
+      return out;
+    };
     for(const side of [-1,1]) {
-      const off=side*11.4,aa=[a[0]+nx*off,a[1]+nz*off],bb=[b[0]+nx*off,b[1]+nz*off];
-      strip(aa,bb,2.05,a[2]+.13,'concrete',b[2]+.13);
+      const rail=clear(side,[12.5]),kerb=clear(side,[12.5,10.4]),on=(runs,s)=>runs.some(([s0,s1])=>s>=s0&&s<=s1);
+      for(const [s0,s1] of kerb)strip(at(s0,side*11.4),at(s1,side*11.4),2.05,yAt(s0)+.13,'concrete',yAt(s1)+.13);
       // Guardrail webs follow the ramp heights; collision comes from the slope rails.
-      slopeRail([a[0]+nx*side*12.5,a[1]+nz*side*12.5],[b[0]+nx*side*12.5,b[1]+nz*side*12.5],a[2]+.13,b[2]+.13);
-      for(let s=0;s<L;s+=2.5) {const t=s/L,x=a[0]+ux*s+nx*side*12.5,z=a[1]+uz*s+nz*side*12.5,y=a[2]+(b[2]-a[2])*t;box(x,y,z,.075,1.35,.075,metal);}
-      for(let s=12;s<L;s+=34){const t=s/L;lamp(a[0]+ux*s+nx*side*11.9,a[1]+uz*s+nz*side*11.9,a[2]+(b[2]-a[2])*t,7.5);}
+      for(const [s0,s1] of rail)slopeRail(at(s0,side*12.5),at(s1,side*12.5),yAt(s0)+.13,yAt(s1)+.13);
+      for(let s=0;s<L;s+=2.5) {if(!on(rail,s))continue;const t=s/L,x=a[0]+ux*s+nx*side*12.5,z=a[1]+uz*s+nz*side*12.5,y=a[2]+(b[2]-a[2])*t;box(x,y,z,.075,1.35,.075,metal);}
+      // The south ramp gets one more lamp pair halfway between the pairs, over its whole length. The night tiles
+      // light the ramp with its upper lamps only above the lowest deck lamp floor near the tile, and with 34 m
+      // between pairs the deck below that floor stayed black in square wedges.
+      for(let s=12;s<L;s+=surface===southTie?17:34){
+        if(!on(kerb,s))continue;
+        const [x,z]=at(s,side*11.9),y=yAt(s);lamp(x,z,y,7.5,false);if((s-12)%34===0)deckLampAt.push([x,z]);
+        // The deck is built on `surface`, not on the terrain that K.streetLight adds. The light leaves the road
+        // end of the head, and one lamp per 34 m of a 25 m deck needs twice a street lamp's strength.
+        K.streetLight?.(x-nx*side*.35,y+7.42+(typeof surface==='number'?surface:surface(x,z))-relief(x,z),z-nz*side*.35,2);
+      }
     }
     for(let lane=-3;lane<=3;lane++) {
       const off=lane*3.2;
@@ -1036,9 +1250,13 @@ export function build(K) {
     // cylinders at +/-5.6m wrongly stood inside the walking/cycle lanes.
     for(let s=45;s<L;s+=110){const t=s/L;K.vehicle({x:a[0]+ux*s+nx*4.8,y:a[2]+(b[2]-a[2])*t,z:a[1]+uz*s+nz*4.8,rotY:rot,kind:'car',solid:true});}
   }
+  // A park lamp on the paving between the lawn and the road beside the bridge's south ramp. The tall street lamp
+  // there reaches above the ramp floor, so the night tiles give its light to the deck and not to this paving.
+  // Its low head also lets the ramp's own lamps light the deck in the tiles around it.
+  lamp(-567.6,-541.5);
   for(let i=1;i<bridge.length;i++) {
     const surface = i===1 ? southTie : i===bridge.length-1 ? northTie : spanDatum;
-    K.withTerrainSurface(surface,() => bridgeSection(bridge[i-1],bridge[i]));
+    K.withTerrainSurface(surface,() => bridgeSection(bridge[i-1],bridge[i],surface));
   }
   // The rectangular sections part on the outside of each centreline bend:
   // fill that wedge with deck, footway and guardrail.
@@ -1081,6 +1299,17 @@ export function build(K) {
   }
   K.withTerrainSurface(lowDatum,buildLowerDeck);
   function buildLowerDeck() {
+  // The rectangular deck pieces part on the outside of each bend: fill that wedge with deck and its lane finish.
+  for(let i=1;i<lower.length-1;i++) {
+    const P=lower[i],u0=[(P[0]-lower[i-1][0])/lowerLengths[i-1],(P[1]-lower[i-1][1])/lowerLengths[i-1]],u1=[(lower[i+1][0]-P[0])/lowerLengths[i],(lower[i+1][1]-P[1])/lowerLengths[i]];
+    for(const side of [-1,1]) {
+      const at=(u,off)=>[P[0]-u[1]*side*off,P[1]+u[0]*side*off],A=at(u0,9),B=at(u1,9);
+      if((B[0]-A[0])*u0[0]+(B[1]-A[1])*u0[1]<.01)continue;
+      K.slab([[P[0],P[1]],A,B],P[2],{mat:concrete,under:0x566160,edge:false});
+      if(side>0)K.hpoly('hangang_red_lane',[at(u0,4.25),at(u0,7.75),at(u1,7.75),at(u1,4.25)],P[2]+.015);
+      else if(lowerStarts[i]>180)K.hpoly('hangang_grey_pavers',[at(u0,4.375),at(u0,8.725),at(u1,8.725),at(u1,4.375)],P[2]+.014);
+    }
+  }
   for(let i=1;i<lower.length;i++) {
     const a=lower[i-1],b=lower[i],L=lowerLengths[i-1],start=lowerStarts[i-1],nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;
     const point=(s,off=0)=>[a[0]+(b[0]-a[0])*s/L+nx*off,a[1]+(b[1]-a[1])*s/L+nz*off];
@@ -1107,7 +1336,7 @@ export function build(K) {
     }
     for(const side of[-1,1]) {
       const omissions=viewingBays.map(q=>[q.s-q.half-start,q.s+q.half-start]).filter(([s,t])=>t>0&&s<L);
-      if(start<200)omissions.push([0,Math.min(L,200-start)]);
+      if(start<189.5)omissions.push([0,Math.min(L,189.5-start)]); // rails begin where the deck leaves the bank (bank line at 190)
       const edges=[0,L,...omissions.flat().filter(s=>s>0&&s<L)].sort((x,y)=>x-y);
       for(let k=1;k<edges.length;k++) {
         const s=edges[k-1],t=edges[k];if(omissions.some(([u,v])=>(s+t)/2>u&&(s+t)/2<v))continue;
@@ -1169,6 +1398,25 @@ export function build(K) {
     // Web stiffeners and bolt plates under the top deck make the repeating
     // structure readable without inventing a separate elevated pedestrian deck.
     for(const off of[-9,-3,3,9]){const q=lowerAt(s,off);box(q.x,13.35,q.z,.23,1.35,2.2,0x99968e,false,rot);}
+    // Night light for the lower deck: ONE registered luminaire per portal bay, on the centreline under the top
+    // deck in the bay after the portal. The night tiles keep the four lamps nearest each 10 m cell, so it hangs where it is farthest from the
+    // top deck's lamp pairs (halfway between two of them): there it never pushes a top-deck lamp out of a cell.
+    // It hangs about 14 m above the lower deck, so it needs twice a street lamp's strength (more fails the
+    // riverbank ratio of tests/daylight.mjs).
+    let best=0,far=-1;
+    for(let d=0;d<34;d++){const q=lowerAt(s+d),m=Math.min(...deckLampAt.map(([x,z])=>Math.hypot(x-q.x,z-q.z)));if(m>far){far=m;best=d;}}
+    const hang=lowerAt(s+best);
+    box(hang.x,11.98,hang.z,.9,.12,.45,{tex:'emit',color:0xffcf75},false,rot);
+    if(best)K.cyl({x:hang.x,y:12.04,z:hang.z,r:.04,h:2.6,mat:0x777c78,seg:6,solid:false});
+    K.streetLight?.(hang.x,11.98+spanDatum-relief(hang.x,hang.z),hang.z,2);
+  }
+  // The last bay hangs its luminaire about 40 m short of the north landing, which stayed black at night:
+  // one more luminaire of the same kind over the landing.
+  {
+    const p=lowerAt(lowerStarts.at(-1)-12),rot=Math.atan2(p.ux,p.uz);
+    box(p.x,11.98,p.z,.9,.12,.45,{tex:'emit',color:0xffcf75},false,rot);
+    K.cyl({x:p.x,y:12.04,z:p.z,r:.04,h:2.6,mat:0x777c78,seg:6,solid:false});
+    K.streetLight?.(p.x,11.98+spanDatum-relief(p.x,p.z),p.z,2);
   }
   });
   K.withTerrainSurface(lowDatum,() => {
@@ -1220,8 +1468,15 @@ export function build(K) {
   sign(['잠원한강공원 · 서울웨이브 →','강변 산책로'], -579,2,-800,5.6,1.0,Math.PI/2);
   K.withTerrainSurface(spanDatum,() => {
     sign(['반포대교','용산 · 녹사평 방면'], -621,19,-737,9,1.8,.37,'#18734c');
-    K.zone({name:'반포대교',floor:'상층',sub:'달빛무지개분수 · 용산 방면',poly:area(1085504592).poly,y0:12,y1:25,priority:3});
   });
+  // The deck comes down to the land roads at both ends: measure the zone from the deck itself,
+  // so the ground under the approaches is no longer called the upper deck.
+  const tieShare=(x,z,road,end)=>Math.min(1,Math.max(0,chainPosition(x,z,road,end))/Math.hypot(end[0]-road[0],end[1]-road[1]));
+  const deckTop=(x,z)=>{
+    const tn=tieShare(x,z,north,northSpan);if(tn<1)return northTie(x,z)+15*tn;
+    const ts=tieShare(x,z,south,southSpan);return ts<1?southTie(x,z)+15*ts:spanDatum+15;
+  };
+  K.withTerrainSurface(deckTop,()=>K.zone({name:'반포대교',floor:'상층',sub:'달빛무지개분수 · 용산 방면',poly:area(1085504592).poly,y0:0,y1:10,priority:3}));
   K.withTerrainSurface(lowDatum,() => {
   K.floorText('보행로',{x:-700,y:1.64,z:-924,w:2.5,h:3.5,rotY:-.37,fg:'#fff4d7'});
   K.zone({name:'잠수교',floor:'하층',sub:'보행전용교 공사 중 · 보행·자전거 통행',poly:area(1091571021).poly,y0:0,y1:7,priority:4});
@@ -1400,7 +1655,7 @@ export function build(K) {
   }
   // Warm interior glow and a few actual deck lamps; avoid point lights at pier feet.
   const nightObjects=[],nightLamps=[];
-  const warmGlass=new THREE.MeshBasicMaterial({color:0xffcf75,transparent:true,opacity:.6,depthWrite:false,side:THREE.DoubleSide});
+  const warmGlass=new THREE.MeshBasicMaterial({color:0xffcf75,transparent:true,opacity:.6,depthWrite:false}); // front side only: faces out, so it never hangs in front of the glass seen from inside
   for(const poly of[gSkin,cp]){
     const normals=K.orient(poly);
     for(let i=0;i<poly.length;i++){

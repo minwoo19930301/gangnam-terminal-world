@@ -28,7 +28,10 @@ async function visitAddresses() {
     page.on('pageerror', e => errors.push(e.message));
     try {
       await page.goto(url);
-      await page.waitForFunction(() => window.__world?.ready, null, {timeout:90000});
+      // A street address can open in a neighbouring district and reload once into the district it lands in.
+      // Wait until the loaded area is the one the player stands in, so no reload is pending during the checks.
+      await page.waitForFunction(() => window.__world?.ready &&
+        window.__world.wantedArea() === window.__world.area, null, {timeout:180000});
       const actual = await page.evaluate(async () => {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const {player, phys, renderer, K, errors} = window.__world;

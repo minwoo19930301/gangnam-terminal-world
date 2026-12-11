@@ -92,12 +92,51 @@ function buildForkSurfaces(K) {
 
   // A ribbon may change both width and crossfall. Emit its walk support in
   // narrow strips so the cambered verges and islands meet adjoining pavements.
+  // Each strip runs on past both of its rows on its own slope, far enough to cover the corner a row cut at a
+  // slant leaves beside a square strip end: strips that ended square at every bend left hairline slits
+  // between them, and people dropped through the drawn grass into the hollow under the deck.
   const asphalt=[];
-  function ribbon(rows,mat,walk=false) {
+  const cross=(p,q,r)=>(q[0]-p[0])*(r[2]-p[2])-(q[2]-p[2])*(r[0]-p[0]);
+  const overrun=(u,a,b,hw)=>{
+    const rx=b[0]-a[0], rz=b[2]-a[2], r=Math.hypot(rx,rz);
+    if(r<.02) return .1;
+    const c=Math.min(.95,Math.abs(u[0]*rx+u[1]*rz)/r);
+    return Math.min(.6,.1+hw*c/Math.sqrt(1-c*c));
+  };
+  // A raised planted band ends in faces over lower pavements and banks that run on beneath it. Where such a
+  // face is more than a step high it needs collision up to the grass, or one walks in under the band and drops.
+  function guardEdges(rows) {
+    const n=rows.length, mid=rows[n>>1], cx=(mid[0][0]+mid[1][0])/2, cz=(mid[0][2]+mid[1][2])/2;
+    const edges=[];
+    for(let i=1;i<n;i++) edges.push([rows[i-1][0],rows[i][0]],[rows[i-1][1],rows[i][1]]);
+    edges.push([rows[0][0],rows[0][1]],[rows[n-1][0],rows[n-1][1]]);
+    for(const [a,b] of edges){
+      const L=length(a,b);
+      if(L<.05) continue;
+      let nx=(b[2]-a[2])/L, nz=(a[0]-b[0])/L;
+      if(nx*(cx-(a[0]+b[0])/2)+nz*(cz-(a[2]+b[2])/2)>0){nx=-nx;nz=-nz;}
+      const m=Math.ceil(L/.3);
+      for(let j=0;j<m;j++){
+        const t0=j/m, t1=(j+1)/m, x=a[0]+(b[0]-a[0])*(t0+t1)/2, z=a[2]+(b[2]-a[2])*(t0+t1)/2;
+        const top=K.phys.support(x-nx*.1,z-nz*.1,14).y, low=K.phys.support(x+nx*.15,z+nz*.15,14).y;
+        if(top-low<=.5||low<.3) continue;
+        K.phys.addWall(a[0]+(b[0]-a[0])*t0,a[2]+(b[2]-a[2])*t0,a[0]+(b[0]-a[0])*t1,a[2]+(b[2]-a[2])*t1,low-.1,top,.04,'streets');
+      }
+    }
+  }
+  function ribbon(rows,mat,walk=false,fill=false) {
     for(let i=1;i<rows.length;i++){
       const [a,b]=rows[i-1], [c,d]=rows[i];
       const span=Math.max(length(a,b),length(c,d)), run=(length(a,c)+length(b,d))/2;
-      const corners=[a,c,d,b], uv=[[0,0],[0,run/5],[span/5,run/5],[span/5,0]];
+      let corners=[a,c,d,b], uv=[[0,0],[0,run/5],[span/5,run/5],[span/5,0]];
+      // A planted quad can fold (the last one of the tip has its inner lip corner inside the other three):
+      // split it at that corner so the grass covers the quad and does not hang out over the footway.
+      if(fill) {
+        const turn=k=>{const p=corners[(k+3)%4],q=corners[k],r=corners[(k+1)%4];return cross(p,q,r);};
+        const t=[0,1,2,3].map(turn), sum=t.reduce((x,y)=>x+y);
+        const reflex=t.findIndex(v=>v*sum<0);
+        if(reflex===1||reflex===3){corners=[...corners.slice(1),corners[0]]; uv=[...uv.slice(1),uv[0]];}
+      }
       if(mat==='asphalt') {
         for(const ids of [[0,1,2],[0,2,3]]) {
           const tri=ids.map(j=>corners[j]);
@@ -105,6 +144,15 @@ function buildForkSurfaces(K) {
           K.quad(mat,[...tri,tri[2]],[0,1,0],[...ids.map(j=>uv[j]),uv[ids[2]]]);
         }
       } else K.quad(mat,corners,[0,1,0],uv);
+      // Planted bands also get the two drawn triangles of each quad as walk support: where the quad is
+      // folded (the last one of the tip), the strips fan out and leave gaps between them.
+      if(fill) for(const tri of [[corners[0],corners[1],corners[2]],[corners[0],corners[2],corners[3]]]) {
+        const [p,q,r]=tri, ux=q[0]-p[0], uz=q[2]-p[2], vx=r[0]-p[0], vz=r[2]-p[2], det=ux*vz-uz*vx;
+        if(Math.abs(det)<.01) continue;
+        const gx=((q[1]-p[1])*vz-(r[1]-p[1])*uz)/det, gz=((r[1]-p[1])*ux-(q[1]-p[1])*vx)/det;
+        const f=K.phys.addSurface(tri.map(v=>[v[0],v[2]]),p[1],{tag:'streets'}), base=f.heightOffset;
+        f.heightOffset=(x,z)=>(base?base(x,z):0)+gx*(x-p[0])+gz*(z-p[2]);
+      }
       if(!walk || run<.02) continue;
       const strips=Math.max(1,Math.ceil(span/1.6));
       for(let j=0;j<strips;j++){
@@ -112,14 +160,15 @@ function buildForkSurfaces(K) {
         if(dist<.02) continue;
         const across=[(b[0]-a[0]+d[0]-c[0])*.5,(b[2]-a[2]+d[2]-c[2])*.5];
         const width=Math.abs((q[0]-p[0])*across[1]-(q[2]-p[2])*across[0])/dist;
-        K.phys.addRamp(p[0],p[2],q[0],q[2],width/(strips*2)+.06,p[1],q[1],{tag:'streets'});
+        const hw=width/(strips*2)+.06, u=[(q[0]-p[0])/dist,(q[2]-p[2])/dist], slope=(q[1]-p[1])/dist;
+        const e0=overrun(u,a,b,hw), e1=overrun(u,c,d,hw);
+        K.phys.addRamp(p[0]-u[0]*e0,p[2]-u[1]*e0,q[0]+u[0]*e1,q[2]+u[1]*e1,hw,p[1]-slope*e0,q[1]+slope*e1,{tag:'streets'});
       }
     }
   }
 
   // Clip paint to each actual asphalt facet. Interpolating just the ends of a
   // stripe spanning a twisted junction can leave its middle inside the road.
-  const cross=(p,q,r)=>(q[0]-p[0])*(r[2]-p[2])-(q[2]-p[2])*(r[0]-p[0]);
   function drawMark(poly,mat) {
     let remaining=[poly];
     const bounds=K.polyBBox(poly.map(p=>[p[0],p[2]]));
@@ -215,7 +264,8 @@ function buildForkSurfaces(K) {
   const planted = {tex:'grass',color:0x84946c};
   const raised = p=>[p[0],p[1]+.42,p[2]];
   const plantRows=lip.map((p,i)=>[raised(p),raised(bank[i])]);
-  ribbon(plantRows,planted,true);
+  ribbon(plantRows,planted,true,true);
+  guardEdges(plantRows);
   for (let i=1;i<lip.length;i++) {
     const a=lip[i-1],b=lip[i];
     const face=[a,b,raised(b),raised(a)], n=[(b[2]-a[2])/length(a,b),0,(a[0]-b[0])/length(a,b)];
@@ -231,8 +281,10 @@ function buildForkSurfaces(K) {
     K.quad(0x988b80,[p,q,[q[0],relief(q[0],q[2])-.06,q[2]],[p[0],relief(p[0],p[2])-.06,p[2]]],norm);
     K.phys.addWall(p[0],p[2],q[0],q[2],Math.min(relief(p[0],p[2]),relief(q[0],q[2]))-.1,Math.min(p[1],q[1]),.04,'streets');
   }
-  ribbon([[raised(bank.at(-1)),raised(lip.at(-1))],[
-    vertex(gardenPoint(396.5,34.5),collectorY(gardenPoint(396.5,34.5))),vertex(gardenPoint(403,26),collectorY(gardenPoint(403,26)))]],planted,true);
+  const tipRows=[[raised(bank.at(-1)),raised(lip.at(-1))],[
+    vertex(gardenPoint(396.5,34.5),collectorY(gardenPoint(396.5,34.5))),vertex(gardenPoint(403,26),collectorY(gardenPoint(403,26)))]];
+  ribbon(tipRows,planted,true,true);
+  guardEdges(tipRows);
 
   // Match both kerbs at the same station. Equal fractions of the two road
   // lengths join different stations around the bend and fold the island

@@ -355,6 +355,8 @@ export function build(K) {
   function zoneAtApproach(details, footprint, approach) {
     K.phys.addZone({...details, place:meta.id, poly:footprint});
     K.zone({...details, poly:approach});
+    // Night room light reads map zones only: light the whole footprint, not just the approach patch.
+    K.coveredLightWell(footprint, details.y0, details.y1);
   }
 
   // Both streaming areas can see 2F across the plaza. Build each shared
@@ -374,7 +376,7 @@ export function build(K) {
     if (!furnishings.has(floor)) {
       const queue = []; furnishings.set(floor, queue);
       const y = LV[floor] ?? LV.B1;
-      const shared=['2F','3F','4F','5F','6F','7F','8F','9F','10F'].includes(floor), opt={ floor, y0: y, y1: floor === '1M' ? LV['2F'] : LV[nextOf(floor)],
+      const shared=['2F','3F','4F','5F','6F','7F','8F','9F','10F','11F'].includes(floor), opt={ floor, y0: y, y1: floor === '1M' ? LV['2F'] : LV[nextOf(floor)],
         poly: shared ? rect(0, 0, UW, 150) : floor === '1M' ? rect(...MEZZ) : UPPER.has(floor) ? rect(0, VS, UW, VD) : FULL,
         name: `${floor} 매장 집기` };
       retailDetail(opt, () => { for (const build of queue) build(); });
@@ -540,7 +542,9 @@ export function build(K) {
   // The recessed 1 GATE bay is between the north boutiques.
   const groundPortalOutline=[P(0,0),P(29.7,0),P(29.7,5),P(39.5,5),P(39.5,0),P(UW,0),P(UW,VD),P(0,VD)];
   exWall('N', 5, 29.7, 39.5, 0, 7, { mat: 'ssg_granite', openings: [{ ...dOp(34.6, 9.8), y1: 5.7 }] });
-  for (const u of [29.7, 39.5]) wall(u, 0, u, 5, 0, 7, { mat: 'ssg_granite', thick: 0.22 });
+  // Recess cheeks: granite towards the open gate bay, interior finish towards the rooms behind.
+  wall(29.7, 0, 29.7, 5, 0, 7, { mat: IN, mat2: 'ssg_granite', thick: 0.22 });
+  wall(39.5, 0, 39.5, 5, 0, 7, { mat: 'ssg_granite', mat2: IN, thick: 0.22 });
   exWall('E', UW, 0, 18.5, 0, 7, { mat: 'ssg_tower_stone' });
   exWall('E', UW, 18.5, VS, 0, 7, { mat: 'ssg_granite' });
   exWall('E', UW, VS, VD, 0, 7, { mat: 'ssg_granite', openings: [{ ...dOp(EAST_GATE, eastGateWidth), y1: 3.45 }] });
@@ -1170,6 +1174,8 @@ export function build(K) {
   K.stairs(...P(4.35,113.20),...P(4.35,119.20),{ya:9.4,yb:11.8,w:1.4,mat:0x4b3d37,sideMat:0xe9e4dc,railMat:0x8a7756});
   K.slab(rect(1.65,112.45,5.15,113.75),9.4,{mat:0x5a4c45,thick:.15,under:false,ceil:false,edge:false});
   for(const [a,b,c,d] of [[1.65,112.5,1.65,119.2],[5.15,112.5,5.15,119.2],[1.65,112.5,5.15,112.5],[1.65,119.2,3.55,119.2]])wall(a,b,c,d,11.8,12.8,{mat:0x4b4944,thick:.05});
+  // The 2F outline stops at the recessed glazing: close the 1F/1M ceiling under that band with a stone ledge.
+  K.slab(rect(23, 0, 44, BAY_BACK), LV['2F'], { mat: 'ssg_granite', thick: TH['2F'], under: CEIL, walk: false, edge: false });
   // Continue the annex landing and its public connection on the upper levels.
   for(const id of ['6F','7F','8F','9F','10F','11F']){
     const y=LV[id], bounds=[0,VD,UW,145.3];
@@ -1475,7 +1481,11 @@ export function build(K) {
       faceQuad(wcMat,'N',34.5,y+2.025,1.25,.38,.05,142.0);
       K.phys.addZone({name,place:meta.id,floor:id,poly:rect(frontU,shopBackV,backU,roomEnd),y0:y,y1:y+3.18,priority:4});
     }else{
-      box(frontU-.09,doorV,.045,1.52,y,2.32,0xd4cec5,{solid:false});
+      // Closed entrance: a shut door leaf with jambs, head and pull, like the 6F-11F annex doors.
+      box(frontU-.09,doorV,.04,1.0,y,2.25,0x6f675b,{solid:false});
+      for(const offset of [-.53,.53])box(frontU-.09,doorV+offset,.055,.055,y,2.25,0x9d9587,{solid:false});
+      box(frontU-.09,doorV,.065,1.115,y+2.25,.065,0x9d9587,{solid:false});
+      box(frontU-.12,doorV+.36,.05,.1,y+.98,.16,0xcfc8b8,{solid:false});
     }
     if(id==='5F') {
       const [bagSide,shopFront] = upperPlanPoint(id,1660,792);
@@ -1819,6 +1829,8 @@ export function build(K) {
       const floors = ELV_FLOORS.filter(f => f.y >= lo && f.y <= hi)
         .map(f => ({...f, dx:dest[0]-x, dz:dest[1]-z}));
       const el=K.elevator({name:`신세계 고객 엘리베이터 (${bank.key} ${i+1}호기)`,x,z,rotY:FACE[face],w:2.4,d:2.2,floors,mat:0xc9c2b4,topH:lo===hi?4.65:3.2});
+      // Close the 0.3m slot between the two cars' back walls, so the pair reads as one shaft from behind.
+      if(byFloor&&i===1&&lo===hi){const bu=carU+(face==='W'?1.1:-1.1);wall(bu,vv-1.5,bu,vv-1.2,lo,lo+4.65,{mat:0xc9c2b4,thick:.15});}
       // Existing lower lobbies are remotely connected; they are not a
       // measured continuation of these upper-floor shafts. Preserve just the
       // return choices required by their corresponding lower-floor menus.
@@ -1978,6 +1990,14 @@ export function build(K) {
       const [v0, v1] = lane === 0 ? [vA, vB] : [vB, vA];
       const a = P(u, v0), b = P(u, v1);
       K.stairs(a[0], a[1], b[0], b[1], { w: 1.6, ya, yb, mat: { tex: 'darkstone', color: 0xb0aaa2 }, railMat: 0x5c6166 });
+      // The drawn stair block is solid: keep visitors from walking into the space under the flight.
+      const n = 8, dv = (v1 - v0) / n;
+      for (let i = 1; i < n; i++) for (const du of [-.8, .8]) {
+        const p = P(u + du, v0 + dv * i), q = P(u + du, v0 + dv * (i + 1));
+        K.phys.addWall(p[0], p[1], q[0], q[1], ya, ya + (yb - ya) * i / n - .02, .05, 'shinsegae');
+      }
+      const e0 = P(u - .8, v1), e1 = P(u + .8, v1);
+      K.phys.addWall(e0[0], e0[1], e1[0], e1[1], ya, yb - .05, .05, 'shinsegae');
     }
     // guards around each floor's stair hole
     for (let s = Math.max(1,first); s <= top; s++) {
@@ -2627,6 +2647,9 @@ export function build(K) {
       ['sw_plaza','메가박스 · 영풍문고 · 원형 광장',[371,775,904,1155]],
     ];
     for(const[id,name,r]of zoneSpecs)if(id!=='market'&&BPOLY(BRECT(...r)).length>=3)K.zone({name,floor:'B1',sub:'신세계백화점 강남점 · 지하1층',poly:BPOLY(BRECT(...r)),y0:y,y1:0,priority:3});
+    // Strips beside the zones (east of the north deli, round the north lifts) are in no zone:
+    // light the whole B1 floor under the 1F slab at night. Nothing changes by day.
+    K.coveredLightWell(basementOutline,y,0);
     for(const c of cells){
       if(worldPoly(c).length<3)continue;
       K.zone({name:c.name,floor:'B1',mapArrival:counterArrivals.get(c.name),sub:c.brands?c.brands.join(' · '):'신세계 강남점 지하1층',poly:c.name==='대형 캐리어 무인 물품보관함'?rect(...(()=>{const [u0,v0,u1]=uvRect(c);return[u0+.2,v0+.08,u1-.2,v0+.53];})()):worldPoly(c),y0:y,y1:-1,priority:c.kind==='service'?6:5});
@@ -2806,9 +2829,17 @@ export function build(K) {
         // Lettering sits on the lintel of the 3 m entrance (u 6.6-9.6), on the aisle face.
         sg('BO&MIE',2.33,-.14,y+3.10,2.8,.42,{bg:null,fg:'#bc9552',bold:false,font:'Georgia, serif'});
         sg('VIENNOISERIE · PATISSERIE',2.33,-.14,y+2.79,2.6,.14,{bg:null,fg:'#bc9552',bold:false});
-        for(let row=0;row<3;row++){
-          bb(W/2,D-.42,W-.3,.65,y+.48+row*.48,.045,{tex:'wood',color:0xc8a77b});
-          for(let s=.4;s<W-.3;s+=.38){const[u,v]=at(s,D-.42);if(!fits(c,u,v,.35,.35))continue;const[x,z]=P(u,v);K.dome({x,z,y:y+.58+row*.48,rx:.15,ry:.095,rz:.11,seg:8,rings:5,mat:0xd4a369});}
+        // The cell is L-shaped, so the bread wall spans only the run that fits (one full-width board fell outside it and left the loaves floating).
+        const run=[];for(let s=.4;s<W-.3;s+=.38)if(fits(c,...at(s,D-.42),.38,.65))run.push(s);
+        if(run.length){
+          const s0=run[0]-.19,s1=run[run.length-1]+.19,mid=(s0+s1)/2,len=s1-s0,dark={tex:'wood',color:0x3b2a20};
+          bb(mid,D-.42,len,.65,y,.52,dark,true); // just too high to step onto
+          bb(mid,D-.07,len,.05,y,1.9,dark,true);
+          for(const s of [s0+.025,s1-.025])bb(s,D-.42,.05,.65,y+.48,1.42,dark);
+          for(let row=0;row<3;row++){
+            bb(mid,D-.42,len,.65,y+.48+row*.48,.045,{tex:'wood',color:0xc8a77b});
+            for(const s of run){const[x,z]=P(...at(s,D-.42));K.dome({x,z,y:y+.58+row*.48,rx:.15,ry:.095,rz:.11,seg:8,rings:5,mat:0xd4a369});}
+          }
         }
       }
       if(c.name==='발효곳간'){
@@ -6781,7 +6812,11 @@ export function build(K) {
     // The centre of the floor footprint is the open atrium. Use the public
     // landing beside the south hall as its map destination.
     const mezzanineFloor={name:'신세계백화점 중층',floor:fl,sub:'액세서리 · 여행 · 식음료',y0:y,y1:LV['2F'],priority:1};
-    zoneAtApproach(mezzanineFloor,rect(...MEZZ),rect(24.1,66.65,25.9,67.35));
+    // Same outline as the 1M slab: the recessed 1 GATE bay is open air under the canopy, not mezzanine.
+    zoneAtApproach(mezzanineFloor,groundPortalOutline,rect(24.1,66.65,25.9,67.35));
+    // No 2F slab covers the north bay: the hall rises to the rolled glass canopy between the stone cheeks
+    // and the recessed curtain wall. Its night room light follows the canopy underside in steps kept below the glass.
+    for(const [v0,v1,top] of [[1,2,8.1],[2,3.5,9.1],[3.5,5,9.9],[5,BAY_BACK,11]])K.coveredLightWell(rect(23,v0,44,v1),LV['2F'],top);
     const remappedFace={N:'E',S:'W',E:'N',W:'S'};
     // The café projects into the end of the aisle beside Upper House. Only
     // the short north face between the lounge and the partition is its entry.
@@ -8136,7 +8171,8 @@ export function build(K) {
               box(u,v,along?.65:.18,along?.18:.65,y,H,0xcfc8bd,{solid:false});
               for(let h=.6;h<H;h+=.6)box(u,v,along?.66:.19,along?.19:.66,y+h,.015,0xb7afa4,{solid:false});
             }
-            const tu=u+(along?span/2+.35:0),tv=v+(along?0:span/2+.35),du=f==='W'?.38:f==='E'?-.38:0,dv=f==='N'?.38:f==='S'?-.38:0;
+            // Tiffany's last south-front plinth would pass its east passage wall and stand out on the Central City landing.
+            const tu=Math.min(u+(along?span/2+.35:0),c.name==='티파니앤코'&&f==='S'?Math.max(u0,u1)-span/2-.3:Infinity),tv=v+(along?0:span/2+.35),du=f==='W'?.38:f==='E'?-.38:0,dv=f==='N'?.38:f==='S'?-.38:0;
             box(tu+du,tv+dv,along?span:.5,along?.5:span,y+.08,.32,0xe7dfcf,{solid:false});
             lightPanel(tu+du,tv+dv,y+2.7,along?span:.5,along?.5:span,0xfff1db);
             box(tu+du,tv+dv,.28,.2,y+.43,.3,0x665a49,{solid:false});
@@ -9214,14 +9250,13 @@ export function build(K) {
     const cornerBank=UPPER_BANKS.find(b=>b.key==='본관 코너');
     const [carU,carV]=cornerLiftCentre(id,cornerBank),lobby=cornerGuides[id];
     serviceFill=serviceFill.flatMap(r=>cutRect(r,[carU-3.8,carV-3.1,carU+3.8,carV+3.1]));
-    // The continuous lift bank is at the far edge of this service strip.
-    // Carve its common lobby through the enclosed service fill rather than
-    // placing visible shafts behind solid walls. Bounds are approximate.
-    serviceFill=serviceFill.flatMap(r=>cutRect(r,[.2,80.0,u+.2,84.7]));
+    // The lift bank that once stood at the far edge of this strip now stops at
+    // the guide positions (bridgeLiftFront), so its old lobby stays enclosed
+    // back-of-house instead of an empty dead-end recess.
     // Leave the relocated schematic stairs and their two landing doors open.
     if(MAIN.indexOf(id)<=MAIN.indexOf('8F'))serviceFill=serviceFill.flatMap(r=>cutRect(r,[0,37.2,u+.2,52.2]));
     // 8F and above: the upper core (BASE_CORES[1]) stands at v 61.8-76.2.
-    const upperCore=MAIN.indexOf(id)>=MAIN.indexOf('8F')&&u<5.8,liftGap=vEnd>81.5?[{at:82.0-76.2,w:4.2,y0:y,y1:y+2.7}]:[];
+    const upperCore=MAIN.indexOf(id)>=MAIN.indexOf('8F')&&u<5.8;
     if(upperCore)serviceFill=serviceFill.flatMap(r=>cutRect(r,[0,61.6,u+.2,76.4]));
     for(const r of serviceFill)if(r[2]>r[0])boxR(...r,y,3.4,0xe7e1d6);
     for(const v of[7.2,vEnd])wall(0,v,u,v,y,y+3.4,{mat:0xe7e1d6,thick:.16});
@@ -9230,17 +9265,16 @@ export function build(K) {
     ]:[];
     if(lobby && Math.abs(carU+1.1-u)<.2)openings.push({at:carV-7.2,w:5.4,y0:y,y1:y+3.4});
     if(MAIN.indexOf(id)<=MAIN.indexOf('8F'))for(const v of [38.6,50.8])if(v>7.2&&v<vEnd)openings.push({at:v-7.2,w:2.0,y0:y,y1:y+2.3});
-    if(vEnd>81.5)openings.push({at:82.0-7.2,w:4.2,y0:y,y1:y+2.7});
     if(u<5.8&&MAIN.indexOf(id)<=MAIN.indexOf('8F')) {
       wall(u,7.2,u,Math.min(vEnd,37.5),y,y+3.4,{mat:0xe7e1d6,thick:.16,openings});
       if(upperCore){
         wall(u,51.9,u,61.8,y,y+3.4,{mat:0xe7e1d6,thick:.16});
-        if(vEnd>76.2)wall(u,76.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings:liftGap});
+        if(vEnd>76.2)wall(u,76.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16});
       } else
-      if(vEnd>51.9)wall(u,51.9,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings:vEnd>81.5?[{at:82.0-51.9,w:4.2,y0:y,y1:y+2.7}]:[]});
+      if(vEnd>51.9)wall(u,51.9,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16});
     } else if(upperCore){
       wall(u,7.2,u,61.8,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings:openings.filter(o=>o.at+7.2<61.8)});
-      if(vEnd>76.2)wall(u,76.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings:liftGap});
+      if(vEnd>76.2)wall(u,76.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16});
     } else wall(u,7.2,u,vEnd,y,y+3.4,{mat:0xe7e1d6,thick:.16,openings});
     if(lobby){
       const edge={mat:0xe7e1d6,thick:.11};
@@ -9303,18 +9337,31 @@ export function build(K) {
   // dining wing and enclosed links; the four gravel corners have no floor.
   // Extend the approximate 11F lobby behind the moved corner bank and guard
   // its exposed edges; keep the existing link into the garden clear.
-  const gardenLink=[30.9,gardenBar[3],37,93.6],cornerLobby=[6.8,11.1,13.1,17.85],cornerLink=[12.9,15.85,gardenBar[0]+.06,17.85];
+  // The lobby reaches the lift fronts: its west side is the two car fronts themselves.
+  const [cornerCarU11,cornerCarV11]=cornerLiftCentre('11F'),cornerFront11=cornerCarU11+1.1;
+  const gardenLink=[30.9,gardenBar[3],37,93.6],cornerLobby=[cornerFront11,11.1,13.1,17.85],cornerLink=[12.9,15.85,gardenBar[0]+.06,17.85];
   const gardenLiftLobby=[19.6,82.45,30.95,90.15]; // Side hall between the bridge and dining wing.
   const gardenServiceLink=[5.4,86.9,19.6,90.15],gardenServiceEntry=[6.9,85.1,9.6,87.0];
   const gardenWalkRects=[gardenLink,cornerLobby,cornerLink,gardenLiftLobby,gardenServiceLink,gardenServiceEntry];
   const gardenFloor={mat:{tex:'tile',color:0xd8d4c9,gloss:.3},thick:.05,under:false,ceil:false,edge:false};
   K.slab(gardenCross.map(p=>P(...p)),LV['11F'],gardenFloor);
   for(const r of gardenWalkRects)K.slab(rect(...r),LV['11F'],gardenFloor);
+  // The two corner cars stand west of the lobby on the bare roof plate: give them the lobby tile too.
+  K.slab(rect(cornerCarU11-1.3,Math.min(11.1,cornerCarV11-2.7),cornerFront11,Math.max(17.85,cornerCarV11+2.7)),LV['11F']+.01,gardenFloor);
   K.slab(rect(0,84.65,UW,VD),LV['11F'],{...gardenFloor,mat:floorMat['11F'],holes:[]});
   // 호경전's outlined northern edge projects 1.14m beyond the dining plate.
   for(const c of upperGuidePlans['11F'].cells)for(const r of c.model.parts)if(r[1]<84.65)K.slab(rect(r[0],r[1],r[2],Math.min(r[3],84.65)),LV['11F'],{...gardenFloor,mat:floorMat['11F']});
   const isGardenPublic=(u,v)=>v>=84.65||inR(u,v,gardenBar)||inR(u,v,gardenArm)||gardenWalkRects.some(r=>inR(u,v,r));
   K.zone({name:'S GARDEN',floor:'11F',sub:'옥상 정원',poly:gardenCross.map(p=>P(...p)),y0:LV['11F'],y1:LV.RF+3,priority:2});
+  // The open roof garden gets no room light at night: low path lamps along the edges of the cross,
+  // about 18 m apart, each registered as a weak luminaire so that it does not crowd out the street below.
+  for(const[u,v]of[[gardenBar[2]-1,12],[gardenBar[2]-1,28],[gardenBar[2]-1,62],[gardenBar[2]-1,78],
+    [gardenBar[0]+1,12],[gardenBar[0]+1,62],[gardenBar[0]+1,78],
+    [gardenArm[0]+1.2,gardenArm[1]+1],[gardenArm[0]+1.2,gardenArm[3]-1],[gardenArm[2]-1.2,gardenArm[1]+1],[gardenArm[2]-1.2,gardenArm[3]-1]]){
+    box(u,v,.1,.1,LV['11F'],3,0x4a4f4c);box(u,v,.26,.26,LV['11F']+3,.14,0x3c4144,{solid:false});
+    box(u,v,.2,.2,LV['11F']+2.98,.025,{tex:'emit',color:0xffe9bd},{solid:false});
+    const[x,z]=P(u,v);K.streetLight?.(x,LV['11F']+2.95,z,.23);
+  }
   for(let i=0;i<gardenCross.length;i++){
     const a=gardenCross[i],b=gardenCross[(i+1)%gardenCross.length];
     let pieces=[[...a,...b]];
@@ -9328,16 +9375,23 @@ export function build(K) {
     openings:u===gardenLink[0]?[{at:86.9-gardenLink[1],w:7.6,y0:LV['11F'],y1:LV['11F']+2.7}]:[]});
   hq(...gardenLink,LV['11F']+3.2,CEIL,false);
   K.phys.addCeiling(rect(...gardenLink),LV['11F']+3.2,{});
-  for(const p of[[13.1,11.1,13.1,15.85],[6.8,11.1,13.1,11.1],[13.1,15.85,gardenBar[0],15.85],[6.8,17.85,gardenBar[0],17.85],[6.8,11.1,6.8,17.85],
+  for(const p of[[13.1,11.1,13.1,15.85],[cornerFront11,11.1,13.1,11.1],[13.1,15.85,gardenBar[0],15.85],[cornerFront11,17.85,gardenBar[0],17.85],
+    [cornerFront11,11.1,cornerFront11,cornerCarV11-2.55],[cornerFront11,cornerCarV11-.15,cornerFront11,cornerCarV11+.15],[cornerFront11,cornerCarV11+2.55,cornerFront11,17.85],
     [19.6,82.45,30.9,82.45],[19.6,90.15,30.9,90.15],[19.6,82.45,19.6,86.9],
     [5.4,86.9,6.9,86.9],[9.6,86.9,19.6,86.9],[5.4,90.15,19.6,90.15],[5.4,86.9,5.4,90.15],
     [6.9,85.1,6.9,86.9],[9.6,85.1,9.6,86.9],[6.9,85.1,9.6,85.1]])wall(...p,LV['11F'],LV['11F']+2.7,{mat:0xe7e1d6,thick:.15});
-  hq(9.2,11.1,13.1,17.85,LV['11F']+2.7,CEIL,false);hq(...cornerLink,LV['11F']+2.7,CEIL,false);
+  hq(cornerFront11,11.1,13.1,17.85,LV['11F']+2.7,CEIL,false);hq(...cornerLink,LV['11F']+2.7,CEIL,false);
   hq(...gardenLiftLobby,LV['11F']+2.7,CEIL,false);
   // This enclosed lift hall, partly outside the dining-wing slab, already
   // has a soffit. Its covered end sees the same interior light as the doors.
   K.phys.addCeiling(rect(...gardenLiftLobby),LV['11F']+2.7,{});
   hq(...gardenServiceLink,LV['11F']+2.7,CEIL,false);hq(...gardenServiceEntry,LV['11F']+2.7,CEIL,false);
+  // The corner lobby, its link and the service passage are roofed too: give them the collision
+  // ceiling that the night room light looks for (headroom 2.7 m, as drawn).
+  for(const r of[cornerLobby,cornerLink,gardenServiceLink,gardenServiceEntry])K.phys.addCeiling(rect(...r),LV['11F']+2.7,{});
+  // The two corner cars open onto the lobby but stand west of it: light them and the lobby as one roofed room at night.
+  K.coveredLightWell(rect(cornerCarU11-1.3,Math.min(11.1,cornerCarV11-2.7),13.1,Math.max(17.85,cornerCarV11+2.7)),LV['11F'],LV['11F']+2.7);
+  K.coveredLightWell(rect(...cornerLink),LV['11F'],LV['11F']+2.7);
   zone('S GARDEN 연결통로','11F','전문식당가 · 고객 엘리베이터',gardenLink,LV['11F'],LV['11F']+3.2,3);
 
   // The former hotel sign and blocked stub were at the old, compressed-plan
@@ -9383,7 +9437,10 @@ export function build(K) {
   // Official service icons identify an entrance, not the unseen room behind it.
   // These trims, text panels and HUD zones add no collision walls or floor surfaces.
   for(const service of upperServicePoints){
-    const {floor,name,pixel,face}=service,[u,v]=upperPlanPoint(floor,...pixel),y=LV[floor],f=upperFace[face];
+    const {floor,name,pixel,face}=service,[u,planV]=upperPlanPoint(floor,...pixel),y=LV[floor],f=upperFace[face];
+    // The 6F–11F annex icons fall on or just past the corridor's far wall (v 145.3): keep each trim on its near face,
+    // or the wall hides it (6F, 10F) or it stands free of the wall.
+    const v=face==='W'&&planV>140?145.13:planV;
     if(service.lobbyStep || floor==='5F' || ((floor==='2F'||annexRestrooms[floor])&&v>140))continue; // These entrances have their own walkable landings.
     // The guide-derived 2F–5F annex extends beyond the old 84.7m frame.
     // Keep each icon's HUD zone local to its supported apron instead of
@@ -9396,6 +9453,12 @@ export function build(K) {
       const along=f==='N'||f==='S';
       for(const offset of [-.52,.52])box(u+(along?offset:0),v+(along?0:offset),.055,.055,y,2.25,0x9d9587,{solid:false});
       box(u,v,along?1.1:.065,along?.065:1.1,y+2.25,.065,0x9d9587,{solid:false});
+      // A closed door leaf only on the annex entries (face 'W'), which sit on a solid wall, so the trim
+      // reads as a shut door. The main-wing trims stand free in the open hall and stay open frames.
+      if(face==='W'){
+        box(u,v,along?.985:.04,along?.04:.985,y,2.25,0x6f675b,{solid:false});
+        box(u+(along?.36:0),v+(along?0:.36),along?.05:.1,along?.1:.05,y+.98,.16,0xcfc8b8,{solid:false});
+      }
       sign(name,u,v,y+2.58,f,1.75,.45,{bg:'#34332f',fg:'#f3eee3',bold:false,twoSided:true,pxPerM:64});
     });
   }
@@ -10404,6 +10467,8 @@ export function build(K) {
         for(let row=0;row<rows;row++)for(let i=0;i<n;i++)fn(a-w/2+.3+i*(w-.6)/Math.max(1,n-1),rear-.15,.59+row*.61,i+bay*n,row);
       }
     };
+    let rearRail=null; // [depth, length] of the full-width rear rail, when apparel() hangs one
+    const sideRails=[]; // [a, b, length] of the side-lane rails apparel() hangs
     const apparel=(small=false,underwear=false)=>{
       // Individual front-facing garments remain readable from the white aisle.
       const len=Math.min(8.8,W-.8);
@@ -10413,7 +10478,11 @@ export function build(K) {
       }else if(id==='4F'&&name==='이자벨 마랑'&&ctx.rearOpenFrom!==undefined){
         const span=Math.max(0,Math.min(W,ctx.rearOpenFrom)-.5);
         if(span>.65)rail(.25+span/2,Math.max(1,D-.8),span,small,underwear);
-      }else rail(W/2,Math.max(1,D-.8),len,small,underwear);
+      }else if(id==='5F'&&name==='윤진모피'){
+        // The three bridge lift doors stand right behind this booth: two coat forms
+        // at its ends instead of a full-width rear rail, so the doors are seen clear.
+        mannequin(.5,D-.45);mannequin(W-.5,.6);
+      }else{rearRail=[Math.max(1,D-.8),len];rail(W/2,rearRail[0],len,small,underwear);}
       if(D>4.2&&sideWidth>1.05){
         const lanes=Math.max(1,Math.min(3,Math.floor(sideWidth/2.6))),rows=Math.max(1,Math.min(4,Math.floor((D-2.4)/2.6)));
         for(let side=0;side<2;side++)for(let lane=0;lane<lanes;lane++)for(let row=0;row<rows;row++){
@@ -10422,7 +10491,7 @@ export function build(K) {
           if(id==='5F'&&name==='미스지 컬렉션'&&side===0)continue;
           const a=side===0?.4+(lane+.5)*sideWidth/lanes:W-.4-(lane+.5)*sideWidth/lanes,b=2.8+row*2.6;
           if(b>D-1.65||(a>W*.65&&b>D*.65))continue;
-          rail(a,b,Math.min(sideWidth/lanes-.3,2.8),small,underwear);
+          rail(a,b,Math.min(sideWidth/lanes-.3,2.8),small,underwear);sideRails.push([a,b,Math.min(sideWidth/lanes-.3,2.8)]);
         }
       }
       if(W>4.6&&D>3.3&&!(id==='2F'&&name==='몽클레르')){
@@ -14600,7 +14669,7 @@ export function build(K) {
         if(W>2.2&&D>1.8)fsign('금강',W/2,D-.48,y+2.55,Math.min(1.7,W-.5),.25,{bg:null,fg:'#393a38',twoSided:true});
       }
       if(id==='4F'&&/캐주얼 슈즈|컨템포러리 슈즈|국내 슈즈|컴포트 슈즈/.test(name))
-        B(W/2,D-.42,Math.min(W-.5,5.0),.08,.52,1.75,{tex:'emit',color:0x80b8e0});
+        B(W/2,D-.42,Math.min(W-.5,5.0),.08,.52,1.75,{tex:'emit',color:0xeee6d4});
       if(id==='4F'&&name.startsWith('분더샵 슈')&&W>8&&D>3){
         // The 2026-11-10 Gangnam directory lists René Caovilla, Saint Laurent
         // and Balenciaga together in this shared concession. The directory
@@ -14918,12 +14987,23 @@ export function build(K) {
     // Staff remain behind/alongside the counter; customers are clear of the centre aisle.
     // Very small cut fragments are stock niches, not separate staffed shops.
     if(W>2.1&&D>1.2&&!(id==='2F'&&name==='헬렌카민스키')&&!(id==='5F'&&name==='킨더살몬')&&!(id==='3F'&&name==='알라이아')){
-      person(Math.min(W-.58,Math.max(.58,W*.78)),D<2?.5:Math.min(D-.5,Math.max(.7,D*.86)),{shirt:staffColor,pants:0x222828});
+      let sa=Math.min(W-.58,Math.max(.58,W*.78)),sb=D<2?.5:Math.min(D-.5,Math.max(.7,D*.86));
+      const inSideRail=(a,b)=>sideRails.find(r=>Math.abs(b-r[1])<.5&&Math.abs(a-r[0])<r[2]/2+.25);
+      let staffSide=null;
+      // The spot behind the counter is inside the rear garment rail in most apparel shops: stand beside the counter instead.
+      if(rearRail&&D>=2&&Math.abs(sb-rearRail[0])<.6&&Math.abs(sa-W/2)<rearRail[1]/2+.3){
+        sa=Math.max(.58,W*.76-(Math.min(1.4,W*.23)/2+.45));sb=Math.max(.5,Math.min(D*.78,rearRail[0]-.75));
+        // In wide, shallow shops that spot is inside a side-lane rail: stand just past its end, on the centre lane.
+        staffSide=inSideRail(sa,sb);
+        if(staffSide)sa=staffSide[0]+(staffSide[0]>W/2?-1:1)*(staffSide[2]/2+.45);
+      }
+      person(sa,sb,{shirt:staffColor,pants:0x222828});
       if(W*D>55)person(W*.22,Math.max(.7,D*.83),{shirt:staffColor,pants:0x252b2c});
       if(W*D>120)person(W*.76,Math.max(.8,D*.52),{shirt:staffColor,pants:0x252b2c});
       if(kind!=='rest'&&kind!=='cafe'&&kind!=='lounge'&&!(id==='5F'&&name==='더일마')&&!(id==='4F'&&name==='라움')){
         if(!(id==='4F'&&name==='르무통'))person(id==='5F'&&name==='레이브'?W*.82:W*.32,Math.max(.65,Math.min(D-.55,D*.31)),{shirt:stock[(seed+2)%6],pants:0x424747});
-        if(W*D>35)person(W*.65,Math.max(.7,Math.min(D-.5,D*.61)),{shirt:stock[(seed+4)%6],pants:0x343c43});
+        // (Where the staff left a side rail, the customer who would stand in that same rail is left out.)
+        if(W*D>35&&!(staffSide&&inSideRail(W*.65,Math.max(.7,Math.min(D-.5,D*.61)))))person(W*.65,Math.max(.7,Math.min(D-.5,D*.61)),{shirt:stock[(seed+4)%6],pants:0x343c43});
         if(W*D>85)person(W*.33,Math.max(.75,D*.66),{shirt:0xd5c4b0,pants:0x343a3a});
       }
     }
@@ -17794,9 +17874,12 @@ export function build(K) {
       box(u,v,2.4,.62,y,.45,{tex:'wood',color:0xa89272});box(u,v+.26,2.4,.10,y+.45,.5,{tex:'wood',color:0xa89272},{solid:false});
     }
     sign(['S GARDEN','에스 가든'],40,47.7,y+1.5,'S',3,.65,{bg:'#e3e0d4',fg:'#475745',bold:false});
+    box(40,47.64,3.1,.08,y+1.13,.74,0x6b6257,{solid:false});for(const du of[-1.4,1.4])box(40+du,47.64,.08,.08,y,1.13,0x6b6257,{solid:false});
     const[x,z]=P(35,26);K.person(x,y,z,{shirt:0xc3b5a1,rotY:FACE.W});
     const[a,b]=P(30.6,46);K.person(a,y,b,{shirt:0x59645c,sit:true});
     sign(['11F 전문식당가','화니 · 평양면옥 · 밀화','더 키친 일 포노 · 살롱드호우섬','꼴라주 · 카테고릭 · 호경전 · 히바린 · 키사라'],42,60.5,y+1.6,'N',4,1.2,{bg:'#e9e0cd',fg:'#463b2e',bold:false});
+    // Both garden boards stand on a backing panel with two posts instead of hanging in the air.
+    box(42,60.56,4.1,.08,y+.95,1.3,0x6b6257,{solid:false});for(const du of[-1.85,1.85])box(42+du,60.56,.08,.08,y,.95,0x6b6257,{solid:false});
   });
   // ================================================================= J1: 고투몰 ↔ 신세계 B1 연결통로 (owner)
   {
@@ -18127,7 +18210,14 @@ export function upperBuildRect(id,c) {
   }
   // The 5F lift lobby opens around the west end of Yoonjin Fur, beside
   // Lululemon. Keep its display, back and HUD within the same sales floor.
-  if(id==='5F'&&c.name==='윤진모피')r[1]=Math.max(r[1],upperPlanPoint(id,937,849)[1]+1.15);
+  // The shop also stands 2.4 m clear of the three doors and stops short of
+  // the east end, so the bank has a lobby reached from both ends.
+  if(id==='5F'&&c.name==='윤진모피'){
+    const [liftU,liftV]=upperPlanPoint(id,1078*1823/2000,950*1367/1500); // the 5F door line (bridgeLiftFront)
+    r[0]=Math.max(r[0],liftU+2.4);
+    r[1]=Math.max(r[1],upperPlanPoint(id,937,849)[1]+1.8);
+    r[3]=Math.min(r[3],liftV+3.26-1.8);
+  }
   // The 3F guide shows a public aisle between these concessions and the
   // main well. Allow for the retained escalator guard and its corner piers.
   if(id==='3F'&&['에르노','드리스반노튼'].includes(c.name))r[0]=Math.max(r[0],upperPhysicalWell(id)[2]+2.32);

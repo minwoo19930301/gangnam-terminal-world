@@ -92,7 +92,16 @@ export function buildFamilleAtrium(K,{round,P,mouthWest,mouthEast,wallB1,ceiling
   const stairWell=rectangle(-55.05,223.12,-44,226.48);
   // The B1 pair follows the southern crescent, clear of FOURB and both public flights.
   K.groundHole(stairWell);
-  for(const [z,dir] of [[224,'up'],[225.6,'down']]) K.escalator(-54.4,z,-44,z,{ya:basement,yb:0,dir});
+  for(const [z,dir] of [[224,'up'],[225.6,'down']]) K.escalator(-54.4,z,-44,z,{ya:basement,yb:0,dir,openTruss:true});
+  // Below standing height the wedge under the pair is boxed in with the casing
+  // finish; east of that panel the floor under the flights is open, as it reads.
+  {
+    const panel=0xc7ccd1, floorX=-52.84, endX=-48.73, endY=basement+2.37;
+    for(const [z,n] of [[223.45,-1],[224.55,1],[225.05,-1],[226.15,1]])
+      K.quad(panel,[[floorX,basement,z],[endX,basement,z],[endX,endY,z],[endX,endY,z]],[0,0,n]);
+    K.quad(panel,[[floorX,basement,224.55],[endX,endY,224.55],[endX,endY,225.05],[floorX,basement,225.05]],[0,1,0]);
+    K.wall(endX,223.45,endX,226.15,basement,endY,{mat:panel,thick:.06});
+  }
   for(const [a,b] of [[0,1],[2,3],[3,0]]) K.wall(...stairWell[a],...stairWell[b],0,1.03,{mat:'glass',thick:.04});
   K.slab(round,basement,{mat:{tex:'tile',color:0xc4b39c},under:false,ceil:false,holes:[shaft],edge:false});
   K.slab(round,0,{mat:tile,under:ceiling,holes:[shaft,stairWell]});

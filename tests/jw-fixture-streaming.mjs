@@ -27,10 +27,9 @@ async function enter(hash, fresh = false) {
   await page.waitForFunction(() => performance.now() > __world.timing.ready + 500);
 }
 async function turnTowardTea() {
-  await page.waitForFunction(() => !!document.pointerLockElement);
-  await page.evaluate(() => document.dispatchEvent(new MouseEvent('mousemove', {
-    bubbles: true, movementX: Math.round(Math.PI / .0022), movementY: 120,
-  })));
+  // The headless shell grants no pointer lock, so mouse look never arrives there. The subject
+  // here is the packet request, so aim the camera where that mouse movement used to leave it.
+  await page.evaluate(() => { __world.player.yaw = 0; __world.player.pitch = -.264; });
   await page.waitForFunction(() => Math.abs(__world.player.yaw) < .01 && __world.player.pitch < -.25);
 }
 async function checkFixture(key) {

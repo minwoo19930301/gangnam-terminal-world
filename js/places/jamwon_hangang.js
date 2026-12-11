@@ -2,6 +2,7 @@ import { drawFurniture } from '../../assets/models/riverside-furniture/draw.js';
 // Local OSM is preserved at its real coordinates; unrecorded facilities are
 // separately anchored by source pins. Dimensions/heights are reconstructions.
 import { jamwonRiverExtension } from '../banpo_dem.js';
+import { relief } from '../banpo_relief.js';
 const PATHS=[305677075,919393789,919393790,697678242,697678244,697678248,892370125,892370126,892370127,408858834,1497710475,1497710499,1497710500,949348575,949348576];
 export const meta={id:'jamwon_hangang',name:'잠원한강공원',claims:[],claimRoads:[...PATHS,282194887,282194888,703825832,1497710476],claimAreas:[981963451,1532626249],sources:['data/osm.json','refs/aerial/jamwon_park.jpg','refs/interior/jamwon_park/notes.json','https://hangang.seoul.go.kr/www/contents/657.do?mid=454','https://magazine.sfac.or.kr/html/view.asp?PubDate=202004&CateMasterCd=300&CateSubCd=2336','https://www.directwedding.co.kr/weddinghall/marevo-in-wave','https://mediahub.seoul.go.kr/archives/2017290']};
 export function build(K){
@@ -18,11 +19,17 @@ export function build(K){
   const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
   function band(a,b,w,off=0){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L,P=(p,k)=>[p[0]+nx*(off+k*w/2),p[1]+nz*(off+k*w/2)];return[P(a,-1),P(a,1),P(b,1),P(b,-1)];}
   function strip(a,b,w,y,mat,yb=y){if(Math.hypot(b[0]-a[0],b[1]-a[1])>.01)K.ramp(...a.slice(0,2),...b.slice(0,2),{w,ya:y,yb,mat,rails:false});}
+  // Two straight path pieces leave a lawn notch on the outside of a bend: pave that triangle.
+  function elbow(a,v,c,w,y,mat){const n=(p,q)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[-(q[1]-p[1])/L*w/2,(q[0]-p[0])/L*w/2];},m=n(a,v),k=n(v,c),x=m[0]*k[1]-m[1]*k[0],s=x>0?-1:1;
+    if(Math.abs(x)>1e-4)K.hpoly(mat,[[v[0],v[1]],[v[0]+s*m[0],v[1]+s*m[1]],[v[0]+s*k[0],v[1]+s*k[1]]],y);}
   function paint(a,b,w=.1,y=.085,mat=0xf2eee0){K.hpoly(mat,band(a,b,w),y);}
-  function beam(a,b,r=.065,mat=C.steel){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],L=Math.hypot(dx,dy,dz)||1;let nx=-dz,nz=dx,nl=Math.hypot(nx,nz);if(nl<.001){nx=1;nz=0;nl=1;}nx=nx/nl*r;nz=nz/nl*r;const v=[-dy*nz/L,(dz*nx-dx*nz)/L,dy*nx/L],p=(q,s,t)=>[q[0]+s*nx+t*v[0],q[1]+t*v[1],q[2]+s*nz+t*v[2]];for(const s of[-1,1]){K.quad(mat,[p(a,s,-1),p(b,s,-1),p(b,s,1),p(a,s,1)],[s*nx,0,s*nz]);K.quad(mat,[p(a,-1,s),p(a,1,s),p(b,1,s),p(b,-1,s)],v.map(n=>n*s));}}
+  function beam(a,b,r=.065,mat=C.steel){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],L=Math.hypot(dx,dy,dz)||1;let nx=-dz,nz=dx,nl=Math.hypot(nx,nz);if(nl<.001){nx=1;nz=0;nl=1;}nx=nx/nl*r;nz=nz/nl*r;const v=[-dy*nz/L,(dx*nz-dz*nx)/L,dy*nx/L],p=(q,s,t)=>[q[0]+s*nx+t*v[0],q[1]+t*v[1],q[2]+s*nz+t*v[2]];for(const s of[-1,1]){K.quad(mat,[p(a,s,-1),p(b,s,-1),p(b,s,1),p(a,s,1)],[s*nx,0,s*nz]);K.quad(mat,[p(a,-1,s),p(a,1,s),p(b,1,s),p(b,-1,s)],v.map(n=>n*s));}}
   function rail(a,b,y=0,truss=false){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(L/2.4);K.wall(...a,...b,y,y+1.15,{thick:.06,mat:C.steel,openings:[{at:L/2,w:L,y0:y+.12,y1:y+1.04}]});for(let i=0;i<=n;i++){const p=mix(a,b,i/n);box(p[0],y,p[1],.07,1.2,.07,C.steel);}beam([a[0],y+.5,a[1]],[b[0],y+.5,b[1]],.025);if(truss)for(let i=0;i<n;i++){const p=mix(a,b,i/n),q=mix(a,b,(i+1)/n);beam([p[0],y+.17,p[1]],[q[0],y+1.02,q[1]],.03);beam([p[0],y+1.02,p[1]],[q[0],y+.17,q[1]],.03);}}
   function bench(x,z,a=0,y=0){drawFurniture(K,'bench',x,y,z,a);}
-  function lamp(x,z,banner=false,y=0){K.cyl({x,y,z,r:.075,h:4.8,mat:C.dark,seg:6});box(x,y+4.75,z,.85,.12,.4,C.white);box(x,y+4.7,z,.7,.03,.3,'emit');if(banner)sign(['잠원한강공원','함께 걷는 한강'],x+.43,y+3.35,z,.8,1.4,0,'#305b87','#f4e8bc');}
+  // Night: a drawn lamp head lights nothing until it is registered (K.streetLight). The light table is made once after the build,
+  // so a lamp inside a lazy K.detail passes light 0 and is registered at build time beside its detail instead.
+  const posts=[],lit=[];
+  function lamp(x,z,banner=false,y=0,light=.45,h=4.8){const t=y+h-4.8;K.cyl({x,y,z,r:.075,h,mat:C.dark,seg:6});box(x,t+4.75,z,.85,.12,.4,C.white);box(x,t+4.7,z,.7,.03,.3,'emit');if(light){K.streetLight?.(x,t+4.68,z,light);posts.push([x,z]);}if(banner)sign(['잠원한강공원','함께 걷는 한강'],x+.43,y+3.35,z,.8,1.4,0,'#305b87','#f4e8bc');}
   function chair(x,y,z,a=0,col=C.yellow){const P=frame(x,z,a);box(x,y+.43,z,.46,.07,.46,col,false,a);const q=P(0,.22);box(q[0],y+.5,q[1],.46,.42,.05,col,false,a);for(const u of[-.18,.18])for(const v of[-.18,.18]){const p=P(u,v);box(p[0],y,p[1],.035,.43,.035,col);}}
   function table(x,y,z){box(x,y+.71,z,1.1,.07,.8,'wood',true);for(const dx of[-.43,.43])for(const dz of[-.28,.28])box(x+dx,y,z+dz,.045,.71,.045,C.dark);}
   function cone(x,z,y=0){box(x,y,z,.42,.06,.42,0x373c3d);box(x,y+.06,z,.24,.51,.24,0xed6e36);box(x,y+.34,z,.25,.12,.25,C.white);}
@@ -32,8 +39,10 @@ export function build(K){
   function subtract(poly,h){let rem=poly,out=[];const ar=h.reduce((s,p,i)=>{const q=h[(i+1)%h.length];return s+p[0]*q[1]-q[0]*p[1];},0),sg=ar>=0?1:-1;function clip(p,a,b,side){const d=q=>sg*((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]));let r=[];for(let i=0;i<p.length;i++){const u=p[i],v=p[(i+1)%p.length],du=d(u),dv=d(v),iu=du*side>=-1e-7,iv=dv*side>=-1e-7;if(iu)r.push(u);if(iu!==iv)r.push(mix(u,v,du/(du-dv)));}return r;}for(let i=0;i<h.length&&rem.length>2;i++){const a=h[i],b=h[(i+1)%h.length],p=clip(rem,a,b,-1);if(p.length>2)out.push(p);rem=clip(rem,a,b,1);}return out;}
   function ground(poly,y,mat){let ps=[poly];for(const h of cutouts)ps=ps.flatMap(p=>subtract(p,h));for(const p of ps)K.hpoly(mat,p,y);}
   const park=area(981963451).poly,paths=[],reserved=[];
+  // The lawn is the same grass as the Banpo park next door (hangang.js) and the city verges, so no straight colour seam shows on the shared boundary.
+  const LAWN={tex:'grass',color:0xb4c59b};
   // Direct colours avoid multiplying an already dark asphalt/green grass map.
-  for(const[key,col]of[['jamwon_orange','#c58b68'],['jamwon_walk_orange','#cfa181'],['jamwon_wet_path','#555951'],['jamwon_mud','#81735e'],['jamwon_lawn','#5f7a45']])K.texture(key,256,256,(g,w,h)=>{
+  for(const[key,col]of[['jamwon_orange','#c58b68'],['jamwon_walk_orange','#cfa181'],['jamwon_wet_path','#555951'],['jamwon_mud','#81735e']])K.texture(key,256,256,(g,w,h)=>{
     g.fillStyle=col;g.fillRect(0,0,w,h);const r=K.rand(1509);
     for(let i=0;i<4200;i++){g.fillStyle=i%3?'#d9cbb91a':'#25362519';g.fillRect(r()*w,r()*h,1+r()*2,1+r()*2);}
   },[2,2]);
@@ -95,6 +104,8 @@ export function build(K){
     }
     // Exterior shell follows the ramp instead of putting a flat cap through it.
     K.quad('concrete',[P(0,-w/2-.22,3.9),P(L,-w/2-.22,3.9),P(L,w/2+.22,3.9),P(0,w/2+.22,3.9)],[0,1,0]);
+    // A collision roof that follows the ramp, so the night room light counts the bore as covered.
+    K.phys.addCeiling(band(a,b,w+.2),base+3.9,{heights:[base+3.9,base+3.9,end+3.9]});
     zone(name,band(a,b,w+.2),Math.min(base,end),'1F','보행 통로 · 한강공원 연결',Math.abs(end-base)+3.8);
     K.detail({name:name+(approach?' 진입부':' 내부'),floor:'1F',poly:band(a,b,w+1),y0:Math.min(base,end),y1:Math.max(base,end)+3.9},()=>{
       for(const [off,width,mat]of[[.7,1.35,0xa66d4d],[-.25,.12,C.yellow]]){
@@ -134,7 +145,11 @@ export function build(K){
         // A 35 cm splay toward the central pier gives the street camera a clear
         // view through this mouth too; the regular 5 m width resumes at 12 m.
         if(i===1){const nx=-(d[1]-c[1])/12,nz=(d[0]-c[0])/12;p[1]=[p[1][0]+nx*.35,p[1][1]+nz*.35];}
-        cutouts.push(p);K.groundHole(p);K.slab(p,0,{mat:i===1?'jamwon_setts':'jamwon_wet_path',thick:.16,ceil:false});
+        cutouts.push(p);
+        // Each hole stays under 220 m2, so the city reads the bore as a well and keeps the motorway ribbon,
+        // its lane paint and its street trees out of it (the long piece is opened as two halves).
+        if(i===1)K.groundHole(p);else{const m0=mix(p[0],p[3],.5),m1=mix(p[1],p[2],.5);K.groundHole([p[0],p[1],m1,m0]);K.groundHole([m0,m1,p[2],p[3]]);}
+        K.slab(p,0,{mat:i===1?'jamwon_setts':'jamwon_wet_path',thick:.16,ceil:false});
         K.slab(band(c,d,5.9),3.7,{mat:concrete,under:0x8d938c,thick:.2,walk:false});
         for(const[e,f]of[[p[0],p[3]],[p[1],p[2]]]){
           K.wall(...e,...f,-.1,3.5,{mat:0x8e948c,thick:.15});
@@ -152,10 +167,10 @@ export function build(K){
     // Sinjamwon: park road 799014359 (7 m) runs along the park face line, so the bank on that side
     // stands back sb metres behind a 1 m portal pier (tR) and leaves the carriageway clear.
     const sb=name==='신잠원나들목'?4.6:0,tR=w/2+1.18;
-    if(sb)K.quad({tex:'grass',color:0x9da47c},[P(0,-tR,crest*.84),P(sb,-tR,crest*.84),P(sb,-w/2,crest*.84),P(0,-w/2,crest*.84)],[0,1,0]);
+    if(sb)K.quad(LAWN,[P(0,-tR,crest*.84),P(sb,-tR,crest*.84),P(sb,-w/2,crest*.84),P(0,-w/2,crest*.84)],[0,1,0]);
     for(let i=1;i<ts.length;i++)for(const [sA,s1]of[[0,20],[20,length-18],[length-18,length]]){
       const t0=ts[i-1],t1=ts[i],s0=sA===0&&t1<=-w/2?sb:sA,h=(s,t)=>crest*fade(t)*(s<=sb||s===length?.84:1);
-      K.quad({tex:'grass',color:0x9da47c},[P(s0,t0,h(s0,t0)),P(s1,t0,h(s1,t0)),P(s1,t1,h(s1,t1)),P(s0,t1,h(s0,t1))],[0,1,0],[[t0/5,s0/5],[t0/5,s1/5],[t1/5,s1/5],[t1/5,s0/5]]);
+      K.quad(LAWN,[P(s0,t0,h(s0,t0)),P(s1,t0,h(s1,t0)),P(s1,t1,h(s1,t1)),P(s0,t1,h(s0,t1))],[0,1,0],[[t0/5,s0/5],[t0/5,s1/5],[t1/5,s1/5],[t1/5,s0/5]]);
     }
     // The earthwork is only drawn sheets over level ground. Invisible collision seals its footprint
     // (both faces, both tapered ends, the carriageway edges) so nobody walks in under the grass.
@@ -206,11 +221,20 @@ export function build(K){
     // reconstructed height feathers back into the city's y=.03 ribbons.
     for(const id of[46676451,46709879])for(const r of road(id))for(let i=1;i<r.pts.length;i++){
       const a=r.pts[i-1],b=r.pts[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(len/5);
+      // The carriageway crosses the bank obliquely, so one deck edge is k metres further up the taper than the centre line.
+      // The level deck takes its height from that edge; otherwise the grass sheet lies over half the lanes as a wedge.
+      const k=r.width/2*Math.abs((b[0]-a[0])*ux+(b[1]-a[1])*uz)/len+2,run=r.pts.slice(1,i).reduce((t,p,m)=>t+Math.hypot(p[0]-r.pts[m][0],p[1]-r.pts[m][1]),0),lw=r.width/(r.lanes||5);
       for(let j=0;j<n;j++){const c=mix(a,b,j/n),d=mix(a,b,(j+1)/n),local=p=>[(p[0]-mouth[0])*ux+(p[1]-mouth[1])*uz,(p[0]-mouth[0])*nx+(p[1]-mouth[1])*nz],cc=local(c),dd=local(d);
         if(Math.abs((cc[1]+dd[1])/2)<=107){decks.push([c,d,r.width]);const e=band(c,d,r.width),top=crest*Math.max(fade(cc[1]),fade(dd[1]))+1.4,low=crest*Math.min(fade(cc[1]),fade(dd[1]))-.5;seal(e[0],e[3],top,low);seal(e[1],e[2],top,low);}
-        if(Math.abs((cc[1]+dd[1])/2)>105||cc[0]<12||cc[0]>length-10)continue;
-        const ya=.04+crest*fade(cc[1]),yb=.04+crest*fade(dd[1]);strip(c,d,r.width,ya,{tex:'asphalt',color:0xb5b5ad},yb);
-        const bd=band(c,d,r.width);for(const[a,b]of[[bd[0],bd[3]],[bd[1],bd[2]]])beam([a[0],ya+.5,a[1]],[b[0],yb+.5,b[1]],.12,0xc9c9bf);
+        if(Math.min(Math.abs(cc[1]),Math.abs(dd[1]))>105+k||cc[0]<12||cc[0]>length-10)continue;
+        const ya=.06+crest*fade(Math.abs(cc[1])-k),yb=.06+crest*fade(Math.abs(dd[1])-k);strip(c,d,r.width,ya,'asphalt',yb);
+        const bd=band(c,d,r.width);for(const[a,b]of[[bd[0],bd[3]],[bd[1],bd[2]]]){beam([a[0],ya+.5,a[1]],[b[0],yb+.5,b[1]],.12,0xc9c9bf);
+          // A concrete edge closes the downhill side, where the level deck stands proud of the bank.
+          K.quad({tex:'concrete',color:0xc9c9bf},[[a[0],ya-.8,a[1]],[b[0],yb-.8,b[1]],[b[0],yb,b[1]],[a[0],ya,a[1]]],[a[0]-c[0],0,a[1]-c[1]]);}
+        // Lane paint continues the city carriageway: white edge line, yellow median pair on the left, 3 m dashes every 8 m.
+        const pl=len/n,s0=run+j*pl,line=(off,u,v,col)=>K.quad(col,band(mix(c,d,u),mix(c,d,v),.15,off).map((p,m)=>[p[0],ya+(yb-ya)*(m<2?u:v)+.02,p[1]]),[0,1,0]);
+        line(r.width/2-.18,0,1,0xf4f1e6);for(const inset of[.22,.52])line(inset-r.width/2,0,1,0xf2c329);
+        for(let q=Math.floor(s0/8)*8;q<s0+pl;q+=8){const u=Math.max(0,(q-s0)/pl),v=Math.min(1,(q+3-s0)/pl);if(v-u>.01)for(let m=1;m<(r.lanes||5);m++)line(-r.width/2+m*lw,u,v,0xf4f1e6);}
       }
     }
     // End caps where the bank is still knee-high, left open only across the two carriageways.
@@ -248,20 +272,23 @@ export function build(K){
     });
   }
   zone('잠원한강공원',park,0,'1F','한강 산책로 · 잔디 쉼터',12);
-  const manual=new Set([1497710475,1497710499,1497710500,949348575,949348576,408858834]);
-  for(const id of PATHS)if(!manual.has(id))for(const r of road(id))for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],cy=r.hw==='cycleway',w=cy?Math.max(2,r.width):Math.max(2.5,r.width);strip(a,b,w,.065,cy?0x777c78:'sidewalk');paths.push([a,b,w]);if(cy){const L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<L-.5;s+=6)paint(mix(a,b,s/L),mix(a,b,Math.min(L,s+2)/L),.09,.074,0xffe5a3);}}
+  // 892370127 is a 20 m footway stub whose east end joins nothing in OSM: left out.
+  const manual=new Set([1497710475,1497710499,1497710500,949348575,949348576,408858834,892370127]);
+  for(const id of PATHS)if(!manual.has(id))for(const r of road(id))for(let i=1;i<r.pts.length;i++){const a=r.pts[i-1],b=r.pts[i],cy=r.hw==='cycleway',w=cy?Math.max(2,r.width):Math.max(2.5,r.width);strip(a,b,w,.065,cy?0x777c78:'sidewalk');paths.push([a,b,w]);if(i>1)elbow(r.pts[i-2],a,b,w,.065,cy?0x777c78:'sidewalk');if(cy){const L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<L-.5;s+=6)paint(mix(a,b,s/L),mix(a,b,Math.min(L,s+2)/L),.09,.074,0xffe5a3);}}
+  // Lamp runs: [a,b,verge offset from the axis,ya,yb,land side only]. The posts are set out after every path and facility exists.
+  for(const id of PATHS)if(!manual.has(id))for(const r of road(id))for(let i=1;i<r.pts.length;i++)lit.push([r.pts[i-1],r.pts[i],Math.max(r.hw==='cycleway'?2:2.5,r.width)/2+.8]);
   // HF_90/110/130: paired cycle and walking lanes continue out of the tunnel.
   // Their surveyed axis is fixed; widths and the exact crossing paint are inferred.
   for(const r of road(408858834))for(let i=1;i<r.pts.length;i++){
     const a=r.pts[i-1],b=r.pts[i];strip(a,b,3.8,.065,{tex:'jamwon_orange',gloss:.3});
-    slab(band(a,b,1.85,2.85),.065,{tex:'jamwon_walk_orange',gloss:.3});paths.push([a,b,9]);
+    slab(band(a,b,1.85,2.85),.065,{tex:'jamwon_walk_orange',gloss:.3});paths.push([a,b,9]);lit.push([a,b,4.9,0,0,true]);
     if(i<3)paint(a,b,.09,.081,0xd8ba70);
     else if(i===3)paint(a,mix(a,b,.15),.09,.081,0xd8ba70);
     const p=band(a,b,3.8);paint(p[1],p[2],.12,.081);
   }
   // HF_130: the zebra lies on a transverse service road, not on orange paving.
-  strip([247.5,-1373.2],[270.5,-1397.4],5.8,.086,{tex:'jamwon_wet_path',gloss:.3});
-  strip([270.5,-1397.4],[288,-1402],5.8,.086,{tex:'jamwon_wet_path',gloss:.3});
+  // It serves the fitness ground (OSM 1532626249) and ends at that ground's north corner, not out in the lawn.
+  strip([247.5,-1373.2],[265.4,-1392.05],5.8,.086,{tex:'jamwon_wet_path',gloss:.3});
   const crossingA=[259.74,-1376.82],crossingB=[251.9,-1384.26];
   slab(band(crossingA,crossingB,1.85,2.85),.091,{tex:'jamwon_walk_orange',gloss:.3});
   {const q=band(crossingA,crossingB,3.8);paint(q[1],q[2],.12,.102);}
@@ -303,12 +330,13 @@ export function build(K){
     }
     return[x,z];
   }
+  for(const[x,z]of[[265,-1378],[278,-1353]]){K.streetLight?.(x,4.68,z,.45);posts.push([x,z]);}
   K.detail({name:'신잠원 출구와 서울웨이브 산책길',floor:'1F',rect:[190,-1480,290,-1330],y0:0,y1:7},()=>{
     const a=[259.74,-1376.82],b=[251.9,-1384.26],L=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;
     for(let i=0;i<6;i++){const p=mix(a,b,(3.2+i*.8)/L);paint([p[0]-nx*1.78,p[1]-nz*1.78],[p[0]+nx*1.78,p[1]+nz*1.78],.46,.102);}
     const stop=mix(a,b,1.7/L);paint([stop[0]-nx*1.85,stop[1]-nz*1.85],[stop[0]+nx*1.85,stop[1]+nz*1.85],.22,.103);
     sign(['한강공원','서울웨이브아트센터 →'],256.8,2,-1389,2.3,.75,.8,'#386b8a');
-    cone(256.1,-1382.5,.065);lamp(265,-1378);lamp(278,-1353);
+    cone(256.1,-1382.5,.065);lamp(265,-1378,false,0,0);lamp(278,-1353,false,0,0);
     for(const r of road(408858834))for(let i=1;i<r.pts.length;i++){
       const a=r.pts[i-1],b=r.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;
       for(let j=0;j<Math.ceil(L/9);j++){
@@ -349,6 +377,9 @@ export function build(K){
   });
   // Complete ways above preserve the three western paths across the Banpo edge.
   strip([226.35,-1384.83],[238.65,-1389.18],3,.065,{tex:'jamwon_orange',gloss:.3});strip([222.75,-1391.13],[238.65,-1389.18],2,.066,{tex:'jamwon_orange',gloss:.3});
+  // The grey cycleways meet these connectors at about 45 degrees: a round orange pad as wide as the connector
+  // covers both the outside notch and the square grey end at each joint.
+  for(const[x,z,w,y]of[[222.75,-1391.13,2,.067],[226.35,-1384.83,3,.067]])K.hpoly({tex:'jamwon_orange',gloss:.3},Array.from({length:16},(_,i)=>[x+Math.cos(i*Math.PI/8)*w/2,z+Math.sin(i*Math.PI/8)*w/2]),y);
   // JW-L6: source GPS is unknown. Match the view downstream of the actual
   // pool, retaining all its canopies at their research pin behind the camera.
   const popView=[307,-1547],popYaw=152.2*Math.PI/180,popF=[-Math.sin(popYaw),-Math.cos(popYaw)],popLeft=[-Math.cos(popYaw),Math.sin(popYaw)];
@@ -360,14 +391,15 @@ export function build(K){
     const a=pts[i-1],b=pts[i],poplar=a[0]>=289&&b[0]<=447&&a[1]<=-1500&&b[1]>=-1699;
     // The shaded poplar stretch is grey asphalt with white paint, unlike the
     // separate brick-red/green lanes below Hannam bridge farther upstream.
+    // Lane colours are direct (the Hannam lane hues): a tint over the dark asphalt map rendered near-black.
     const ya=poplar?popHeight(a):.065,yb=poplar?popHeight(b):.065;
-    strip(a,b,3,ya,poplar?0x989a96:{tex:'asphalt',color:C.red},yb);
-    if(!poplar)slab(band(a,b,2.4,3),.06,{tex:'asphalt',color:C.green});
-    paths.push([a,b,poplar?16:10]);
+    strip(a,b,3,ya,poplar?0x989a96:0xad5146,yb);
+    if(!poplar)slab(band(a,b,2.4,3),.06,0x477c6d);
+    paths.push([a,b,poplar?16:10]);lit.push([a,b,poplar?1.95:5.4,ya-.02,yb-.02,true]);
     if(poplar){
       const bank=band(a,b,22,-13);cutouts.push(bank);K.groundHole(bank);
       const near=band(a,b,4),far=band(a,b,48);
-      K.quad('jamwon_lawn',[[near[0][0],ya-.02,near[0][1]],[far[0][0],-1.39,far[0][1]],[far[3][0],-1.39,far[3][1]],[near[3][0],yb-.02,near[3][1]]],[0,1,0]);
+      K.quad(LAWN,[[near[0][0],ya-.02,near[0][1]],[far[0][0],-1.39,far[0][1]],[far[3][0],-1.39,far[3][1]],[near[3][0],yb-.02,near[3][1]]],[0,1,0]);
       // The drawn river lawn is walkable: thin cross-slope strips follow its twist where the path climbs.
       const top=band(a,b,2.8),nb=Math.max(1,Math.ceil(Math.abs(yb-ya)/.12)),up=1+.6/22;
       for(let k=0;k<nb;k++){const t=(k+.5)/nb,n=mix(top[0],top[3],t),f=mix(far[0],far[3],t),yt=ya+(yb-ya)*t-.02;K.phys.addRamp(...f,...n,Math.hypot(b[0]-a[0],b[1]-a[1])/nb/2,-1.39,-1.39+(yt+1.39)*up,{tag:'jamwon_hangang'});
@@ -376,25 +408,27 @@ export function build(K){
       // The foot of the lawn is closed (level ground or open water lies beyond) and river-side gaps at bends are filled.
       const isPop=(p,q)=>!!p&&!!q&&p[0]>=289&&q[0]<=447&&p[1]<=-1500&&q[1]>=-1699,unit=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1]);return[(q[0]-p[0])/l,(q[1]-p[1])/l];};
       const joint=(p,q,r)=>{const u=unit(p,q),v=unit(q,r),k=24/(1+u[0]*v[0]+u[1]*v[1]);return{open:u[0]*v[1]-u[1]*v[0]>1e-6,m:[q[0]+(u[1]+v[1])*k,q[1]-(u[0]+v[0])*k]};};
-      const foot=(p,q)=>{if(Math.hypot(q[0]-p[0],q[1]-p[1])>.05)K.wall(...p,...q,-1.5,.02,{thick:.12,mat:'jamwon_lawn'});};
+      const foot=(p,q)=>{if(Math.hypot(q[0]-p[0],q[1]-p[1])>.05)K.wall(...p,...q,-1.5,.02,{thick:.12,mat:LAWN});};
       const next=pts[i+1],pj=isPop(pts[i-2],a)?joint(pts[i-2],a,b):null,nj=isPop(b,next)?joint(a,b,next):null;
       foot(pj&&!pj.open?pj.m:far[0],nj&&!nj.open?nj.m:far[3]);if(!pj)foot(far[0],near[0]);if(!nj)foot(far[3],near[3]);
       if(nj&&nj.open){
         const p=far[3],q=band(b,next,48)[0],n2=band(b,next,4)[0],wedge=[near[3],p,q,n2],m=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/1.2);
         cutouts.push(wedge);K.groundHole(wedge);foot(p,q);
-        K.quad('jamwon_lawn',[[near[3][0],yb-.02,near[3][1]],[p[0],-1.39,p[1]],[q[0],-1.39,q[1]],[n2[0],yb-.02,n2[1]]],[0,1,0]);
+        K.quad(LAWN,[[near[3][0],yb-.02,near[3][1]],[p[0],-1.39,p[1]],[q[0],-1.39,q[1]],[n2[0],yb-.02,n2[1]]],[0,1,0]);
         for(let k=0;k<m;k++){const f=mix(p,q,(k+.5)/m),D=Math.hypot(f[0]-b[0],f[1]-b[1]),u=unit(b,f),h=d=>yb-.02-(yb+1.37)*(d-2)/(D-2);
           K.phys.addRamp(b[0]+u[0]*(D+.6),b[1]+u[1]*(D+.6),b[0]+u[0]*1.4,b[1]+u[1]*1.4,Math.hypot(q[0]-p[0],q[1]-p[1])/m/2+.15,h(D+.6),h(1.4),{tag:'jamwon_hangang'});}
         if(yb>.47){const r=(yb-.02)/(yb+1.37)+.02;K.phys.addSurface([near[3],mix(near[3],p,r),mix(n2,q,r),n2],0,{tag:'jamwon_hangang'});}
         K.phys.addSurface([b.slice(0,2),n2,near[3]],yb,{tag:'jamwon_hangang'});K.hpoly(0x989a96,[b.slice(0,2),n2,near[3]],yb);
       }
       const land=band(a,b,20);
-      K.quad('jamwon_lawn',[[near[1][0],ya-.02,near[1][1]],[near[2][0],yb-.02,near[2][1]],[land[2][0],.02,land[2][1]],[land[1][0],.02,land[1][1]]],[0,1,0]);
+      K.quad(LAWN,[[near[1][0],ya-.02,near[1][1]],[near[2][0],yb-.02,near[2][1]],[land[2][0],.02,land[2][1]],[land[1][0],.02,land[1][1]]],[0,1,0]);
       // The landward lawn is walkable too, so nobody drops off the raised path and ends up beneath it.
       for(let k=0;k<nb;k++){const t=(k+.5)/nb,n=mix(top[1],top[2],t),f=mix(land[1],land[2],t),yt=ya+(yb-ya)*t-.02;K.phys.addRamp(...f,...n,Math.hypot(b[0]-a[0],b[1]-a[1])/nb/2,.02,.02+(yt-.02)*8.6/8,{tag:'jamwon_hangang'});}
+      // On the level stretch the same outside-corner notch is paved and the white edge line carried round it.
+      if(nj&&!nj.open&&yb<=.3){K.hpoly(0x989a96,[b.slice(0,2),band(a,b,3)[2],band(b,next,3)[1]],yb);K.quad(0xf3f2e5,band(band(a,b,2.85)[2],band(b,next,2.85)[1],.07).map(p=>[p[0],yb+.015,p[1]]),[0,1,0]);}
       if(nj&&!nj.open&&yb>.3){
         const p=land[2],q=band(b,next,20)[1],n2=band(b,next,4)[1],m=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/1.2);
-        K.quad('jamwon_lawn',[[near[2][0],yb-.02,near[2][1]],[n2[0],yb-.02,n2[1]],[q[0],.02,q[1]],[p[0],.02,p[1]]],[0,1,0]);
+        K.quad(LAWN,[[near[2][0],yb-.02,near[2][1]],[n2[0],yb-.02,n2[1]],[q[0],.02,q[1]],[p[0],.02,p[1]]],[0,1,0]);
         // The two straight path pieces leave a corner notch on the outside of the turn: pave it.
         K.phys.addSurface([b.slice(0,2),near[2],n2],yb,{tag:'jamwon_hangang'});K.hpoly(0x989a96,[b.slice(0,2),band(a,b,3)[2],band(b,next,3)[1]],yb);
         for(let k=0;k<m;k++){const f=mix(p,q,(k+.5)/m),D=Math.hypot(f[0]-b[0],f[1]-b[1]),u=unit(b,f),h=d=>yb-.02-(yb-.04)*(d-2)/(D-2);
@@ -403,13 +437,17 @@ export function build(K){
     }
     const L=Math.hypot(b[0]-a[0],b[1]-a[1]);
     for(let s=2;s<L-2;s+=poplar?5:7){const c=mix(a,b,s/L),d=mix(a,b,Math.min(L,s+2)/L),q=band(c,d,.1);K.quad(poplar?0xf3f2e5:C.yellow,q.map((p,j)=>[p[0],ya+(yb-ya)*(j<2?s:Math.min(L,s+2))/L+.015,p[1]]),[0,1,0]);}
-    if(poplar){const e=band(a,b,2.85);for(const[c,d]of[[e[0],e[3]],[e[1],e[2]]]){const q=band(c,d,.07);K.quad(0xf3f2e5,q.map((p,j)=>[p[0],(j<2?ya:yb)+.015,p[1]]),[0,1,0]);}}
+    if(poplar){const e=band(a,b,2.85),pop=(p,q)=>!!p&&!!q&&p[0]>=289&&q[0]<=447&&p[1]<=-1500&&q[1]>=-1699,
+      // On the inside of a bend the two pieces overlap: stop each edge line where it meets its neighbour's.
+      cut=(p,q,r)=>{if(!pop(p,q)||!pop(q,r))return[0,0];const l=Math.hypot(q[0]-p[0],q[1]-p[1]),m=Math.hypot(r[0]-q[0],r[1]-q[1]),u=[(q[0]-p[0])/l,(q[1]-p[1])/l],v=[(r[0]-q[0])/m,(r[1]-q[1])/m],x=u[0]*v[1]-u[1]*v[0],t=1.425*Math.abs(x)/(1+u[0]*v[0]+u[1]*v[1]);return x>0?[0,t]:[t,0];},
+      ca=cut(pts[i-2],a,b),cb=cut(a,b,pts[i+1]);
+      [[e[0],e[3]],[e[1],e[2]]].forEach(([c,d],k)=>{const c2=mix(c,d,ca[k]/L),d2=mix(d,c,cb[k]/L),q=band(c2,d2,.07),h=t=>ya+(yb-ya)*t+.015;K.quad(0xf3f2e5,q.map((p,j)=>[p[0],j<2?h(ca[k]/L):h(1-cb[k]/L),p[1]]),[0,1,0]);});}
   }}
   parkWay(promenade);
   // This inferred connector used to cut diagonally through waveWalk at the
   // same height, producing the brown wedge in HF_185. Follow its west side.
   const bikeLink=[[238.65,-1389.18],[242,-1404],[241,-1430],[237,-1453],[238.4,-1472.59],[262,-1486],[289.49,-1501.82]];
-  for(let i=1;i<bikeLink.length;i++){strip(bikeLink[i-1],bikeLink[i],3,.05,'jamwon_wet_path');paths.push([bikeLink[i-1],bikeLink[i],4]);}
+  for(let i=1;i<bikeLink.length;i++){strip(bikeLink[i-1],bikeLink[i],3,.05,'jamwon_wet_path');paths.push([bikeLink[i-1],bikeLink[i],4]);lit.push([bikeLink[i-1],bikeLink[i],2.3]);}
   for(let i=1;i<3;i++){const a=waveWalk[i-1],b=waveWalk[i],q=band(a,b,.16,-1.38);slab(q,.13,0x9faaa2);}
   for(const id of[949348575,949348576])for(const r of road(id)){const end=id===949348576?[192.82,-1511.13]:r.pts[0];strip(end,r.pts[1],3.2,.12,id===949348576?{tex:'wood',color:0xa6aba4}:'wood');const p=band(end,r.pts[1],3.2);rail(p[0],p[3],.12);rail(p[1],p[2],.12);
     if(id===949348576)for(const[a,b]of[[p[0],p[3]],[p[1],p[2]]]){
@@ -433,6 +471,8 @@ export function build(K){
   K.wall(...riverA,...riverB,.065,1.18,{mat:0x293938,thick:.055,openings:[{at:30,w:61,y0:.18,y1:1.09}]});
   for(let i=0;i<=25;i++){const p=mix(riverA,riverB,i/25);beam([p[0],.065,p[1]],[p[0],1.24,p[1]],.028,0x293938);}
   for(const y of[.23,.64,1.18])beam([riverA[0],y,riverA[1]],[riverB[0],y,riverB[1]],.025,0x293938);
+  // Two posts on the land edge of this paved riverside terrace (it had none, and the park lamps 20 m inland left it black at night).
+  {const e=band(riverA,riverB,0,4.4);for(const t of[.15,.62]){const p=mix(e[0],e[2],t);lamp(p[0],p[1],false,.065,.6,6.2);}}
   K.detail({name:'잠원 수변 산책 쉼터',floor:'1F',rect:[50,-1390,112,-1373],y0:0,y1:4},()=>{
     for(let i=0;i<7;i++){const p=mix(riverA,riverB,.16+i*.095);K.person(p[0],.065,p[1]+.9+(i%2)*1.3,{rotY:i%2?Math.PI:0,shirt:[0xb5d1d4,0xf0d0a2,0xcf713d,0xd5cec2][i%4],pants:0x344345});}
     bicycle(74,-1382,.7,.065);bicycle(88,-1383,-.4,.065,0x626b70);
@@ -452,8 +492,9 @@ export function build(K){
     }
   }
   reserved.push(rect(14,-1244,70,-1182));
-  K.hpoly('jamwon_dry_lawn',rect(14,-1244,70,-1182),.018);
-  strip([16,-1185],[16,-1245],2.5,.04,{tex:'concrete',color:0xadae9f});
+  K.hpoly('jamwon_dry_lawn',[[14,-1244],[70,-1244],[70,-1209],[65.3,-1196.2],[62,-1189.8],[57.2,-1182],[14,-1182]],.018);
+  // The lawn-edge strip runs on south to the paver footway (892370125 passes x 16 at z -1166), so it no longer ends square on the grass.
+  strip([16,-1166],[16,-1245],2.5,.04,{tex:'concrete',color:0xadae9f});
   K.detail({name:'잠원 잔디와 피크닉 쉼터',floor:'1F',rect:[5,-1350,90,-1165],y0:0,y1:10},()=>{
     const tents=[[27,-1200],[39,-1208],[28,-1220],[40,-1308],[57,-1311],[63,-1298],[38,-1199],[46,-1215],[20,-1212],[55,-1204],[34,-1231],[58,-1224],[20,-1236],[43,-1235]];
     for(let i=0;i<tents.length;i++){
@@ -478,8 +519,30 @@ export function build(K){
   });
   buildFacilities();
   // Grass is last so every sunken facility can register its exact cutout.
-  ground(park,.012,'jamwon_lawn');
-  for(let n=0,g=0;n<155&&g<5000;g++){const x=-45+rnd()*975,z=-1110-rnd()*990;if(!K.pointInPoly(x,z,park)||park.some((a,i)=>dist(x,z,a,park[(i+1)%park.length])<7)||paths.some(([a,b,w])=>dist(x,z,a,b)<w/2+6)||cutouts.some(p=>K.pointInPoly(x,z,p))||reserved.some(p=>K.pointInPoly(x,z,p))||K.pointInPoly(x,z,fitness))continue;K.tree(x,z,{h:5+rnd()*5,kind:n%5===0?'ginkgo':'zelkova'});n++;if(n%10===0){bench(x+2,z+2);lamp(x+4,z+3,true);}}
+  ground(park,.012,LAWN);
+  // City carriageways cross the park (잠원로): a scattered tree that lands on one is left out; the random sequence is kept.
+  const carWays=K.osm.roads.filter(r=>/^(residential|service|unclassified|living_street|tertiary|secondary|primary|trunk|motorway)/.test(r.hw)&&!r.tunnel&&!(r.layer<0)).flatMap(r=>r.pts.slice(1).map((b,i)=>[r.pts[i],b,r.width]));
+  // Night: a banner post on the lawn within 70 m of 올림픽대로 stands lower than the expressway on its embankment. Registered, it is the
+  // lowest lamp of the light tiles there, the lamp table splits them into two levels at the road's height, and the road and the lawn
+  // below that height lose the expressway lamps along a straight tile edge. These posts (on open lawn, away from the paths) stay unlit.
+  const trunk=K.osm.roads.filter(r=>r.hw==='trunk').flatMap(r=>r.pts.slice(1).map((b,i)=>[r.pts[i],b]));
+  for(let n=0,g=0;n<155&&g<5000;g++){const x=-45+rnd()*975,z=-1110-rnd()*990;if(!K.pointInPoly(x,z,park)||park.some((a,i)=>dist(x,z,a,park[(i+1)%park.length])<7)||paths.some(([a,b,w])=>dist(x,z,a,b)<w/2+6)||cutouts.some(p=>K.pointInPoly(x,z,p))||reserved.some(p=>K.pointInPoly(x,z,p))||K.pointInPoly(x,z,fitness))continue;const h=5+rnd()*5,clear=!carWays.some(([a,b,w])=>dist(x,z,a,b)<w/2+1.5);if(clear)K.tree(x,z,{h,kind:n%5===0?'ginkgo':'zelkova'});n++;if(clear&&n%10===0){bench(x+2,z+2);lamp(x+4,z+3,true,0,trunk.some(([a,b])=>dist(x+4,z+3,a,b)<70)?0:.45);}}
+  // A post low on the river bank (head below the grass under Hannam bridge) near the deck's under-panels is unlit: registered, it split
+  // the underpass tiles into two levels and left a straight dark seam on the lower grass. Its neighbours still light the path.
+  // Path lamps: one post about every 28 m on the verge of the paved walks and cycleways, as along the real riverside paths.
+  // On the low river terrace (grade below -3) the posts are 6.2 m tall: with 4.8 m posts their heads stood lower than the bank-top lamps'
+  // ground, the lamp table split the bank tiles into two levels, and the lawn on the slope went dark along a straight tile edge.
+  // A post never stands on a path, a carriageway, a facility, the water side, under a roof or bridge, or within 20 m of another lamp.
+  {const own=new Set(lit.map(l=>l[0])),hanA=[993,-2110],hanB=[881,-2365];let last=null,s=0;
+    const free=(x,z,y,open)=>(open||K.pointInPoly(x,z,park)&&!park.some((a,i)=>dist(x,z,a,park[(i+1)%park.length])<1.5))
+      &&!lit.some(l=>dist(x,z,l[0],l[1])<l[2]-.3)&&!paths.some(([a,b,w])=>!(own.has(a)&&lit.some(l=>l[0]===a&&l[1]===b))&&dist(x,z,a,b)<w/2+.4)
+      &&!carWays.some(([a,b,w])=>dist(x,z,a,b)<w/2+1.5)&&!cutouts.some(p=>K.pointInPoly(x,z,p))&&!reserved.some(p=>K.pointInPoly(x,z,p))&&!K.pointInPoly(x,z,fitness)
+      &&dist(x,z,hanA,hanB)>19&&!Number.isFinite(K.phys.ceilingAbove(x,z,y+.65,y+9))&&!(K.phys.support(x,z,y+1.2).y>y+.4);
+    for(const[a,b,off,ya=0,yb=0,land=false]of lit){
+      const L=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;if(last!==a)s=14;
+      for(;s<L;s+=28){const q=mix(a,b,s/L),y=ya+(yb-ya)*s/L;for(const side of land?[1]:[1,-1]){const x=q[0]+nx*off*side,z=q[1]+nz*off*side;
+        if(posts.some(p=>Math.hypot(p[0]-x,p[1]-z)<20))break;if(free(x,z,y,land&&a[0]>780)){const low=relief(x,z)<-3;lamp(x,z,false,y,Math.hypot(x-945,z+2175)<50?0:low?.6:.45,low?6.2:4.8);break;}}}
+      s-=L;last=b;}}
   function buildFacilities(){
     // One vessel: Seoul Wave's 2020 exterior, Marebo's 2025 2F/3F fit-out.
     // The OSM gangway is surveyed geometry; hull, floor plan and heights are inferred.
@@ -490,6 +553,11 @@ export function build(K){
     const pier=rect(215,-1621,274,-1617);slab(pier,.12,{tex:'wood',color:0xc2b39a,scale:[2,2]});
     strip([257.93,-1582.5],[251,-1619],3.2,.12,{tex:'wood',color:0xc2b39a});
     rail([215,-1617],[249.4,-1617],.12);rail([252.6,-1617],[274,-1617],.12);
+    // The bed is 2.1 m down with no way back up: rail both pontoon ends, and give the berth side (north edge and the
+    // finger berths, left open for boarding) a collision-only guard round its outline; the finger mouths stay open.
+    rail([274,-1617],[274,-1621],.12);rail([215,-1621],[215,-1617],.12);
+    {const g=[[215,-1621]];for(let i=0;i<5;i++){const fx=220+i*10;g.push([fx-.85,-1621],[fx-.85,-1641],[fx+.85,-1641],[fx+.85,-1621]);}g.push([274,-1621]);
+      for(let i=1;i<g.length;i++)K.phys.addWall(...g[i-1],...g[i],.12,1.3,.04,'jamwon_hangang');}
     zone('잠원 마리나 계류장',pier,0,'1F','요트 계류 데크');
     for(let i=0;i<5;i++){
       const fx=220+i*10;slab(rect(fx-.85,-1641,fx+.85,-1618),.12,{tex:'wood',color:0xc2b39a,scale:[2,2]});
@@ -540,14 +608,14 @@ export function build(K){
     // The street-side alignment and ramps are inferred, connecting to 잠원로.
     const old=[[806,-1650,0],[770,-1675,0],[741,-1708,-4],[698,-1779,-4],[678.49,-1805.34,0]];
     strip(old[0],old[1],4,0,'sidewalk');paths.push([old[0],old[1],6]);
-    for(let i=2;i<old.length;i++){const a=old[i-1],b=old[i],p=band(a,b,5.6);cutouts.push(p);K.groundHole(p);strip(a,b,5.2,a[2],'concrete',b[2]);paths.push([a,b,7]);if(i!==3){const q=band(a,b,5.5);for(const[u,v]of[[q[0],q[3]],[q[1],q[2]]])K.wall(...u,...v,-4.15,.8,{mat:{tex:'darkstone',color:0xb6afa0},thick:.3});}}
+    for(let i=2;i<old.length;i++){const a=old[i-1],b=old[i],p=band(a,b,5.6);cutouts.push(p);K.groundHole(p);strip(a,b,5.2,a[2],'concrete',b[2]);paths.push([a,b,7]);if(i!==3){const q=band(a,b,5.8);for(const[u,v]of[[q[0],q[3]],[q[1],q[2]]])K.wall(...u,...v,-4.15,.8,{mat:{tex:'darkstone',color:0xb6afa0},thick:.3});}}
     tunnel(old[2],old[3],5.2,'잠원나들목');
     strip([678.49,-1805.34],[620,-1820],4,.065,'sidewalk');strip([620,-1820],[566,-1835],4,.065,'sidewalk');paths.push([[678.49,-1805.34],[566,-1835],6]);
     tunnel(old[1],old[2],5.2,'잠원나들목',true);tunnel(old[3],old[4],5.2,'잠원나들목',true);levee(old.slice(1),5.2,'잠원나들목');
     sign(['잠원나들목','한강공원'],670,1.9,-1800,2.6,.8,.6);
     K.detail({name:'잠원나들목 입구',floor:'1F',rect:[660,-1820,695,-1788],y0:0,y1:7},()=>{
       for(const[x,z]of[[670,-1804],[686,-1809],[669,-1812]])K.person(x,0,z,{shirt:0xb9b8a6,pants:0x35464a,rotY:.6});
-      K.tree(660,-1796,{h:10,kind:'zelkova'});K.tree(689,-1791,{h:11,kind:'zelkova'});
+      K.tree(660,-1796,{h:10,kind:'zelkova'});
     });
     K.floorText('배달존',{x:687,y:.04,z:-1810,w:3,h:1.7,fg:'#f6e8a3'});
     slab(rect(684,-1816,693,-1807),.035,{tex:'concrete',color:0xc5c1b2});
@@ -579,25 +647,45 @@ export function build(K){
     // Water extension shares only the z=-2100 seam with city-owned river152336.
     K.groundHole(water);K.hpoly('hanRiver',water,-1.4);K.phys.addSurface(water,-2.1,{slow:.7,tag:'jamwon_hangang'});
     K.hpoly('grass',[[-198.12,-2850],...water.slice(end+1)],0);
-    const bankWall=(p,q)=>K.wall(...p,...q,-2.4,0,{mat:{tex:'concrete',color:0xaaa699},thick:.15,solid:false});
+    const bankWall=(p,q)=>K.wall(...p,...q,-2.4,0,{mat:{tex:'concrete',color:0xaaa699},thick:.15});
+    // A riverside guard like the photo-10 railing stands on top of the bank: the bed is 2.1 m down with no way back up.
+    const bankRail=(p,q,y=0)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.ceil(L/3);if(L<.05)return;
+      K.wall(...p,...q,y,y+1.18,{mat:0x293938,thick:.055,openings:[{at:L/2,w:L+1,y0:y+.115,y1:y+1.09}]});
+      for(let i=0;i<=n;i++){const m=mix(p,q,i/n);beam([m[0],y,m[1]],[m[0],y+1.24,m[1]],.028,0x293938);}
+      beam([p[0],y+.62,p[1]],[q[0],y+.62,q[1]],.025,0x293938);};
     for(let i=1;i<bank.length;i++) {
       const p=bank[i-1], q=bank[i];
-      if(p[1]>mouthSouth[1] && q[1]<mouthNorth[1]) { bankWall(p,mouthSouth); bankWall(mouthNorth,q); }
-      else bankWall(p,q);
+      if(p[1]>mouthSouth[1] && q[1]<mouthNorth[1]) { bankWall(p,mouthSouth); bankWall(mouthNorth,q); bankRail(p,mouthSouth); bankRail(mouthNorth,q); }
+      else { bankWall(p,q); bankRail(p,q); }
     }
-    parkWay([[791,-2085],[869,-2165],[989,-2295],[1100,-2394],[1200,-2445],[1348,-2570],[1450,-2630]]);
+    // Collision only: a wader who came in from the city shoreline stops at the far bank and at the map edge.
+    for(let i=end;i<water.length-1;i++)K.phys.addWall(...water[i],...water[i+1],-2.4,0,.12,'jamwon_hangang');
+    // The inlet quay closes the same way, so a wader meets a wall instead of walking under the lawn.
+    bankWall(mouthNorth,sevenInlet[1]);bankWall(sevenInlet[1],sevenInlet[2]);bankWall(sevenInlet[2],mouthSouth);
+    // The quay is railed up to the moored shop, whose own deck rail carries the guard round its three water sides
+    // (the outside stair on its east deck keeps its own rail, so the guard steps round it).
+    bankRail(mouthNorth,sevenInlet[1]);bankRail(sevenInlet[1],sevenInlet[2]);bankRail(sevenInlet[2],[1389.05,-2573]);bankRail([1360.48,-2573],mouthSouth);
+    {const deck=[[1360.48,-2573],[1358.43,-2579.16],[1361.43,-2588.16],[1387.43,-2588.16],[1390.43,-2579.16],[1389.05,-2575.02],[1389.05,-2573]];for(let i=1;i<deck.length;i++)rail(deck[i-1],deck[i],.12);}
+    // The lanes pass landward of the shop and round the inlet's east end; they used to be painted across the shop and the open water.
+    parkWay([[791,-2085],[869,-2165],[989,-2295],[1100,-2394],[1200,-2445],[1385,-2552.2],[1412,-2572.5],[1432,-2597],[1450,-2630],[1464,-2668],[1471,-2707],[1471,-2850]]);
+    // The lanes used to stop in mid-lawn here: they run on to the park's north edge in three gentle bends, paved on the outside.
+    {const w=[[1432,-2597],[1450,-2630],[1464,-2668],[1471,-2707],[1471,-2850]];for(let i=1;i<w.length-1;i++){elbow(w[i-1],w[i],w[i+1],3,.065,0xad5146);const p=band(w[i-1],w[i],2.4,3),q=band(w[i],w[i+1],2.4,3);K.hpoly(0x477c6d,[p[3],p[2],q[1],q[0]],.06);}}
     hannam();
     // Photo12's roof explicitly says 잠원1호, not 잠원2호. Its address pin is
     // independently corroborated by an event organizer's Google Maps link.
     // Audit: photo13 is CU Apgujeong Cruise's roof, not this vessel's terrace.
     floatingHouse({name:'세븐일레븐 한강르네상스잠원1호점',tenant:'7-ELEVEN',x:1374.43,z:-2579.16,w:26,d:18,levels:2,door:[1383.5,-2563.8],style:'seven'});
-    strip([1383.5,-2563.8],[1383.5,-2553],4,.12,'wood');strip([1383.5,-2553],[1348,-2570],3,.12,'sidewalk');
+    strip([1383.5,-2563.8],[1383.5,-2552.7],4,.12,'wood');
     const rental=rect(1090,-2373,1126,-2358);zone('잠원 자전거 대여소',rental,0,'1F','한남대교 남단 상류');
     // Public pin anchors the rental area; racks sit to its east so the through
     // promenade, store entrance and rooftop staircase stay unobstructed.
-    box(1121,0,-2364,6,2.8,3.8,0x9ca99d,true);sign('자전거 대여소',1121,2.3,-2361.9,5,.65);
-    K.detail({name:'잠원 자전거 대여소',floor:'1F',rect:[1090,-2374,1145,-2324],y0:0,y1:5},()=>{for(let row=0;row<2;row++)for(let i=0;i<15;i++)bicycle(1129+i*.7,-2366+row*3,Math.PI/2,.02,[0x9ba66c,0x5b8191,0xc78359][i%3]);});
-    for(let i=0;i<11;i++){const x=918+i*18,z=-2180-i*17;if(i!==1&&i!==2)K.tree(x,z,{h:7+(i%3),kind:i%2?'ginkgo':'zelkova'});if(i%3===0){bench(x+3,z-2);lamp(x+4,z,true);}}
+    box(1121,0,-2364,6,2.8,3.8,0x9ca99d,true);sign('자전거 대여소',1121,2.3,-2361.9,5,.65);box(1121,1.0,-2362.08,4.4,.9,.04,0x405650);box(1121,.95,-2361.9,4.6,.05,.4,0x6f7a70);box(1121,2.8,-2364,6.4,.2,4.4,0x456962);box(1124.02,0,-2364,.04,2.1,.95,0x405650);
+    // Paved forecourt under kiosk and racks, linked north to the riverside promenade.
+    slab(rect(1116,-2369,1141,-2359),.03,'jamwon_wet_path');strip([1117.5,-2368],[1106.5,-2395],3,.04,'jamwon_wet_path');paths.push([[1117.5,-2368],[1106.5,-2395],4]);
+    K.detail({name:'잠원 자전거 대여소',floor:'1F',rect:[1090,-2374,1145,-2324],y0:0,y1:5},()=>{for(let row=0;row<2;row++)for(let i=0;i<15;i++)bicycle(1129+i*.7,-2366+row*3,Math.PI/2,.05,[0x9ba66c,0x5b8191,0xc78359][i%3]);});
+    for(let i=0;i<11;i++){const x=918+i*18,z=-2180-i*17;if(i!==1&&i!==2)K.tree(x,z,{h:7+(i%3),kind:i%2?'ginkgo':'zelkova'});if(i%3===0){bench(x+3,z-2);lamp(x+4,z,true,0,i?.45:0);}}
+    // The first banner post stands on the low bank (grade about -3) within 30 m of the deck panels: registered, its head lay below the grass
+    // under the deck, the lamp table split the underpass tiles into two levels and the lower grass lost the panels along a tile edge.
     spawn('한남대교 · 분리 자전거길',927,.065,-2225,315);
     spawn('제4주차장 · 한남대교 계단',985,0,-2151,0);
     spawn('세븐일레븐 잠원1호 · 선상 데크',1383.5,.12,-2561,0);
@@ -654,7 +742,7 @@ export function build(K){
     const slab=(p,y=0,mat='sidewalk',holes)=>K.slab(p,y,{mat,holes,thick:.16,ceil:false});
     const spawn=(name,x,y,z,yawDeg=0)=>K.spawn({name,x,y,z,yaw:yawDeg*Math.PI/180});
     function strip(a,b,w,y,mat,yb=y){if(Math.hypot(b[0]-a[0],b[1]-a[1])>.01)K.ramp(...a.slice(0,2),...b.slice(0,2),{w,ya:y,yb,mat,rails:false});}
-    function beam(a,b,r=.065,mat=C.steel){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],L=Math.hypot(dx,dy,dz)||1;let nx=-dz,nz=dx,nl=Math.hypot(nx,nz);if(nl<.001){nx=1;nz=0;nl=1;}nx=nx/nl*r;nz=nz/nl*r;const v=[-dy*nz/L,(dz*nx-dx*nz)/L,dy*nx/L],p=(q,s,t)=>[q[0]+s*nx+t*v[0],q[1]+t*v[1],q[2]+s*nz+t*v[2]];for(const s of[-1,1]){K.quad(mat,[p(a,s,-1),p(b,s,-1),p(b,s,1),p(a,s,1)],[s*nx,0,s*nz]);K.quad(mat,[p(a,-1,s),p(a,1,s),p(b,1,s),p(b,-1,s)],v.map(n=>n*s));}}
+    function beam(a,b,r=.065,mat=C.steel){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],L=Math.hypot(dx,dy,dz)||1;let nx=-dz,nz=dx,nl=Math.hypot(nx,nz);if(nl<.001){nx=1;nz=0;nl=1;}nx=nx/nl*r;nz=nz/nl*r;const v=[-dy*nz/L,(dx*nz-dz*nx)/L,dy*nx/L],p=(q,s,t)=>[q[0]+s*nx+t*v[0],q[1]+t*v[1],q[2]+s*nz+t*v[2]];for(const s of[-1,1]){K.quad(mat,[p(a,s,-1),p(b,s,-1),p(b,s,1),p(a,s,1)],[s*nx,0,s*nz]);K.quad(mat,[p(a,-1,s),p(a,1,s),p(b,1,s),p(b,-1,s)],v.map(n=>n*s));}}
     function rail(a,b,y=0,truss=false){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(L/2.4);K.wall(...a,...b,y,y+1.15,{thick:.06,mat:C.steel,openings:[{at:L/2,w:L,y0:y+.12,y1:y+1.04}]});for(let i=0;i<=n;i++){const p=mix(a,b,i/n);box(p[0],y,p[1],.07,1.2,.07,C.steel);}beam([a[0],y+.5,a[1]],[b[0],y+.5,b[1]],.025);if(truss)for(let i=0;i<n;i++){const p=mix(a,b,i/n),q=mix(a,b,(i+1)/n);beam([p[0],y+.17,p[1]],[q[0],y+1.02,q[1]],.03);beam([p[0],y+1.02,p[1]],[q[0],y+.17,q[1]],.03);}}
     function bench(x,z,a=0,y=0){const P=frame(x,z,a);for(let i=0;i<4;i++){const p=P(0,(i-1.5)*.13);box(p[0],y+.42,p[1],1.9,.07,.10,'wood',false,a);}const p=P(0,.27);box(p[0],y+.55,p[1],1.9,.43,.08,'wood',false,a);for(const u of[-.7,.7]){const q=P(u,0);box(q[0],y,q[1],.09,.44,.55,C.dark,false,a);}}
     function chair(x,y,z,a=0,col=C.yellow){const P=frame(x,z,a);box(x,y+.43,z,.46,.07,.46,col,false,a);const q=P(0,.22);box(q[0],y+.5,q[1],.46,.42,.05,col,false,a);for(const u of[-.18,.18])for(const v of[-.18,.18]){const p=P(u,v);box(p[0],y,p[1],.035,.43,.035,col);}}
@@ -716,7 +804,8 @@ export function build(K){
         for(let k=0;k<15;k++){const xx=134+k*.085,yy=.78-.24*Math.sin(k/14*Math.PI);for(let j=0;j<6;j++){const a=j*Math.PI/3,b=(j+1)*Math.PI/3;beam([xx+.045*Math.cos(a),yy+.032*Math.sin(a),z],[xx+.045*Math.cos(b),yy+.032*Math.sin(b),z],.008,0x454b48);}}
       }
     });
-    strip([188.22,-1515.03],[184,-1518],4.2,.12,'wood');
+    // Entry boards lie just above the grey deck and stop on the glass line; a wedge carries them to the 4 m door.
+    strip([188.22,-1515.03],[186.44,-1516.28],4.2,.135,'wood');K.hpoly('wood',[[185.23,-1514.56],[187.65,-1518],[182,-1518]],.135);
     for(let f=0;f<3;f++){
       const y=ys[f],top=ys[f+1],h=top-y;
       K.slab(inner,y,{mat:f===0?{tex:'concrete',color:0xd6d0c4,gloss:.5}:f===1?{tex:'darkstone',color:0x4b4b43,gloss:.5}:marble,under:f===1?'wave_exposed_soffit':'ceiling',holes:f?[stairHole]:[],thick:.18});
@@ -766,7 +855,8 @@ export function build(K){
         K.stairs(157.8,-1535.8,157.8,-1545,{w:2.6,ya:3.92,yb:top,mat:'concrete',rails:true});
       }else{K.stairs(157.8,-1523,157.8,-1545,{w:2.6,ya:y,yb:top,mat:{tex:'concrete',color:0xc7c8bb},rails:true});rail([159.4,-1545],[159.4,-1522.6],y);rail([156.2,-1545],[156.2,-1522.6],y);}
       K.slab(rect(156.2,-1523,160,-1520),y,{mat:marble,thick:.16});
-      K.slab(rect(156.2,-1547,161,-1545),top,{mat:marble,thick:.16});
+      // On the roof the head landing lies in the deck plane: give it the deck finish so the two faces cannot flicker.
+      K.slab(rect(156.2,-1547,161,-1545),top,{mat:f===2?{tex:'wood',color:0xbaa58a}:marble,thick:.16});
       K.wall(161,-1546,161,-1525,y,top-.2,{mat:0xd6d6cb,thick:.12,openings:f?[]:[{at:11.4,w:2.4,y0:3.92,y1:6.72}]});
       K.wall(166,-1523,191,-1523,y,top-.2,{mat:f===0?'glass':f===1?0x393b32:0xe7e5da,thick:.12,openings:[{at:12,w:4.4,y0:y,y1:y+3.2},{at:1.8,w:2,y0:y,y1:y+2.6}]});
       const floor=(f+1)+'F',sub=f===0?'스타벅스 · 전시공간':f===1?'마레보 인 웨이브 · 벨라홀':'마레보 인 웨이브 · 루체홀';
@@ -793,6 +883,7 @@ export function build(K){
         K.quad(waveWhite,[[x,low0,front],[xx,low1,front],[xx,high1,front],[x,high0,front]],[0,0,1]);
         K.quad(waveWhite,[[x,high0,back],[xx,high1,back],[xx,high1,front],[x,high0,front]],[0,1,0]);
         K.quad(waveWhite,[[x,low0,front],[xx,low1,front],[xx,low1,back],[x,low0,back]],[0,-1,0]);
+        K.quad(waveWhite,[[xx,low1,back],[x,low0,back],[x,high0,back],[xx,high1,back]],[0,0,-1]);
       }
       // Deep thin fins fill only the clear glazed openings between ribbons.
       const levels=[[Math.max(.18,1.2+w0*.55),bands[0]+w0-.7],[bands[0]+w0+.7,bands[1]+w0-.7],[bands[1]+w0+.7,bands[2]+w0-.7]];
@@ -899,7 +990,7 @@ export function build(K){
       for(const x of[170.2,173.8,181.3,187.5]){beam([x,6.48,-1541],[x,6.48,-1524],.07,0xb6c3bd);for(const z of[-1537,-1530]){beam([x,6.45,z],[x,6.12,z],.016,0x525c56);K.cyl({x,y:6.02,z,r:.11,h:.14,mat:0x7f8172,seg:10});box(x,6.005,z,.16,.025,.16,{tex:'emit',color:0xffdda3});}}
       for(const x of[173,180]){box(x,y,-1541.05,3.6,.45,.65,{tex:'wood',color:0x9b7954});box(x,y+.45,-1541.3,3.6,.65,.12,0x846b50);}
       for(let i=0;i<3;i++){box(161.4,y+.7,-1545+i*3.2,.12,1.8,2.1,0xd5d0bf);box(161.48,y+.8,-1545+i*3.2,.06,1.6,1.8,[0x879f9d,0xc6ac8e,0x8f927c][i]);}
-      sign('전시공간',164,y+3.92,-1535.3,3,.5,0,'#eeede3','#4c6259');
+      sign('전시공간',164,y+3.25,-1535.3,3,.5,0,'#eeede3','#4c6259');
       box(187,y,-1544.5,6.7,1.05,1.3,{tex:'wood',color:0x9b7d59},true);box(187,y+1.05,-1544.5,6.8,.09,1.4,{color:0xd9d7c9,gloss:.5});
       for(let i=0;i<2;i++){box(185+i*2.1,y+1.14,-1544.5,1.2,.55,.65,0x313d39);for(const dx of[-.35,.35])K.cyl({x:185+i*2.1+dx,y:y+1.1,z:-1543.8,r:.09,h:.18,mat:C.white,seg:10});}
       sign('주문 · 픽업',187,y+2.4,-1545.3,4.2,.55,0,'#254d3e','#f3eedb');
@@ -920,7 +1011,7 @@ export function build(K){
         sign(['주의','미끄럼'],x,.45,-1522.65,.33,.35,0,'#edc43b','#34352d');
       }
       sign('←',175.8,1.35,-1522.93,.22,.19,0,'#307b58','#ffffff');
-      for(const[x,z,a,col]of[[172,-1530,2.7,0xbca891],[181,-1535.5,1.1,0x6b7a73]])K.person(x,y,z,{rotY:a,sit:true,shirt:col,pants:0x404843});
+      for(const[x,z,a,col]of[[171,-1530,1.57,0xbca891],[183.9,-1536.3,0,0x6b7a73]])K.person(x,y,z,{rotY:a,sit:true,shirt:col,pants:0x404843});
       const standYaw=Math.atan2(7.6,1.7),stand=frame(175.2,-1522,standYaw);
       box(175.2,.12,-1522,.6,1.7,.055,0xf0f1ec,false,standYaw);
       const sf=stand(0,.034);sign(['스타벅스','매장 안내'],sf[0],.86,sf[1],.5,.4,standYaw,'#f0f1ec','#266447');
@@ -977,7 +1068,7 @@ export function build(K){
         for(const dx of[-1.5,1.5])beam([178+dx,y+.2,-1547.1],[178+dx,y+3.1,-1547.1],.065,bronze);
         beam([176.5,y+3.1,-1547.1],[178,y+4.2,-1547.1],.065,bronze);beam([178,y+4.2,-1547.1],[179.5,y+3.1,-1547.1],.065,bronze);
       }
-      for(const x of[169,187])box(x,y+.7,-1520,2.4,.13,.7,{color:0xd2c6a9,gloss:.5});
+      for(const x of[172.5,187])box(x,y,-1522.5,2.4,.83,.6,{color:0xd2c6a9,gloss:.5},true);
       K.person(171,y,-1521.3,{shirt:bella?0xa8b8bb:0xd3b5a5,pants:0x37433d});
     });
     K.detail({name:'서울웨이브 옥상 전망 테라스',floor:'옥상',poly:inner,y0:ys[3],y1:ys[3]+4},()=>{
@@ -993,10 +1084,13 @@ export function build(K){
     // HF_400: the downriver south-bank point and lattice pylon are visible
     // left of centre. This landmark is reconstructed here, not in city.js.
     const point=[[-271,-1014],[-258,-1055],[-242,-1090],[-218,-1097],[-197,-1085],[-210,-1060],[-244,-1023]];
-    const pylonHaze=worldK.material('wave_pylon_haze',new THREE.MeshBasicMaterial({color:0x5f6663,fog:false}));
-    const pointHaze=worldK.material('wave_point_haze',new THREE.MeshBasicMaterial({color:0x5d6b4c,fog:false}));
-    const poplarHaze=worldK.material('wave_poplar_haze',new THREE.MeshBasicMaterial({color:0x53654a,fog:false}));
-    const trunkHaze=worldK.material('wave_point_trunk_haze',new THREE.MeshBasicMaterial({color:0x636b57,fog:false}));
+    // Unlit silhouettes: darken them at night with the rest of the park.
+    const hazeNight=[[0x5f6663,0x1c2022],[0x5d6b4c,0x060906],[0x53654a,0x050805],[0x636b57,0x0a0b09]].map(([day,night])=>[new THREE.MeshBasicMaterial({color:day,fog:false}),day,night]);
+    const pylonHaze=worldK.material('wave_pylon_haze',hazeNight[0][0]);
+    const pointHaze=worldK.material('wave_point_haze',hazeNight[1][0]);
+    const poplarHaze=worldK.material('wave_poplar_haze',hazeNight[2][0]);
+    const trunkHaze=worldK.material('wave_point_trunk_haze',hazeNight[3][0]);
+    worldK.onNight(on=>{for(const[m,day,night]of hazeNight)m.color.setHex(on?night:day);});
     worldK.prism(point,-1.5,.08,{mat:pointHaze,solid:false});
     function strut(a,b,r=.065){
       const v=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
@@ -1018,7 +1112,6 @@ export function build(K){
       worldK.cyl({x,y:.08,z,r:.22,h,mat:trunkHaze,seg:8});
       for(let j=0;j<4;j++)worldK.dome({x:x+Math.sin(j*2+x)*.7,y:h*.45+j*2.1,z:z+Math.cos(j*3)*.7,rx:1.7,ry:3.2,rz:1.65,mat:poplarHaze,seg:10,rings:6,hemi:false});
     }
-    for(const[x,z,w,h]of[[-267,-1019,14,12],[-247,-1022,17,14],[-211,-1033,15,10]])worldK.box({x,y:0,z,w,h,d:9,mat:{tex:'apt',color:0xadafa4},floorH:3,solid:false});
   }
 
   function floatingHouse(o){
@@ -1068,7 +1161,7 @@ export function build(K){
           for(const u of[-2,2]){box(x+u,y,z,1,1.35,5.3,0xd6d0bb,true);for(let h=0;h<3;h++)for(let j=0;j<9;j++)box(x+u,y+.2+h*.4,z-2.2+j*.55,1.08,.27,.35,[0x9daf61,0xdd8b66,0xdfbd67][j%3]);}
           box(x+3,y,z+d/2-5,5,.95,.7,C.white,true);for(let i=0;i<3;i++)box(x+1.5+i*1.3,y+.96,z+d/2-5,.65,.4,.45,0x686f69);sign('라면 조리대',x+3,y+1.8,z+d/2-5,3,.4);
         }else{
-          box(x+w/2-4,y,z-d/2+4,1.1,1.05,5.5,'wood',true);sign(f===0?'주문하는 곳':style==='wave'?'마레보인 웨이브':style==='seven'?'땅땅치킨':f===2?'모나크 비스트로':'서울로얄마리나',x+w/2-4,y+2.2,z-d/2+4,4,.5,Math.PI/2);
+          box(x+w/2-4,y,z-d/2+4.45,1.1,1.05,4.1,'wood',true);sign(f===0?'주문하는 곳':style==='wave'?'마레보인 웨이브':style==='seven'?'땅땅치킨':f===2?'모나크 비스트로':'서울로얄마리나',x+w/2-4,y+2.2,z-d/2+4.45,4,.5,Math.PI/2);
           for(let u=clear;u<x+w/2-6;u+=4)for(let v=z-d/2+7;v<z+d/2-5;v+=4){table(u,y,v);chair(u-1,y,v,Math.PI/2,style==='wave'?0xb8ac8a:C.white);chair(u+1,y,v,-Math.PI/2,style==='wave'?0xb8ac8a:C.white);}
           if(f===1&&style==='wave'){box(x+4,y,z-d/2+5,10,.18,3,0xe6dfd1);sign('마레보인 웨이브',x+4,y+2.3,z-d/2+2.3,8,1);for(let i=0;i<8;i++)K.dome({x:x+i-1,y:y+.4,z:z-d/2+4,rx:.3,ry:.5,rz:.3,mat:0xf5e9dc,seg:8,rings:4});}
         }
@@ -1169,7 +1262,10 @@ export function build(K){
     // White tensile masts and perimeter spars sit above the landward canopy.
     for(let i=0;i<7;i++){const u=-32+i*10,a=P(u-4,28),b=P(u+4,28),m=P(u,28);beam([m[0],2.7,m[1]],[m[0],4.45,m[1]],.025,C.white);for(const q of[a,b])beam([q[0],3.85,q[1]],[m[0],4.35,m[1]],.018,C.white);}
     for(const side of[-1,1]){
-      const rp=[P(side*34-4,-11),P(side*34+4,-11),P(side*34+4,10),P(side*34-4,10)];K.slab(rp,.035,{mat:'tile'});K.polyWalls(rp,.035,2.8,{mat:0xe6e5d8,inner:'tile',openings:[{x:P(side*34,10)[0],z:P(side*34,10)[1],w:2,y0:.035,y1:2.5}]});K.slab(rp,2.85,{mat:C.white});const p=P(side*34,10.1);sign(side<0?'여자 탈의실':'남자 탈의실',p[0],2.1,p[1],4,.55,.74);zone(side<0?'잠원수영장 여자 탈의실':'잠원수영장 남자 탈의실',rp,0,'1F','보관함 · 샤워실',2.8);
+      const rp=[P(side*34-4,-11),P(side*34+4,-11),P(side*34+4,10),P(side*34-4,10)];K.slab(rp,.035,{mat:'tile'});K.polyWalls(rp,.035,2.8,{mat:0xe6e5d8,inner:'tile',openings:[{x:P(side*34,10)[0],z:P(side*34,10)[1],w:2,y0:.035,y1:2.5}]});K.slab(rp,2.85,{mat:C.white,ceil:false});const p=P(side*34,10.1);sign(side<0?'여자 탈의실':'남자 탈의실',p[0],2.1,p[1],4,.55,.74);zone(side<0?'잠원수영장 여자 탈의실':'잠원수영장 남자 탈의실',rp,0,'1F','보관함 · 샤워실',2.8);
+      // Night: the roof slab keeps ceil:false so the room light does not spill onto the outside walls and ground. A collision ceiling
+      // over the middle of the room (1.5 m inside the walls, above the 2.5 m door) makes the zone count as roofed, so the room itself is lit.
+      K.phys.addCeiling([P(side*34-2.5,-9.5),P(side*34+2.5,-9.5),P(side*34+2.5,8.5),P(side*34-2.5,8.5)],2.8,{});
       K.detail({name:'수영장 탈의실 '+side,floor:'1F',poly:rp,y0:0,y1:2.8},()=>{for(let i=0;i<7;i++){const q=P(side*34-2,-8+i*2.2);box(q[0],0,q[1],1.3,2.1,.55,0x90bfc3,true,.74);for(let j=0;j<2;j++){const p=P(side*34-1.65,-8+i*2.2);box(p[0],.55+j,p[1],.05,.1,.04,C.steel);}}const b=P(side*34+1,0);bench(b[0],b[1],.74);});
     }
     // Permanent ladders retain the dry-basin interpretation of photo18.
@@ -1218,6 +1314,13 @@ export function build(K){
     // asphalt hid the red/green lanes and grey entry forecourt in round 8.
     for(const[key,col]of[['jamwon_lane_red','#ad5146'],['jamwon_lane_green','#477c6d'],['jamwon_lot','#777975'],['jamwon_bridge_concrete','#b9bcb7']])K.texture(key,128,128,(g,w,h)=>{const r=K.rand(940);g.fillStyle=col;g.fillRect(0,0,w,h);for(let i=0;i<800;i++){g.fillStyle=i%2?'#ffffff0d':'#1820200c';g.fillRect(r()*w,r()*h,1+r()*2,1+r()*2);}if(key.includes('concrete')){g.strokeStyle='#7b817d60';g.lineWidth=1;g.strokeRect(0,0,w,h);}},[3,3]);
     const concrete='jamwon_bridge_concrete',stairVoid=rect(958.7,-2160.1,962.1,-2145.95);
+    // Piers block like a solid box, but their tops (under the deck, out of reach) are not floor.
+    // The deck is level at the height it has over the stair head (D): drawn on the bare grade it rose and fell ~10 m with the
+    // embankment. Deck parts are built in onDeck; lamps and piers add lift, the deck's height over the ground at their spot.
+    const D=4.5,lift=(x,z)=>D-relief(x,z),onDeck=f=>K.withTerrainSurface(D,f),light=(x,y,z,k)=>K.streetLight?.(x,y+lift(x,z),z,k);
+    const deckSlab=(p,y,mat)=>K.slab(p,y,{mat,under:0xb9bcb7,thick:.16,ceil:false});
+    const pier=(x,z,w,h,d)=>{h+=lift(x,z);const c=box(x,0,z,w,h,d,concrete,false,axis);K.phys.addPolyWalls(c,0,h,.02,'jamwon_hangang');K.phys.addCeiling(c,0,{});};
+    onDeck(()=>{
     for(const piece of subtract(q,stairVoid))K.slab(piece,8.4,{mat:'jamwon_lot',under:concrete,thick:1.1});
     rail(q[0],mix(q[0],q[3],38/L),8.4);rail(mix(q[0],q[3],58/L),q[3],8.4);rail(q[1],q[2],8.4);
     // The modelled deck section ends in mid-air at both ends: close them like the long sides.
@@ -1229,24 +1332,57 @@ export function build(K){
     // All deep girders leave the stair and middle-landing headroom clear.
     for(const off of[-13,-7,0,7,13])for(const[s0,s1]of [[0,35],[70,L]]){const c=P(s0,off),d=P(s1,off);K.wall(...c,...d,5.45,7.4,{thick:2.05,mat:concrete,solid:false});for(const edge of[-1.04,1.04]){const e=P(s0,off+edge),f=P(s1,off+edge);beam([e[0],5.43,e[1]],[f[0],5.43,f[1]],.055,0x515f60);}for(let s=s0+3;s<s1;s+=5){const e=P(s,off-1.06),f=P(s,off+1.06);beam([e[0],5.5,e[1]],[f[0],5.5,f[1]],.06,0x4d5858);}}
     for(const off of[-10.4,3.4,10.4]){const c=P(68,off),d=P(L,off);beam([c[0],6.8,c[1]],[d[0],6.8,d[1]],.11,0x414a4a);for(let s=70;s<L;s+=2.4){const c=P(s,off-.6),d=P(s,off+.6);beam([c[0],6.75,c[1]],[d[0],6.75,d[1]],.035,0x414a4a);}}
-    for(let s=20;s<L;s+=s===20?45:30){const c=P(s,-13),d=P(s,13);for(const p of[c,d])box(p[0],0,p[1],2.15,6.6,2.8,concrete,true,axis);beam([c[0],5.9,c[1]],[d[0],5.9,d[1]],.7,concrete);for(const off of[-10,3,10]){const p=P(s+8,off);box(p[0],7.1,p[1],.3,.08,1.25,'emit',false,axis);}}
+    for(let s=20;s<L;s+=s===20?45:30){const c=P(s,-13),d=P(s,13);beam([c[0],5.9,c[1]],[d[0],5.9,d[1]],.7,concrete);for(const off of[-10,3,10]){const p=P(s+8,off);box(p[0],7.1,p[1],.3,.08,1.25,'emit',false,axis);if(s+8<L)light(p[0],7.05,p[1],.5);}}
+    // A second panel row half-way between the pier rows: the deck lamps above would otherwise take every light slot of these ground tiles.
+    // The west panel at s 58 is left out: the bridge stair comes down there.
+    for(let s=58;s<L-8;s+=30)for(const off of[-10,3,10]){if(s===58&&off===-10)continue;const p=P(s,off);box(p[0],7.1,p[1],.3,.08,1.25,'emit',false,axis);light(p[0],7.05,p[1],.5);}    // Road lamps on both deck edges, staggered; the west row steps past the stair forecourt (s 38..58). A 2.6 m arm carries each head over the
+    // carriageway 9 m above the deck so the middle of the deck is lit too; a last pair stands at the north end. Height and spacing are inferred.
+    const deckLamp=(t,o)=>{const p=P(t,o),h=P(t,o-Math.sign(o)*2.6),m=P(t,o-Math.sign(o)*1.3);
+      K.cyl({x:p[0],y:8.4,z:p[1],r:.1,h:9.15,mat:C.dark,seg:6});box(m[0],17.47,m[1],2.7,.08,.08,C.dark,false,axis);box(h[0],17.43,h[1],1.2,.12,.45,C.white,false,axis);box(h[0],17.4,h[1],.8,.03,.35,"emit",false,axis);light(h[0],17.38,h[1],1.5);};
+    // Median lamps on the central barrier, every 24 m in the gaps of the staggered edge rows: twin heads over both carriageways light the
+    // deck centre, and (the engine casts no shadows) keep the under-deck tiles from going dark where the edge lamps take their slots.
+    for(let s=12;s<L-4;s+=24){const p=P(s,0);K.cyl({x:p[0],y:8.4,z:p[1],r:.1,h:9.15,mat:C.dark,seg:6});box(p[0],17.47,p[1],3.4,.08,.08,C.dark,false,axis);
+      for(const e of[-1.5,1.5]){const h=P(s,e);box(h[0],17.43,h[1],1.2,.12,.45,C.white,false,axis);box(h[0],17.4,h[1],.8,.03,.35,'emit',false,axis);}light(p[0],17.38,p[1],1);}
+    for(let s=6;s<L-4;s+=12){const west=Math.round((s-6)/12)%2===0,o=west?-16.2:16.2,t=west&&s>40?s+8:s;if(t>L-4){for(const e of[-16.2,16.2])deckLamp(s,e);continue;}deckLamp(t,o);}
+    // Both patches lie 2 cm above the deck slab (top 8.4) so the two faces do not flicker.
+    deckSlab(rect(956,-2145.9,963.1,-2140),8.42,{tex:'concrete',color:0xd0cec3});deckSlab(rect(962.5,-2150,972,-2144),8.42,'sidewalk');
+    rail(mix(q[0],q[3],38/L),[961.26,-2140],8.4);rail([961.26,-2140],[956,-2140],8.4);rail([956,-2140],[956,-2145.9],8.4);rail([956,-2145.9],[958.66,-2145.9],8.4);
+    });
+    for(let s=20;s<L;s+=s===20?45:30)for(const o of[-13,13]){const p=P(s,o);pier(p[0],p[1],2.15,6.6,2.8);}
     function delineator(x,z,y=.065){K.cyl({x,y,z,r:.18,h:.045,mat:0xe56f36,seg:10});for(const[h,r,c]of[[.05,.075,0xe9783d],[.27,.078,C.white],[.36,.071,0xe9783d],[.51,.073,C.white],[.60,.066,0xe9783d]])K.cyl({x,y:y+h,z,r,h:h===.6?.09:.12,mat:c,seg:8});}
     function trafficCone(x,z,y=0){box(x,y,z,.42,.05,.42,0xc95127);for(let i=0;i<7;i++){const h=i*.085,r=.16-i*.018;K.cyl({x,y:y+.05+h,z,r,h:.086,mat:i===3||i===4?C.white:0xe65d2a,seg:10});}}
     function ornateRail(c,d,y=.065){const len=Math.hypot(d[0]-c[0],d[1]-c[1]),nn=Math.ceil(len/.45),dx=(d[0]-c[0])/len,dz=(d[1]-c[1])/len;for(const h of[.12,1.05,1.18])beam([c[0],y+h,c[1]],[d[0],y+h,d[1]],h===1.18?.05:.025,0xd6d9d3);for(let i=0;i<=nn;i++){const p=mix(c,d,i/nn);if(i%5===0)box(p[0],y,p[1],.10,1.22,.10,0xe0e1d8);for(let j=0;j<6;j++){const h0=.14+j*.15,h1=h0+.15,s0=Math.sin(j*Math.PI/3)*.11,s1=Math.sin((j+1)*Math.PI/3)*.11;beam([p[0]+dx*s0,y+h0,p[1]+dz*s0],[p[0]+dx*s1,y+h1,p[1]+dz*s1],.018,0xd6d9d3);}}}
     function arrow(x,z,y,rot=0){const F=frame(x,z,rot);K.hpoly(0xf5f2de,[[-.11,1.5],[.11,1.5],[.11,-.3],[.48,-.3],[0,-1.4],[-.48,-.3],[-.11,-.3]].map(p=>F(...p)),y);}
     // Preserve the transverse park connection; add the long bridge-axis vista
     // visible in photo04 instead of making the cross-path masquerade as it.
-    const pa=[900,-2220],pb=[972,-2186],p=band(pa,pb,6.8,1.2);strip(pa,pb,3,.065,'jamwon_lane_red');slab(band(pa,pb,2.4,3),.06,'jamwon_lane_green');ornateRail(p[0],p[3]);ornateRail(p[1],p[2]);paths.push([pa,pb,9]);
-    strip([900,-2220],[927,-2225],4,.065,'sidewalk');strip([972,-2186],[989,-2295],3,.065,'sidewalk');
-    const ca=P(76,-4),cb=P(247,-4);strip(ca,cb,3.4,.065,'jamwon_lane_red');slab(band(ca,cb,2.5,-3.05),.065,'jamwon_lane_green');slab(band(ca,cb,4.7,4.1),.065,{tex:'concrete',color:0xd4c8ab});paths.push([ca,cb,11]);
-    const edge=band(ca,cb,11.5,.6);ornateRail(edge[0],edge[3]);ornateRail(edge[1],edge[2]);
-    for(const off of[-.2,1.65,-1.68]){const c=P(76,-4+off),d=P(247,-4+off);paint(c,d,off===-.2?.15:.11,.085,off===-.2?0xf2c74d:0xf4eee0);}
-    for(let s=78;s<247;s+=3){const p=P(s,-5.8);delineator(...p);}for(const s of[89,117,151,187,225]){const p=P(s,-4);arrow(p[0],p[1],.09,axis);const w=P(s,-7.05);K.floorText('보행로',{x:w[0],y:.09,z:w[1],w:1.5,h:3.4,rotY:axis,fg:'#f4f4e9'});}
+    const pa=[900,-2220],pb=[972,-2186],p=band(pa,pb,6.8,1.2);strip(pa,pb,3,.075,'jamwon_lane_red');slab(band(pa,pb,2.4,3),.07,'jamwon_lane_green');paths.push([pa,pb,9]);
+    // The riverside lanes cross this path 15 m from its west end: both railings open there, and the path lies 1 cm above them so one surface shows.
+    // The north railing starts only after the paver link has left the path, so it does not stand across that walkway.
+    for(const[c,d,g0,g1]of[[p[0],p[3],.165,.27],[p[1],p[2],.14,.245]]){ornateRail(c===p[0]?mix(c,d,.085):c,mix(c,d,g0));ornateRail(mix(c,d,g1),d);}
+    // The paver link starts a metre early and lies on top, so the square end of the red lane stays inside it;
+    // its east half lies below the riverside lanes, which run across its end unbroken.
+    strip([899.02,-2219.82],[914.4,-2222.67],4,.08,'sidewalk');strip([914.4,-2222.67],[927,-2225],4,.055,'sidewalk');strip([972,-2186],[989,-2295],3,.065,'sidewalk');
+    // The bridge-axis lanes end square on the lawn a metre short of the river bank (it crosses them at s 157..162), where the bank railing closes the view.
+    const ca=P(76,-4),cb=P(156,-4);strip(ca,cb,3.4,.065,'jamwon_lane_red');slab(band(ca,cb,2.5,-3.05),.065,'jamwon_lane_green');slab(band(ca,cb,4.7,4.1),.065,{tex:'concrete',color:0xd4c8ab});paths.push([ca,cb,11]);
+    // The railings stand on the two outer edges of the lanes (offsets -4.4 and +6.5 from the red lane's centre line), with no strip of lawn between.
+    const edge=band(ca,cb,10.9,1.05);ornateRail(edge[0],edge[3]);ornateRail(edge[1],edge[2]);
+    for(const off of[-.2,1.65,-1.68]){const c=P(76,-4+off),d=P(156,-4+off);paint(c,d,off===-.2?.15:.11,.085,off===-.2?0xf2c74d:0xf4eee0);}
+    for(let s=78;s<156;s+=3){const p=P(s,-5.8);delineator(...p);}for(const s of[89,117,151]){const p=P(s,-4);arrow(p[0],p[1],.09,axis);const w=P(s,-7.05);K.floorText('보행로',{x:w[0],y:.09,z:w[1],w:1.5,h:3.4,rotY:axis,fg:'#f4f4e9'});}
     for(const t of[.2,.6,.9]){const p=mix(pa,pb,t);arrow(p[0],p[1],.09,Math.atan2(-(pb[0]-pa[0]),-(pb[1]-pa[1])));const w=band(pa,pb,.01,3)[0],v=band(pa,pb,.01,3)[3],wp=mix(w,v,t);K.floorText('보행로',{x:wp[0],y:.09,z:wp[1],w:1.5,h:2.6,rotY:-2,fg:'#ffffff'});}
     zone('한남대교 하부',rect(875,-2370,994,-2150),0,'1F','자전거길 · 보행로 · 사방치기',6);
     // The old camera was outside the asphalt extent. Extend the actual entry
     // apron and move its equipment east of the bridge, into the visible lane.
+    // The 올림픽대로 embankment between the park's inland edge and the retaining wall lies outside the map export, so nothing
+    // else covers it: grass it like the park lawn (the lot below lies on top). The narrow wedge west of x 1000 stays as it is.
+    slab([[1000,-2100.5],[1500,-2100.5],[1500,-2600],[1410,-2540],[1300,-2440],[1230,-2390],[1110,-2280],[1030,-2180],[1000,-2154.56]],0,{tex:'grass',color:0xb9caa0});
     const park=rect(977,-2192,1059,-2106);slab(park,.025,'jamwon_lot');zone('잠원 제4주차장',park,0,'1F','한남대교 남단 · 계단 연결');
+    // East of x 1000 the modelled ground stops at z -2100 (the corner of the map export). 올림픽대로 runs along that line on its embankment,
+    // so its retaining wall closes the park's south side there; the entry lane runs up to a dark, closed underpass mouth in it.
+    K.wall(1000,-2100.3,1500,-2100.3,0,5.5,{mat:{tex:'concrete',color:0xd0cec3},thick:.4});
+    // Collision only: the map edge x 1000 is closed for 40 m south of the wall end, so the short detour from the lot round that end is shut.
+    // (The edge stays open further south: that guard belongs to the city layer.)
+    K.phys.addWall(1000.2,-2100.3,1000.2,-2060,0,5.5,.12,'jamwon_hangang');
+    slab(rect(1040,-2106,1048,-2100.5),.025,'jamwon_lot');box(1044,0,-2100.56,7.2,4.6,.12,0xb9bcb7);box(1044,0,-2100.64,6.4,4.2,.06,0x1b2022);
     for(const z of[-2130,-2150,-2170])for(let i=0;i<14;i++){const x=994+i*3;paint([x,z-3],[x,z+3],.1,.045);paint([x,z+3],[x+3,z+3],.1,.045);}
     for(const z of[-2138,-2158,-2180]){arrow(1044,z,.05);arrow(1008,z,.05,Math.PI/2);}
     for(const x of[1040.6,1041,1047])paint([x,-2110],[x,-2188],.10,.05);
@@ -1256,20 +1392,28 @@ export function build(K){
     sign(['잠원 제4주차장','주차요금 사전정산'],1036.4,2.2,-2128.68,1.9,.65,0,'#285480');sign(['잠원 제4주차장','입구 ↑'],1039,1.35,-2124,1.1,1.7,0,'#285480');
     for(const x of[1032.4,1039.8]){box(x,.025,-2131,.5,1.1,.7,0x263b3f);box(x,1.12,-2131,.54,.18,.25,0x3b585e);}beam([1039.8,1.25,-2131],[1039.8,2.7,-2131],.045,0xe5ebe1);
     for(let i=0;i<12;i++)delineator(1040.3,-2118-i*5,.025);
-    rail([1048,-2111],[1048,-2187],.025);for(let z=-2118;z>-2187;z-=9){K.tree(1059,z,{h:9+(Math.abs(z)%3),kind:'zelkova'});lamp(1056,z+2);}
+    rail([1048,-2111],[1048,-2187],.025);for(let z=-2118;z>-2187;z-=9){K.tree(1059,z,{h:9+(Math.abs(z)%3),kind:'zelkova'});lamp(1056,z+2,false,0,.6);}
+    // Light poles at the head line of the bay rows, on a bay divider (clear of cars and aisles).
+    for(const z of[-2130,-2150,-2170])for(const x of[1003,1024])lamp(x,z+3.3,false,.025,.6);
     // Official bridge stair pin and verified stair/elevator route are retained.
     const stairs=[[960.36,-2145.90],[960.36,-2159],[980,-2159],[980,-2145.9]];
-    slab(rect(956,-2145.9,963.1,-2140),8.4,{tex:'concrete',color:0xd0cec3});K.stairs(...stairs[0],...stairs[1],{ya:8.4,yb:4.2,w:2.7,rails:true,mat:'concrete'});slab(rect(958.6,-2161,981.5,-2159),4.2,'sidewalk');K.stairs(...stairs[2],...stairs[3],{ya:4.2,yb:.025,w:2.7,rails:true,mat:'concrete'});strip(stairs[3],[985,-2145.9],3,.025,'sidewalk');
+    // Raised outdoor slabs show plain concrete below (the kit default is an indoor ceiling with light panels).
+    K.stairs(...stairs[0],...stairs[1],{ya:8.4,yb:4.2,w:2.7,rails:true,mat:'concrete'});deckSlab(rect(958.6,-2161,981.5,-2159),4.2,'sidewalk');K.stairs(...stairs[2],...stairs[3],{ya:4.2,yb:.025,w:2.7,rails:true,mat:'concrete'});strip(stairs[3],[985,-2145.9],3,.025,'sidewalk');
     // Forecourt outer edges (it projects west of the deck) and the middle landing: guarded everywhere except the stair mouths.
-    rail(mix(q[0],q[3],38/L),[961.26,-2140],8.4);rail([961.26,-2140],[956,-2140],8.4);rail([956,-2140],[956,-2145.9],8.4);rail([956,-2145.9],[958.66,-2145.9],8.4);
     rail([958.6,-2161],[981.5,-2161],4.2);rail([958.6,-2161],[958.6,-2159],4.2);rail([981.5,-2161],[981.5,-2159],4.2);rail([961.75,-2159],[978.6,-2159],4.2);
-    K.elevator({name:'한남대교 공원 승강기',x:966,z:-2147,w:2.2,d:2.2,rotY:Math.PI/2,floors:[{label:'1F',y:.025,name:'제4주차장'},{label:'2F',y:8.4,name:'한남대교 보도'}]});slab(rect(962.5,-2150,972,-2144),8.4,'sidewalk');slab(rect(962.5,-2150,978,-2144),.025,'sidewalk');
+    // Night: the bridge stair had no light of its own. The lamp table counts the treads below the deck top with the under-deck panels,
+    // so the stair's lights must stay below the deck top + 0.3 m, and more than 1.2 m off the flight and the landing (a light counted on
+    // them would split the parking-lot tiles at the landing's height): a soffit panel like the others under the deck west of the lower
+    // flight, and two low step lights on the deck 1.4 m east of the hole's rail for the upper flight.
+    onDeck(()=>box(957.35,7.1,-2157.5,.3,.08,1.25,'emit',false,axis));light(957.35,7.05,-2157.5,.5);
+    for(const z of[-2149,-2153]){onDeck(()=>{box(963.5,8.4,z,.25,.16,.5,C.dark);box(963.37,8.44,z,.02,.08,.4,'emit');});light(963.5,8.5,z,.5);}
+    K.elevator({name:'한남대교 공원 승강기',x:966,z:-2147,w:2.2,d:2.2,rotY:Math.PI/2,floors:[{label:'1F',y:.025,name:'제4주차장'},{label:'2F',y:8.4+lift(966,-2147),name:'한남대교 보도'}]});slab(rect(962.5,-2150,978,-2144),.025,'sidewalk');
     zone('한남대교 보도',rect(955,-2151,973,-2140),8.4,'2F','공원 내려가는 계단',4);
     // Upper-mouth walls follow the descent: they never cap the stair opening.
     for(const x of[958.75,961.97]){box(x,8.4,-2146.3,.3,1.15,1.2,{tex:'concrete',color:0xeeeadd},true);beam([x,9.55,-2145.7],[x,5.35,-2159],.11,0xd4d2c8);for(let i=0;i<13;i++){const z=-2146.3-i*.92,y=8.4-(i*.92+.4)/13.1*4.2;box(x,y,z,.17,.95,.90,{tex:'wood',color:0xa88c70});}beam([x,9.05,-2146],[x,4.95,-2158.8],.04,0x4b5654);}
     box(960.36,8.405,-2145.55,2.65,.03,.55,0xe4b83e);for(let i=0;i<17;i++)for(let j=0;j<3;j++)K.cyl({x:959.13+i*.15,y:8.435,z:-2145.72+j*.16,r:.035,h:.018,mat:0xf3cb58,seg:6});
     K.texture('jamwon_gate_stripe',128,256,(g,w,h)=>{g.fillStyle='#e5b92d';g.fillRect(0,0,w,h);g.strokeStyle='#242824';g.lineWidth=28;for(let y=-180;y<360;y+=70){g.beginPath();g.moveTo(-20,y);g.lineTo(w+20,y+140);g.stroke();}},[.7,1.4]);
-    box(958.05,8.4,-2144.8,.62,1.12,.18,'jamwon_gate_stripe');for(const dx of[-.37,.37])beam([958.05+dx,8.4,-2144.8],[958.05+dx,9.62,-2144.8],.05,0xc9cfcb);for(let i=0;i<10;i++){const t=i*Math.PI/10,v=(i+1)*Math.PI/10;beam([958.05+Math.cos(t)*.37,9.62+Math.sin(t)*.37,-2144.8],[958.05+Math.cos(v)*.37,9.62+Math.sin(v)*.37,-2144.8],.05,0xc9cfcb);}
+    box(958.05,8.4,-2144.8,.62,1.12,.18,'jamwon_gate_stripe');for(const dx of[-.37,.37])beam([958.05+dx,8.4,-2144.8],[958.05+dx,9.62,-2144.8],.05,0xc9cfcb);for(let i=0;i<10;i++){const t=i*Math.PI/10-.022,v=(i+1)*Math.PI/10+.022;beam([958.05+Math.cos(t)*.37,9.62+Math.sin(t)*.37,-2144.8],[958.05+Math.cos(v)*.37,9.62+Math.sin(v)*.37,-2144.8],.05,0xc9cfcb);}
     for(const[x,z]of[[957.5,-2144.8],[962.5,-2145.1],[957.2,-2142.8]])trafficCone(x,z,8.4);
     for(const[x,col]of[[956.3,0x388865],[957.1,0xa7b8ac]]){box(x,8.4,-2144.9,.65,1.02,.65,col);box(x,9.2,-2144.54,.27,.22,.025,0x24332c);sign('분리수거',x,8.94,-2144.54,.55,.16,0,'#f2f1e8','#24453c');}
     K.texture('jamwon_no_motorcycle',128,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#c9342e';g.beginPath();g.arc(64,64,62,0,Math.PI*2);g.fill();g.fillStyle='#f6f5eb';g.beginPath();g.arc(64,64,49,0,Math.PI*2);g.fill();g.strokeStyle='#232a27';g.lineWidth=5;for(const x of[37,90]){g.beginPath();g.arc(x,83,15,0,Math.PI*2);g.stroke();}g.beginPath();g.moveTo(37,83);g.lineTo(56,56);g.lineTo(73,83);g.lineTo(90,83);g.lineTo(78,48);g.lineTo(68,48);g.moveTo(49,61);g.lineTo(69,61);g.stroke();g.strokeStyle='#c9342e';g.lineWidth=9;g.beginPath();g.moveTo(31,20);g.lineTo(99,108);g.stroke();},[1,1],{transparent:true,doubleSide:true});
@@ -1283,9 +1427,16 @@ export function build(K){
     K.texture('jamwon_rental_pavers',128,128,(g,w,h)=>{g.fillStyle='#8c8d7e';g.fillRect(0,0,w,h);for(let j=0;j<8;j++)for(let i=0;i<8;i++){g.fillStyle=(i+j)%3?'#aaa18c':'#ae8b7b';g.fillRect(i*18+(j%2)*9-9,j*16+1,16,14);}},[2,2]);
     slab(rect(969,-2209,991,-2189),.07,'jamwon_rental_pavers');box(971,.07,-2203.8,2.8,6.4,2.8,concrete,true);box(982,.07,-2206.8,5.7,2.7,3.5,0x8d9b91,true);box(982,1.1,-2205.02,4.4,1.05,.04,0x405650);box(982,2.77,-2206.8,6.1,.2,4,0x456962);sign('자전거 대여소',982,2.45,-2204.98,4.5,.5,0,'#3a6056');
     K.texture('jamwon_panda_mural',256,256,(g,w,h)=>{g.fillStyle='#a9aca0';g.fillRect(0,0,w,h);g.fillStyle='#73835d';g.fillRect(0,208,w,48);g.fillStyle='#24312d';g.beginPath();g.ellipse(112,170,66,47,-.4,0,Math.PI*2);g.fill();g.fillStyle='#edeee4';g.beginPath();g.ellipse(127,141,59,73,-.35,0,Math.PI*2);g.fill();g.fillStyle='#26302b';g.beginPath();g.ellipse(105,165,67,19,-.5,0,Math.PI*2);g.fill();for(const[x,y]of[[91,69],[157,75]]){g.beginPath();g.arc(x,y,17,0,Math.PI*2);g.fill();}g.fillStyle='#eeeeE5';g.beginPath();g.ellipse(126,99,44,40,0,0,Math.PI*2);g.fill();g.fillStyle='#27312c';for(const[x,y]of[[108,96],[143,100]]){g.beginPath();g.ellipse(x,y,10,15,.4,0,Math.PI*2);g.fill();}g.beginPath();g.ellipse(125,117,10,6,0,0,Math.PI*2);g.fill();},[2.7,2.7]);
-    box(971,.25,-2202.38,2.7,2.7,.025,'jamwon_panda_mural');for(const[x,z]of[[969,-2210],[989,-2211]])K.tree(x,z,{h:9,kind:'pine'});
-    // A curved green approach deck remains clear above the bike racks.
-    const curve=[[985,-2215],[987,-2228],[984,-2240],[978,-2253],[969,-2266]];for(let i=1;i<curve.length;i++){const c=curve[i-1],d=curve[i];K.slab(band(c,d,5.6),8.5,{mat:'jamwon_lot',under:0x91aa94,thick:1.4});const e=band(c,d,5.6);rail(e[0],e[3],8.5);rail(e[1],e[2],8.5);}
+    box(971,.25,-2202.38,2.7,2.7,.025,'jamwon_panda_mural');for(const[x,z]of[[969,-2210],[993,-2211]])K.tree(x,z,{h:9,kind:'pine'});
+    // A curved green approach deck remains clear above the bike racks. It leaves the bridge's east
+    // edge (17 m off the axis) and rejoins it downstream, so neither end hangs in mid-air. Joints are
+    // mitred, both ends are trimmed to the bridge edge (its railing closes them), and piers carry it.
+    const curve=[P(76.5,17),P(89,28),[985,-2215],[987,-2228],[984,-2240],[978,-2253],[969,-2266],P(167.4,35),P(181.5,26.5),P(193,17)],last=curve.length-1;
+    const flank=k=>curve.map((p,i)=>{const c=curve[Math.max(0,i-1)],d=curve[Math.min(last,i+1)],l=Math.hypot(d[0]-c[0],d[1]-c[1]),dx=(d[0]-c[0])/l,dz=(d[1]-c[1])/l,g=[p[0]-dz*2.8*k,p[1]+dx*2.8*k];
+      if(i>0&&i<last)return g;const t=(17-(g[0]-a[0])*n[0]-(g[1]-a[1])*n[1])/(dx*n[0]+dz*n[1]);return[g[0]+dx*t,g[1]+dz*t];});
+    const fl=flank(-1),fr=flank(1);
+    onDeck(()=>{for(let i=1;i<=last;i++){K.slab([fl[i-1],fr[i-1],fr[i],fl[i]],8.5,{mat:'jamwon_lot',under:0x91aa94,thick:1.4});rail(fl[i-1],fl[i],8.5);rail(fr[i-1],fr[i],8.5);}});
+    for(const[x,z]of[[985,-2215],[985.5,-2234],[973.5,-2259.5],[957.7,-2277.3]])pier(x,z,1.5,7.1,1.5);
     function detailedCar(x,z,rot,col,tall=false){const F=frame(x,z,rot),H=tall?1.55:1.35,v=(xx,yy,zz)=>{const p=F(xx,zz);return[p[0],yy+.025,p[1]];},add=(xx,yy,zz,w,h,d,mat)=>{const p=F(xx,zz);box(p[0],yy+.025,p[1],w,h,d,mat,false,rot);};
       box(x,.325,z,1.82,.57,4.45,col,true,rot);add(0,.87,-.2,1.60,.08,2.35,col);add(0,H,-.35,1.53,.1,1.85,col);K.quad(0x344b55,[v(-.77,.89,1.02),v(.77,.89,1.02),v(.7,H,.56),v(-.7,H,.56)],[0,.4,1]);K.quad(0x344b55,[v(.77,.89,-1.36),v(-.77,.89,-1.36),v(-.7,H,-1.26),v(.7,H,-1.26)],[0,.2,-1]);
       for(const side of[-1,1]){K.quad(0x344b55,[v(side*.81,.9,-1.3),v(side*.81,.9,.98),v(side*.765,H,.55),v(side*.765,H,-1.25)],[side,0,0]);add(side*.82,.9,-.22,.045,H-.82,.08,col);add(side*.83,.77,-.49,.025,.035,.20,0xdddeda);add(side*.98,.9,.7,.22,.12,.24,col);}
@@ -1297,8 +1448,10 @@ export function build(K){
       for(const z of[-2130,-2150,-2170])for(let i=0;i<13;i++)if((i+Math.round(z))%4!==0)detailedCar(995.5+i*3,z,z===-2130?0:Math.PI,[0xe1e3d9,0x667783,0x303a3f,0xa8c9bd,0xc6c9c2,0xc4a55d][i%6],i%4===2);
       for(let i=0;i<10;i++)detailedCar(1053,-2119-i*6,Math.PI/2,[0xdfe4dd,0x657480,0x333c3d][i%3],i%3===0);
       for(let i=0;i<8;i++){const x=941+(i%2)*1.1,z=-2169-Math.floor(i/2)*1.2;for(const[a,b]of[[[x,z],[x+1,z]],[[x,z],[x,z+1.1]],[[x+1,z],[x+1,z+1.1]],[[x,z+1.1],[x+1,z+1.1]]])paint(a,b,.07,.04,[0xe6d06c,0xc97b72,0x8bb7c1][i%3]);K.floorText(String(i+1),{x:x+.5,y:.05,z:z+.55,w:.5,h:.6,fg:'#ffffff'});}
-      sign('사방치기',941,1.7,-2167,2.8,.5);bench(944,-2159);bench(949,-2159);sign('한남대교',971,3.8,-2184,4,.8,0,'#205b97');
-      for(const[s,off,sit]of[[110,2.4,true],[137,-7,false],[161,-7,false],[194,-4,false]]){const p=P(s,off);K.person(p[0],.065,p[1],{sit,rotY:axis,shirt:s%2?0x548293:0xc38b75});}const cy=P(150,-4);bicycle(cy[0],cy[1],axis+Math.PI/2,.065,0x354b4c);K.person(cy[0],.22,cy[1],{sit:true,shirt:0xb64e46,rotY:axis});
+      sign('사방치기',941,1.7,-2167,2.8,.5);for(const x of[939.75,942.25])box(x,0,-2167,.07,1.95,.07,C.dark,false);bench(944,-2159);bench(949,-2159);sign('한남대교',971,3.8,-2184,4,.8,0,'#205b97');
+      // The board hangs from the deck soffit (7.3) between two girders.
+      for(const x of[969.6,972.4])beam([x,4.2,-2184],[x,7.3+lift(x,-2184),-2184],.03,C.dark);
+      for(const[s,off,sit]of[[110,2.4,true],[137,-7,false],[147,-7,false],[128,-4,false]]){const p=P(s,off);K.person(p[0],.065,p[1],{sit,rotY:axis,shirt:s%2?0x548293:0xc38b75});}const cy=P(150,-4);bicycle(cy[0],cy[1],axis+Math.PI/2,.065,0x354b4c);K.person(cy[0],.22,cy[1],{sit:true,shirt:0xb64e46,rotY:axis});
     });
   }
   spawn('신잠원나들목 · 거리 입구',345,0,-1267,43);

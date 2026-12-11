@@ -80,7 +80,8 @@ function applySheen(library) {
 // altitude: solar elevation in degrees.
 let solarAltitude = 30;
 export function setFleetDaylight(THREE, altitude) {
-  daylight = Math.max(.1, Math.min(1, (altitude+6)/12));
+  // At .1 an unlit parked car stood out twice as bright as the walls around it.
+  daylight = Math.max(.02, Math.min(1, (altitude+6)/12));
   solarAltitude = altitude;
   const library = caches.get(THREE);
   if (library) applySheen(library);

@@ -112,8 +112,9 @@ export function buildFamilleGarageEntry(K) {
     box(roof,axis(roof),2.09,.35,2*half+.42,.54,white);
     for(let i=0;i<12;i++)box(roof-.19,axis(roof)+(i-5.5)*.54,2.12,.05,.54,.09,i%2 ? black : yellow);
     // The asphalt continues beneath an enclosed soffit to the existing deck.
-    for(let s=roof;s<5;s+=2){
-      const end=Math.min(s+2,5), mid=(s+end)/2;
+    // It stops with its side walls at station 1: beyond, the aisle is under the garage's own higher ceiling.
+    for(let s=roof;s<1;s+=2){
+      const end=Math.min(s+2,1), mid=(s+end)/2;
       const quad=[P(s,axis(s)-half),P(end,axis(end)-half),P(end,axis(end)+half),P(s,axis(s)+half)];
       K.hpoly(0x565952,quad,2.09,false);
       K.phys.addCeiling(quad,2.09);

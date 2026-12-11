@@ -290,7 +290,7 @@ function buildTransfer(F, bank, lo, hi, closeLow) {
     '#34443f', {rotY:F.angle+Math.PI/2});
 }
 
-function core(F, floors, name, roof, retailHall=0) {
+function core(F, floors, name, roof, retailHall=0, opts={}) {
   const { K, L, W, P, Q, wall, S } = F;
   const a = -L / 2 + 4, b = a + 7.4, v0 = W - 9.4, v1 = W - 3.2;
   const hole = Q(a - 0.2, v0 - 1.4, b + 3, v1 + 1.4), [x, z] = P(b + 8, W - 3.5);
@@ -298,13 +298,13 @@ function core(F, floors, name, roof, retailHall=0) {
   K.elevator({ name: name + ' 엘리베이터', x, z, rotY: F.angle + Math.PI, w: 2.5, d: 2.5, floors });
   floors.forEach((f, i) => {
     const next = floors[i + 1];
-    let finish = 'tile';
+    let finish = opts.floor ?? 'tile';
     if (retailHall && f.label !== '옥상') {
       finish = f.y >= 0 ? 'newcore-sales-porcelain' :
         retailHall === 2 ? 'newcore-market-floor' : 'newcore-pavers';
     }
     const mat = finish === 'newcore-market-floor' ? { tex: finish, gloss: .6 } : finish;
-    K.slab(F.p, f.y, { mat, under: f.y === 0 ? C.black : 'ceiling',
+    K.slab(F.p, f.y, { mat, under: f.y === 0 ? C.black : (opts.under ?? 'ceiling'),
       holes: i ? [hole, ...(transfers[i - 1] ? [transfers[i - 1].hole] : [])] : [],
       thick: floorSamples[finish]?.thickness ?? .28 });
     K.zone({ name, floor: f.label, sub: f.name, poly: F.p, y0: f.y, y1: next?.y ?? Math.max(roof, f.y + 3.2) });
@@ -313,7 +313,7 @@ function core(F, floors, name, roof, retailHall=0) {
       wall(a - 0.2, v0 - 1.4, b + 3, v0 - 1.4, f.y, f.y + 1, { mat: 'glass', thick: 0.07 });
       wall(a - 0.2, v1 + 1.4, b + 3, v1 + 1.4, f.y, f.y + 1, { mat: 'glass', thick: 0.07 });
       wall(b + 3, v0 - 1.4, b + 3, v1 + 1.4, f.y, f.y + 1, { mat: C.metal, thick: 0.1 });
-      K.slab(Q(a - 2.2, v0 - 1.4, a + 0.1, v1 + 1.4), f.y, { mat: 'tile', thick: 0.18 });
+      K.slab(Q(a - 2.2, v0 - 1.4, a + 0.1, v1 + 1.4), f.y, { mat, thick: 0.18 });
       // Guard the well edge beside the flights; the top floor has no leaving flight.
       wall(a + 0.1, next ? v0 + 1.2 : v0 - 1.4, a + 0.1, v1 - 1.2, f.y, f.y + 1.05, { mat: C.metal, thick: 0.08 });
     }
@@ -328,8 +328,22 @@ function core(F, floors, name, roof, retailHall=0) {
       const y0 = f.y + k * h, y1 = y0 + h, out = k % 2 === 0;
       // Middle flights stop at the west landing; the first and last use the full run.
       const ua = legs === 4 && k > 0 && k < legs - 1 ? a + 2.5 : a;
-      if (out) K.stairs(...P(ua, v0), ...P(b, v0), { ya: y0, yb: y1, w: 2.4, mat: 0xb5b6ae, rails: true });
-      else K.stairs(...P(b, v1), ...P(ua, v1), { ya: y0, yb: y1, w: 2.4, mat: 0xb5b6ae, rails: true });
+      // K.stairs closes a flight as a block with a flat bottom at its low end.
+      // Flights stack in the same lane storey after storey, so each one is built
+      // in up to four pieces (whole steps each): its underside then steps up with
+      // it and stays clear of the heads on the flight below.
+      const n = Math.max(1, Math.round(h / 0.17)), parts = Math.min(4, n);
+      const [us, ue, lane] = out ? [ua, b, v0] : [b, ua, v1];
+      for (let s = 0; s < parts; s++) {
+        const t0 = Math.round(n * s / parts) / n, t1 = Math.round(n * (s + 1) / parts) / n;
+        K.stairs(...P(us + (ue - us) * t0, lane), ...P(us + (ue - us) * t1, lane), { ya: y0 + h * t0, yb: y0 + h * t1, w: 2.4, mat: 0xb5b6ae, rails: true });
+        // On the lowest floor the first flight rises from the hall floor: close
+        // the space under its upper pieces so nobody walks in below head height.
+        if (i === 0 && k === 0 && s > 0) {
+          for (const sv of [lane - 1.2, lane + 1.2]) wall(us + (ue - us) * t0, sv, us + (ue - us) * t1, sv, f.y, y0 + h * t0, { mat: 0xb5b6ae, thick: 0.1 });
+          if (s === parts - 1) wall(ue, lane - 1.2, ue, lane + 1.2, f.y, y0 + h * t0, { mat: 0xb5b6ae, thick: 0.1 });
+        }
+      }
       if (k === legs - 1) break;
       if (out) {
         K.slab(Q(b - 0.1, v0 - 1.25, b + 2.8, v1 + 1.25), y1, { mat: 'tile', thick: 0.18 });
@@ -352,7 +366,11 @@ function core(F, floors, name, roof, retailHall=0) {
   if (floors[0].y < 0) K.groundHole(F.p);
   if (name === '뉴코아아울렛 1관') stairLanding(F, { a, b, v0, v1, hole });
   // Do not cap a roof-parking stairwell at its top landing.
-  if (roof > floors[floors.length - 1].y + 0.1) K.slab(F.p, roof, { mat: 'roofgravel', under: 'ceiling', thick: 0.3 });
+  if (roof > floors[floors.length - 1].y + 0.1) K.slab(F.p, roof, { mat: 'roofgravel', under: opts.under ?? 'ceiling', thick: 0.3 });
+  // The uncapped well has no ceiling, so the room light would skip it at night.
+  // The light of one well stops under the first flight or landing above its
+  // floor, so the shaft is declared in layers closer than a storey.
+  else for (let y = floors[0].y, top = floors[floors.length - 1].y; y < top - 1; y += 1.35) K.coveredLightWell(hole, y, top);
   return { hole, transfers, a, b, v0, v1, lift: [b + 8, W - 3.5] };
 }
 
@@ -744,7 +762,8 @@ function retail(F, number) {
   const { K, L, W, B, S, wall, person } = F;
   const names = number === 1 ? ['OLIVE YOUNG', '아웃도어', '우리은행'] : ['DESIGNERS', 'luxury gallery', 'Black&White', 'FRANGERIE', '하나은행'];
   const span = (L - 8) / names.length, depth = 12.5;
-  for (let i = 0; i <= names.length; i++) { const u = -L / 2 + 4 + i * span; wall(u, 1, u, depth, 0, 3.45, { mat: 0xe6dfd3, thick: 0.12 }); }
+  // In 1관 the south end wall (with its street door) closes the bank bay; a last partition would leave a 4 m blank strip.
+  for (let i = 0; i <= names.length; i++) { if (number === 1 && i === names.length) continue; const u = -L / 2 + 4 + i * span; wall(u, 1, u, depth, 0, 3.45, { mat: 0xe6dfd3, thick: 0.12 }); }
   for (let u = -L / 2 + 15; u < L / 2 - 5; u += 14) B(u, 0, depth + 6, 0.62, 4.8, 0.62, 0xe4ddce);
   K.detail({ name: number + '관 1층 매장', floor: '1F', poly: F.p, y0: 0, y1: 5 }, () => {
     names.forEach((name, i) => {
@@ -769,7 +788,8 @@ function retail(F, number) {
           B(u + du, 0, 3, 1.3, 1.65, 0.72, 0xe7e6d9); B(u + du, 0.9, 3.38, 0.85, 0.5, 0.04, 0x284f65, { solid: false });
         } else if (name === 'OLIVE YOUNG' || name === 'FRANGERIE') {
           for (const v of [3.5, 7]) {
-            B(u + du, 0, v, 1.1, 1.35, 2.5, 0xdfded0);
+            // Narrower than the product rows at ±0.4, so they show on both faces.
+            B(u + du, 0, v, 0.66, 1.35, 2.5, 0xdfded0);
             for (let j = 0; j < 4; j++) for (let k = 0; k < 5; k++) B(u + du + (j % 2 ? 0.4 : -0.4), 0.25 + Math.floor(j / 2) * 0.55, v - 1 + k * 0.45, 0.14, 0.27, 0.16, [0xe0aa91, 0x8cab61, 0xe4d8ac, 0xbebcd3][k % 4], { solid: false });
           }
         } else {
@@ -1306,7 +1326,7 @@ function upperBayView(F,u,front,depth,width,inset,displayV,halfDisplay,offset=0)
   };
 }
 
-function upperSalesFloor(F, num, floor) {
+function upperSalesFloor(F, num, floor, top) {
   const { B, S, L, W } = F, y = floor.y, rows = upperBays[num][floor.label];
   const finishes = {
     dining: [0x76604b, 0xd9c7a8], lounge: [0x58635b, 0xcac3aa], homeware: [0x86765c, 0xe3dbcb],
@@ -1318,6 +1338,14 @@ function upperSalesFloor(F, num, floor) {
     const start = side ? -L / 2 + 21 : -L / 2 + 1.4, end = L / 2 - 1.4;
     const width = (end - start) / row.length;
     const inset = side ? -1 : 1, front = W * .5 - inset * 3.25, depth = W * .26;
+    // Back-of-house fills the band between the bay backs and the outer wall,
+    // so no blank service strip opens behind the shops.
+    const rear = front - inset * (depth + .08), edge = side ? W - .1 : .1;
+    const u0 = side ? start + .6 : -L / 2 + .1, u1 = L / 2 - .1;
+    const band = Math.abs(edge - rear), mid = (rear + edge) / 2;
+    B((u0 + u1) / 2, y, mid, u1 - u0, top - y - .1, band, 0xe9e5db);
+    // The box only collides at its faces. A full-width wall inside it makes the fill solid throughout.
+    F.wall(u0 + band / 2, mid, u1 - band / 2, mid, y, top - .2, { mat: 0xe9e5db, thick: band - .1 });
     const slots=row.flatMap((entry,i)=>{
       const names=Array.isArray(entry)?entry:[entry],span=width/names.length;
       return names.map((raw,j)=>({i,raw,span,u:start+width*i+span*(j+.5)}));
@@ -1338,7 +1366,10 @@ function upperSalesFloor(F, num, floor) {
       const bayWidth = span - 1.35;
       B(u, y + .015, front - inset * depth / 2, bayWidth, .018, depth, side ? 0xd8d1c3 : 0xe9dece, { solid:false });
       B(u, y, back, bayWidth, 3.58, .16, wall);
-      B(u - bayWidth / 2, y, front - inset * depth / 2, .15, 3.58, depth, wall);
+      // Solid side piers fill the 1.35 m between neighbouring bays, so no blank slot opens between shops.
+      const pier = (span - bayWidth) / 2;
+      B(u - bayWidth / 2 - pier / 2 + .075, y, front - inset * depth / 2, pier + .15, 3.58, depth, wall);
+      B(u + bayWidth / 2 + pier / 2, y, front - inset * depth / 2, pier, 3.58, depth, wall);
       for (const sign of [-1, 1]) B(u + sign * (bayWidth / 2 - .25), y, front, .31, 3.12, .32, accent);
       if(yucheon){
         // Retain the department fascia either side of the photographed open restaurant portal.
@@ -1465,7 +1496,7 @@ function parkingBlock(F) {
   const { K, L, W, B, S, P } = F;
   // OSM tags confirm parking, but deck count/height is an aerial estimate.
   const floors = [0, 3.2, 6.4, 9.6].map((y, i) => ({ label: (i + 1) + 'F', y, name: '주차장' }));
-  core(F, floors, '뉴코아 주차동', 12.8);
+  core(F, floors, '뉴코아 주차동', 12.8, 0, { floor: 'parking', under: 'concrete' });
   for (const f of floors) {
     const [x, z] = P(0, 0);
     K.polyWalls(F.p, f.y + 0.15, f.y + 1, { mat: 0xdedbd1, thick: 0.18, openings: f.y === 0 ? [{ x, z, w: 8, y0: 0, y1: 2.7 }] : [] });
@@ -1563,11 +1594,10 @@ export function build(K) {
       const floor = floors[i];
       const [x, z] = F.P(0, F.W / 2 - 1.7);
       K.spawn({name: num + '관 ' + floor.label + ' · ' + floor.name, x, z, y: floor.y, yaw: F.angle + Math.PI / 2});
-      const furnish = upperSalesFloor(F, num, floor);
+      const furnish = upperSalesFloor(F, num, floor, floors[i + 1]?.y ?? roof);
       K.detail({ name: num + '관 ' + floors[i].label, floor: floors[i].label, poly: F.p, y0: floors[i].y, y1: floors[i].y + 4.5 }, () => {
         furnish();
         for (let u = -F.L / 2 + 5; u < F.L / 2 - 3; u += 8) for (const v of [7, F.W / 2]) F.B(u, floors[i].y + 3.8, v, 2.4, 0.07, 0.45, { tex: 'emit', color: 0xffedc5 }, { solid: false });
-        F.S(labels[i], 8, floors[i].y + 2.7, F.W - 1, 11, 0.8, '#66685c');
         // Photo08's 5F guide confirms Ashley; PizzaMall is B1 (also official).
         if (num === 1 && floors[i].label === '5F') F.S(['5F 전문식당가', '애슐리 퀸즈'], ci.b + 10, floors[i].y + 2.3, F.W - 6, 4.1, 0.9, '#353b37');
       });

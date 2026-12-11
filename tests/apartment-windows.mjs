@@ -44,6 +44,10 @@ try {
         return bytes;
       }
       try{
+        // A streamed single-detail model (the Central Xi gate in front of the first camera) swaps
+        // its geometry inside onBeforeRender, which shows one frame later. Draw that frame first
+        // so the stability check compares two renders of the same settled scene.
+        snapshot(saved);
         const normal=snapshot(saved), baseline=snapshot(0), repeated=snapshot(saved);
         let lit=0, unstable=0;
         for(let i=0;i<normal.length;i+=4){

@@ -58,7 +58,7 @@ export const JUNCTIONS = [
     note: '서편 연결부에서 원베일리 공공보행통로로 이어지는 기존 모델 동선. G2 왼편 상가 출입구는 J_G2_SQUARE에 등록한다.' },
   { id: 'J_G2_SQUARE', a: 'gotomall', b: 'onebailey', y: LEVELS.B1, pa: [-364.266,-14.038], pb: [-365.951,-13.407], width: 2.68, owner: 'onebailey',
     note: '고투몰 G2 계단 왼편에서 원베일리스퀘어 선큰광장·회전문으로 이어지는 상가 출입구.' },
-  { id: 'J_ONEBAILEY_PARK', a: 'onebailey', b: 'hangang', y: 0, pa: [-567.9792, -603.6965], pb: [-592, -625], width: 5, owner: 'onebailey',
+  { id: 'J_ONEBAILEY_PARK', a: 'onebailey', b: 'hangang', y: 0.07, pa: [-567.9792, -603.6965], pb: [-592, -625], width: 5, owner: 'onebailey',
     note: '보행통로 끝 → 반포나들목 지하차도 → 반포한강공원.' },
   // ---- famille (round 20) ----
   { id: 'JF1', a: 'famille', b: 'centralcity', y: 0, pa: [20.033,148.919], pb: [18.517,145.002], width: 4, owner: 'famille',
