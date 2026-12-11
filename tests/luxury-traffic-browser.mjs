@@ -49,16 +49,25 @@ try {
   await page.screenshot({path:out+'/terminal-street.png',timeout:60000});
   // Capture the actual traffic cars by teleporting the test camera to a view beside each.
   for (const model of Object.keys(result.kinds)) {
-    await page.evaluate(async body=>{
+    const placement=await page.evaluate(async body=>{
       const w=window.__world, {routeAt}=await import('/js/traffic-react.js');
-      const c=w.traffic.cars.find(c=>c.body===body && !c.route.streamDeck);
-      const to=routeAt(c.route,c.t,0,{});
+      const fleet=w.traffic.cars.map(c=>({c,p:routeAt(c.route,c.t,c.lat,{})}));
+      const candidates=fleet.filter(a=>a.c.body===body && !a.c.route.streamDeck).map(a=>{
+        const gap=Math.min(...fleet.filter(b=>b!==a).map(b=>Math.hypot(a.p.x-b.p.x,a.p.z-b.p.z)-Math.hypot(a.c.hl,a.c.hw)-Math.hypot(b.c.hl,b.c.hw)));
+        return {...a,gap};
+      }).sort((a,b)=>b.gap-a.gap);
+      const pick=candidates[0];
+      // Screenshots are only visual aids; skip staging an artificial traffic jam.
+      if (!pick || pick.gap<2) return null;
+      const {c,p:to}=pick;
       c.wait=45; c.stun=45; c.v=0;
-      const x=to.x-to.dz*3.6-to.dx*3.5,z=to.z+to.dx*3.6-to.dz*3.5;
+      const x=to.x-to.dz*4.2+to.dx*4.0,z=to.z+to.dx*4.2+to.dz*4.0;
       w.player.teleport(x,0.14,z,Math.atan2(-(to.x-x),-(to.z-z)));
       w.player.pitch=-0.12;
       w.setTimeMode('day');
+      return {gap:pick.gap};
     },model);
+    if (!placement) continue;
     await page.waitForTimeout(1500);
     await page.screenshot({path:out+'/'+model+'.png',timeout:60000});
   }

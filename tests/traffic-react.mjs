@@ -86,6 +86,22 @@ const gap = (c, o) => { routeAt(c.route, c.t, c.lat, P); return boxDist(P.x + P.
   assert.ok(a.lat === 0 && b.lat === 0 && a.v === 0 && b.v === 0, 'they stay in their lane, standing');
   lines.push('red-light queue (cruise 0): stays put, no honk, no lane change');
 }
+// Actual dimensions of both Banpo models behind a stopped bus. Do not mask bumper
+// intrusion by using boxDist, which clamps interior distance to zero.
+{
+  const { vehicleSize } = await import('../js/fleet.js');
+  const [busW,,busL] = vehicleSize('cityBus');
+  const bus = { x: 120, z: 0, sh: 1, ch: 0, hl: busL / 2, hw: busW / 2, speed: 0, ref: 'bus', patience: Infinity };
+  for (const body of ['executive', 'grandSuv']) {
+    const [W,,L] = vehicleSize(body), c = {...npc(20, 14), hl:L/2, hw:W/2};
+    let separation = Infinity;
+    run([c],[bus],12,()=>{ separation = Math.min(separation, bus.x - bus.hl - (c.t+c.hl)); });
+    assert.equal(c.v,0,body+': stopped behind bus');
+    assert.equal(c.lat,0,body+': stayed in the same lane');
+    assert.ok(separation > .5,body+': minimum bumper gap '+separation);
+    lines.push(`${body}: stopped behind bus at ${separation.toFixed(2)} m minimum bumper gap`);
+  }
+}
 // ---- 4) hit -------------------------------------------------------------------------------------------
 {
   const c = npc(0, 10);
