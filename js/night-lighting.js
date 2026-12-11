@@ -347,7 +347,8 @@ export function installElectricLighting(THREE, kit, physics, lamps, maxSize, bud
             // The player's own character (js/character/hero-mat.js) outdoors after dark: a low floor of the city's
             // glow and a cool rim where his outline turns from the camera, so a dark coat away from the lamps still
             // reads as a person in third person.
-            float heroRim=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),2.5);
+            // (the rim on dark surfaces only: on the light skin it drew a pale outline round the nose)
+            float heroRim=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),2.5)*(1.0-smoothstep(.06,.25,dot(diffuseColor.rgb,vec3(.3333))));
             outgoingLight+=diffuseColor.rgb*vec3(.55,.62,.80)*(.12+1.1*heroRim)*afterDark*(1.0-room);
           }
           #endif
