@@ -1371,7 +1371,7 @@ function buildPlace(K) {
     {"zone":"sweet","name":"배스 앤 바디 웍스","rect_display":[1098,398,1164,453],"front":"S","kind":"beauty","arrival":[1172,425],"lookAt":[1131,425.5],"aliases":["Bath & Body Works"]},
     {"zone":"sweet","name":"포트넘앤메이슨","rect_display":[1081,509,1164,533],"front":"E","kind":"tea","arrival":[1189,521],"aliases":["Fortnum & Mason"],"pitchDeg":3},
     {"zone":"sweet","name":"하츠베이커리","rect_display":[1032,540,1079,595],"front":"E","kind":"bakery","arrival":[1087,570],"aliases":["HAZ Bakery","하츠 베이커리"],"pitchDeg":-5},
-    {"zone":"sweet","name":"OPENING SOON","rect_display":[1032,596,1079,654],"front":"E","kind":"upcoming"},
+    {"zone":"sweet","name":"이모야 킨지로","rect_display":[1032,596,1079,654],"front":"E","kind":"bakery","arrival":[1089,625],"aliases":["Imoya Kinjiro","이모야킨지로"]},
     {"zone":"sweet","name":"비스퀴테리 M.O","rect_display":[1032,655,1079,716],"front":"E","kind":"bakery","arrival":[1089,666],"lookAt":[1062,688],"pitchDeg":5,"aliases":["Biscuiterie M.O","비스퀴테리 엠오"]},
     {"zone":"sweet","name":"피에르 마르콜리니","rect_display":[1032,717,1079,777],"front":"E","kind":"chocolate","arrival":[1087,747],"aliases":["Pierre Marcolini"]},
     {"zone":"sweet","name":"어나더팜","rect_display":[1136,809,1210,850],"front":"N","entrance":"W","kind":"grocery","arrival":[1173,832],"aliases":["Another Palm"]},
@@ -1409,7 +1409,7 @@ function buildPlace(K) {
     {"zone":"sweet_islands","name":"산스커피","rect_display":[1095,693,1147,718],"front":"W","kind":"bakery","arrival":[1087,705.5]},
     {"zone":"sweet_islands","name":"한정선","rect_display":[1155,665,1206,718],"front":"E","kind":"bakery","arrival":[1214,719],"lookAt":[1186,711],"pitchDeg":-4},
     {"zone":"sweet_islands","name":"오뜨르 베이커리","rect_display":[1223,665,1264,691],"front":"E","kind":"bakery","arrival":[1276,678]},
-    {"zone":"sweet_islands","name":"고리","rect_display":[1223,693,1264,718],"front":"E","kind":"bakery","arrival":[1276,705.5]},
+    {"zone":"sweet_islands","name":"팝업","rect_display":[1223,693,1264,718],"front":"E","kind":"bakery"},
     {"zone":"sweet_islands","name":"태극당","rect_display":[1094,725,1129,749],"front":"W","kind":"bakery","arrival":[1087,740]},
     {"zone":"sweet_islands","name":"버터베이커리","rect_display":[1132,725,1168,749],"front":"N","kind":"bakery","arrival":[1150,721],"aliases":["Butter Bakery"]},
     {"zone":"sweet_islands","name":"르빵","rect_display":[1170,725,1206,749],"front":"E","kind":"bakery","arrival":[1218,740]},
@@ -2096,9 +2096,18 @@ function buildPlace(K) {
   // The B1 guide sends Sweet Park visitors through 9GATE to the food floor.
   // The reverse face addresses visitors arriving from the market.
   const [gateS,gateT]=BPst(...gate9Plan);
-  for(const [face,label] of [['S','↑ 백화점 식품관 · 9GATE'],['N','↑ 스위트 파크']]){
+  for(const [face,label] of [['S','↑ 신세계 마켓 · 9GATE'],['N','↑ 스위트 파크']]){
     lsign(label,gateS-.12,gateT,YB1+3.2,3.7,.42,face,
       {bg:'#43382f',fg:'#fff5dd',bold:true,pxPerM:120});
+  }
+  // The December B1 plans show the Food Hall past Sweet Park's north arcade,
+  // between Lenwich and %Arabica. The sign faces people walking from Sweet Park.
+  {
+    const [x,z]=BP(1330,332),[lookX,lookZ]=BP(1270,332);
+    sign('↑ 하우스 오브 신세계 · 푸드홀',{
+      x,z,y:YB1+2.79,w:3.05,h:.37,rotY:Math.atan2(lookX-x,lookZ-z),
+      bg:'#43382f',fg:'#fff5dd',bold:true,pxPerM:120,
+    });
   }
   BSign('지하철 · 신세계 팩토리 스토어 ↑',[1078,266,1116,343],'W',3.05);
   // Sweet Park cars connect B1 with the existing department-store 1F landing.
@@ -4684,6 +4693,14 @@ function buildPlace(K) {
     const [x,z]=BP(u,v),[lookX,lookZ]=BP(lookU,lookV);
     K.spawn({name:cell.name,aliases:cell.aliases,pitchDeg:cell.pitchDeg,place:'centralcity',floor:'B1',
       mapDestination:true,x,y:YB1,z,yaw:Math.atan2(x-lookX,z-lookZ)});
+  }
+  {
+    // Start on the public approach to the Food Hall's wood portal, not in
+    // the restaurant or on the upper Famille terrace.
+    const [x,z]=HP(1443,331.5),[lookX,lookZ]=HP(1465,331.5);
+    K.spawn({name:'하우스 오브 신세계 푸드홀 입구',destinationId:'house-of-shinsegae',
+      aliases:['하우스 오브 신세계','하우스오브신세계','하우스 오브 신세계 푸드홀','House of Shinsegae'],
+      place:'centralcity',floor:'B1',mapDestination:true,x,y:YB1,z,yaw:Math.atan2(x-lookX,z-lookZ)});
   }
   {const [x,z]=courtP(5.2,-1);K.spawn({name:'하우스 오브 신세계 · B1 라운지',x,z,y:YB1,yaw:courtR+PI});}
   sp('호남선 대합실 · 매표소와 B1 연결', 124.5, 28.5, 0, 'N', '1F');

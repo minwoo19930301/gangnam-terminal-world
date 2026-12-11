@@ -1,4 +1,12 @@
 {
+  "b1_wayfinding_20261212": {
+    "store_directory": "https://www.shinsegae.com/store/floor.do?storCd=SC00002",
+    "department_b1_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "sweet_park_b1_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/lGjJww8iEXin.png",
+    "house_food_hall_b1_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/lBDTFxWKvj9I.png",
+    "observation": "12월 10일 도면의 9GATE는 신세계 마켓이 있는 백화점 식품관 구역에서 스위트 파크로 잇는다. 스위트 파크에서 푸드홀은 렌위치와 %아라비카 사이 북측 연결 통로로 이어진다. 하츠베이커리와 비스퀴테리 M.O 사이 셀은 이모야 킨지로, 오뜨르 베이커리 아래 디저트 아일랜드 셀은 팝업으로 기재된다. 마켓 북쪽 델리에는 베키아에누보 가스트로 옆 방촌시장떡볶이 셀이 표시된다. 이벤트홀과 특설행사장은 공간 이름이며 스포츠 슈 전문관은 개별 브랜드 경계가 없는 한 구역이다.",
+    "model": "9GATE를 찾도록 백화점 쪽 기존 통로 안에 방향 안내를 두고 마켓 복귀 안내와 스위트 파크에서 하우스 오브 신세계 푸드홀로 가는 안내를 추가했다. 직전 행사 상호와 분리 입점처럼 보이는 스포츠 브랜드 표지는 제거했다. 12월 도면과 공식 입점 목록이 함께 확인되는 이모야 킨지로에 B1 입구를 붙이고, 고리 표지는 도면과 같은 팝업으로 정리했다. 안내판은 신규 게임용 문자판이다. 하우스 푸드홀 검색은 1층 와인셀라가 아닌 B1 연결부의 기존 포털 앞에 도착한다. 도면은 상대 배치의 근거이며 벽 위치와 보행 거리 실측은 아니다. 도면·사진·로고 이미지는 포함하지 않았다."
+  },
   "north_gate_glazing_20261127": {
     "street": "https://map.naver.com/p?p=lHsXW6lxT97x-yAj0PFdXA,180,0,80,Float",
     "branch_photo": "https://tnnews.co.kr/archives/298378",
