@@ -1,4 +1,10 @@
 {
+  "lush_famille_street_b1": {
+    "plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "branch": "https://www.lush.co.kr/m/board/shop/265",
+    "placement": "파미에스트리트 B1, 메가박스로 가는 대각 보행로의 북서측, 고려당과 광장 화장실 사이. 백화점 타워 경계 밖의 영화관 통로 모듈에 시공.",
+    "confidence": "매장 셀과 출입 방향은 공식 도면, 아치·흰 글자·진열대는 공식 매장 사진에 근거. 진열 품목과 세부 치수는 게임용 재구성."
+  },
   "b1_wayfinding_20261212": {
     "store_directory": "https://www.shinsegae.com/store/floor.do?storCd=SC00002",
     "department_b1_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
