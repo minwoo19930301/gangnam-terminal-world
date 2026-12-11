@@ -5,7 +5,8 @@
 //  3) by the car, F: it walks to the driver's door, gets in and dissolves; F again: out at the door, appearing
 //     F then R or a map jump on the way to the door: the walk is called off; looking up keeps the camera above the
 //     ground; the kept view: first person in a building's own area, third person again on the street
-//  4) the same walk in the rain (?weather=rain)
+//  3d) riding 신세계 B1's escalator without keys: carried up, standing (no walk clip)
+//  4) the same walk in the rain (?weather=rain); a run then a teleport: no skid
 // Screenshots in shots/character/. usage: node tests/character-browser.mjs [--out shots/character]
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
@@ -216,11 +217,37 @@ assert.deepEqual(k.errors, []);
 console.log('kept view: first person in 파미에 1F, third person again on the street');
 await page.close();
 
+// ---- 3d) riding an escalator stands -----------------------------------------------------------------------
+// 신세계 B1's up escalator (from (-69, 3.8) along (.36, .93)): no keys; the walker is carried up, the character stands
+// (the conveyor's part of the motion is not walking: no walk or stop clip while riding)
+page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+page.on('pageerror', e => logs.push('pageerror ' + e.message));
+await page.goto(`http://127.0.0.1:${port}/index.html?fixedres&view=3&debug#/shinsegae/B1`, { waitUntil: 'load' });
+await page.waitForFunction(() => window.__world?.ready || window.__world?.errors.some(e => e.startsWith('boot')), null, { timeout: 300000 });
+await page.waitForFunction(() => window.__world.character.avatar?.loaded && window.__world.character.view === 3, null, { timeout: 120000 });
+await page.evaluate(() => window.__world.player.teleport(-69 + 0.36 * 0.6, -6, 3.8 + 0.93 * 0.6, Math.atan2(-0.36, -0.93)));
+await page.waitForTimeout(600);
+const esc = [];
+for (let i = 0; i < 6; i++) { await page.waitForTimeout(400); esc.push(await S(page)); }
+const rise = esc[esc.length - 1].px - esc[0].px, ride = Math.hypot(rise, esc[esc.length - 1].pz - esc[0].pz);
+assert.ok(ride > 0.8, 'carried up the escalator: ' + ride.toFixed(2) + ' m');
+assert.ok(esc.every(e => e.state.standing && e.state.speed < 0.3 && !e.state.transition), 'stands while riding: ' + JSON.stringify(esc.map(e => [e.state.speed.toFixed(2), e.state.standing, e.state.transition])));
+console.log(`escalator: carried ${ride.toFixed(2)} m standing (speed ${Math.max(...esc.map(e => e.state.speed)).toFixed(2)} m/s)`);
+await page.close();
+
 // ---- 4) rain --------------------------------------------------------------------------------------------
 page = await open('&weather=rain');
 await page.keyboard.down('KeyW'); await page.waitForTimeout(1500); await page.keyboard.up('KeyW'); await page.keyboard.down('KeyW'); await page.waitForTimeout(400);
 await shot(page, '4-third-person-rain');
 await page.keyboard.up('KeyW');
+// a run, then a jump of the position (R, the map): no run carried over into a skid
+await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); await page.waitForTimeout(1200);
+const before = (await S(page)).state.speed;
+await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
+await page.evaluate(() => { const p = window.__world.player; p.teleport(30, 0.15, -119.5, p.yaw); }); await frames(page, 2);
+const after = (await S(page)).state;
+assert.ok(before > 2 && after.speed < 0.5, `a teleport stops the run (${before.toFixed(1)} -> ${after.speed.toFixed(2)} m/s)`);
+console.log(`teleport after a run: ${before.toFixed(1)} -> ${after.speed.toFixed(2)} m/s`);
 // at night, under the street lamps
 await page.evaluate(() => window.__world.setTimeMode('night')); await page.waitForTimeout(800);
 await shot(page, '5-third-person-night-rain');

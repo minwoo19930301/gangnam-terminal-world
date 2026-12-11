@@ -51,7 +51,8 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
   function fadeTo(v, seconds = 0.35) { st.fadeTo = v; st.fadeRate = 1 / Math.max(0.01, seconds); if (seconds <= 0) fade.value = v; }
 
   // every frame. p: { x, y (storey height of the feet), z, intent (the speed the keys ask for, m/s), visible, camera,
-  // face (optional: the way to face), snap (turn at once) }
+  // face (optional: the way to face), snap (turn at once), carry (optional [dx, dz]: what a moving surface moved the
+  // walker this frame, left out of the walking speed) }
   function update(dt, p) {
     if (!st.loaded) { group.visible = false; return; }
     // fade
@@ -65,7 +66,9 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
     const last = st.last ??= { x: p.x, z: p.z };
     let dx = p.x - last.x, dz = p.z - last.z; last.x = p.x; last.z = p.z;
     const jump = Math.hypot(dx, dz);
+    if (jump > 3) ch.speed = 0;   // (a teleport: no run carried over into a skid)
     if (dt <= 0 || jump > 3) { dx = dz = 0; }
+    else if (p.carry) { dx -= p.carry[0]; dz -= p.carry[1]; }   // (the escalator's part: riding is standing)
     const mt = p.moveDt ?? dt, v = mt > 0 ? Math.hypot(dx, dz) / mt : 0;   // (the walker moves by the frame's own time, which dt caps)
     // the walker starts and stops dead (js/physics.js has no acceleration); the clips are eased into a little slower,
     // so a start clip plays from standing and a stop clip when the keys are let go
@@ -97,8 +100,10 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
     const cam = p.camera.position;
     st.hero.update(dt, cam, cam.distanceTo(group.position));
   }
+  // standing still at once (out of the car: the car's speed is not his)
+  function still() { ch.speed = 0; st.last = null; }
   return {
-    group, load, update, fadeTo, rig, ch,
+    group, load, update, fadeTo, still, rig, ch,
     get loaded() { return st.loaded; },
     get fade() { return fade.value; },
     get fadeTarget() { return st.fadeTo; },

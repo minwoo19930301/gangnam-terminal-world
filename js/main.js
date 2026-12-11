@@ -846,7 +846,7 @@ async function boot() {
   function avatarFrame(dt, driving, input, moveDt = dt) {
     if (!avatar?.loaded) return;
     if (wasDriving && !driving && view === 3) {   // just got out: appear at the door, facing the way the car faces
-      avatarPin = null; avatar.fadeTo(0, 0); avatar.fadeTo(1, 0.4);
+      avatarPin = null; avatar.fadeTo(0, 0); avatar.fadeTo(1, 0.4); avatar.still();
       avatarFrame.face = player.yaw + Math.PI; camBlend = { t: 0, from: camera.position.clone() };
       thirdPersonCamera(0);
     }
@@ -856,7 +856,11 @@ async function boot() {
     if (!driving && !avatarPin && !drive?.active && avatar.fadeTarget < 1) avatar.fadeTo(1, 0.4);
     const at = avatarPin || player, near = (avatarFrame.boom ?? TP_BOOM) > 1;
     const intent = boarding ? 2.6 : Math.hypot(input.f, input.s) > 0.1 ? (input.run ? player.run : player.speed) : 0;
-    avatar.update(dt, { x: at.x, y: at.y, z: at.z, intent, camera, moveDt, visible: view === 3 && near && !player.fly && (!driving || !!avatarPin),
+    // an escalator or moving walk carries the walker: that part of the motion is not walking (he stands and rides)
+    const mv = !driving && !avatarPin && !boarding && player.grounded && player.surface?.move;
+    const carry = mv ? (avatarFrame.carry ??= [0, 0]) : null;
+    if (carry) { carry[0] = mv[0] * moveDt; carry[1] = mv[1] * moveDt; }
+    avatar.update(dt, { x: at.x, y: at.y, z: at.z, intent, camera, moveDt, carry, visible: view === 3 && near && !player.fly && (!driving || !!avatarPin),
       face: avatarPin ? avatarPin.face : boarding && boarding.path.length <= 1 && Math.hypot(boarding.to.x - player.x, boarding.to.z - player.z) < 0.3 ? boarding.face : avatarFrame.face, snap: avatarFrame.face !== undefined });
     avatarFrame.face = undefined;
   }
