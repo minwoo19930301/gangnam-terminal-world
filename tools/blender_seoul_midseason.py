@@ -8,6 +8,7 @@ and no existing winter polygons are edited into a close-fitting garment.
 """
 import argparse
 import collections
+import gzip
 import json
 import math
 import struct
@@ -19,6 +20,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[1]
 HERO = ROOT / "assets/characters/minjun"
@@ -42,6 +44,8 @@ TILE = {"skin": (0, 0), "cloth": (1, 0), "shoe": (2, 0),
         "fabric": (0, 2), "striped": (1, 2), "skin_f": (2, 2)}
 TS = 448
 AT = TS * 3
+GROOMS = {"bob": "bob", "shortbob": "crop", "layered": "pony"}
+HAIR_QUADRANTS = {"hair": (0, 0), "bob": (1, 0), "crop": (0, 1), "pony": (1, 1)}
 
 
 def ramp(a, b, x):
@@ -141,20 +145,26 @@ def read_acc(i):
 
 
 def atlas_uv(tile, uv):
+    u,v=uv
+    if tile in HAIR_QUADRANTS:
+        x,y=TILE["hair"]
+        cx,cy=HAIR_QUADRANTS[tile]
+        sub=TS//2
+        return ((x*TS+cx*sub+3.+(sub-6.)*u)/AT,
+                (y*TS+cy*sub+3.+(sub-6.)*v)/AT)
     x, y = TILE[tile]
-    u, v = uv
     # Two filled border pixels protect the neighbouring tile and the existing gutter from filtered seams.
     return ((x * TS + 3. + (TS - 6.) * u) / AT,
             (y * TS + 3. + (TS - 6.) * v) / AT)
 
 
-def load_px(path):
+def load_px(path, size=TS-6):
     img = bpy.data.images.load(str(path), check_existing=False)
-    img.scale(TS - 6, TS - 6)
-    raw = np.empty((TS - 6) * (TS - 6) * 4, dtype=np.float32)
+    img.scale(size, size)
+    raw = np.empty(size * size * 4, dtype=np.float32)
     img.pixels.foreach_get(raw)
     bpy.data.images.remove(img)
-    return raw.reshape(TS - 6, TS - 6, 4)[::-1].copy()
+    return raw.reshape(size, size, 4)[::-1].copy()
 
 
 def srgb_to_lin(a):
@@ -193,6 +203,20 @@ def build_atlas(path):
     inputs = {"skin": "skin.jpg", "cloth": "cloth_albedo.jpg", "shoe": "shoes_albedo.jpg",
               "hair": "hair.png", "eye": "eye.jpg", "brows": "brows.png"}
     for name, x in TILE.items():
+        if name == "hair":
+            sub=TS//2
+            x0,y0=x[0]*TS,x[1]*TS
+            for cut,(cx,cy) in HAIR_QUADRANTS.items():
+                source=HERO/"minjun_hair.png" if cut=="hair" else OUT/"source"/(cut+".png")
+                t=load_px(source,sub-6)
+                lum = srgb_to_lin(t[..., :3]) @ np.asarray([.2126, .7152, .0722], dtype=np.float32)
+                valid = t[..., 3] > .60
+                mean = max(1.e-4,float(np.median(lum[valid]))) if np.any(valid) else .02
+                gray = np.clip(.43 + .105*np.log(np.maximum(1.e-4,lum)/mean),.23,.66)
+                t[..., :3] = linear_to_srgb(gray)[...,None]
+                xx,yy=x0+cx*sub,y0+cy*sub
+                img[yy:yy+sub,xx:xx+sub]=np.pad(t,((3,3),(3,3),(0,0)),mode="edge")
+            continue
         if name == "skin_f":
             t = load_px(OUT / "source/young-asian-female.jpg")
         elif name in inputs:
@@ -297,12 +321,26 @@ def morph(p, part, fit):
         z *= 1.-.36*gate
         y -= .035*gate
     y -= .0036
-    if style == "bomber" and part == "outer":
+    if style == "bomber" and part in ("outer","under"):
         torso = 1. - ramp(.186, .232, abs(x))
         gate = ramp(.88, .945, y) * (1. - ramp(.98, 1.18, y)) * torso
-        y += .044 * gate
-    if style == "overshirt" and part in ("outer","shirt"):
+        y += .068 * gate
+        body_width = (1. - ramp(.151,.210,abs(x))) * ramp(.935,1.035,y) * (1.-ramp(1.28,1.41,y))
+        x *= 1.+.048*body_width
+        # Reduce the deep cargo pockets toward a flatter nylon silhouette.
+        pane = ramp(.025,.056,abs(x)) * (1.-ramp(.145,.205,abs(x))) * ramp(.966,1.024,y)*(1.-ramp(1.304,1.372,y))
+        z -= max(0.,z-(.120-.20*x*x)) * .64*pane
+    if style == "overshirt" and part in ("outer","under"):
         z *= 1. - .095 * below * ramp(.94, 1.22, y)
+        pane = ramp(.028,.060,abs(x)) * (1.-ramp(.145,.198,abs(x))) * ramp(.974,1.03,y)*(1.-ramp(1.33,1.397,y))
+        z -= max(0.,z-(.118-.25*x*x)) * .84*pane
+        hem = 1.-ramp(.952,1.028,y)
+        y -= .025 * hem * (1.-ramp(.151,.211,abs(x)))
+    if part == "under" and style in ("overshirt","bomber"):
+        # The hidden shirt is its own connected component. Tuck only its outer
+        # portions so they cannot poke through across the flattened jacket panels.
+        hidden = ramp(.023,.056,abs(x)) * ramp(.048,.095,z)
+        z -= .031 * hidden
     if part == "pants":
         leg = ramp(.16, .27, y) * (1. - ramp(.68, .99, y))
         ease = .11 if fem or style == "denim" else .08
@@ -327,7 +365,7 @@ def morph(p, part, fit):
             if cut == "part":
                 y += .014 * crown * ramp(-.064,.050,x); x += .010 * crown
             elif cut == "neat":
-                y -= .014 * crown; x *= 1.0 - .045 * crown
+                y += .002 * crown; x *= 1.0 + .018 * crown
             else:
                 y -= .018 * tip * outer
     return x, y, z
@@ -362,6 +400,31 @@ def role_of(uv, p):
     return 3, "outer"
 
 
+
+def shirt_triangles(pos, idx):
+    """Find the genuine underlayer by its connected, welded cloth mesh component."""
+    coord = [tuple(round(x,4) for x in p) for p in pos]
+    adj = collections.defaultdict(set)
+    for i in range(0,len(idx),3):
+        a,b,c=(coord[j] for j in idx[i:i+3])
+        adj[a].update((b,c)); adj[b].update((a,c)); adj[c].update((a,b))
+    left=set(adj)
+    under=set()
+    while left:
+        start=left.pop()
+        group={start}
+        stack=[start]
+        while stack:
+            pop=stack.pop()
+            for n in adj[pop] & left:
+                left.remove(n); group.add(n); stack.append(n)
+        low=min(p[1] for p in group)
+        wide=max(abs(p[0]) for p in group)
+        if .90<low<1.00 and wide<.177:
+            under.update(group)
+    assert under, "undershirt mesh component not found"
+    return {i for i in range(0,len(idx),3) if coord[idx[i]] in under}
+
 def gltf_part(node_name, part, fit, keep_outer=True, max_detail=False):
     node = NODES[node_name]
     primitive = G["meshes"][node["mesh"]]["primitives"][0]
@@ -376,6 +439,7 @@ def gltf_part(node_name, part, fit, keep_outer=True, max_detail=False):
         tile = "skin_f"
     whiteatri = []
     vertices = {}
+    under = shirt_triangles(pos,idx) if part=="cloth" else set()
     for i in range(0, len(idx), 3):
         f = idx[i:i+3]
         is_head = min(pos[k][1] for k in f) > 1.520
@@ -387,6 +451,7 @@ def gltf_part(node_name, part, fit, keep_outer=True, max_detail=False):
             mean = tuple(sum(uv[k][j] for k in f) / 3. for j in range(2))
             center = tuple(sum(pos[k][j] for k in f) / 3. for j in range(3))
             r, panel = role_of(mean, center)
+            if i in under: panel="under"
             if not keep_outer and r != 4:
                 continue
         else:
@@ -471,9 +536,9 @@ def new_knit(fit, far):
         (hem, .149,.117,-.013),(hem+.018,.154,.122,-.013),
         (1.024,.147,.121,-.013),(1.133,.148,.127,-.016),
         (1.220,.168,.129,-.020),(1.286,.184,.128,-.023),
-        (1.333,.187,.123,-.026),(1.376,.182,.115,-.025),
-        (1.414,.174,.105,-.025),(1.449,.153,.090,-.024),
-        (1.468,.107,.073,-.022),(1.484,.067,.056,-.021),
+        (1.333,.184,.125,-.025),(1.376,.178,.115,-.024),
+        (1.412,.167,.103,-.023),(1.442,.140,.090,-.022),
+        (1.459,.104,.075,-.021),(1.473,.065,.055,-.020),
     ]
     vs, weights, faces, tex = [], [], [], []
     def vertex(p, w, uv):
@@ -492,7 +557,7 @@ def new_knit(fit, far):
             zz = z + hz*d*ease + (.014 if fem else 0.) * chest * max(0.,hz)
             a=(xx, yy, zz)
             vertex(a,torso_weights(a),uv(a,i/sides))
-    hole0,hole1 = 4,9
+    hole0,hole1 = 5,9
     half = 2 if far else 3
     lo_cols = (sides//4-half, sides*3//4-half)
     ix=lambda j,i:j*sides+(i%sides)
@@ -500,6 +565,7 @@ def new_knit(fit, far):
         for i in range(sides):
             if hole0<=j<hole1 and any(a<=i<a+2*half for a in lo_cols): continue
             quad(ix(j,i),ix(j,i+1),ix(j+1,i+1),ix(j+1,i))
+    smooth_join=set()
     for side,lo in zip((1,-1),lo_cols):
         hi=lo+2*half
         opening=[ix(hole0,i) for i in range(lo,hi)] + [ix(j,hi) for j in range(hole0,hole1)] + \
@@ -508,19 +574,33 @@ def new_knit(fit, far):
         # Map the loops by shortest possible stitch: shoulder-opening outline is
         # approximately vertical, then turns toward the elbow and wrist.
         rows=[
-            (.199,1.321,.059,.057,-.022),(.209,1.257,.061,.053,-.026),
-            (.219,1.180,.059,.050,-.029),(.222,1.094,.054,.046,-.027),
-            (.221,1.026,.048,.041,-.024),(.218,.962,.042,.038,-.022),
-            (.216,.913,.038,.035,-.020),(.216,.891,.038,.034,-.019),
+            (.196,1.363,.066,.068,-.022,1.10),(.209,1.314,.064,.058,-.024,.64),
+            (.218,1.255,.061,.053,-.026,.27),(.219,1.180,.059,.050,-.029,.09),
+            (.222,1.094,.054,.046,-.027,0.),(.221,1.026,.048,.041,-.024,0.),
+            (.218,.962,.042,.038,-.022,0.),(.216,.913,.038,.035,-.020,0.),
+            (.216,.891,.038,.034,-.019,0.),
         ]
         def point(row,i):
-            x,y,rz,rx,z=row
+            x,y,rz,rx,z,tilt=row
             t=i*math.tau/count
-            return (side*x*(1.+.38*(shoulder-1.)) + math.sin(t)*rx*ease,y-.0036,z+math.cos(t)*rz*ease)
+            radial=math.sin(t)*rx*ease
+            return (side*(x*(1.+.38*(shoulder-1.)) + radial*math.cos(tilt)),
+                    y-.0036+radial*math.sin(tilt), z+math.cos(t)*rz*ease)
         def cost(candidate):
             return sum(math.dist(vs[a], point(rows[0],i))**2 for a,i in zip(opening,candidate))
         rotation=min(([((k+d*j)%count) for j in range(count)] for k in range(count) for d in (-1,1)),key=cost)
         prev=opening
+        smooth_join.update(opening)
+        # Blend the torso's tiny clavicle rim toward the upper-arm weight at the join.
+        for v in opening:
+            t=ramp(1.295,1.417,vs[v][1])
+            indices, influences=weights[v]
+            arm, clav=(7,6) if side==1 else (15,14)
+            armAmount=.31+.20*t
+            clavAmount=.18*t
+            shared=[round(w*(1.-armAmount-clavAmount)) for w in influences[:2]]
+            ac=round(255*armAmount)
+            weights[v]=((indices[0],indices[1],arm,clav),(*shared,ac,255-ac-sum(shared)))
         for j,row in enumerate(rows):
             ring=[]
             for k in rotation:
@@ -529,10 +609,15 @@ def new_knit(fit, far):
             for k in range(count):
                 kk=(k+1)%count
                 quad(prev[k],prev[kk],ring[kk],ring[k])
+            if j<2: smooth_join.update(ring)
             prev=ring
     mesh=bpy.data.meshes.new("Continuous raglan shoulder and sleeve")
     mesh.from_pydata([to_bl(p) for p in vs],[],faces,shade_flat=False)
     bm=bmesh.new(); bm.from_mesh(mesh)
+    bm.verts.ensure_lookup_table()
+    for _ in range(3):
+        bmesh.ops.smooth_vert(bm,verts=[bm.verts[i] for i in smooth_join],
+                              factor=.34,use_axis_x=True,use_axis_y=True,use_axis_z=True)
     bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
     bm.to_mesh(mesh); bm.free(); mesh.update()
     # Winding has to face outward on an open surface regardless of bmesh's seed face.
@@ -542,7 +627,8 @@ def new_knit(fit, far):
         mesh.update()
     result=[]
     for face in mesh.polygons:
-        result.append(tuple((vs[i],from_bl(mesh.vertices[i].normal),atlas_uv(cloth,tex[i]),3,*weights[i]) for i in face.vertices))
+        result.append(tuple((from_bl(mesh.vertices[i].co),from_bl(mesh.vertices[i].normal),
+                             atlas_uv(cloth,tex[i]),3,*weights[i]) for i in face.vertices))
     bpy.data.meshes.remove(mesh)
     if card and not far:
         # Discrete small buttons follow the garment surface, not a floating vertical strip.
@@ -557,6 +643,88 @@ def new_knit(fit, far):
             result += strip(rings,8,"fabric",6,lambda p,j:torso_weights(p),True,False)
     return result
 
+
+def imported_groom(fit, far):
+    """Fit and simplify an actual CC0 MakeHuman groom, rather than sculpting a second shell."""
+    source = GROOMS[fit[3]]
+    p_, uv_, faces, fuv = [], [], [], []
+    with gzip.open(OUT/"source"/(source+".obj.gz"),"rt") as f:
+        for line in f:
+            a=line.split()
+            if not a: continue
+            if a[0]=="v": p_.append(tuple(map(float,a[1:4])))
+            elif a[0]=="vt": uv_.append(tuple(map(float,a[1:3])))
+            elif a[0]=="f":
+                pairs=[x.split("/") for x in a[1:]]
+                faces.append(tuple(int(a[0])-1 for a in pairs))
+                fuv.append(tuple(int(a[1])-1 for a in pairs))
+    h=max(p[1] for p in p_)
+    # Fit to the same deformed/decimated scalp used by each gameplay LOD.
+    # Pull inward strand cards back outside the skin, including in-between
+    # triangles of the concave hair patches; nothing is duplicated with a shell.
+    lod="_2" if far else "_1"
+    body=gltf_part("minjun_body"+lod,"body",fit,True,True)
+    scalp=[v[0] for t in body for v in t]
+    surface=BVHTree.FromPolygons(scalp,[(i,i+1,i+2) for i in range(0,len(scalp),3)],all_triangles=True)
+    center=Vector((0.,1.660,-.012))
+    def avoid_skin(p):
+        v=Vector(p);ray=v-center
+        if p[1] < 1.555 or ray.length<1e-5: return p
+        r=ray.normalized()
+        hit,_,_,distance=surface.ray_cast(center,r,.25)
+        if hit is None: return p
+        safe=distance+(.0086 if far else .0067)
+        return tuple(center+r*safe) if ray.length<safe else p
+    groom=[]
+    for x,y,z in p_:
+        # The female rest hair asset is shorter at origin; register the crown to Minjun's
+        # same normalized walking head. Source-to-game axes were fit using matching short02
+        # UV landmarks (with neck translated and head tilted in the existing baked source).
+        y=y+9.4537-h
+        gx=x*.106-.0011
+        gy=y*.1039+z*.00924+.801
+        gz=z*.1048-y*.01489+.061
+        if source=="pony":
+            tail=1.-ramp(1.49,1.63,gy)
+            gy+=tail*.066       # keep the moving tail above the shoulder blades
+            gz-=tail*.015
+        # Slightly more room on the side/back than at the forehead.
+        sweep = ramp(1.56,1.71,gy) * (1.-ramp(.020,.084,gz))
+        gx *= 1.+.052*sweep
+        gz -= .004*sweep
+        groom.append(avoid_skin((gx,gy-.0036,gz)))
+    mesh=bpy.data.meshes.new("Fitted CC0 "+source)
+    mesh.from_pydata([to_bl(v) for v in groom],[],faces,shade_flat=False)
+    uvs=mesh.uv_layers.new(name="Source strand UV")
+    for face,ids in zip(mesh.polygons,fuv):
+        for li,ui in zip(face.loop_indices,ids):
+            uvs.data[li].uv=uv_[ui]
+    ob=bpy.data.objects.new("Fitted "+source,mesh)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active=ob
+    budget=340 if far else (990 if source=="pony" else 905)
+    faces3=sum(len(f)-2 for f in faces)
+    dec=ob.modifiers.new("Preserve strand silhouette LOD","DECIMATE")
+    dec.ratio=min(1.,budget/faces3)
+    dec.use_collapse_triangulate=True
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    mesh=ob.data
+    mesh.calc_loop_triangles()
+    result=[]
+    for f in mesh.loop_triangles:
+        row=[]
+        for i,l in zip(f.vertices,f.loops):
+            v=mesh.vertices[i]
+            p=avoid_skin(from_bl(v.co))
+            uv=mesh.uv_layers.active.data[l].uv
+            neck=(.5 if source=="pony" else .14)*(1.-ramp(1.45,1.565,p[1]))
+            n=round(neck*255)
+            row.append((p,from_bl(v.normal),atlas_uv(source,(uv.x,1.-uv.y)),2,(5,4,0,0),(255-n,n,0,0)))
+        result.append(tuple(row))
+    bpy.data.objects.remove(ob,do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+    return result
+
 def geometry(fit, far):
     # Near uses the matching face/eyes and 615-triangle shoes, not an inexpensive billboard.
     # Far starts from the same source parts lowered independently, avoiding UV-collapsed openings.
@@ -568,6 +736,8 @@ def geometry(fit, far):
         if part == "body":
             tri.extend(gltf_part("minjun_body"+L,part,fit,keep,False))
             tri.extend(gltf_part("minjun_body"+L,part,fit,keep,True))
+        elif part=="hair" and fit[3] in GROOMS:
+            tri.extend(imported_groom(fit,far))
         else:
             key = "minjun_"+part+("_1" if part=="brows" else L)
             if part=="brows" and far: continue
@@ -602,6 +772,7 @@ def save_blend(models, image, dest):
             mesh.from_pydata([to_bl(q[0]) for q in v],[],[ix[k:k+3] for k in range(0,len(ix),3)],shade_flat=False)
             mesh.update()
             mesh.materials.append(material)
+            mesh.normals_split_custom_set_from_vertices([to_bl(q[1]) for q in v])
             uv=mesh.uv_layers.new(name="Street Atlas")
             roles=mesh.attributes.new("Fabric role","INT","POINT")
             for j,item in enumerate(v): roles.data[j].value=item[3]

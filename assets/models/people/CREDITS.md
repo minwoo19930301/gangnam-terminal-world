@@ -33,3 +33,7 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
   배포 파일: [MakeHuman CC0 systems assets](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip),
   SHA-256 `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107`.
   동봉된 `young_asian_female.mhmat`은 2020년 9월 CC0 공개 및 당시 권리자 Data Collection AB, Joel Palmius, Jonas Hauquier를 명시합니다.
+- `source/{bob,crop,pony}.obj.gz`: 같은 CC0 시스템 자산의
+  `hair/bob02/bob02.obj`, `hair/short03/short03.obj`, `hair/ponytail01/ponytail01.obj`를 각각 원본 바이트 그대로 gzip으로 보관했습니다.
+  맞는 `*_diffuse.png`는 게임용 원본 `source/{bob,crop,pony}.png`로 축소했습니다.
+  Blender 도구가 각 머리의 정점을 두피 바깥쪽으로 맞추고 2단계 상세도와 공용 중성 명암 아틀라스를 만듭니다.

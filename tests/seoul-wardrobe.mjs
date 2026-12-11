@@ -40,6 +40,15 @@ for (const [mi,m] of streetModels.entries()) {
     assert.ok([0,1,2,3,4,5].every(r=>roles.has(r)), 'anatomy and costume regions');
     assert.ok(bones.size >= 19 && Math.max(...bones) < 22);
     assert.ok(g.boundingBox.min.y > -.0041 && g.boundingBox.min.y < .005,'feet sit level with other models');
+    const groomQuadrant = { 'seoul-f01':[1,0], 'seoul-f02':[1,1], 'seoul-f03':[0,1] }[m.name];
+    if (groomQuadrant) {
+      const uv=g.attributes.uv, importedHair=[];
+      for (let i=0;i<P.count;i++) if(R.array[i]===2 && uv.getX(i)<1/3 && uv.getY(i)>1/3 && uv.getY(i)<2/3) {
+        importedHair.push([Math.floor(uv.getX(i)*6),Math.floor((uv.getY(i)-1/3)*6)]);
+      }
+      assert.ok(importedHair.length>100 && importedHair.every(([u,v])=>u===groomQuadrant[0] && v===groomQuadrant[1]),
+        'distinct licensed strand meshes at both LODs, not the old shared silhouette');
+    }
     if (['cardigan','knit','stripe'].includes(m.style)) {
       // The newly tailored top is one continuous topological surface, not three
       // overlapping sleeves/torso shells disguised by shading. Its four boundary
