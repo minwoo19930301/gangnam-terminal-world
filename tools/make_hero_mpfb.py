@@ -48,6 +48,7 @@ FACE = json.loads(arg('face', 'null') or 'null') or {
     'chin-prominent-incr': 0.5, 'chin-height-incr': 0.2, 'chin-width-decr': 0.2, 'chin-bones-incr': 0.3,
     'mouth-lowerlip-volume-decr': 0.8, 'mouth-upperlip-volume-decr': 0.5, 'mouth-lowerlip-height-decr': 0.3, 'mouth-scale-horiz-decr': 0.15,
     'nose-scale-horiz-decr': 0.15, 'nose-flaring-decr': 0.2,
+    'l-eye-height2-incr': 0.25, 'r-eye-height2-incr': 0.25,
     'neck-double-decr': 0.5, 'measure-neck-circ-decr': 0.3,
 }
 ASSETS = {
@@ -158,10 +159,10 @@ def make_textures(d):
     a = load_px(tex_path('hair', 'short02_diffuse.png'), 1024)
     m = a[..., 3] > 0.5; L = lum(a); mean = L[m].mean() if m.any() else 0.3
     rel = np.clip(L / mean, 0, 3)[..., None]
-    a[..., :3] = np.array([0.030, 0.026, 0.024]) * (0.45 + 0.75 * rel)
+    a[..., :3] = np.array([0.072, 0.060, 0.053]) * (0.45 + 0.75 * rel)   # (near the crowd's darkest black, #1b1613, with the strands' light kept)
     a[..., 3] = smooth(0.2, 0.62, a[..., 3])   # (a narrower soft edge: less of the hashed stipple at the hairline)
     T['hair'] = save_px(a, os.path.join(d, f'{KEY}_hair.png'), 'PNG')
-    for kind, fn, name, base in (('eyebrows', None, 'brows', (0.036, 0.030, 0.027)), ('eyelashes', None, 'lashes', (0.012, 0.010, 0.010))):
+    for kind, fn, name, base in (('eyebrows', None, 'brows', (0.07, 0.058, 0.05)), ('eyelashes', None, 'lashes', (0.03, 0.025, 0.022))):
         src = [f for f in os.listdir(os.path.dirname(asset(kind))) if f.endswith('.png')][0]
         a = load_px(tex_path(kind, src), 256 if kind == 'eyelashes' else 512)
         m = a[..., 3] > 0.3; L = lum(a); mean = L[m].mean() if m.any() else 0.2
@@ -183,6 +184,10 @@ def make_textures(d):
     iris = smooth(0.12, 0.25, sat) * smooth(0.0, 0.05, r - b)
     dark = np.stack([r * 0.42, g * 0.36, b * 0.34], -1) * 0.85
     a[..., :3] = a[..., :3] * (1 - iris[..., None]) + dark * iris[..., None]
+    # the white of the eye lifted (the asset's is a mid grey): the eyeball sits deep behind the lids and reads as a dark
+    # slit under the street lamps otherwise
+    Lw = lum(a); white = (1 - smooth(0.05, 0.12, sat)) * smooth(0.3, 0.5, Lw)
+    a[..., :3] = a[..., :3] * (1 - white[..., None]) + (np.clip(a[..., :3] / np.maximum(Lw, 1e-3)[..., None], 0, 2) * 0.86 * np.array([1.0, 0.98, 0.95])) * white[..., None]
     T['eye'] = save_px(a, os.path.join(d, f'{KEY}_eye.jpg'), quality=90)
     # clothes (male_casualsuit05): the jacket from grey-green to a dark navy charcoal, the jeans to a dark indigo, the
     # shirt's red stripes to grey; an ORM from the asset's AO (R), roughness (G) and no metal (B)

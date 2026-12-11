@@ -6,8 +6,11 @@
 
 - MPFB 2.0.18 (MakeHuman for Blender, http://static.makehumancommunity.org/mpfb.html), GPL-3.0-or-later.
   - 도구만 썼고 저장소에는 넣지 않았습니다.
-  - MakeHuman은 이 도구로 내보낸 모델을 CC0로 둡니다(MakeHuman 라이선스의 출력물 예외). 그래서 이 모델에는 GPL이 적용되지 않습니다.
-- 기본 메시, 체형 타깃(macro), 얼굴 타깃, 눈 감기 표정 타깃(`expression/units/asian/eye-left-closure`, `eye-right-closure`), `game_engine` 뼈대와 가중치는 MPFB에 들어 있는 MakeHuman 자료입니다(CC0).
+  - MakeHuman이 밝힌 방침은 이 도구로 내보낸 모델을 CC0로 두는 것입니다(MakeHuman 라이선스의 출력물 예외). 그래서 이 모델에는 GPL이 적용되지 않는다고 봅니다.
+- 기본 메시, 체형 타깃(macro), 얼굴 타깃, 눈 감기 표정 타깃(`expression/units/asian/eye-left-closure`, `eye-right-closure`), `game_engine` 뼈대와 가중치는 MPFB에 들어 있는 MakeHuman 자료입니다.
+  - 기본 메시(`data/3dobjs/base.obj`) 머리말에 2020년 CC0 공개가 적혀 있습니다.
+  - 가중치(`data/rigs/standard/weights.game_engine.json`)에는 `"license": "CC0"`가 적혀 있습니다.
+  - 타깃 파일과 뼈대 정의(`rig.game_engine.json`)에는 라이선스 줄이 없습니다. 이 둘은 위 MakeHuman 방침에 기댑니다.
 
 ## 쓴 CC0 자산
 
@@ -16,10 +19,10 @@ MakeHuman system assets(`makehuman_system_assets_cc0.zip`)에서 가져왔습니
 | 쓰임 | 자산 | 쓴 파일 | 바꾼 것 |
 |---|---|---|---|
 | 피부 | `skins/young_asian_male` | `young_lightskinned_male_diffuse3.png` | 입술의 붉은 기를 절반으로 줄임. 법선 맵은 이 텍스처의 잔무늬로 새로 만듦 |
-| 눈 | `eyes/high-poly`, `eyes/materials/brown` | `high-poly.obj`, `brown_eye.png` | 홍채를 짙은 갈색으로 어둡게 함. 각막 껍질 면은 뺌 |
-| 눈썹 | `eyebrows/eyebrow001` | `eyebrow001.png` | 검게 칠하고 획을 2텍셀 넓힘 |
+| 눈 | `eyes/high-poly`, `eyes/materials/brown` | `high-poly.obj`, `brown_eye.png` | 홍채를 짙은 갈색으로 어둡게 하고 흰자를 밝힘. 각막 껍질 면은 뺌 |
+| 눈썹 | `eyebrows/eyebrow001` | `eyebrow001.png` | 짙은 흑갈색으로 칠하고 획을 2텍셀 넓힘 |
 | 속눈썹 | `eyelashes/eyelashes01` | `eyelashes01.png` | 검게 칠함. 아래 속눈썹은 뺌 |
-| 머리카락 | `hair/short02` | `short02_diffuse.png` | 검은색으로 칠함 |
+| 머리카락 | `hair/short02` | `short02_diffuse.png` | 거의 검은색(#1b1613 근처)으로 칠함 |
 | 옷 | `clothes/male_casualsuit05` | `male_casualsuit05_diffuse.png`, `_normal.png`, `_ao.png` | 재킷을 짙은 남색 계열로, 청바지를 짙은 인디고로, 셔츠 줄무늬를 회색으로 바꿈. AO로 ORM을 만듦 |
 | 신발 | `clothes/shoes05` | `shoes05_diffuse.png` | 초록 장식을 밝은 회색으로 바꿔 흰 운동화로 만듦 |
 

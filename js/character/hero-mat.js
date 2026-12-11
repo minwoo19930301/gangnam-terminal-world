@@ -133,7 +133,7 @@ export function eyeMaterial(T, key, eyes, fade) {
   const m = new THREE.MeshPhysicalMaterial({ map: tex(T.eye, true), roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 0.6 });
   m.name = 'ch_hero_' + key + '_eye';
   hook(m, 'eye', {
-    uniforms: u, sat: 0.6, env: 0.18, fade,
+    uniforms: u, sat: 0.6, env: 0.18, amb: 1.6, fade,   // (more of the sky's light: the eyeball sits deep behind the lids)
     vertPars: 'uniform vec3 uEyeL;\nuniform vec3 uEyeR;\nuniform mat3 uGazeL;\nuniform mat3 uGazeR;\nvarying vec3 vHeroEye;',
     vertNormal: 'objectNormal = ( position.x > 0.0 ? uGazeL : uGazeR ) * objectNormal;',
     vert: '{ vec3 hEc = position.x > 0.0 ? uEyeL : uEyeR; vHeroEye = position - hEc; transformed = hEc + ( position.x > 0.0 ? uGazeL : uGazeR ) * ( transformed - hEc ); }',

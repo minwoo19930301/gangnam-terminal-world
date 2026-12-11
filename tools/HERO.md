@@ -33,6 +33,7 @@ blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage tex --o
   - 얼굴살과 볼살을 줄였습니다.
   - 광대와 턱끝을 조금 세웠습니다.
   - 입술 두께, 코 폭, 이중턱을 줄였습니다.
+  - 눈을 조금 더 뜨게 했습니다(`eye-height2-incr` 0.25).
 - 자산: `young_asian_male` 피부, `high-poly` 눈(`brown`), `eyebrow001`, `eyelashes01`, `short02`, `male_casualsuit05`, `shoes05`. 옷의 delete group이 옷 아래 몸을 지웁니다.
 
 ## 게임 뼈대에 맞추기
