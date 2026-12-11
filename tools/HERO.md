@@ -56,7 +56,7 @@ blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage tex --o
 
 - 상세도 1·2는 Decimate로 줄입니다. 비율은 `LOD_RATIO`에 있습니다.
 - 삼각형 수: 29,676 / 6,719 / 2,180.
-- 내려받는 크기: 모두 약 3.1 MB(glb 1.46 MB).
+- 내려받는 크기: 모두 약 3.2 MB(glb 1.46 MB). 이전 모델은 6.1 MB였습니다.
 
 ## 확인
 
