@@ -1,4 +1,30 @@
 {
+  "hotel_devil_public_walk": {
+    "scope": "JW 메리어트 호텔 서울 발레 캐노피 → 상부 파미에 전면 보행로 → 데블스도어 센트럴시티 정문.",
+    "references": [
+      {
+        "type": "aerial",
+        "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203146/447110",
+        "observation": "Esri z19 북향 모자이크. 상부 교통·주차 열과 사평대로 옆 하부차로가 분리된다. 그림자에서 선의 폭과 개별 경계는 확정할 수 없다."
+      },
+      {
+        "type": "designer_exterior",
+        "url": "https://www.haeahn.com/upload/prjctmain/20250312150055532667.jpg",
+        "observation": "해안건축 호텔 전면 사진. 낮은 사각 석재 플랜터와 유리 캐노피 아래 연속 포장."
+      },
+      {
+        "type": "shop_exterior",
+        "url": "https://d12zq4w4guyljn.cloudfront.net/750_750_20251001122657_photo3_df7c93c8694a.webp",
+        "observation": "데블스도어 출입구 철문 턱에 닿는 회색 석재 보도. 주차 배치나 계단 폭은 확인할 수 없다."
+      },
+      {
+        "type": "operator",
+        "url": "https://www.shinsegaefood.com/devilsdoor/store/store.sf",
+        "observation": "센터점 주소 및 영업시간이 표시된다."
+      }
+    ],
+    "alignment": "OSM 1067157386, 1067157384, 1067157383, 1067157385가 있는 상부 외부 통로를 기준으로 모델의 벽·주차 앞단과 조정. 보행로의 너비 및 짧은 경사 맞춤은 게임 근사. 기존 차량 진입과 주차장 계단, 스타벅스 및 4번 출구는 유지. 보행 안내판은 게임용."
+  },
   "sinbanporo_exit8_sidewalk_lamp": {
     "source": "https://map.naver.com/p?c=18.00,0,0,0,adh&p=lHsXW6lxT97x-yAj0PFdXA,101,8,32,Float",
     "capture": "네이버 거리뷰 2026년 1월, 신반포로 고속터미널 앞",

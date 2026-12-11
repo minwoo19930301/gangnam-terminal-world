@@ -474,8 +474,14 @@ export function build(K) {
   // The graded outside lot and all stall paint are built with the arrival
   // road. A second horizontal surface here would hang above the parked cars.
   // OSM footway 1067157385 meets this module at (339.44,32.31).
-  // The narrow paved arcade joins it at ground level; no invented remote doorway.
-  K.slab([[339.44, 32.31], [343, 33.25], W(18, 18.8), W(18, 16.9), W(0, 16.9)], 0, { mat: 'ge-pavers', thick: .08 });
+  // Keep the walking strip between the parking fronts and the building.
+  // The notched pavement stays outboard of the existing open stair bay.
+  const approach=[
+    [339.44,32.31],[343,33.25],W(3,18.7),W(18,18.75),
+    W(18,16.98),W(14.05,16.98),W(14.05,17.48),
+    W(10.15,17.48),W(10.15,16.98),W(0,16.98)
+  ];
+  K.slab(approach,0,{mat:'ge-pavers',thick:.08});
   sign(['← 파미에스테이션 · 스타벅스', '고속터미널역 3번 출구 방면'], 3.5, 19.4, 1.8, 3.6, .7, 0, { bg: '#253b35', fg: '#eeeadd' });
   for (const u of [8, 16, 35.8]) floorText(u === 35.8 ? '데블스도어 ↑' : '← 파미에스테이션', u, 18.15, .025, 2.3, .5, 0, '#ece9d9');
   // The crossing reaches the entrance from the parking aisle below it.
@@ -790,6 +796,9 @@ export function build(K) {
   // Only the stalls beside this building: further west the lot belongs to streets and is not
   // drawn from below, so cars there appeared to float when seen from the ground-level strip.
   for(const [i,s] of [306.5,334.3,349.9,355.1].entries()){
+    // This stall is a documented game approximation. Keep it vacant so
+    // the bumper cannot occupy the mapped jog around the stair bay.
+    if(s===306.5)continue;
     const v=23.2,[x,z]=gardenPoint(s,v),dx=x-333.85,dz=z-16.3;
     const lo=gardenSurface(s,v-1.47),hi=gardenSurface(s,v+1.47);
     parkingCar(dx*U[0]+dz*U[1],dx*V[0]+dz*V[1],(hi+lo)/2+.07,false,i+3,(hi-lo)/2.94);

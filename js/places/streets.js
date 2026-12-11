@@ -2986,6 +2986,45 @@ function buildGardenTerrain(K) {
   // OSM 1232132207 is the inner service road in front of the western
   // building, distinct from both the bus stop roadway and the public
   // collector. Both mouths join 593858541 at shared OSM nodes.
+  // The grey footway follows the 1067157386 / 7384 / 7383 / 7385
+  // frontage, not the separate lower collector. Keep the walking line
+  // on the building side of the head-in parking stalls.
+  const facadeWalk=[[4,19],[110,19],[118,19],[130,18.7],[175,19.35],[186,20.65],
+    [196,20.65],[208,19.55],[280,19.65],[289.54,19.93]];
+  // The short raised landing between the parking wings already has its
+  // own plate. Fit two tapered kerb transitions instead of laying a
+  // second deck over the length of the car park.
+  const onWalk=(x,z)=>{
+    const [s,v]=local([x,z]), base=worldHeight(s,v)+.037;
+    if(!exteriorReliefEnabled()||s<184||s>201)return base;
+    const fade=Math.min(1,(s-184)/3.8,(201-s)/3.5);
+    return base+(Math.max(base,7.73)-base)*fade;
+  };
+  for(let i=1;i<facadeWalk.length;i++){
+    const [s,v]=facadeWalk[i-1],[t,w]=facadeWalk[i];
+    const n=Math.ceil((t-s)/2), at=u=>v+(w-v)*(u-s)/(t-s);
+    for(let j=0;j<n;j++){
+      const a=s+(t-s)*j/n,b=s+(t-s)*(j+1)/n;
+      // Follow the sweeps already painted on the two marked driveways.
+      if((a>=96&&b<=116)||(a>=178&&b<=182)){
+        continue;
+      }
+      K.withTerrainSurface(onWalk,()=>K.slab([P(a,at(a)-.82),P(b,at(b)-.82),
+        P(b,at(b)+.82),P(a,at(a)+.82)],0,{mat:'garden-grey-paving',under:false,edge:false,ceil:false}));
+    }
+  }
+  // Game wayfinding only. Both panels stand outside the walk and existing
+  // driveways, so the route remains legible from hotel and brewery ends.
+  for(const [s,v,text] of [[8,17.65,['데블스도어 · 파미에스테이션','보행로 →']],
+    [281,17.65,['← JW 메리어트 서울','보행로']]]){
+    const [x,z]=P(s,v);
+    K.withTerrainSurface(onWalk,()=>{
+      K.cyl({x,z,y:0,r:.045,h:1.69,mat:0x4f5754,solid:false});
+      K.sign(text,{x,z,y:1.81,w:1.65,h:.53,rotY:Math.atan2(.4448,.89563),bg:'#343e3c',fg:'#f4ede0',
+        twoSided:true,pxPerM:120});
+    });
+  }
+
   const westLoop=roads.get(1232132207).pts.map(local);
   const innerTurn=lotTurn.pts.slice(1).map(local);
   for(const path of [aisle,west,east,westLoop,innerTurn]) ribbon(path,-3,3,'asphalt',.09,true);
