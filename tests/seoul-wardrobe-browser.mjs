@@ -17,8 +17,11 @@ try {
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--disable-dev-shm-usage'],
   } : { channel: 'chrome', args: ['--ignore-gpu-blocklist', '--enable-gpu'] });
   const page = await browser.newPage({ viewport: { width: 950, height: 550 } });
+  // Fonts are not under test. A blank optional Google CSS response uses the normal local font fallback,
+  // preventing the remote provider from making the headless crowd test flaky.
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const errors = [];
-  page.on('console', m => { if (m.type() === 'error' && !/favicon/i.test(m.location().url)) errors.push(m.text()); });
+  page.on('console', m => { if (m.type() === 'error' && !/favicon/i.test(m.location().url)) errors.push(m.text() + (m.location().url ? ' (' + m.location().url + ')' : '')); });
   page.on('pageerror', e => errors.push(e.message));
   const asset = page.waitForResponse(r => r.url().endsWith('/seoul-wardrobe.bin'));
   await page.goto(`http://127.0.0.1:${port}/index.html?q=low&fixedres&peds=1&traffic=0&pos=29,0.15,-116.5&yaw=-60&pitch=-4`, { waitUntil: 'domcontentloaded' });

@@ -124,7 +124,12 @@ function material(THREE, bones, palette, map, rigid = false, sewing = 0) {
   m.name = rigid ? 'people (rigid)' : 'people';
   m.defines = { STREET_FIGURE: '', ...(rigid ? { BANPO_RIGID: 1 } : {}) };   // lit round its sides by the street lamps at night (js/night-lighting.js)
   m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '') + (sewing ? 's' : '');
-  const clothVarying = sewing ? 'varying vec4 vStreetCloth;\n' : '';
+  const clothVarying = sewing ? 'varying vec4 vStreetCloth;\nvarying vec4 vStreetHemTint;\n' : '';
+  const clothVS = sewing ? `uniform float streetSewing;
+float streetSleeveBone(float i) {
+  return step(6.5, i) * (1.0 - step(9.5, i)) + step(14.5, i) * (1.0 - step(17.5, i));
+}
+` : '';
   const clothFR = sewing ? `uniform float streetSewing;
 float clothLine(float d, float width) {
   float aa = clamp(fwidth(d), .001, .020);
@@ -174,7 +179,7 @@ uniform highp sampler2D peoplePalette;
 uniform float crowdTime;
 varying vec3 vPeopleTint;
 varying float vPeopleGrey;
-${clothVarying}mat4 crowdBone(float bone, float frame) {
+${clothVarying}${clothVS}mat4 crowdBone(float bone, float frame) {
   int x = int(bone) * 3, y = int(frame);
   vec4 a = texelFetch(crowdBones, ivec2(x, y), 0), b = texelFetch(crowdBones, ivec2(x + 1, y), 0), c = texelFetch(crowdBones, ivec2(x + 2, y), 0);
   return mat4(a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0);
@@ -200,18 +205,32 @@ mat4 crowdSkin(float frame) {
         // the colour of this vertex's role: skin multiplies the painted skin, the others multiply a grey shade
         int peopleRole = int(role + 0.5), peopleRow = int(look + 0.5);
         vPeopleGrey = peopleRole >= 2 ? 1.0 : 0.0;
-        ${sewing ? 'vStreetCloth = vec4(position, role);' : ''}
+        ${sewing ? 'vStreetCloth = vec4(position, role); vStreetHemTint = vec4(bottomColor, 0.0);' : ''}
         if (peopleRole == 3) vPeopleTint = topColor;
         else if (peopleRole == 4) vPeopleTint = bottomColor;
         else if (peopleRole == 0) vPeopleTint = vec3(1.0);
         else {
           int col = peopleRole == 1 ? 0 : peopleRole == 2 ? 1 : peopleRole == 5 ? 2 : peopleRole == 6 ? 3 : 4;
           vPeopleTint = texelFetch(peoplePalette, ivec2(col, peopleRow), 0).rgb;
-        }`);
+        }
+        ${sewing ? `if (streetSewing < 1.5 && (peopleRole == 3 || peopleRole == 4)) {
+          // The stock painted mesh splits a few trouser triangles into its shirt role.
+          // On cropped jackets define a level waistband, except along elbows/wrists.
+          float sleeve = dot(skinWeight, vec4(streetSleeveBone(skinIndex.x), streetSleeveBone(skinIndex.y),
+            streetSleeveBone(skinIndex.z), streetSleeveBone(skinIndex.w)));
+          vStreetHemTint.a = smoothstep(.10, .55, sleeve) * (peopleRole == 3 ? 1.0 : -1.0);
+          vPeopleTint = topColor;
+        }` : ''}`);
     shader.fragmentShader = `varying vec3 vPeopleTint;
 varying float vPeopleGrey;
 ${clothVarying}${clothFR}` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * vPeopleTint;
+        vec3 streetTint = vPeopleTint;
+        ${sewing ? `if (streetSewing < 1.5 && vStreetCloth.w > 2.5 && vStreetCloth.w < 4.5) {
+          float hem = smoothstep(.895, .925, vStreetCloth.y);
+          float topPct = mix(hem, step(0.0, vStreetHemTint.a), abs(vStreetHemTint.a));
+          streetTint = mix(vStreetHemTint.rgb, vPeopleTint, topPct);
+        }` : ''}
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * streetTint;
         ${sewing ? 'diffuseColor.rgb *= clothShade(vStreetCloth);' : ''}`);
   };
   return m;
