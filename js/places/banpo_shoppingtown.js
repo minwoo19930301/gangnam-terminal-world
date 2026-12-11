@@ -1384,7 +1384,7 @@ export function build(K) {
         }
         if (f === 1) {
           // Photo10: six individually ruled storeys; known names only, not filler text.
-          const guideNames = n === 4 ? [ ['5F', '마루정신건강의학과'], ['4F', '학원 · 사무실'], ['3F', '학원 · 사무실'], ['2F', '장솔학원'], ['1F', 'KFC  ·  라시앤느헤어'], ['B1', '동해횟집  ·  담은  ·  반포갈비', '하얀집  ·  반포교집  ·  하림'] ] : [['5F', ...(tenant.fifth || [])], ['4F', ...(tenant.fourth || [])], ['3F', tenant.clinic || '학원 · 사무실'], ['2F', ...tenant.h], ['1F', ...tenant.g], ['B1', ...(n === 5 ? ['일번지육개장 · 우고집 · 서래곱창', '하트타임 · 숙이네 · 터미널포차'] : (PHOTO_B1[n].length ? PHOTO_B1[n] : tenant.b))]];
+          const guideNames = n === 4 ? [ ['5F', '마루정신건강의학과'], ['4F', '학원 · 사무실'], ['3F', '학원 · 사무실'], ['2F', '장솔학원'], ['1F', 'KFC  ·  라시앤느헤어'], ['B1', '동해횟집  ·  담은  ·  반포갈비', '하얀집  ·  반포교집  ·  하림'] ] : [['5F', ...(tenant.fifth || [])], ['4F', ...(tenant.fourth || [])], ['3F', tenant.clinic || '학원 · 사무실'], ['2F', ...tenant.h], ['1F', ...tenant.g], ['B1', ...(n === 5 ? ['일번지육개장 · 우고집 · 서래곱창', '하트타임 · 숙이네 · 터미널포차'] : (PHOTO_B1[n].length ? (l => [l.slice(0, 3).join(' · '), l.slice(3).join(' · ')].filter(Boolean))(PHOTO_B1[n].map(t => t.replace(' 원조골뱅이', ''))) : tenant.b))]]; // two lines of three names, as on the 4동 and 5동 boards
           const guideU = -4.4;
           box(guideU, y + 0.2, front - 0.2, 2.25, 2.6, 0.07, 0xe2e2d9, { solid: false });
           sign(`${n}동 층별 안내`, guideU, y + 2.64, front - 0.25, 2.12, 0.26, '#efefeb', { fg: '#243971', rotY: angle + PI });
