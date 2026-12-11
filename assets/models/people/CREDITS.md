@@ -27,3 +27,9 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 ## 봄·가을 거리 보행자
 
 `street-people.{bin,json,png}`와 `seoul-midseason.blend`는 이 저장소의 [MakeHuman 기반 민준 원본](../../characters/minjun/CREDITS.md)의 CC0 모델·텍스처를 바탕으로 만들었습니다. 얼굴 변형·봉제 패턴·상의 메시·머리 형태를 더했으며, 외부 사진·상표는 복사하지 않았습니다. 도구는 `tools/blender_seoul_midseason.py`입니다. 위에 명시한 동일한 CMU 걷기·대기 애니메이션을 사용합니다.
+
+- `source/young-asian-female.jpg`: MakeHuman Community CC0 시스템 자산의
+  `skins/young_asian_female/young_lightskinned_female_diffuse3.png`를 640×640 RGB JPG로 축소했습니다.
+  배포 파일: [MakeHuman CC0 systems assets](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip),
+  SHA-256 `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107`.
+  동봉된 `young_asian_female.mhmat`은 2020년 9월 CC0 공개 및 당시 권리자 Data Collection AB, Joel Palmius, Jonas Hauquier를 명시합니다.

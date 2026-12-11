@@ -40,6 +40,58 @@ for (const [mi,m] of streetModels.entries()) {
     assert.ok([0,1,2,3,4,5].every(r=>roles.has(r)), 'anatomy and costume regions');
     assert.ok(bones.size >= 19 && Math.max(...bones) < 22);
     assert.ok(g.boundingBox.min.y > -.0041 && g.boundingBox.min.y < .005,'feet sit level with other models');
+    if (['cardigan','knit','stripe'].includes(m.style)) {
+      // The newly tailored top is one continuous topological surface, not three
+      // overlapping sleeves/torso shells disguised by shading. Its four boundary
+      // loops are the two cuffs, the collar and the hem.
+      const uv = g.attributes.uv;
+      const tile = m.style === 'stripe' ? 1 : 0;
+      const verts = new Map(), edges = new Map(), graph = new Map();
+      const join = (adj,a,b) => {
+        if (!adj.has(a)) adj.set(a,new Set());
+        adj.get(a).add(b);
+      };
+      const vi = k => {
+        const p = [P.getX(k),P.getY(k),P.getZ(k)].map(v=>Math.round(v*1e6)).join(',');
+        if (!verts.has(p)) verts.set(p,verts.size);
+        return verts.get(p);
+      };
+      for(let k=0;k<g.index.count;k+=3) {
+        const f = [g.index.getX(k),g.index.getX(k+1),g.index.getX(k+2)];
+        if (!f.every(j=>R.array[j]===3 && Math.floor(uv.getX(j)*3)===tile && uv.getY(j)>2/3)) continue;
+        const v = f.map(vi);
+        assert.equal(new Set(v).size,3,'no collapsed sleeve triangles');
+        for(let j=0;j<3;j++) {
+          const a=v[j],b=v[(j+1)%3],x=Math.min(a,b),y=Math.max(a,b);
+          join(graph,a,b);join(graph,b,a);
+          const id=x*100000+y;
+          edges.set(id,(edges.get(id)??0)+1);
+        }
+      }
+      function components(adj) {
+        const seen = new Set();
+        let count = 0;
+        for (const v of adj.keys()) {
+          if (seen.has(v)) continue;
+          count++;
+          const todo=[v]; seen.add(v);
+          while(todo.length) for(const n of adj.get(todo.pop())) if(!seen.has(n)) {
+            seen.add(n);todo.push(n);
+          }
+        }
+        return count;
+      }
+      assert.ok(verts.size>100,'actual stitched geometry is present');
+      assert.equal(components(graph),1,'sleeves join the torso across both shoulders');
+      assert.ok([...edges.values()].every(n=>n<=2),'no non-manifold sleeve folds at a seam');
+      const boundary=new Map();
+      for(const [edge,n] of edges) if(n===1) {
+        const a=Math.floor(edge/100000),b=edge%100000;
+        join(boundary,a,b);join(boundary,b,a);
+      }
+      assert.ok([...boundary.values()].every(ns=>ns.size===2),'every garment edge closes into a loop');
+      assert.equal(components(boundary),4,'two cuffs, neck and hem only');
+    }
     if (!lod) signatures.push([...positions].filter(p=>Number(p.split(',')[1])>15100).join(':'));
   }
 }
