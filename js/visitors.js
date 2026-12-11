@@ -3,6 +3,7 @@
 // pants colours dress staff and uniforms). Beyond FAR_LOD metres a batch draws the simplified mesh (js/kit.js
 // swaps userData.lod by distance).
 import { crowdBatch, crowdModels, modelFor, FAR_LOD } from './crowd.js';
+import { heightFor } from './people-look.js';
 
 export { crowdClock as visitorClock } from './crowd.js';
 
@@ -35,9 +36,11 @@ export function visitorInstances(THREE, people, indices) {
     mesh.userData.split = true;
     group.forEach((i, j) => {
       const p = people[i], hash = i * 2654435761 >>> 0;
+      // A standing person without a height of the module's gets one for the model, as the walkers do
+      // (js/people-look.js heightFor). The kit's old default made a fifth of them 1.35 to 1.5 m tall.
       // A seated person's hips sit at the model's origin (the seated pose of tools/bake_people.mjs puts them 2 cm
       // behind it), so the seat centre a place gives is used as it is. (The old models had their hips 0.3 m behind.)
-      matrix.compose(point.set(p.x, p.y, p.z), rotation.setFromAxisAngle(up, p.rotY || 0), visitorScale(hash, p.h, scale, m.height));
+      matrix.compose(point.set(p.x, p.y, p.z), rotation.setFromAxisAngle(up, p.rotY || 0), visitorScale(hash, p.h ?? heightFor(m, hash), scale, m.height));
       mesh.setMatrixAt(j, matrix);
       batch.dress(j, hash, p);
       batch.play(j, p.sit ? 'sit' : 'idle', ((hash >>> 9) % 1000) / 1000, p.sit ? .25 : .8 + ((hash >>> 19) % 40) / 100);

@@ -879,7 +879,10 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     // A little off square, as people look along a display rather than straight into it.
     if (best < Infinity) p.rotY = heading + (((p.x * 13 + p.z * 7) % 1) - .5) * .5;
   }
-  function person(x, y, z, o = {}) { if (keep && !keep(current, x, y, z, 1)) return; people.push({ place: current, x, y:y + (anchorHeight===null ? 0 : terrainAt(anchorHeight,x,z)-relief(x,z)), z, rotY: o.rotY ?? ((x * 7 + z * 3) % 6.28), shirt: o.shirt, pants: o.pants, h: o.h ?? (1.6 + ((x * 31 + z * 17) % 0.25)), sit: !!o.sit, browse: !o.sit && (o.browse ?? o.rotY === undefined) }); }
+  // h: the person's height in metres. Left out, a standing person takes a height for the model (js/visitors.js:
+  // men 1.68 to 1.82, women 1.58 to 1.68, as the walkers). A seated one keeps the old formula, which the seats were
+  // fitted to (JS % keeps the sign, so it spans 1.35 to 1.85 m).
+  function person(x, y, z, o = {}) { if (keep && !keep(current, x, y, z, 1)) return; people.push({ place: current, x, y:y + (anchorHeight===null ? 0 : terrainAt(anchorHeight,x,z)-relief(x,z)), z, rotY: o.rotY ?? ((x * 7 + z * 3) % 6.28), shirt: o.shirt, pants: o.pants, h: o.h ?? (o.sit ? 1.6 + ((x * 31 + z * 17) % 0.25) : null), sit: !!o.sit, browse: !o.sit && (o.browse ?? o.rotY === undefined) }); }
   function crowd(poly, y, n, o = {}) { const rnd = rand(o.seed ?? (poly[0][0] * 1000 + poly[0][1])); const bb = polyBBox(poly); let k = 0, guard = 0; while (k < n && guard++ < n * 30) { const x = bb[0] + rnd() * (bb[2] - bb[0]), z = bb[1] + rnd() * (bb[3] - bb[1]); if (pointInPoly(x, z, poly)) { person(x, y, z, { rotY: rnd() * 6.28, browse: true }); k++; } } }
   // Parked vehicles share the traffic meshes. kind: car|suv|hatch|taxi|taxiPrivate|bus|cityBus|truck|van
   // A plain 'car' is a saloon, an SUV or a hatchback as on a Seoul street (o.body picks one); a 'taxi' given a
