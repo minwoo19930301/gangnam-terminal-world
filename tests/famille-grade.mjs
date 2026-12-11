@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { createKit } from '../js/kit.js';
+import { vehicleSize } from '../js/fleet.js';
 import { createPhysics, createPlayer } from '../js/physics.js';
 import { installRelief, relief, surveyElevation } from '../js/banpo_relief.js';
 import * as central from '../js/places/centralcity.js';
@@ -63,6 +64,22 @@ for(const exterior of [true,false]) {
   checkWalk(phys,[189.5,37],[189.5,-82],()=>0,'continuous Famille walk');
   assert.equal(kit._.detailErrors.length,0);
   if(exterior) {
+    // Load the ordinary 2F garage detail through the kit and record the two
+    // existing bays replaced by the new original models.
+    const parked = [], placeVehicle = kit.vehicle;
+    kit.vehicle = o => { if (o.body === 'executive' || o.body === 'grandSuv') parked.push(o); return placeVehicle(o); };
+    const garage = kit._.details.find(d=>d.owner==='famille' && d.name==='파미에 주차장 설비와 주차칸');
+    assert.ok(garage, 'Famille garage detail registered');
+    const [x0,z0,x1,z1] = garage.bb;
+    kit._.ensureDetail((x0+x1)/2,6.6,(z0+z1)/2,18);
+    assert.ok(garage.built, 'Famille garage detail loaded');
+    assert.deepEqual(parked.map(o=>o.body).sort(), ['executive','grandSuv']);
+    for (const car of parked) {
+      const [width,,length] = vehicleSize(car.body);
+      assert.equal(car.y,5);
+      assert.ok(width<2.8 && length<6.8);
+    }
+    console.log('Famille 2F loads both flagship models in measured bays.');
     // Pre-existing grades at the closest edges of adjacent service lanes.
     for(const [s,t,level] of [[157.14,-28.61,3.321],[164.73,-101.98,3.310],
       [206.65,-100.70,6.301],[213.78,34.78,-1.064],[228.53,34.77,-.523]]) {
