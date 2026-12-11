@@ -1,4 +1,5 @@
 import { areaIdAt } from './areas.js';
+import { keyIs, MAP_SWALLOWS, MOVE_CODES } from './keys.js';
 import { LANDMARKS, STREET_VIEWS } from './landmarks.js';
 // Vector map. Geometry, label metrics and collision storage are prepared once;
 // the full-map base is invalidated only by view/layer changes, not player motion.
@@ -585,7 +586,7 @@ export function createMap(opts) {
     open = !open; full.hidden = !open; document.body.classList.toggle('gt-map-open', open);
     if (open) {
       previousFocus = document.activeElement; document.exitPointerLock?.();
-      for (const code of ['Space', 'KeyC', 'ControlLeft', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+      for (const code of MOVE_CODES) window.dispatchEvent(new KeyboardEvent('keyup', { code }));
       view.x = player.x; view.z = player.z; view.scale = 1.1; flight.active = false; velocityX = velocityZ = 0;
       setLayer(player.y < -1 ? 'underground' : 'surface');
       if (player.y >= -1) { const p = placeAt(player.x, player.z); if (p?.floors.length > 1 && player.y > 1) { chooseFloorPlace(p); const r = p.zones.find(r => r.y0 <= player.y && player.y < r.y1); if (r) { floorLabel = r.floor; floorSelect.value = floorLabel; updateFloorLevel(); } setLayer('floor'); } }
@@ -634,20 +635,21 @@ export function createMap(opts) {
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey) return;
     const typing = e.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
-    if (open && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
-    if (!typing && (e.code === 'Equal' || e.code === 'NumpadAdd' || e.code === 'Minus' || e.code === 'NumpadSubtract')) {
-      e.preventDefault(); e.stopImmediatePropagation(); const dir = e.code === 'Equal' || e.code === 'NumpadAdd' ? 1 : -1;
+    if (open && keyIs('mapClose', e)) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
+    if (!typing && (keyIs('zoomIn', e) || keyIs('zoomOut', e))) {
+      e.preventDefault(); e.stopImmediatePropagation(); const dir = keyIs('zoomIn', e) ? 1 : -1;
       if (open) zoomAt(dir > 0 ? 1.35 : 1 / 1.35, view.w / 2, view.h / 2); else changeMini(dir); return;
     }
-    if (!open) { if (e.code === 'KeyM' && e.repeat) e.stopImmediatePropagation(); return; }
+    if (!open) { if (keyIs('map', e) && e.repeat) e.stopImmediatePropagation(); return; }
     if (typing && e.target.tagName !== 'INPUT') { e.stopImmediatePropagation(); return; }
-    if (e.code === 'KeyM' && !typing) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) toggle(); return; }
-    if (e.code === 'Tab') {
+    if (keyIs('map', e) && !typing) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) toggle(); return; }
+    if (keyIs('mapFocus', e)) {
       const focusable = full.querySelectorAll('button:not([disabled]),input,select,a[href],canvas[tabindex]'); const visible = Array.from(focusable).filter(n => n.getClientRects().length);
       const first = visible[0], last = visible[visible.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
     // Capture gameplay keys before main.js. Leave text editing and keyup intact.
-    if (!typing && /^(Key[WASDFENRHC]|Arrow\w+|Space|ControlLeft|ShiftLeft)$/.test(e.code)) { if (e.code !== 'Space' || e.target === canvas) e.preventDefault(); e.stopImmediatePropagation(); }
+    if (!typing && MAP_SWALLOWS.has(e.code)) { if (e.key !== ' ' || e.target === canvas) e.preventDefault();   // (a space on a focused button still presses it)
+      e.stopImmediatePropagation(); }
   }, true);
   function update(dt = 0.016) {
     const elapsed = Math.min(Math.max(dt, 0), 0.1); miniClock += elapsed;

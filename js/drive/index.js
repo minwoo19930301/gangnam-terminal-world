@@ -5,8 +5,9 @@
 // Walking stays with this repo's first-person controller (js/physics.js createPlayer). Only while the
 // player sits in a car does this module take over: it steps the car, pins the walker to it (so streaming,
 // culling and the address bar follow the car) and places the camera behind it. F gets in near a car and
-// gets out again; the caller keeps F for flying everywhere else.
+// gets out again (F is only the car; flying is G: js/keys.js has every key).
 import { createDriveWorld, carBlockers } from './world.js';
+import { keyLabel } from '../keys.js';
 import { createDriveCar } from './vehicle.js';
 import { makeChaseCam } from './chasecam.js';
 import { makeCamCollide } from './camera-collide.js';
@@ -63,7 +64,7 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     const camYaw = quiet ? v.heading : Math.atan2(v.pos.x - player.x, v.pos.z - player.z);
     chase.reset(syncView(v), camYaw); CC.reset();
     audio?.start();
-    if (!quiet) notice('운전 · W 가속 · S 브레이크/후진 · A/D 핸들 · Space 핸드브레이크 · F 내리기');
+    if (!quiet) notice(`운전 · ${keyLabel('forward')} 가속 · ${keyLabel('back')} 브레이크/후진 · ${keyLabel('left')}/${keyLabel('right')} 핸들 · ${keyLabel('handbrake')} 핸드브레이크 · ${keyLabel('car')} 내리기`);
   }
   // the walker's spot beside the car: the driver's door (left, +x in the car), else the other side, behind, ahead
   function exitSpot(v) {
@@ -98,7 +99,7 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     return origTeleport(...a);
   };
 
-  // F: returns true when it was used for a car (the caller then does not toggle flying)
+  // F: returns true when it was used for a car (got in, got out, or the car is stopping to let the player out)
   function pressF() {
     if (st.car) {
       if (Math.abs(st.car.speed) * 3.6 > EXIT_KMH && !st.autoStop) { st.autoStop = true; notice('멈춘 뒤에 내려요 (W/S 누르면 취소)'); return true; }
@@ -190,8 +191,9 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     }
   }
   function prompt() {
-    if (st.car) return st.autoStop ? 'F · 멈추는 중…' : Math.abs(st.car.speed) * 3.6 > EXIT_KMH ? '' : 'F · 내리기';
-    return st.near ? 'F · 타기' : '';
+    const F = keyLabel('car');
+    if (st.car) return st.autoStop ? `${F} · 멈추는 중…` : Math.abs(st.car.speed) * 3.6 > EXIT_KMH ? '' : `${F} · 내리기`;
+    return st.near ? `${F} · 타기` : '';
   }
   // back in the carried car, rolling at the speed it had when the page reloaded (js/main.js calls this once the
   // address has placed the walker, which would otherwise get the player out again)

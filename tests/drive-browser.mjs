@@ -139,6 +139,29 @@ const stepped = Math.hypot(s.player.x - before.player.x, s.player.z - before.pla
 assert.ok(stepped > 2, 'walking again after getting out: ' + stepped);
 console.log(`walked ${stepped.toFixed(1)} m on after getting out`);
 await shot('4-got-out');
+// 4) keys (js/keys.js): F away from any car does not fly (it says G flies), G flies and G again walks, the help is the
+// table's; F beside the car still gets in
+await page.evaluate(() => { const w = window.__world, c = w.drive.cars[0], p = w.player; p.teleport(c.pos.x + 30, p.y, c.pos.z, p.yaw); });
+await frames(3);
+await page.keyboard.press('KeyF'); await frames(2);
+let k = await page.evaluate(() => ({ fly: window.__world.player.fly, active: window.__world.drive.active, toast: document.getElementById('toast').textContent }));
+assert.ok(!k.fly && !k.active && /G/.test(k.toast), 'F away from a car: no flying, a hint: ' + JSON.stringify(k));
+await page.keyboard.press('KeyG'); await frames(2);
+k = await page.evaluate(() => ({ fly: window.__world.player.fly, toast: document.getElementById('toast').textContent }));
+assert.ok(k.fly && /비행 모드/.test(k.toast), 'G flies: ' + JSON.stringify(k));
+await page.keyboard.press('KeyG'); await frames(2);
+k = await page.evaluate(() => ({ fly: window.__world.player.fly, help: document.getElementById('help-keys').textContent, start: document.getElementById('start-keys').textContent }));
+assert.ok(!k.fly, 'G again: walking');
+assert.ok(/F 차 옆에서 타기/.test(k.help) && /G 비행 모드/.test(k.help) && /G 비행/.test(k.start), 'help and start card from the key table: ' + k.help.slice(0, 120));
+await page.evaluate(() => { const w = window.__world, c = w.drive.cars[0], p = w.player; p.teleport(c.pos.x - 2.6 * Math.cos(c.heading), c.pos.y, c.pos.z + 2.6 * Math.sin(c.heading), 0); });
+await frames(5);
+await page.keyboard.press('KeyF');
+await page.waitForFunction(() => window.__world.drive.active, null, { timeout: 20000 });
+k = await page.evaluate(() => ({ fly: window.__world.player.fly, prompt: document.getElementById('prompt').textContent }));
+assert.ok(!k.fly, 'F beside the car gets in, no flying');
+await page.keyboard.press('KeyG'); await frames(2);
+assert.ok(!(await page.evaluate(() => window.__world.player.fly)), 'G does nothing while driving');
+console.log(`keys: F away from a car hints G, G flies and lands, F gets in, G ignored in the car`);
 assert.deepEqual(s.errors, []);
 if (logs.length) console.log('console errors:\n' + [...new Set(logs)].slice(0, 20).join('\n'));
 await browser.close(); srv.close();

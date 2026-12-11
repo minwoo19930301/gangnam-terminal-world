@@ -54,6 +54,8 @@ canvas { display: block; }
 #touch-btns button.on { background: var(--accent); }
 #btn-use { display: none; }
 #btn-use.show { display: block; background: var(--accent) !important; }
+#btn-car { display: none; }
+#btn-car.show { display: block; }
 @media (hover: none) and (pointer: coarse) {
   #touch-btns { display: flex; }
   #stick { display: block; }

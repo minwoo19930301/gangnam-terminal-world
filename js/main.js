@@ -25,6 +25,7 @@ import { driveWorldOptions } from './drive/world.js';
 import { createEngineSound } from './drive/engine-sound.js';
 import { createWeatherSystem, shelterAt, coverReach, WEATHERS } from './weather/index.js';
 import { createCitySound } from './sound/city-sound.js';
+import { keyIs, keyHeld, keyLabel, helpHTML, startKeysText } from './keys.js';
 
 import { installRelief, relief } from './banpo_relief.js';
 import { jamwonRiverExtension } from './banpo_dem.js';
@@ -34,6 +35,10 @@ const SHOT = Q.has('shot');
 // ?debug prints build statistics and checks every shader program (a synchronous GPU round trip per program)
 const DEBUG = Q.has('debug');
 const $ = id => document.getElementById(id);
+// the help panel (H) and the start card's line come from the one key table (js/keys.js)
+$('help-keys').innerHTML = helpHTML();
+$('start-keys').textContent = startKeysText();
+$('btn-use').textContent = keyLabel('interact');
 const status = t => { const el = $('loading-text'); if (el) el.textContent = t; };
 // The loading screen names the area once and fills a bar, instead of listing every building it builds.
 const progress = f => { const el = $('loading-bar')?.firstElementChild; if (el) el.style.width = Math.round(Math.min(1, Math.max(0, f)) * 100) + '%'; };
@@ -413,7 +418,7 @@ async function boot() {
   // a car left with the player in it is only taken up again right after the reload that carried it
   if (carCarry?.driving && !(Date.now() - (carCarry.t || 0) < 120000)) carCarry.driving = false;
   const saveCar = () => { const c = drive?.snapshot(); if (c) try { sessionStorage.setItem('gtw.car', JSON.stringify({ ...c, t: Date.now() })); } catch (e) { } };
-  // ---- weather (js/weather/) and sound (js/sound/): Y cycles 맑음/비/눈, V mutes, [ ] sets the volume.
+  // ---- weather (js/weather/) and sound (js/sound/): Y cycles 맑음/비/눈, K mutes, [ ] sets the volume.
   // The sound starts only inside the first key or pointer press (browsers allow audio after a gesture).
   // the weather picked with Y stays through area reloads in this tab (sessionStorage gtw.weather); ?weather= wins
   let keptWeather = null; try { keptWeather = sessionStorage.getItem('gtw.weather'); } catch (e) { }
@@ -485,24 +490,34 @@ async function boot() {
   addEventListener('keydown', e => {
     if (e.target.matches?.('input, select')) return;
     keys[e.code] = true;
-    if (menuOpen) { if (/^Digit\d$|^Numpad\d$/.test(e.code)) pickFloorByKey(e.code); if (e.code === 'Escape' || e.code === 'KeyE') closeMenu(); return; }
-    if (e.code === 'KeyF' && !e.repeat && boarding) return;
-    if (e.code === 'KeyF' && !e.repeat && startBoarding()) return;
-    if (e.code === 'KeyF' && !e.repeat && drive?.pressF()) return;
-    if (drive?.active && ['KeyF', 'KeyE', 'KeyR'].includes(e.code)) return;
-    if (e.code === 'KeyF' && !e.repeat) { player.fly = !player.fly; player.vy = 0; toast(player.fly ? '비행 모드 (Space 위 / C 아래)' : '걷기 모드'); }
-    if (e.code === 'KeyE' && nearIt) use(nearIt);
-    if (e.code === 'KeyM') { map.toggle(); if (map.isOpen()) document.exitPointerLock?.(); }
-    if (e.code === 'KeyN' && !e.repeat) {
-      if (e.shiftKey) setTimeMode('live'); else setNight(!daylight.state.night);
-    }
-    if (e.code === 'KeyH') $('help').classList.toggle('hidden');
-    if (e.code === 'KeyY' && !e.repeat) { const w = weather.state.next(); try { sessionStorage.setItem('gtw.weather', w); } catch (err) { } toast('날씨 · ' + WEATHER_TEXT[w]); }
-    if (e.code === 'KeyK' && !e.repeat && sound) toast(sound.toggleMute() ? '소리 끔 (K 켜기)' : `소리 켬 · 음량 ${Math.round(sound.volume * 100)}%`);
-    if (e.code === 'KeyV' && !e.repeat) setView(view === 3 ? 1 : 3);
-    if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && sound) toast(`음량 ${Math.round(sound.setVolume(sound.volume + (e.code === 'BracketRight' ? 0.1 : -0.1)) * 100)}%`);
-    if (e.code === 'KeyR') { const r = player.respawn; player.teleport(r.x, r.y, r.z, r.yaw); }
+    if (menuOpen) { if (keyIs('floor', e)) pickFloorByKey(e.code); if (keyIs('menuClose', e)) closeMenu(); return; }
+    // F is only the car (in and out); flying is G (js/keys.js has every key)
+    if (keyIs('car', e)) { if (!e.repeat) pressCar(true); return; }
+    if (drive?.active && (keyIs('interact', e) || keyIs('respawn', e) || keyIs('fly', e))) return;
+    if (keyIs('fly', e) && !e.repeat && !boarding) toggleFly();
+    if (keyIs('interact', e) && nearIt) use(nearIt);
+    if (keyIs('map', e)) { map.toggle(); if (map.isOpen()) document.exitPointerLock?.(); }
+    if (keyIs('live', e) && !e.repeat) setTimeMode('live');
+    else if (keyIs('night', e) && !e.repeat) setNight(!daylight.state.night);
+    if (keyIs('help', e)) $('help').classList.toggle('hidden');
+    if (keyIs('weather', e) && !e.repeat) { const w = weather.state.next(); try { sessionStorage.setItem('gtw.weather', w); } catch (err) { } toast('날씨 · ' + WEATHER_TEXT[w]); }
+    if (keyIs('mute', e) && !e.repeat && sound) toast(sound.toggleMute() ? `소리 끔 (${keyLabel('mute')} 켜기)` : `소리 켬 · 음량 ${Math.round(sound.volume * 100)}%`);
+    if (keyIs('view', e) && !e.repeat) setView(view === 3 ? 1 : 3);
+    if ((keyIs('volDown', e) || keyIs('volUp', e)) && sound) toast(`음량 ${Math.round(sound.setVolume(sound.volume + (keyIs('volUp', e) ? 0.1 : -0.1)) * 100)}%`);
+    if (keyIs('respawn', e)) { const r = player.respawn; player.teleport(r.x, r.y, r.z, r.yaw); }
   });
+  // F (or the touch 차 button): get in beside a car (in third person the character walks to the door first), get out
+  // when driving. Away from any car it only says so (F flew before G did).
+  function pressCar(hint) {
+    if (boarding) return;
+    if (startBoarding() || drive?.pressF()) return;
+    if (hint) toast(`${keyLabel('car')}는 차 옆에서 타기예요 · 비행 모드는 ${keyLabel('fly')}`);
+  }
+  function toggleFly() {
+    player.fly = !player.fly; player.vy = 0;
+    $('btn-fly').classList.toggle('on', player.fly);
+    toast(player.fly ? `비행 모드 (${keyLabel('up')} 위 / ${keyLabel('down')} 아래 · ${keyLabel('fly')} 끄기)` : '걷기 모드');
+  }
   addEventListener('keyup', e => { keys[e.code] = false; });
   function toast(t, pointerHint = false) { const el = $('toast'); el.classList.toggle('pointer-hint',pointerHint); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 1800); }
   window.__toast = toast;
@@ -558,7 +573,8 @@ async function boot() {
   $('btn-use').addEventListener('click', () => nearIt && use(nearIt));
   $('btn-map').addEventListener('click', () => { resetTouch(); map.toggle(); });
   $('btn-run').addEventListener('click', () => { touch.run = !touch.run; $('btn-run').classList.toggle('on', touch.run); });
-  $('btn-fly').addEventListener('click', () => { if (!drive?.pressF()) player.fly = !player.fly; });
+  $('btn-fly').addEventListener('click', () => { if (!drive?.active && !boarding) toggleFly(); });
+  $('btn-car').addEventListener('click', () => pressCar(false));
   $('btn-view').addEventListener('click', () => setView(view === 3 ? 1 : 3));   // V: first / third person
 
   // elevator / interact menu
@@ -576,7 +592,7 @@ async function boot() {
       if (Math.abs(f.y - player.y) < 1.2) b.classList.add('here');
       b.onclick = () => { goFloor(f); }; list.appendChild(b);
     });
-    box.appendChild(list); const c = document.createElement('button'); c.className = 'elev-close'; c.textContent = '닫기 (E)'; c.onclick = closeMenu; box.appendChild(c);
+    box.appendChild(list); const c = document.createElement('button'); c.className = 'elev-close'; c.textContent = `닫기 (${keyLabel('menuClose')})`; c.onclick = closeMenu; box.appendChild(c);
     box.classList.remove('hidden');
   }
   function goFloor(f) { player.teleport(menuEl.x + (f.dx || 0), f.y + 0.05, menuEl.z + (f.dz || 0), player.yaw); closeMenu(); toast(`${menuEl.name} · ${f.label} ${f.name || ''}`); }
@@ -778,7 +794,7 @@ async function boot() {
     // the walker's sprint (11 m/s) is faster than anyone runs; a third-person character sprints at 7 m/s
     player.run = view === 3 ? 7 : WALK_RUN;
     if (view === 3) { avatar.fadeTo(1, 0); tpCC.reset(); camBlend = null; avatarFrame.face = player.yaw + Math.PI; }   // facing the way the view looks
-    toast(view === 3 ? '3인칭 시점 · V 1인칭' : '1인칭 시점 · V 3인칭');
+    toast(view === 3 ? `3인칭 시점 · ${keyLabel('view')} 1인칭` : `1인칭 시점 · ${keyLabel('view')} 3인칭`);
   }
   const TP_BOOM = 3.2, TP_SIDE = 0.45, TP_HEAD = 1.55;
   // the camera behind the character's right shoulder, looking where the walker looks; returns the boom length
@@ -913,9 +929,9 @@ async function boot() {
     const elapsed = clock.getDelta();
     const dt = Math.min(elapsed, 0.05); t += dt;
     const input = {
-      f: (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - touch.mz,
-      s: (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.mx,
-      run: keys.ShiftLeft || keys.ShiftRight || touch.run, jump: keys.Space, up: keys.Space, down: keys.KeyC || keys.ControlLeft,
+      f: (keyHeld('forward', keys) ? 1 : 0) - (keyHeld('back', keys) ? 1 : 0) - touch.mz,
+      s: (keyHeld('right', keys) ? 1 : 0) - (keyHeld('left', keys) ? 1 : 0) + touch.mx,
+      run: keyHeld('run', keys) || touch.run, jump: keyHeld('jump', keys), up: keyHeld('up', keys), down: keyHeld('down', keys),
     };
     if (menuOpen || map.isOpen()) { resetTouch(); input.f = input.s = 0; }
     // Low frame rates should not shorten every step. Keep collision and gravity
@@ -927,7 +943,7 @@ async function boot() {
     drive?.setGrip(weather.state.gripAt(shelter));   // a wet or snowy road (a roof keeps it dry)
     drive?.sys.setDynamic(traffic?.near);
     if (boarding) { input.f = input.s = 0; input.jump = input.up = false; }
-    const driving = drive ? drive.update(movementTime, { f: input.f, s: input.s, hb: keys.Space }) : false;
+    const driving = drive ? drive.update(movementTime, { f: input.f, s: input.s, hb: keyHeld('handbrake', keys) }) : false;
     if (!driving) {
       if (boarding) boardStep(dt);
       else for (let i = 0; i < movementSteps; i++) player.update(movementTime / movementSteps, input);
@@ -987,9 +1003,10 @@ async function boot() {
       closest = distance; nearIt = it;
     }
     const carPrompt = drive?.prompt() || '';
-    updateText(hudPrompt, carPrompt || (nearIt ? `E · ${nearIt.label}` : ''));
+    updateText(hudPrompt, carPrompt || (nearIt ? `${keyLabel('interact')} · ${nearIt.label}` : ''));
     hudPrompt.classList.toggle('show', !!(carPrompt || nearIt));
     $('btn-use').classList.toggle('show', !!nearIt);
+    $('btn-car').classList.toggle('show', !!(carPrompt || drive?.active));
     frames++; { const now = performance.now(); if (now - fpsT0 > 1000) { fps = frames * 1000 / (now - fpsT0); frames = 0; fpsT0 = now; adaptResolution(fps); } }
     updateText(hudCoord, `x ${player.x.toFixed(0)}  z ${player.z.toFixed(0)}  높이 ${(player.y + relief(player.x, player.z)).toFixed(1)}m  ${player.fly ? '✈ ' : ''}${driving ? `🚗 ${drive.kmh().toFixed(0)} km/h  ` : ''}${fps.toFixed(0)}fps${pixelRatio < Math.min(devicePixelRatio, 2) - 0.01 ? ` · 해상도 ${Math.round(pixelRatio / Math.min(devicePixelRatio, 2) * 100)}%` : ''}`);
     map.update(dt);
