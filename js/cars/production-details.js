@@ -24,7 +24,7 @@ const DESIGN = {
 };
 export const EXTERIOR_DESIGN = Object.freeze(DESIGN);
 export const carExterior = (s) => DESIGN[s.taxiPlate ? 'car' : s.type] || DESIGN.car;
-const W=[1,1,1], BLACK=[.012,.014,.017], HOUSING=[.085,.096,.11], GLASS=[.28,.29,.31], RED=[.19,.006,.009], GRAY=[.26,.28,.30], CHROME=[.53,.57,.61];
+const W=[1,1,1], BLACK=[.012,.014,.017], HOUSING=[.085,.096,.11], GLASS=[.28,.29,.31], RED=[.19,.006,.009], SMOKED_RED=[.035,.006,.009], GRAY=[.26,.28,.30], CHROME=[.53,.57,.61];
 const mix=(a,b,t)=>a+(b-a)*t;
 
 // A chamfered light guide extruded into a backing on the cap, with enough samples
@@ -34,14 +34,59 @@ export function addLightArchitecture(THREE,k) {
   const V=new THREE.Vector3(), n=new THREE.Vector3(), anchors={head:[],tail:[]};
   const frontCap=k.caps[1], rearCap=k.caps[-1];
   k.surf(zF-.003,jS1+.30,V);
-  const f1=Math.min(frontCap.yTop-.012,V.y+.038), f0=f1-(design.square?.25:design.pixel?.222:s.style==='suv'?.202:.155);
+  const f1=Math.min(frontCap.yTop-.04,V.y-.007), f0=f1-(design.square?.25:design.pixel?.222:s.style==='suv'?.202:.155);
   k.surf(zR+.003,jS1+.66,V);
-  const r1=Math.min(rearCap.yTop-.012,V.y+.048), r0=r1-(design.square?.225:s.style==='suv'?.24:.205);
-  // The width comes from the narrowest portion of the cap near the lights.
-  const Wf=Math.min(frontCap.xe(f0),frontCap.xe(f1))*.965, Wr=Math.min(rearCap.xe(r0),rearCap.xe(r1))*.968;
-  const point=(end,x,y)=>{
-    const [bot,top,w]=end>0?[f0,f1,Wf]:[r0,r1,Wr];
-    return [x*w,mix(bot,top,y)];
+  const r1=Math.min(rearCap.yTop-.04,V.y-.004), r0=r1-(design.square?.225:s.style==='suv'?.24:.205);
+  // Each strip samples the cap at its OWN height. Taking the minimum width over
+  // a whole lamp (usually the rolled hood or trunk) pulls the entire fascia inward.
+  const point=(end,x,v)=>{
+    const [bot,top,cap]=end>0?[f0,f1,frontCap]:[r0,r1,rearCap];
+    const y=mix(bot,top,v), w=Math.max(.02,cap.xe(y)-.018);
+    return [x*w,y];
+  };
+  const caseW=(end,side,a,b,off,col,slot,shape)=>{
+    const cap=k.caps[end], g=parts.get(slot), ids=[], rows=[2,3,4][lvl], cols=[3,7,9][lvl];
+    const flip=end*side<0;
+    for(let j=0;j<=rows;j++){
+      const v=mix(a,b,j/rows), c=shape(j/rows);
+      for(let i=0;i<=cols;i++){
+        const u=mix(c[0],c[1],i/cols)*side,[x,y]=point(end,u,v);
+        cap.nAt(x,y,n); ids.push(g.v(x,y,cap.zAt(x,y)+end*off*[3,2,1.4][lvl],n.x,n.y,n.z,col));
+      }
+    }
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      const a=ids[j*(cols+1)+i], b=ids[j*(cols+1)+i+1], c=ids[(j+1)*(cols+1)+i+1], d=ids[(j+1)*(cols+1)+i];
+      if(flip)g.quad(a,d,c,b);else g.quad(a,b,c,d);
+    }
+  };
+  const housing=(end,side)=>{
+    const box=design.pixel || design.square;
+    const round=(t)=>Math.pow(2*t-1,2);
+    const plan=(t)=>[.39+(.10+(box?.06:0))*round(t),.995-.043*round(t)];
+    const bezel=(t)=>[.41+(.09+(box?.06:0))*round(t),.993-.041*round(t)];
+    caseW(end,side,.14,.96,.005,BLACK,'matte',plan);
+    caseW(end,side,.18,.93,.007,end>0?HOUSING:SMOKED_RED,'lens',bezel);
+    // Follow the true side shell beyond the cap seam (not a panel drawn flat on
+    // the nose). Production lamps carry a corner reflector/optic into the fender.
+    const reach=(end>0?{
+      car:.42,hatch:.35,suv:.36,executive:.33,grandSuv:.29,sportback:.43,cityEv:.22,
+      squareSuv:.19,familyMpv:.28,touring:.38,
+    }:{
+      car:.40,hatch:.30,suv:.36,executive:.34,grandSuv:.32,sportback:.40,cityEv:.19,
+      squareSuv:.20,familyMpv:.26,touring:.29,
+    })[s.taxiPlate?'car':s.type];
+    const zTip=(end>0?zF:zR)-end*.004,zAway=zTip-end*reach, zMin=Math.min(zTip,zAway),zMax=Math.max(zTip,zAway);
+    const upper=k.jS1+(end>0?.23:.55);
+    const tipY=(end>0?f0:r0)+.021;
+    const bottom=k.rowAtY(zTip,tipY);
+    const ax=(t)=>end>0?t:1-t, low=(t)=>mix(upper-.20,bottom,ax(t)**.72);
+    const top=(t)=>mix(upper-.06,upper,ax(t));
+    const tint=end>0?HOUSING:SMOKED_RED;
+    k.patch(parts.get('matte'),zMin,zMax,t=>low(t)-.09,t=>top(t)+.08,[2,4,7][lvl],2,.003,BLACK,side);
+    k.patch(parts.get('lens'),zMin,zMax,low,top,[2,4,7][lvl],2,.004,tint,side);
+    const trace0=(t)=>mix(low(t),top(t),end>0?.72:.62);
+    const trace1=(t)=>mix(low(t),top(t),end>0?.94:.88);
+    k.patch(parts.get(end>0?'lamp_drl':'lamp_tail'),zMin,zMax,trace0,trace1,[2,4,7][lvl],1,.006,W,side);
   };
   const stroke=(end,slot,path,hw,off,col)=>{
     const c=k.caps[end], g=parts.get(slot), spans=[];
@@ -69,18 +114,19 @@ export function addLightArchitecture(THREE,k) {
     }
   };
   const light=(end,path,wide)=>
-    {stroke(end,'trim',path,wide+.014,.006,BLACK);stroke(end,'lens',path,wide+.006,.008,end>0?HOUSING:RED);
+    {stroke(end,'trim',path,wide+.014,.006,BLACK);stroke(end,'lens',path,wide+.004,.008,end>0?HOUSING:SMOKED_RED);
     stroke(end,end>0?'lamp_drl':'lamp_tail',path,wide,.011,W);};
   for (const [end,key,isFull] of [[1,'front',design.frontFull],[-1,'rear',design.rearFull]]) {
-    if(isFull)light(end,design[key][0],end>0?.012:.017);
+    for(const side of [-1,1]) housing(end,side);
+    if(isFull)light(end,design[key][0],end>0?.010:.015);
     for(const side of [-1,1]) {
       const mirror=(p)=>p.map(([x,y])=>[x*side,y]);
       const paths=isFull?design[key].slice(1):design[key];
-      for(const p of paths)light(end,mirror(p),design.pixel?.029:end>0?.015:.023);
+      for(const p of paths)light(end,mirror(p),design.pixel?.013:end>0?.009:design.nose==='crest'?.009:.016);
       if(end===1) {
         // Separate road beam below the DRL so it reads as optics within a dark pocket, not a painted logo.
         const box=design.square || design.pixel, double=s.type==='executive'||s.type==='grandSuv';
-        const [x,y]=point(1,(box?.75:.72)*side,box?.15:.33);
+        const [x,y]=point(1,(box?.75:.77)*side,box?.15:.34);
         const radius=box?.032:double?.039:.041;
         if(box){
           k.capPatch(parts.get('trim'),1,x-.077,x+.077,y-.040,y+.038,2,1,.010,BLACK);
@@ -101,7 +147,7 @@ export function addLightArchitecture(THREE,k) {
       }
     }
   }
-  anchors.tailY=[r0,r1]; anchors.tailXi=Wr*.45;
+  anchors.tailY=[r0,r1]; anchors.tailXi=point(-1,.45,.70)[0];
   // Preserve the upper stop lamp and the driven car's separately addressable light slots.
   if(lvl) k.capPatch(parts.get('lamp_brake'),-1,-.13,.13,r1+.018,r1+.034,2,1,.01,W);
   return anchors;

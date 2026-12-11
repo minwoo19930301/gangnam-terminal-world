@@ -27,11 +27,14 @@ for (const lvl of [0,1,2]){
     // All lens traces are visible from their respective travelling directions.
     const examine=(selected,end)=>{
       assert.ok(selected.idx.length>=24,type+' has a real light guide');
-      const P=selected.p;
+      const P=selected.p; let frontFacing=0, minZ=Infinity, maxZ=-Infinity;
       for(let i=0;i<selected.count;i++){
         assert.ok(P.slice(i*3,i*3+3).every(Number.isFinite));
-        assert.ok(end*selected.n[i*3+2]>.2,type+' light faces the correct end');
+        if(end*selected.n[i*3+2]>.2)frontFacing++;
+        minZ=Math.min(minZ,P[3*i+2]); maxZ=Math.max(maxZ,P[3*i+2]);
       }
+      assert.ok(frontFacing>selected.count*.43,type+' main optics face the correct end');
+      assert.ok(maxZ-minZ>.17,type+' optics continue along the body side instead of sharing a flat plane');
       return projectedSignature(selected,0,1);
     };
     front.add(examine(g.parts.get('lamp_drl'),1));

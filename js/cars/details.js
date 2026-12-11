@@ -131,8 +131,8 @@ export function carBuilder(THREE) {
     } else {
       k.capPatch(matte, 1, -gx, gx, gy0, gy1, hi ? 8 : 2, 1, 0.004, [0.012, 0.012, 0.013]);
     }
-    if (hi && !s.grille) {
-      const ns = tall ? 6 : 4;
+    if (k.lvl && !s.grille) {
+      const ns = hi ? (tall ? 6 : 4) : 3;
       for (let i = 0; i < ns; i++) { const y = lerp(gy0, gy1, (i + 0.5) / ns); k.capPatch(trim, 1, -gx + 0.012, gx - 0.012, y - 0.007, y + 0.007, 8, 1, 0.012, W); }
       k.capPatch(metal, 1, -gx - 0.006, gx + 0.006, gy1 - 0.002, gy1 + 0.01, 8, 1, 0.012, CHROME);
       k.capPatch(metal, 1, -gx - 0.006, gx + 0.006, gy0 - 0.01, gy0 + 0.002, 8, 1, 0.012, CHROME);
