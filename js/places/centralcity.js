@@ -4214,42 +4214,67 @@ function buildPlace(K) {
   // ring up the 5 m terrain cells at the edges of the covered hall.
   const reserveDatum=relief(-47,214.6);
   if (ROUND) K.withTerrainSurface(reserveDatum,()=>buildFamilleAtrium(K, {
-    round:ROUND, entryTubeWorld, wallB1:M.wallB1, ceiling:M.ceil,
+    round:ROUND, exteriorEntry:Boolean(reserveDatum), entryTubeWorld, wallB1:M.wallB1, ceiling:M.ceil,
     P, mouthWest:P(sE9(17.4),17.4), mouthEast:P(sE9(32.8),32.8)
   }));
 
-  // Famille Park R: the south/west parking forecourt is a separate upper
-  // surface, not a slope down to the 1F glazing. Tie the rear of OSM 593858530
-  // to the surveyed lot, meeting the dip at footway 1481658411. The end
-  // returns keep the stair side open and the original lower doorway clear.
+  // Esri World Imagery z19 (447107,203148): keep the south road, curb and
+  // western parking. The hotel shadow hides the exact planting line. Estimate
+  // the short walk and planted beds from the street photo and Starbucks' own
+  // Korea_Famille_Park_9.jpg, not from the edge of the 5m terrain cells.
   const reserveRim=ROUND && [...ROUND.slice(12),...ROUND.slice(0,3)];
-  const reserveKerb=[[-70,215],[-74,220],[-74,225],[-70,230],[-65,235],[-60,240],
-                     [-53,240],[-45,240],[-40,240],[-35,235]];
-  const reserveApron=reserveRim && reserveDatum ? [...reserveRim,...reserveKerb.slice().reverse()] : null;
+  const tie=[[-70,215],[-71,216],[-71,221],[-70,230],[-65,235],[-60,240],
+             [-54,240],[-49,240],[-45,240],[-35,235]];
+  const reserveApron=reserveRim && reserveDatum ? [...reserveRim,tie[9],[-40,240],...tie.slice(0,9).reverse()] : null;
   if(reserveApron){
     const cafe=reserveDatum+9.6;
-    // Hold the inner reveal level with 3F, then meet each surveyed edge.
-    // withTerrainSurface applies the same height to mesh and support queries.
+    const mix=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
     const finish=(x,z)=>{
-      const t=Math.min(1,Math.max(0,(Math.hypot(x+47.05,z-214.45)-17)/6));
+      const t=Math.min(1,Math.max(0,(Math.hypot(x+47.05,z-214.45)-18)/6));
       return Math.max(relief(x,z),cafe+(surveyElevation(x,z)-cafe)*t);
     };
+    const walk=reserveRim.map((a,i)=>{
+      const b=tie[i];
+      return mix(a,b,2.8/Math.hypot(b[0]-a[0],b[1]-a[1]));
+    });
+    // The café door and the public sidewalk are at different datums here;
+    // keep the grade continuous rather than forcing steps in reverse.
+    walk[7]=[-46.2,233.65]; walk[8]=[-41.65,232.85];
+    const paving={tex:'ccPlazaGranite',color:0xd1ceca,scale:[2.5,2.5]};
+    const lot={tex:'asphalt',color:0xe0dfdb,scale:[5,5]};
     K.withTerrainSurface(finish,()=>{
-      const stone={tex:'ccBand',color:0xfffaf1,scale:[2.4,2.4]};
+      const deck=(poly,mat)=>K.slab(poly,.075,{mat,thick:.26,edge:false,under:0x938b7f});
       for(let i=1;i<reserveRim.length;i++){
-        const a=reserveRim[i-1], b=reserveRim[i], c=reserveKerb[i], d=reserveKerb[i-1];
-        K.slab([a,b,c,d],.085,{mat:stone,thick:.25,edge:false,under:0x938b7f});
-        // Close the kerb face down to the existing parking surface; the lip
-        // is below step height so there is no wall across the walking route.
-        K.wall(...c,...d,-.45,.085,{mat:0x82786a,thick:.075,solid:false});
-        K.wall(...a,...b,.085,.21,{mat:0x656963,thick:.13,solid:false});
+        const a=reserveRim[i-1],b=reserveRim[i],c=walk[i],d=walk[i-1];
+        const u=tie[i-1],v=tie[i];
+        deck([a,b,c,d],paving);
+        deck([d,c,v,u],i===8||i===5?paving:lot);
+        K.wall(...v,...u,-.45,.075,{mat:0x82786a,thick:.075,solid:false});
+        if(i!==8&&i!==5)K.wall(...d,...c,.075,.15,{mat:0xaca79e,thick:.14,solid:false});
+        if(![2,4,6,7,9].includes(i))continue;
+        const along=(s,t)=>mix(mix(d,c,s),mix(u,v,s),t);
+        const bed=(s,t)=>[along(s,.04),along(1-s,.04),along(1-s,t),along(s,t)];
+        // Leave a narrow asphalt margin next to the existing marked stalls.
+        K.prism(bed(.015,.79),.035,.52,{mat:0x996d57,top:0xb8937a});
+        K.prism(bed(.055,.74),.515,.57,{mat:0x526040,solid:false});
+        const [x,z]=along(i%2?.37:.62,.41);
+        K.tree(x,z,{y:.55,h:[5.6,4.8,6.1][i%3],kind:'zelkova'});
+        for(let j=0;j<5;j++){
+          const [x,z]=along(.14+j*.18,.22);
+          K.cyl({x,z,y:.55,r:.52,h:.42+.12*Math.sin(3*i+j),mat:[0x415932,0x556936,0x475932][j%3],solid:false});
+        }
       }
+      // Close the last triangular cell at sidewalk elevation, without
+      // filling beyond the roadway or leaving the lower windows exposed.
+      deck([tie[8],[-40,240],tie[9]],{tex:'sidewalk',color:0xe7ded0,scale:[2,2]});
       for(const i of [0,reserveRim.length-1]){
-        const a=reserveRim[i],b=reserveKerb[i];
-        K.wall(...a,...b,-12,1.02,{mat:'ccFamBuffBrick',thick:.18});
-        K.wall(...a,...b,1.02,1.10,{mat:0x626762,thick:.24,solid:false});
+        const a=reserveRim[i],b=tie[i];
+        K.wall(...a,...b,-12,.83,{mat:'ccFamBuffBrick',thick:.18});
+        K.wall(...a,...b,.83,.91,{mat:0x626762,thick:.24,solid:false});
       }
     });
+    // Terminate directly against the north edge of OSM footway 1481658411.
+    K.hpoly(paving,[tie[7],tie[8],[-45.1,241],[-49,242.6]],.079,true);
   }
 
   // ================================================================= 호남선 버스 주차장 (yard) + 데크 주차장 (1173096805)
@@ -4494,7 +4519,10 @@ function buildPlace(K) {
         if(points.some(q=>nearRoad(q)||nearbyBuildings.some(b=>K.pointInPoly(...q,b.poly))))continue;
         if(points.some(q=>rearWalkSegments.some(([a,b])=>segDistance(q,a,b)<1.5)))continue;
         // Leave the other parking spaces at their original deterministic indices.
-        if(reserveApron && points.some(q=>K.pointInPoly(...q,reserveApron))){
+        // Do not stripe the short steep bank west of the café as a parking space.
+        const steepReturn=reserveApron && s<224 && t>=-25 && t<=-15 &&
+          points.some(q=>Math.abs(relief(...q)-relief(...P(s,t)))>.6);
+        if(steepReturn || (reserveApron && points.some(q=>K.pointInPoly(...q,reserveApron)))){
           slots.push(null);
           continue;
         }

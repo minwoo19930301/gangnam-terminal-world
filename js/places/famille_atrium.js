@@ -39,8 +39,8 @@ function suspendedFlight(K, x, z0, z1, ya, yb, dir, tube) {
   K.phys.addRamp(x,z0,x,z1,w/2,ya,yb,{steps:true,move:[0,travel*speed],tag:'centralcity'});
 }
 
-export function buildFamilleAtrium(K,{round,P,mouthWest,mouthEast,wallB1,ceiling,entryTubeWorld}) {
-  const basement=K.LEVELS.B1, eave=11.7;
+export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,mouthEast,wallB1,ceiling,entryTubeWorld}) {
+  const basement=K.LEVELS.B1, eave=13.1;
   // Exact rim segments shared with the arcade and upper terrace (OSM 593858530).
   const [east,middle,landing,north,west]=round.slice(6,11);
   const join=[mouthWest,mouthEast,east,middle,landing,north,west];
@@ -172,15 +172,27 @@ export function buildFamilleAtrium(K,{round,P,mouthWest,mouthEast,wallB1,ceiling
     if(!upperBridge) {
       wall(y2,y2+.25,0xc5ae90);
       wall(y2+.25,y3,glass);
-      wall(y3,y3+.25,0xb7a28b);
-      wall(y3+.25,eave,glass);
+      // The public entrance is at the upper café, separate from 1F.
+      const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      // Indoor-only loads omit the surveyed outside deck: keep that edge glazed.
+      const openings=street&&exteriorEntry?[{at:length/2,w:3.25,y0:y3,y1:y3+2.57}]:[];
+      wall(y3,y3+.25,0xb7a28b,{openings});
+      wall(y3+.25,eave,glass,{openings});
+      if(street&&exteriorEntry){
+        const rotY=Math.atan2(a[1]-b[1],b[0]-a[0]), sin=Math.sin(rotY), cos=Math.cos(rotY);
+        const loc=(u,v)=>({x:(a[0]+b[0])/2+cos*u+sin*v,z:(a[1]+b[1])/2-sin*u+cos*v,rotY});
+        for(const side of [-1,1])K.box({...loc(side*1.68,0),y:y3,h:2.6,w:.11,d:.18,mat:0x263934,solid:false});
+        K.box({...loc(0,.55),y:y3+2.57,h:.11,w:5.25,d:1.45,mat:0x263934,solid:false});
+        K.box({...loc(0,.1),y:y3+2.68,h:.68,w:5.24,d:.13,mat:0x26453b,solid:false});
+        K.sign('STARBUCKS COFFEE',{...loc(0,.18),w:4.9,h:.48,y:y3+3.02,bg:null,fg:'#ffffff',pxPerM:128});
+      }
     }else{
       wall(y2+3.3,y3,0xb9b7aa);
     }
     const post=(lo,hi)=>K.box({x:a[0],z:a[1],w:.14,d:.14,y:lo,h:hi-lo,mat:0x40594e,solid:false});
     post(arcade?y2:0,eave);
     for(const [lo,hi] of [[0,y2],[y2,y3],[y3,eave]]){
-      if((lo===0&&arcade)||(lo>0&&upperBridge)||(lo===0&&street)) continue;
+      if((lo===0&&arcade)||(lo>0&&upperBridge)||((lo===0||(lo===y3&&exteriorEntry))&&street)) continue;
       const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
       K.box({x,z,w:.075,d:.075,y:lo,h:hi-lo,mat:0x496053,solid:false});
     }

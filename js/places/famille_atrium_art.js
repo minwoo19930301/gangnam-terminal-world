@@ -5,8 +5,8 @@ import { galleryLights, portraitDisplay } from '../../assets/models/famille-atri
 // The roof and upper café follow the OSM drum. The clock and suspended birds
 // follow the indoor concourse where the escalators meet.
 const TAU = 2 * Math.PI;
-const ribs = 16, eave = 11.7;
-const roofRings = roofY => [[18.5,eave],[16.85,eave+.81],[12.1,15.1],[11.93,15.48],[4.65,roofY-2.45]];
+const ribs = 16, eave = 13.1;
+const roofRings = roofY => [[18.5,eave],[17.96,eave+.26],[12.1,16.22],[11.93,16.6],[4.65,roofY-2.45]];
 
 function glazedRoof(K, { cx, cz, roofY, entryTubeWorld: beam }) {
   const rings = roofRings(roofY);
@@ -309,7 +309,7 @@ function furnishStarbucks(K, { cx, cz, y3, entryTubeWorld: beam }) {
   // The glazed upper ring houses the Reserve café. Shelving and banquettes
   // follow its outer edge, leaving the route along the inner balustrade free.
   const forest = coffeeForest(K);
-  for (const [start,end] of [[-150,-110],[52,88]]) {
+  for (const [start,end] of [[-150,-110],[52,65],[87,98]]) {
     for (let deg = start; deg < end; deg += 5) {
       const a = deg * Math.PI / 180, b = Math.min(deg + 5, end) * Math.PI / 180;
       const edge = (theta,r) => [cx + r*Math.cos(theta),cz + r*Math.sin(theta)];
@@ -325,7 +325,7 @@ function furnishStarbucks(K, { cx, cz, y3, entryTubeWorld: beam }) {
       if ((deg-start)%15===0) tube(l[0]-cx,y3+.65,l[1]-cz,.043,2.50,walnut);
     }
   }
-  for(const angle of [-144,-126,58,76]){
+  for(const angle of [-144,-126,58,92]){
     const x=11.45*Math.cos(angle*Math.PI/180), z=11.45*Math.sin(angle*Math.PI/180);
     tube(x,y3,z,.075,.72,steel); tube(x,y3+.72,z,.46,.065,walnut);
     K.person(cx+x*1.065,y3,cz+z*1.065,{sit:true,rotY:Math.atan2(-x,-z),shirt:x<0?0xb7a79b:0x515e55});
