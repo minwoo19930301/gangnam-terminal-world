@@ -63,7 +63,7 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
   }
   const color = new THREE.Color();
   function dress(w, hash) {
-    const { row, look: original } = lookOf(w.mi, hash), look = streetLook(w.model.name, row, original); w.look = row;
+    const { row, look: original } = lookOf(w.mi, hash), look = streetLook(w.model, row, original); w.look = row;
     color.setHex(look.top); w.top[0] = color.r; w.top[1] = color.g; w.top[2] = color.b;
     color.setHex(look.legs); w.bottom[0] = color.r; w.bottom[1] = color.g; w.bottom[2] = color.b;
     w.lookInfo = look;

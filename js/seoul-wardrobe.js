@@ -42,11 +42,15 @@ const STYLES = {
 };
 export const streetStyle = (name) => STYLES[name];
 export const streetSewing = (style) => ({ short: 1, quilt: 2, wool: 3, casual: 4, office: 3 })[style] ?? 0;
-export function streetLook(name, row, original) {
+export function streetLook(model, row, original) {
+  const { name } = model;
   const style = STYLES[name], options = CAPSULE[style];
   if (!options) return original;
   const [top, legs, topKind, legsKind] = options[(row + Number(name.slice(1))) % options.length];
-  return { ...original, top, legs, topKind, legsKind, style };
+  // Some painted coats have a few leg-role islands on their surface. Tonal outfits prevent
+  // mismatched triangles without changing their skinned materials or the source atlas.
+  return { ...original, top, legs: model.sameTopLegs ? top : legs, topKind,
+    legsKind: model.sameTopLegs ? '톤온톤 팬츠' : legsKind, style };
 }
 
 // SWD1: model count, then for each near/far mesh a little-endian vertex count followed by

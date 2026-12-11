@@ -21,10 +21,11 @@ for (const [mi, model] of crowdModels.entries()) {
   styles.add(streetStyle(model.name));
   for (let j = 0; j < 12; j++) {
     const { row, look: old } = lookOf(mi, j);
-    const look = streetLook(model.name, row, old);
+    const look = streetLook(model, row, old);
     assert.ok(look.topKind && look.legsKind && look.style, model.name);
     assert.equal(look.skin, old.skin);
     assert.equal(look.hair, old.hair);
+    if (model.sameTopLegs) assert.equal(look.top, look.legs, 'tonal coat has no false contrast on a shared atlas');
     tops.add(look.topKind); colors.add(look.top);
   }
   for (const [level, g] of street.levels.entries()) {
