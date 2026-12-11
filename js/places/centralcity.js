@@ -6,7 +6,7 @@ import {hanjungsunIsland} from '../../assets/models/hanjungsun/model.js';
 import {courtBounds,pavingLevel} from '../../assets/models/central-plaza-granite/layout.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {placeSingleDetail} from '../../assets/models/interior-architecture/single-detail.js';
-import {relief} from '../banpo_relief.js';
+import {relief, surveyElevation} from '../banpo_relief.js';
 import {houseEntryGallery,houseEntryRamp} from '../../assets/models/house-entry-gallery/model.js';
 import {restaurantFront} from '../../assets/models/sweet-arcade/restaurant-fronts.js';
 import {sweetGardenSoffit} from '../../assets/models/sweet-garden-soffit/model.js';
@@ -4209,11 +4209,48 @@ function buildPlace(K) {
     K.zone({ name: '센트럴시티 보행 육교', floor: 'R', sub: '타워주차장 연결교 ↔ 터미널 옥상', poly: [...L, ...Rr.slice().reverse()], y0: y - .3, y1: y + 3, priority: 2 });
   }
 
-  // The arcade and the dome share a continuous shopping floor.
-  if (ROUND) buildFamilleAtrium(K, {
+  // The 18.5 m eaves project beyond the 16.8 m drum. Anchor the whole
+  // pavilion, including its roof trim, to 1F instead of folding its outer
+  // ring up the 5 m terrain cells at the edges of the covered hall.
+  const reserveDatum=relief(-47,214.6);
+  if (ROUND) K.withTerrainSurface(reserveDatum,()=>buildFamilleAtrium(K, {
     round:ROUND, entryTubeWorld, wallB1:M.wallB1, ceiling:M.ceil,
     P, mouthWest:P(sE9(17.4),17.4), mouthEast:P(sE9(32.8),32.8)
-  });
+  }));
+
+  // Famille Park R: the south/west parking forecourt is a separate upper
+  // surface, not a slope down to the 1F glazing. Tie the rear of OSM 593858530
+  // to the surveyed lot, meeting the dip at footway 1481658411. The end
+  // returns keep the stair side open and the original lower doorway clear.
+  const reserveRim=ROUND && [...ROUND.slice(12),...ROUND.slice(0,3)];
+  const reserveKerb=[[-70,215],[-74,220],[-74,225],[-70,230],[-65,235],[-60,240],
+                     [-53,240],[-45,240],[-40,240],[-35,235]];
+  const reserveApron=reserveRim && reserveDatum ? [...reserveRim,...reserveKerb.slice().reverse()] : null;
+  if(reserveApron){
+    const cafe=reserveDatum+9.6;
+    // Hold the inner reveal level with 3F, then meet each surveyed edge.
+    // withTerrainSurface applies the same height to mesh and support queries.
+    const finish=(x,z)=>{
+      const t=Math.min(1,Math.max(0,(Math.hypot(x+47.05,z-214.45)-17)/6));
+      return Math.max(relief(x,z),cafe+(surveyElevation(x,z)-cafe)*t);
+    };
+    K.withTerrainSurface(finish,()=>{
+      const stone={tex:'ccBand',color:0xfffaf1,scale:[2.4,2.4]};
+      for(let i=1;i<reserveRim.length;i++){
+        const a=reserveRim[i-1], b=reserveRim[i], c=reserveKerb[i], d=reserveKerb[i-1];
+        K.slab([a,b,c,d],.085,{mat:stone,thick:.25,edge:false,under:0x938b7f});
+        // Close the kerb face down to the existing parking surface; the lip
+        // is below step height so there is no wall across the walking route.
+        K.wall(...c,...d,-.45,.085,{mat:0x82786a,thick:.075,solid:false});
+        K.wall(...a,...b,.085,.21,{mat:0x656963,thick:.13,solid:false});
+      }
+      for(const i of [0,reserveRim.length-1]){
+        const a=reserveRim[i],b=reserveKerb[i];
+        K.wall(...a,...b,-12,1.02,{mat:'ccFamBuffBrick',thick:.18});
+        K.wall(...a,...b,1.02,1.10,{mat:0x626762,thick:.24,solid:false});
+      }
+    });
+  }
 
   // ================================================================= 호남선 버스 주차장 (yard) + 데크 주차장 (1173096805)
   {
@@ -4456,6 +4493,11 @@ function buildPlace(K) {
         if(!points.every(q=>K.pointInPoly(...q,LOT)))continue;
         if(points.some(q=>nearRoad(q)||nearbyBuildings.some(b=>K.pointInPoly(...q,b.poly))))continue;
         if(points.some(q=>rearWalkSegments.some(([a,b])=>segDistance(q,a,b)<1.5)))continue;
+        // Leave the other parking spaces at their original deterministic indices.
+        if(reserveApron && points.some(q=>K.pointInPoly(...q,reserveApron))){
+          slots.push(null);
+          continue;
+        }
         for(const dt of [-1.25,1.25])lbox(s,t+dt,5,.10,.024,.005,0xf4f3ec,{solid:false});
         lbox(s+(row%2?2.5:-2.5),t,.1,2.5,.024,.005,0xf4f3ec,{solid:false});
         // Wheel stops and small stall numbers remain even in empty spaces.
@@ -4469,7 +4511,7 @@ function buildPlace(K) {
     const occupied=Math.round(slots.length*.7),chosen=new Set();
     for(let k=0;k<occupied;k++)chosen.add(Math.floor((k+.5)*slots.length/occupied));
     slots.forEach((q,i)=>{
-      if(!chosen.has(i))return;const[x,z]=P(q.s,q.t);
+      if(!q || !chosen.has(i))return;const[x,z]=P(q.s,q.t);
       // On a street page the lot's north edge lies on the surveyed bank: a stall steeper than a parking grade keeps its lines but no car.
       const bank=[];for(const ds of [-2.2,0,2.2])for(const dt of [-1,0,1])bank.push(relief(...P(q.s+ds,q.t+dt)));
       if(Math.max(...bank)-Math.min(...bank)>.6)return;
@@ -4552,7 +4594,7 @@ function buildPlace(K) {
       K.tree(...P(s,t),{y:.5,h:5.8,kind:'pine'});
     }
     for(const [s,t] of [[225,-90],[225,-72],[225,-38],[230,-17],[268,-94],[268,-69],[246,6.5],[250,22]]){
-      const q=P(s,t);if(nearRoad(q,.7))continue;
+      const q=P(s,t);if(nearRoad(q,.7)||(reserveApron && K.pointInPoly(...q,reserveApron)))continue;
       lcyl(s,t,0,.09,6.4,0x525b56);
       entryTube([s,t,6.1],[s,t+1.4,6.4],.07,0x525b56);
       lbox(s,t+1.4,.45,.8,6.32,.14,0x35463b,{solid:false});
@@ -4565,7 +4607,7 @@ function buildPlace(K) {
       [251,3.75],[251.5,18.75],[277,-61.25],[273,-41.25],[235,-13.75],
       [235,-98.75],[210,-96.25],[212,-88.75]]){ // the last three: west corner of the lot, on both sides of the drive lane past subway exit 4
       const q=P(s,t);
-      if(!K.pointInPoly(...q,LOT)||nearRoad(q,.7)||rearWalkSegments.some(([a,b])=>segDistance(q,a,b)<1.5))continue;
+      if(!K.pointInPoly(...q,LOT)||(reserveApron && K.pointInPoly(...q,reserveApron))||nearRoad(q,.7)||rearWalkSegments.some(([a,b])=>segDistance(q,a,b)<1.5))continue;
       lcyl(s,t,0,.09,6.4,0x525b56);
       entryTube([s,t,6.1],[s,t+1.4,6.4],.07,0x525b56);
       lbox(s,t+1.4,.45,.8,6.32,.14,0x35463b,{solid:false});
