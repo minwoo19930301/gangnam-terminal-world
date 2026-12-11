@@ -1,11 +1,12 @@
 // Linux example: CHROMIUM_EXECUTABLE=/usr/bin/chromium node tests/luxury-traffic-browser.mjs
+// Set SHOT_DIR explicitly to record optional close-ups.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { serve } from './serve.mjs';
 
-const out=process.env.SHOT_DIR || 'shots/luxury-traffic';
-await fs.mkdir(out, {recursive:true});
+const out=process.env.SHOT_DIR;
+if (out) await fs.mkdir(out, {recursive:true});
 const server=await serve();
 let browser;
 try {
@@ -46,9 +47,9 @@ try {
   assert.deepEqual(result.errors,[]);
   assert.deepEqual(errors,[]);
   console.log('OK actual street:', JSON.stringify(result));
-  await page.screenshot({path:out+'/terminal-street.png',timeout:60000});
+  if (out) await page.screenshot({path:out+'/terminal-street.png',timeout:60000});
   // Capture the actual traffic cars by teleporting the test camera to a view beside each.
-  for (const model of Object.keys(result.kinds)) {
+  for (const model of out ? Object.keys(result.kinds) : []) {
     const placement=await page.evaluate(async body=>{
       const w=window.__world, {routeAt}=await import('/js/traffic-react.js');
       const fleet=w.traffic.cars.map(c=>({c,p:routeAt(c.route,c.t,c.lat,{})}));
