@@ -60,7 +60,7 @@ const look = await page.evaluate(() => {
   const meshes = []; a.group.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
   const m = h.meshes, T = (part) => m[part].material.map.image;
   // the face from 0.6 m in front at eye height: the middle of the picture (nose and cheeks)
-  const G = a.group, eyeY = h.eyeMat.userData.eye.uEyeL.value.y, w = window.__world, cam = w.camera.clone(), r = G.rotation.y;
+  const G = a.group, eyeY = h.eyeMat.userData.eye.uEyeL.value.y * a.scale, w = window.__world, cam = w.camera.clone(), r = G.rotation.y;
   cam.fov = 30; cam.aspect = 1; cam.updateProjectionMatrix();
   cam.position.set(G.position.x + Math.sin(r) * 0.6, G.position.y + eyeY, G.position.z + Math.cos(r) * 0.6); cam.lookAt(G.position.x, G.position.y + eyeY - 0.03, G.position.z); cam.updateMatrixWorld();
   w.renderer.render(w.scene, cam); const src = w.renderer.domElement; cv.width = src.width; cv.height = src.height; g.drawImage(src, 0, 0);
@@ -80,6 +80,17 @@ assert.ok(Math.max(...look.hair) < 45 && Math.max(...look.brows) < 45, 'black ha
 const skinPx = look.face.filter(c => c[0] > 120 && c[0] >= c[1] && c[1] >= c[2] && c[0] - c[2] > 15).length;
 assert.ok(skinPx > look.face.length * 0.6, `the face in daylight is skin-coloured (${skinPx} of ${look.face.length}): ` + JSON.stringify(look.face.slice(0, 8)));
 console.log(`model: minjun, ${look.parts.join(', ')}; skin rgb ${look.skin}, hair ${look.hair}, brows ${look.brows}; face samples skin-coloured ${skinPx}/${look.face.length}`);
+// standing, as drawn: top of the hair over the soles about the walkers' men's mean (1.72 m, js/character/index.js HERO_SCALE)
+const stature = await page.evaluate(() => {
+  const a = window.__world.character.avatar, g = a.group, v = window.__world.camera.position.clone(); g.updateMatrixWorld(true);
+  let top = -1e9, bot = 1e9;
+  g.traverse(o => { if (!o.isSkinnedMesh || !o.parent?.visible) return; const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); o.applyBoneTransform(i, v); v.applyMatrix4(o.matrixWorld); top = Math.max(top, v.y); bot = Math.min(bot, v.y); } });
+  return { stand: top - bot, soles: bot - g.position.y };
+});
+assert.ok(stature.stand > 1.69 && stature.stand < 1.75, 'stands about 1.72 m, as the walkers\' men: ' + stature.stand.toFixed(3));
+assert.ok(Math.abs(stature.soles) < 0.02, 'the soles on the ground: ' + stature.soles.toFixed(3));
+console.log(`stature: ${stature.stand.toFixed(3)} m (soles ${stature.soles.toFixed(3)} m)`);
 await page.keyboard.down('KeyW');
 const seen = new Set(); let maxSp = 0, feetLow = Infinity, feetHigh = -Infinity, down = 0, samples = 0;
 for (let i = 0; i < 40; i++) {

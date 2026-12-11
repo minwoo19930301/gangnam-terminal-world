@@ -15,16 +15,21 @@ import { fingerQuats, fingerBoneName } from './fingers.js';
 import { leadPose, leadFeet, restPose, MOCAP_READY } from './lead-pose.js';
 
 const TURN = 9;   // rad/s the body turns toward the way it walks
+// The model stands about 1.76 m (top of the hair over the soles, in the idle clip). The walkers' men stand 1.72 m on
+// average as drawn (js/pedestrians.js heights through js/visitors.js visitorScale), so the player is drawn at that
+// height. The source's own way (src/characters/index.js): the model group scaled, the build height read by the foot
+// planting (lead-pose.js leadFeet) and the clips' speed (leadPose sc). rig.js REST stays as it is.
+export const HERO_SCALE = 0.977;
 
 // THREE, scene, relief(x, z). Returns the controller; load() fetches the model (about 3 MB, first use only).
 export function createAvatar({ THREE, scene, relief = () => 0 }) {
   const IDENT = new THREE.Matrix4();
   const group = new THREE.Group(); group.name = 'player character'; group.visible = false;
-  const mdlG = new THREE.Group(); group.add(mdlG);
+  const mdlG = new THREE.Group(); mdlG.scale.setScalar(HERO_SCALE); group.add(mdlG);
   const rig = makeRig(); mdlG.add(rig.root);
   const fade = { value: 0 };
   // the character the pose code reads (ch) and its animation state (s), as in the source
-  const ch = { heading: 0, faceYaw: 0, spec: { build: { height: 1 } }, speed: 0, bones: rig.bones };
+  const ch = { heading: 0, faceYaw: 0, spec: { build: { height: HERO_SCALE } }, speed: 0, bones: rig.bones };
   const s = { phase: 0, seed: 0.37, tread: false };
   const fingers = { L: [], R: [] };
   for (const n of ['L', 'R']) for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) fingers[n].push(rig.bones[fingerBoneName(n, i, k)]);
@@ -91,7 +96,7 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
     // the pose: the clips by speed, relaxed hands, the feet held on the ground
     ch.moveIntent = intent;
     restPose(rig.list);
-    if (MOCAP_READY) leadPose(ch, s, rig.bones, { dt, g: group, sc: 1, spd: ch.speed, dirA: 0, intent });
+    if (MOCAP_READY) leadPose(ch, s, rig.bones, { dt, g: group, sc: HERO_SCALE, spd: ch.speed, dirA: 0, intent });
     if (s.mo?.tr) seen[s.mo.tr.kind] = (seen[s.mo.tr.kind] || 0) + 1;
     for (const n of ['L', 'R']) for (let i = 0; i < 15; i++) fingers[n][i].quaternion.copy(relaxed[n][i]);
     group.updateMatrixWorld(true);
@@ -103,7 +108,7 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
   // standing still at once (out of the car: the car's speed and the walk to the door are not carried over)
   function still() { ch.speed = 0; st.last = null; s.mo = null; }   // (s.mo: the clip state, fresh and standing)
   return {
-    group, load, update, fadeTo, still, rig, ch,
+    group, load, update, fadeTo, still, rig, ch, scale: HERO_SCALE,
     get loaded() { return st.loaded; },
     get fade() { return fade.value; },
     get fadeTarget() { return st.fadeTo; },

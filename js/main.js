@@ -785,12 +785,13 @@ async function boot() {
   function thirdPersonCamera(dt) {
     const yaw = player.yaw, pitch = Math.max(-1.1, Math.min(0.85, player.pitch));
     const floor = player.y + relief(player.x, player.z);
-    tpPivot.set(player.x, floor + TP_HEAD, player.z);
+    const head = TP_HEAD * (avatar?.scale ?? 1);   // (the pivot at the drawn character's shoulder height)
+    tpPivot.set(player.x, floor + head, player.z);
     // back along the view, up as it pitches down, and a little to the right (right: (cos yaw, -sin yaw))
     tpDir.set(Math.sin(yaw) * Math.cos(pitch) * TP_BOOM + Math.cos(yaw) * TP_SIDE, -Math.sin(pitch) * TP_BOOM, Math.cos(yaw) * Math.cos(pitch) * TP_BOOM - Math.sin(yaw) * TP_SIDE);
     const full = tpDir.length(); tpDir.multiplyScalar(1 / full);
     // looking up, the boom swings under the pivot: shortened so the camera stays 0.3 m above the floor
-    const len = Math.min(tpCC.placeOutside(tpPivot, tpDir, full, 0.2, dt), tpDir.y < -1e-3 ? (TP_HEAD - 0.3) / -tpDir.y : Infinity);
+    const len = Math.min(tpCC.placeOutside(tpPivot, tpDir, full, 0.2, dt), tpDir.y < -1e-3 ? (head - 0.3) / -tpDir.y : Infinity);
     tpPos.copy(tpPivot).addScaledVector(tpDir, len);
     // just out of the car: from the chase camera to the shoulder in half a second
     if (camBlend) { camBlend.t += dt / 0.5; const k = Math.min(1, camBlend.t), e = k * k * (3 - 2 * k); tpPos.lerpVectors(camBlend.from, tpPos, e); if (k >= 1) camBlend = null; }
