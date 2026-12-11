@@ -5,7 +5,7 @@
 // MPFB 2.0.18, posed onto this skeleton, dressed and reduced in Blender by tools/make_hero_mpfb.py;
 // assets/characters/minjun/). Several skinned meshes bound to the skeleton of ./rig.js: the skin (a blink morph), the
 // clothes, the shoes, hair cards, brows, lashes (a blink morph), the eyes; at three levels of detail (about 30k, 7k and
-// 2.2k triangles). Parts the model does not have (a separate head, a jacket, fur) are simply not built.
+// 2.2k triangles). Parts without a material (hero-mat.js) are not built.
 // Life: blinks at irregular intervals, eyes that look at the camera when it is near and in front (with small saccades)
 // or straight ahead, and breathing that quickens after a run.
 // Changes for this repo: loaded from assets/characters/minjun/ with the r160 GLTFLoader of the importmap; the source's
@@ -44,8 +44,8 @@ export async function loadHero(key = 'minjun', { url = HERO_URL, fade = { value:
 }
 
 const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
-export function heroTris(H, lod = 0, jacket = false) {
-  let s = 0; for (const [k, g] of Object.entries(H.lods[lod])) if (k !== 'jacket' || jacket || H.info.always_jacket) s += tri(g); return s;
+export function heroTris(H, lod = 0) {
+  let s = 0; for (const g of Object.values(H.lods[lod])) s += tri(g); return s;
 }
 
 const NO_SHADOW = ['eyes', 'lashes', 'brows'];
@@ -61,7 +61,6 @@ export function makeHero(H, c, mdlG, skeleton, IDENT) {
       m.castShadow = !NO_SHADOW.includes(part) && part !== 'hair';
       m.receiveShadow = part !== 'eyes';   // (the brow's shadow from a low sun put the eyes in black by day; the lids' shade is in the eye's shader)
       m.frustumCulled = false;   // (the bounds are of the rest pose; the group is small and always near the camera)
-      if (part === 'jacket' && !H.info.always_jacket) m.visible = false;
       meshes[part] = m; g.add(m);
     }
     g.visible = li === 0; mdlG.add(g);
@@ -69,14 +68,12 @@ export function makeHero(H, c, mdlG, skeleton, IDENT) {
   });
   const morphMeshes = Object.values(levels[0].meshes).filter((m) => m.geometry.userData.morphs);
   const head = c.bones.head, eyeC = H.info.eyes.map((e) => new THREE.Vector3(...e));
-  const st = { lod: 0, blinkT: 2 + Math.random() * 2, blink: 0, sacT: 0.6, sac: new THREE.Vector2(), gz: [new THREE.Vector2(), new THREE.Vector2()], breathP: Math.random() * 6, breathRate: 0.24, jacket: !!H.info.always_jacket, t: 0 };
+  const st = { lod: 0, blinkT: 2 + Math.random() * 2, blink: 0, sacT: 0.6, sac: new THREE.Vector2(), gz: [new THREE.Vector2(), new THREE.Vector2()], breathP: Math.random() * 6, breathRate: 0.24, t: 0 };
   const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _e = new THREE.Euler(), _cam = new THREE.Vector3(), _hp = new THREE.Vector3();
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   return {
     levels, meshes: levels[0].meshes, eyeMat,
-    tris: () => heroTris(H, st.lod, st.jacket),
-    setJacket(on) { st.jacket = !!on || !!H.info.always_jacket; for (const L of levels) if (L.meshes.jacket) L.meshes.jacket.visible = st.jacket; },
-    get jacket() { return st.jacket; },
+    tris: () => heroTris(H, st.lod),
     get lod() { return st.lod; },
     // cam: the camera position in the world; dist: metres from it
     update(dt, cam, dist) {

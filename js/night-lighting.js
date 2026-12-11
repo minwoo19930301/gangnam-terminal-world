@@ -342,6 +342,15 @@ export function installElectricLighting(THREE, kit, physics, lamps, maxSize, bud
             outgoingLight+=diffuseColor.rgb*electricDiffuse(worldPos,worldN,room)*afterDark;
           if(interiorFill>afterDark && room>0.0)
             outgoingLight+=diffuseColor.rgb*electricDiffuse(worldPos,worldN,1.0)*room*(interiorFill-afterDark);
+          #ifdef HERO_FIGURE
+          {
+            // The player's own character (js/character/hero-mat.js) outdoors after dark: a low floor of the city's
+            // glow and a cool rim where his outline turns from the camera, so a dark coat away from the lamps still
+            // reads as a person in third person.
+            float heroRim=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),2.5);
+            outgoingLight+=diffuseColor.rgb*vec3(.55,.62,.80)*(.12+1.1*heroRim)*afterDark*(1.0-room);
+          }
+          #endif
         }
         #include <opaque_fragment>`);
   }

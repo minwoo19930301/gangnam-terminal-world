@@ -3,7 +3,8 @@
 // camera keeps following him). Used to look at a new model (tools/make_hero_mpfb.py) and to compare it with an older one
 // served elsewhere.
 // usage: node tools/hero_shots.mjs [--base http://127.0.0.1:8765/] [--out shots/hero] [--prefix new] [--mode day|night]
-//          [--weather rain] [--views face,three_quarter,profile,body,side,back,hands] [--walk [--run]] [--lod 0|1|2] [--game] [--channel chrome]
+//          [--weather rain] [--views face,three_quarter,profile,mouth,body,side,back,hands] [--walk [--run]] [--lod 0|1|2] [--game]
+//          [--pos x,y,z] [--yaw deg] [--channel chrome]
 import { chromium } from 'playwright';
 import fs from 'node:fs'; import path from 'node:path';
 const A = process.argv.slice(2); const arg = (k, d) => { const i = A.indexOf('--' + k); return i >= 0 ? A[i + 1] : d; };
@@ -18,7 +19,7 @@ page.on('pageerror', e => logs.push('pageerror ' + e.message));
 const weather = arg('weather') ? '&weather=' + arg('weather') : '';
 // the 신반포로 pavement by the terminal (as tests/character-browser.mjs), facing the low winter sun (south-west)
 const yaw = +arg('yaw', 200);
-await page.goto(`${base}index.html?pos=30,0.15,-119.5&yaw=${yaw}&pitch=-8&fixedres&view=3${weather}`, { waitUntil: 'load' });
+await page.goto(`${base}index.html?pos=${arg('pos', '30,0.15,-119.5')}&yaw=${yaw}&pitch=-8&fixedres&view=3${weather}`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__world?.ready || window.__world?.errors.some(e => e.startsWith('boot')), null, { timeout: 300000 });
 await page.waitForFunction(() => window.__world.character.avatar?.loaded && window.__world.character.view === 3, null, { timeout: 120000 });
 await page.evaluate((mode) => { window.__world.setTimeMode(mode); document.getElementById('start')?.classList.add('hidden'); }, mode);

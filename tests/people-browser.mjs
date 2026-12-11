@@ -140,8 +140,8 @@ await page.waitForFunction(() => window.__world?.ready, null, { timeout: 240000 
 await page.evaluate(() => { window.__world.setTimeMode('day'); document.getElementById('start')?.classList.add('hidden'); });
 await page.waitForFunction(() => window.__world.character.avatar?.loaded && window.__world.character.view === 3, null, { timeout: 120000 });
 await page.waitForTimeout(2500);
-const look = await page.evaluate(() => { const h = window.__world.character.avatar.hero; return { jacket: h.jacket }; });
-assert.ok(look.jacket, 'the player wears the jacket');
+const look = await page.evaluate(() => { const h = window.__world.character.avatar.hero; return { cloth: !!h.meshes.cloth?.visible }; });
+assert.ok(look.cloth, 'the player wears his clothes (the jacket is part of them)');
 await shot('3-player-third-person');
 const g = await page.evaluate(() => { const a = window.__world.character.avatar.group; return [a.position.x, a.position.y, a.position.z, a.rotation.y]; });
 await shotFrom('3b-player-front', { from: [g[0] + Math.sin(g[3]) * 1.5, g[1] + 1.6, g[2] + Math.cos(g[3]) * 1.5], to: [g[0], g[1] + 1.5, g[2]] });

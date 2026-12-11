@@ -5,9 +5,8 @@
 // them:
 //   skin    a cheap subsurface warmth (light wraps a little past the terminator, reddened), a sheen of oil, pores and
 //           lines from a normal map if there is one
-//   cloth   cotton, denim, trainers and leather from their maps (leather gets a thin clear coat), two-sided
+//   cloth   cotton, denim and trainers from their maps, two-sided
 //   hair    hair cards, brows and lashes: alpha tested (the hair to coverage), an anisotropic highlight along the strand, vertex-coloured;
-//           fur: stacked shells of short coiled hair
 //   eye     the eyeball turned to where it looks in the vertex shader, a wet clear coat, the lids' shadow over its
 //           top, a small catch-light so the eyes are never dead
 // The same soft ceiling on diffuse and specular light as the source, so a white top under many lamps does not bloom.
@@ -49,7 +48,7 @@ export function hook(m, kind, extra = {}) {
   m.userData.hero = uni;
   // the character stands on the terrain as one rigid body (./index.js puts the group at relief(x, z)): no per-vertex
   // terrain lift from js/banpo_relief.js
-  m.defines = { ...(m.defines || {}), BANPO_RIGID: '', STREET_FIGURE: '' };   // (and lit round its sides at night: js/night-lighting.js)
+  m.defines = { ...(m.defines || {}), BANPO_RIGID: '', STREET_FIGURE: '', HERO_FIGURE: '' };   // (lit round its sides at night, with a floor and a rim of its own: js/night-lighting.js)
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uni, extra.uniforms || {});
     let fs = 'uniform float uHeroSat;\nuniform float uHeroEnv;\nuniform float uHeroAmb;\nuniform vec3 uHeroSss;\n' + sh.fragmentShader;
@@ -87,9 +86,10 @@ export function hook(m, kind, extra = {}) {
 function tex(t, srgb) { if (!t) return null; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; }
 
 const SKIN_ROUGH = 0.56, CLOTH_ROUGH = 0.85;   // (when a part has no roughness map)
-// T: the textures of the hero (hero.js loads them by hero.json's names): body_albedo, body_normal, body_rough (and the
-// same for head), cloth_albedo, cloth_normal, cloth_orm, shoes_*, jacket_*, hair, brows, lashes, fur, eye. Any map but
-// the albedo may be missing: the material falls back to a plain value (no metal when there is no ORM).
+// T: the textures of the hero (hero.js loads them by hero.json's names): body_albedo, body_normal, body_rough, cloth_albedo,
+// cloth_normal, cloth_orm, shoes_*, hair, brows, lashes, eye. Any map but the albedo may be missing: the material falls
+// back to a plain value (no metal when there is no ORM). (The source's separate head, leather jacket and fur shells are
+// not carried over: this model has none of them.)
 // fade: a shared { value } uniform, 1 shown, 0 gone (./index.js eases it getting in and out of the car)
 export function heroMaterials(T, key, fade) {
   const N = (n) => { n.name = 'ch_hero_' + key + '_' + n.name; return n; };
@@ -99,11 +99,11 @@ export function heroMaterials(T, key, fade) {
     normalMap: tex(n), normalScale: new THREE.Vector2(1.4, -1.4), roughnessMap: tex(r), aoMap: r || null, aoMapIntensity: 0.65,
     roughness: r ? 1 : SKIN_ROUGH, metalness: 0, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.22, 0.2),
   }), { name })), 'skin', { breath, fade, env: 0.45, sss: [0.32, 0.1, 0.04], amb: 1.5 });
-  const cloth = (a, n, orm, name, leather) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
+  const cloth = (a, n, orm, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
     map: tex(a, true), normalMap: tex(n), normalScale: new THREE.Vector2(1, -1), roughnessMap: tex(orm), metalnessMap: orm || null, aoMap: orm || null, aoMapIntensity: 1,
     roughness: orm ? 1 : CLOTH_ROUGH, metalness: orm ? 1 : 0,
-    side: THREE.DoubleSide, sheen: leather ? 0 : 0.12, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.3, 0.3, 0.31), clearcoat: leather ? 0.15 : 0, clearcoatRoughness: 0.5,
-  }), { name })), leather ? 'leather' : 'cloth', { breath, fade, env: leather ? 0.45 : 0.25 });
+    side: THREE.DoubleSide, sheen: 0.12, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.3, 0.3, 0.31),
+  }), { name })), 'cloth', { breath, fade, env: 0.25 });
   // hair cards, brows and lashes: alpha to coverage (a soft edge with the canvas's multisampling and no sorting; the
   // hashed alpha it replaces made a stippled hairline and thinned the brows to dots), an anisotropic highlight along
   // the hair's strands; vertex-coloured
@@ -112,18 +112,12 @@ export function heroMaterials(T, key, fade) {
     anisotropy: aniso ? 0.75 : 0, anisotropyRotation: Math.PI / 2, specularIntensity: aniso ? 0.7 : 0.3,
   }), { name })), 'hair', { sat: 0.6, env: 0.35, fade, key: aniso ? '' : '_plain' });
   const mats = {
-    head: T.head_albedo ? skin(T.head_albedo, T.head_normal, T.head_rough, 'head') : null,
     body: skin(T.body_albedo, T.body_normal, T.body_rough, 'body'),
-    cloth: cloth(T.cloth_albedo, T.cloth_normal, T.cloth_orm, 'cloth', false),
-    shoes: T.shoes_albedo ? cloth(T.shoes_albedo, T.shoes_normal, T.shoes_orm, 'shoes', false) : null,
-    jacket: T.jacket_albedo ? cloth(T.jacket_albedo, T.jacket_normal, T.jacket_orm, 'jacket', true) : null,
+    cloth: cloth(T.cloth_albedo, T.cloth_normal, T.cloth_orm, 'cloth'),
+    shoes: T.shoes_albedo ? cloth(T.shoes_albedo, T.shoes_normal, T.shoes_orm, 'shoes') : null,
     hair: strands(T.hair, 'hair', 0.42, true),
     brows: T.brows ? strands(T.brows, 'brows', 0.3, false) : null,
     lashes: T.lashes ? strands(T.lashes, 'lashes', 0.5, false) : null,
-    fur: T.fur ? hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
-      color: 0xffffff, alphaMap: (() => { const t = tex(T.fur); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })(), vertexColors: true, alphaHash: true, alphaTest: 0.25,
-      roughness: 0.8, metalness: 0, specularIntensity: 0.18, side: THREE.FrontSide,
-    }), { name: 'fur' })), 'fur', { fade }) : null,
   };
   mats.breath = breath;
   return mats;

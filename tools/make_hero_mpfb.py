@@ -221,10 +221,10 @@ def make_textures(d):
     red = smooth(0.08, 0.18, r - g) * (1 - jeans)
     rest = 1 - np.maximum(jeans, red)
     out = c.copy()
-    out = out * (1 - jeans[..., None]) + (np.array([0.20, 0.25, 0.42]) * (L / 0.42)[..., None] * 0.55) * jeans[..., None]
+    out = out * (1 - jeans[..., None]) + (np.array([0.20, 0.25, 0.42]) * (L / 0.42)[..., None] * 0.68) * jeans[..., None]
     grey = (L * 0.55)[..., None] * np.array([1.0, 1.0, 1.02])
     out = out * (1 - red[..., None]) + grey * red[..., None]
-    jacket = np.array([0.30, 0.33, 0.42]) * np.clip(L / 0.36, 0.5, 1.15)[..., None] * 0.62   # (seams and stitches kept, not bright)
+    jacket = np.array([0.30, 0.33, 0.42]) * np.clip(L / 0.36, 0.5, 1.15)[..., None] * 0.8   # (seams and stitches kept; a mid navy, not near black: it read as nothing on a dark street)
     out = out * (1 - rest[..., None]) + jacket * rest[..., None]
     a[..., :3] = out
     T['cloth_albedo'] = save_px(a, os.path.join(d, f'{KEY}_cloth_albedo.jpg'), quality=86)
@@ -576,7 +576,6 @@ def export(ro, objs, closed, report, tex):
         'tex': {k: os.path.basename(v) for k, v in tex.items()},
         'eye_r': round((eyes[0][1] + eyes[1][1]) / 2, 5),
         'eyes': [[round(x, 5) for x in B2G(Vector(c))] for c, _ in eyes],
-        'always_jacket': True,   # (the jacket is part of the clothes)
         'built': report,
     }
     with open(os.path.join(OUT, 'hero.json'), 'w') as f: json.dump({KEY: info}, f, indent=1)

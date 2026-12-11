@@ -86,7 +86,6 @@ lines.push(`clips: ${Object.keys(CLIPS).length}, loops ${LOOPS.map(c => `${c.nam
   for (const lod of ['', '_1', '_2']) for (const part of ['body', 'cloth', 'shoes', 'hair', 'eyes']) assert.ok(nodes['minjun_' + part + lod], 'mesh minjun_' + part + lod);
   for (const part of ['body', 'lashes']) assert.deepEqual(nodes['minjun_' + part].extras?.targetNames, ['blink'], part + ': blink morph');
   assert.equal(info.lod.length, 3); assert.ok(info.lod[0].total > 20000 && info.lod[0].total < 40000 && info.lod[1].total < 9000 && info.lod[2].total < 3500, 'levels ' + info.lod.map(l => l.total));
-  assert.ok(info.always_jacket, 'the jacket is part of the clothes');
   assert.ok(info.eyes[0][0] > 0 && info.eyes[1][0] < 0 && Math.abs(info.eyes[0][1] - 1.66) < 0.05 && info.eye_r > 0.01 && info.eye_r < 0.016, 'eyes ' + JSON.stringify(info.eyes));
   // each limb bone's dominant vertices (skin, clothes and shoes): their mean within 7 cm of the segment from the bone's rest
   // joint to its child's, on the bone's own side
