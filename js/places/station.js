@@ -3,7 +3,13 @@ import { loadFixtureScene, mountFixture } from '../../assets/models/onebailey/lo
 const stationSeats = await loadFixtureScene(new URL('../../assets/models/concourse-jewelry/station-seat.glb',import.meta.url));
 import { JUNCTIONS, WELLS } from './_junctions.js';
 
+// The hospital-side mouth faces the Famille car park. Automatic street-door
+// sampling misses it, so switch areas at the canopy edge before the stairs
+// descend beyond the outdoor world's underground cut-off.
+const exit4Mouth = [-130.48,250.07,-.89,.455];
+const [x4,z4,dx4,dz4] = exit4Mouth;
 export const meta = {
+  additionalEntrances: [{x:x4-.8*dx4,z:z4-.8*dz4,y:.06,w:5,nx:-dx4,nz:-dz4,other:null}],
   id: 'station', name: '고속터미널역 · 3·7·9호선', claims: [],
   sources: [
     'https://www.shinsegaecentral.com/about',
@@ -312,7 +318,7 @@ export function build(K) {
   },[3.5,2.17]);
 
   // An arc-length frame keeps curved platforms, rails, doors and cars aligned.
-  function frame(points) {
+  function frame(points,exactStart=false) {
     const lengths=[0]; for(let i=1;i<points.length;i++) lengths.push(lengths[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]));
     const length=lengths.at(-1);
     function at(s,v=0) {
@@ -324,6 +330,8 @@ export function build(K) {
     const edge = v => points.map((p,i)=>{
       const a=at(Math.max(0,lengths[i]-.01),v),b=at(Math.min(length,lengths[i]+.01),v);
       // Miter joins; adjacent segments share exact coordinates and slab edges.
+      // The .01 m sample is for the miter normal, not the first floor edge.
+      if(!i&&exactStart)return [a.x,a.z];
       if(!i||i===points.length-1)return [b.x,b.z];
       const p0=at(lengths[i]-.01),p1=at(lengths[i]+.01);
       const nx=p0.nx+p1.nx,nz=p0.nz+p1.nz,d=nx*p1.nx+nz*p1.nz;
@@ -663,7 +671,7 @@ export function build(K) {
     localBox(f,s,v-1.68,y+.87,.45,.13,5.8,0x535d5d);
   }
   function hall(points,width,y,opts={}) {
-    const f=frame(points),poly=f.poly(-width/2,width/2),holes=opts.holes||[];
+    const f=frame(points,opts.exactStart),poly=f.poly(-width/2,width/2),holes=opts.holes||[];
     const h=opts.h||2.9,roofHoles=opts.roofHoles||[],floorMat=opts.mat||'station-marble';
     f.height=h;
     cutSlab(poly,y,holes,{mat:floorMat});
@@ -702,7 +710,7 @@ export function build(K) {
     ['2',55.11,124.19,0,1, [45,150],'경부·영동선 터미널 · 반포미도아파트'],
     ['7',37.5,131.19,0,1,[37,153],'센트럴시티 호남선 · 신세계백화점 · JW메리어트'],
     ['3',52.11,179.03,0,-1,[45,153],'사평대로 · JW메리어트 · 파미에스테이션'],
-    ['4',-130.48,250.07,-.89,.455,[-148,248],'서울성모병원'],
+    ['4',...exit4Mouth,[-148,248],'서울성모병원'],
     // 5 and 6 stand on the 반포대로 west sidewalk between the kerb and cycleway 845497253: a stair pointing at the
     // road ran 15 m into the lanes, so they run along the kerb instead. 5 keeps its street mouth at its OSM node's
     // place on that strip (the 반포대로 slip road starts just south of it) and descends north; 6 descends south
@@ -886,7 +894,7 @@ export function build(K) {
       if(Math.abs(K.polyArea([bot,C,L]))>.1)K.slab([bot,C,L],B1,{mat:'station-granite'});
       for(const [p,q] of [[S,L],[L,C]])if(Math.hypot(q[0]-p[0],q[1]-p[1])>=.2)K.wall(...p,...q,B1,B1+2.9,{mat:'station-panels',thick:.18});
     }
-    hall([bot,target],6,B1,{floor:'B1',name:'고속터미널역 '+number+'번 출구 통로',sub:dest,label:'7호선 타는 곳 ↓',openings:ops});
+    hall([bot,target],6,B1,{exactStart:number==='4',floor:'B1',name:'고속터미널역 '+number+'번 출구 통로',sub:dest,label:'7호선 타는 곳 ↓',openings:ops});
     }
     for(const v of [-2.9,2.9]){
       const l=P(0,v),r=P(pair?end:14.6,v);
@@ -956,6 +964,10 @@ export function build(K) {
       sign('보행 신호',p[0]-ux*.15,3.32,p[1]-uz*.15,.3,.12,rot+Math.PI,'#172532');
       sign('●',p[0]-ux*.15,3.12,p[1]-uz*.15,.21,.21,rot+Math.PI,'#172532','#ed6554');
     }
+    // Between street and B1, keep a slow walker on the station page. Let
+    // the concourse and other existing named zones win at the landing.
+    if(number==='4') K.zone({name:'고속터미널역 4번 출구 계단',floor:'B1',sub:dest,
+      poly:[P(0,-2.8),P(16,-2.8),P(16,2.8),P(0,2.8)],y0:B1,y1:-.1,priority:-1,streetAccess:false});
     K.zone({name:'고속터미널역 '+number+'번 출구',floor:'1F',sub:dest,poly:roof.poly(-5,5),y0:-.1,y1:4,priority:5});
   }
   exitSpecs.forEach(exit);
