@@ -14,6 +14,7 @@
 // batched mesh; here every pose is baked once, the GPU skins every instance, and the far level is the same skinned
 // draw on the simplified mesh.
 import { lookFor } from './people-look.js';
+import { decodeStreetMeshes, streetMesh, streetSewing, streetStyle } from './seoul-wardrobe.js';
 
 const base = new URL('../assets/models/people/', import.meta.url);
 const isFile = base.protocol === 'file:';
@@ -23,10 +24,13 @@ async function read(name) {
     const b = await (await import('node:fs/promises')).readFile(at);
     return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
   }
-  return (await fetch(at)).arrayBuffer();
+  const response = await fetch(at);
+  if (!response.ok) throw new Error(name + ': HTTP ' + response.status);
+  return response.arrayBuffer();
 }
-const [manifest, bin] = await Promise.all([read('people.json'), read('people.bin')]);
+const [manifest, bin, streetBytes] = await Promise.all([read('people.json'), read('people.bin'), read('seoul-wardrobe.bin').catch(() => null)]);
 const MAN = JSON.parse(new TextDecoder().decode(manifest));
+const streetMeshes = decodeStreetMeshes(MAN.models, streetBytes);
 // every model shares the rig and the clips: give each the fields the walkers and visitors read
 export const crowdModels = MAN.models.map((m) => ({ ...m, clips: MAN.clips, bones: MAN.bones, speed: MAN.speed }));
 // the painted atlases, decoded before the first frame (in a page only)
@@ -57,11 +61,12 @@ function flattenBelly(pos, role, n) {
   }
   return out;
 }
-function geometryOf(THREE, g, top) {
+function geometryOf(THREE, g, top, street) {
   const n = g.vertexCount, view = (T, at, len) => new T(bin, at, len), geo = new THREE.BufferGeometry();
   const pos = view(Float32Array, g.position, n * 3);
-  geo.setAttribute('position', new THREE.BufferAttribute(top === 'parka' ? flattenBelly(pos, view(Uint8Array, g.role, n), n) : pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(view(Int8Array, g.normal, n * 3), 3, true));
+  const fit = street ? streetMesh(pos, street) : null;
+  geo.setAttribute('position', new THREE.BufferAttribute(fit?.pos ?? (top === 'parka' ? flattenBelly(pos, view(Uint8Array, g.role, n), n) : pos), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(fit?.normal ?? view(Int8Array, g.normal, n * 3), 3, true));
   geo.setAttribute('uv', new THREE.BufferAttribute(view(Uint16Array, g.uv, n * 2), 2, true));
   geo.setAttribute('role', new THREE.BufferAttribute(view(Uint8Array, g.role, n), 1));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(view(Uint8Array, g.skinIndex, n * 4), 4));
@@ -99,6 +104,14 @@ function library(THREE) {
     // (rigid: the same material for a person carried by something that already stands on the terrain, made on demand)
     const entry = { model: m, geometry: geometryOf(THREE, m, m.top), far: geometryOf(THREE, m.far, m.top), material: material(THREE, bones, palette, map) };
     Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true); } });
+    Object.defineProperty(entry, 'street', { get() {
+      if (!streetMeshes) return null;
+      return this._street ??= {
+        near: geometryOf(THREE, m, m.top, streetMeshes[mi][0]),
+        far: geometryOf(THREE, m.far, m.top, streetMeshes[mi][1]),
+        material: material(THREE, bones, palette, map, false, streetSewing(streetStyle(m.name))),
+      };
+    } });
     return entry;
   });
   libraries.set(THREE, lib);
@@ -106,15 +119,48 @@ function library(THREE) {
 }
 
 // rigid: no terrain lift per vertex (js/banpo_relief.js), for a person whose parent already stands on the relief
-function material(THREE, bones, palette, map, rigid = false) {
+function material(THREE, bones, palette, map, rigid = false, sewing = 0) {
   const m = new THREE.MeshLambertMaterial({ map });
   m.name = rigid ? 'people (rigid)' : 'people';
   m.defines = { STREET_FIGURE: '', ...(rigid ? { BANPO_RIGID: 1 } : {}) };   // lit round its sides by the street lamps at night (js/night-lighting.js)
-  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '');
+  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '') + (sewing ? 's' : '');
+  const clothVarying = sewing ? 'varying vec4 vStreetCloth;\n' : '';
+  const clothFR = sewing ? `uniform float streetSewing;
+float clothLine(float d, float width) {
+  float aa = clamp(fwidth(d), .001, .020);
+  return (1.0 - smoothstep(width, width + aa, abs(d))) * (1.0 - smoothstep(.010, .040, aa));
+}
+float clothShade(vec4 p) {
+  float x = abs(p.x), y = p.y, z = p.z;
+  float front = smoothstep(.050, .13, z), torso = 1.0 - smoothstep(.155, .235, x);
+  float mid = smoothstep(.80, .99, y) * (1.0 - smoothstep(1.36, 1.47, y));
+  float zip = clothLine(x, .0035) * mid * front;
+  if (p.w > 2.5 && p.w < 3.5) {
+    if (streetSewing < 2.5) {
+      // Quilted channels, still visible under a street lamp but softly filtered past a few metres.
+      float pitch = streetSewing < 1.5 ? .083 : .105;
+      float channel = abs(fract((y + .015 * x) / pitch) - .5) * pitch;
+      float top = (1.0 - smoothstep(1.34, 1.47, y)) * smoothstep(streetSewing < 1.5 ? .88 : .47, streetSewing < 1.5 ? 1.02 : .58, y);
+      return 1.0 - (.17 * clothLine(channel, .003) * top * torso + .20 * zip);
+    }
+    if (streetSewing < 3.5) {
+      float lapel = clothLine(x - (.042 + (y - 1.13) * .34), .007) * smoothstep(1.13, 1.20, y) * (1.0 - smoothstep(1.40, 1.48, y)) * front;
+      return 1.0 - .16 * lapel - .095 * zip;
+    }
+    return 1.0 - .11 * zip;
+  }
+  if (p.w > 3.5 && p.w < 4.5) {
+    float crease = clothLine(x - .096, .0035) * smoothstep(.16, .31, y) * (1.0 - smoothstep(.68, .87, y));
+    return 1.0 - .11 * crease * smoothstep(.024, .090, z);
+  }
+  return 1.0;
+}
+` : '';
   m.onBeforeCompile = shader => {
     shader.uniforms.crowdBones = { value: bones };
     shader.uniforms.crowdTime = crowdClock;
     shader.uniforms.peoplePalette = { value: palette };
+    if (sewing) shader.uniforms.streetSewing = { value: sewing };
     shader.vertexShader = `attribute vec4 skinIndex;
 attribute vec4 skinWeight;
 attribute float role;
@@ -128,7 +174,7 @@ uniform highp sampler2D peoplePalette;
 uniform float crowdTime;
 varying vec3 vPeopleTint;
 varying float vPeopleGrey;
-mat4 crowdBone(float bone, float frame) {
+${clothVarying}mat4 crowdBone(float bone, float frame) {
   int x = int(bone) * 3, y = int(frame);
   vec4 a = texelFetch(crowdBones, ivec2(x, y), 0), b = texelFetch(crowdBones, ivec2(x + 1, y), 0), c = texelFetch(crowdBones, ivec2(x + 2, y), 0);
   return mat4(a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0);
@@ -154,6 +200,7 @@ mat4 crowdSkin(float frame) {
         // the colour of this vertex's role: skin multiplies the painted skin, the others multiply a grey shade
         int peopleRole = int(role + 0.5), peopleRow = int(look + 0.5);
         vPeopleGrey = peopleRole >= 2 ? 1.0 : 0.0;
+        ${sewing ? 'vStreetCloth = vec4(position, role);' : ''}
         if (peopleRole == 3) vPeopleTint = topColor;
         else if (peopleRole == 4) vPeopleTint = bottomColor;
         else if (peopleRole == 0) vPeopleTint = vec3(1.0);
@@ -163,8 +210,9 @@ mat4 crowdSkin(float frame) {
         }`);
     shader.fragmentShader = `varying vec3 vPeopleTint;
 varying float vPeopleGrey;
-` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * vPeopleTint;`);
+${clothVarying}${clothFR}` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * vPeopleTint;
+        ${sewing ? 'diffuseColor.rgb *= clothShade(vStreetCloth);' : ''}`);
   };
   return m;
 }
@@ -179,8 +227,11 @@ export function lookOf(modelIndex, hash) {
 // count instances of one person model. far: draw the simplified mesh (the walkers keep a near and a far batch apart;
 // the visitors' batches carry both meshes in userData.lod and js/kit.js swaps them by distance).
 // rigid: the material without the per-vertex terrain lift (a person in a car: js/drive/driver.js).
-export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = false } = {}) {
-  const entry = library(THREE)[modelIndex], { model, geometry: near, far: farGeo } = entry, material = rigid ? entry.rigid : entry.material;
+export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = false, street = false } = {}) {
+  const entry = library(THREE)[modelIndex], { model } = entry;
+  const fit = street && !rigid ? entry.street : null;
+  const near = fit?.near ?? entry.geometry, farGeo = fit?.far ?? entry.far;
+  const material = rigid ? entry.rigid : (!far && fit?.material) || entry.material;
   const tints = tintNames.map(() => new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
   const look = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
   const anim = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);

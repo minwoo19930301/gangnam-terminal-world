@@ -1,7 +1,7 @@
 // Ambient pedestrians around the player, in the manner of an open-world game:
 // a fixed pool walks the floor the player is on, turns at walls, kerbs and
 // drops, keeps off the carriageway outdoors, and is recycled ahead of the
-// player once it falls far behind. The people are those of js/crowd.js (Seoul in December, js/people-look.js):
+// player once it falls far behind. The people are those of js/crowd.js (Seoul in December, js/seoul-wardrobe.js):
 // within FAR_LOD metres of the camera the full skinned mesh, beyond it the simplified one (the source's near and
 // far crowd, with its 46 / 41 m hysteresis); two instanced draws per person model, packed every frame with the
 // walkers in view only.
@@ -9,6 +9,7 @@
 import { crowdBatch, crowdModels, lookOf, FAR_LOD } from './crowd.js';
 import { visitorScale } from './visitors.js';
 import { heightFor } from './people-look.js';
+import { streetLook } from './seoul-wardrobe.js';
 
 const CAR = new Set(['motorway','trunk','trunk_link','primary','primary_link','secondary','secondary_link',
   'tertiary','tertiary_link','residential','unclassified','service','busway','living_street']);
@@ -44,7 +45,7 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
   const per = Math.ceil(count/crowdModels.length);
   // per model: a near and a far batch, each filled from slot 0 with the walkers in view at that level
   const batches = crowdModels.map((m, i) => [false, true].map(far => {
-    const b = crowdBatch(THREE, i, per, { far });
+    const b = crowdBatch(THREE, i, per, { far, street: true });
     b.mesh.name = 'Pedestrians ' + m.name + (far ? ' far' : '');
     b.mesh.frustumCulled = false; b.mesh.count = 0;
     scene.add(b.mesh);
@@ -62,7 +63,7 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
   }
   const color = new THREE.Color();
   function dress(w, hash) {
-    const { row, look } = lookOf(w.mi, hash); w.look = row;
+    const { row, look: original } = lookOf(w.mi, hash), look = streetLook(w.model.name, row, original); w.look = row;
     color.setHex(look.top); w.top[0] = color.r; w.top[1] = color.g; w.top[2] = color.b;
     color.setHex(look.legs); w.bottom[0] = color.r; w.bottom[1] = color.g; w.bottom[2] = color.b;
     w.lookInfo = look;
