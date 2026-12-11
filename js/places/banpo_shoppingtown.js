@@ -42,6 +42,8 @@ export const meta = {
     'https://www.mk.co.kr/news/economy/501214',
     'https://www.lge.co.kr/support/find-service-center-136',
     'https://bestshop.lge.co.kr/shop/detail-ST00003065',
+    'https://www.lifebook.co.kr/goods/brand_kn.asp',
+    'https://yeyak.seoul.go.kr/web/reservation/selectReservView.do?rsv_svc_id=S251117092208707190',
     'https://lewellclinic.com/',
     'https://marupsy.imweb.me/index',
     'https://www.gangmom.kr/institute/65b7afadb836838137326fa4',
@@ -1013,7 +1015,7 @@ export function build(K) {
     const wells = n === 1 && K.phys.support(-308, -34.8, 0.5).y < -0.5 ? [g4] : undefined;
     K.slab(fore, 0.025, { mat: 'banpo-pavers', uvRot: angle, thick: 0.06, ceil: false, holes: wells });
     K.hpoly(0x8f8e89, rect(-W / 2 + (n === 1 ? 8 : 0.4), front + 2.4, W / 2 - 1, front + 3.0), 0.028, true, wells);
-    sign(`반포쇼핑타운 ${n}동`, entryU + 2.9, 2.1, front + 0.15, 2.5, 0.5, '#eeebe5', { fg: '#484746' });
+    if (n !== 2) sign(`반포쇼핑타운 ${n}동`, entryU + 2.9, 2.1, front + 0.15, 2.5, 0.5, '#eeebe5', { fg: '#484746' });
     // Slender tactile strip and threshold stay flat enough for the player capsule.
     for (let u = entryU - 0.9; u < entryU + 1; u += 0.26) box(u, 0.027, front + 0.9, 0.14, 0.025, 0.6, 0xd2ad54, { solid: false });
     if (n === 4 || n === 5) {
@@ -1039,7 +1041,43 @@ export function build(K) {
       box(entryU + du, 0.03, front + 0.14, 0.18, 2.84, 0.23, 0xc0c2b9, { solid: false });
       box(entryU + du, 0.04, front + 0.26, 0.045, 2.80, 0.025, 0xe0e0d6, { solid: false });
     }
-    if (n !== 4 && n !== 5) {
+    if (n === 2) {
+      // LG official center exterior and main door: split plum fascia across
+      // 1F, with a separately framed stainless shared portal. Names are drawn
+      // as text; no official logo, raster photo or artwork is redistributed.
+      const L = -W / 2 + W * .075, R = W / 2 - .46;
+      for (const [a,b,title,sub] of [
+        [L,entryU-2.9,'BEST 서비스센터','LG전자  ·  2층'],
+        [entryU+2.9,R,'BEST SHOP 베스트샵','LG전자  ·  반포점'],
+      ]) {
+        const u = (a+b)/2, w = b-a;
+        box(u, 2.96, front + .315, w, .82, .30, 0x691937, { solid: false });
+        for (const dy of [.00,.80]) box(u, 2.96 + dy, front + .49, w, .021, .039, 0x9b5669, { solid: false });
+        for (let su = a + 4.8; su < b - 1; su += 4.8)
+          box(su,2.99,front+.477,.018,.76,.027,0x584045,{ solid:false });
+        const tw = Math.min(w - .24, 10.7);
+        sign(title, u + tw * .085, 3.43, front + .475, tw * .74, .54, null, { fg:'#fff5ed', offset:.02 });
+        sign(sub, u - tw * .43, 3.43, front + .475, tw * .23, .29, null, { fg:'#f4ddd9', offset:.02 });
+      }
+      box(entryU,2.84,front+.276,4.9,.86,.39,0x9f9e95,{ solid:false });
+      box(entryU,3.10,front+.491,4.38,.54,.035,0x691937,{ solid:false });
+      sign('반포쇼핑타운 2동 입구',entryU,3.37,front+.51,4.18,.36,null,{ fg:'#f6f0e5',offset:.009 });
+      box(entryU,2.91,front+.491,4.38,.18,.039,0xc4c3b9,{ solid:false });
+      sign('LG전자  BEST SHOP & 서비스센터',entryU,3.00,front+.516,4.08,.14,null,{ fg:'#594046',offset:.009 });
+      // Set raised lettering in front of the corner/pier surfaces, not
+      // at the wall's average plane where it is partially hidden.
+      box(entryU + 1.1,17.10,front+.34,5.6,.54,.135,0xd6d2c8,{ solid:false });
+      sign('반포쇼핑타운2동',entryU + 1.1,17.36,front+.414,5.25,.43,null,{ fg:'#292925',offset:.014 });
+    }
+    if (n === 8) {
+      // The city directory confirms the optical store at 8동 1F but not its
+      // particular street bay. Use a small wayfinding blade at the common
+      // entrance rather than claiming a surveyed frontage.
+      box(entryU + 1.4, 2.02, front+.35, .055, .36, .50, 0x828787, { solid:false });
+      sign('리스본 안경원  1층',entryU+1.4,2.21,front+.43,.80,.29,'#f1ede3',
+        { fg:'#a02035', rotY:angle+PI/2, offset:.035, twoSided:true });
+    }
+    if (n !== 2 && n !== 4 && n !== 5) {
       box(entryU, 2.93, front + 0.26, 3.1, 0.50, 0.58, 0xbdbcb3, { solid: false });
       sign(`반포쇼핑타운 ${n}동`, entryU, 3.18, front + 0.565, 2.9, 0.34, '#d1cec1', { fg: '#575349', offset: 0.01 });
     }
@@ -1163,7 +1201,10 @@ export function build(K) {
       // bp01/bp02: stacked individual signboxes dominate floors 1–3; the
       // building name is only a small door plaque. Unknown lettering uses the
       // reviewer-approved shop categories, never invented proper names.
-      if (f >= 2 && f <= 4) {
+      // 2동 official façade: the plum ground-level band carries the service
+      // and store names. Leave the rows of small upper windows exposed rather
+      // than adding the template's bright, unsourced floor-wide panels.
+      if (n !== 2 && f >= 2 && f <= 4) {
         const left = -W / 2 + (n === 1 ? 7.8 : 0.3), right = mainRight - (n === 8 ? 5.6 : 0.3);
         const count = Math.max(1, Math.round((right - left) / 4.5)), step = (right - left) / count;
         const sy = [0, 3.25, 6.9, 10.4, 13.8][f], sh = f === 1 ? 0.8 : f === 4 ? 0.6 : 0.7;
@@ -1183,12 +1224,26 @@ export function build(K) {
           }
           if (n === 3 && f === 1 && j === count - 1) { text = 'JEWELRY'; bg = '#2e6b46'; }
           if (n === 3 && f === 3 && j === 0) bg = '#e2662c';
-          if (n === 5 && f === 3 && j === 0) { text = '경희나은한의원 3층'; bg = '#263640'; }
+          if (n === 5 && f === 3 && j === 0) { text = '경희나은한의원'; bg = '#263640'; }
           const standOff = isBrick ? 0.15 : 0.25, signV = front + standOff + 0.075;
           for (const du of [-1, 1]) box(u + du * (step - 0.55) / 2, sy - 0.04, front + standOff / 2, 0.05, 0.08, standOff, 0x666867, { solid: false });
           if (!(n === 7 && f === 1)) box(u, sy - sh / 2, signV, step - 0.3, sh, 0.15, Number(bg.replace('#', '0x')), { solid: false });
-          sign(text, u, sy, signV + 0.085, step - 0.3, sh, bg, { fg: bg === '#f2f2ee' ? '#303638' : '#ffffff', offset: 0.01 });
-          if (n === 3 && f === 2 && j === count - 1) box(u, sy - sh / 2 - 0.12, signV, step - 0.3, 0.12, 0.15, 0xb8322c, { solid: false });
+          if (n === 3 && f === 2 && j === count - 1) {
+            // Navy and narrower vermilion lower rail from bp01/bp02, with
+            // the branch name and storey apart instead of one template label.
+            box(u, sy-sh/2-.10, signV+.015,step-.3,.12,.19,0x9c302a,{ solid:false });
+            sign('생명의말씀사',u-(step-.3)*.055,sy+.03,signV+.081,(step-.3)*.78,sh*.78,null,{offset:.008});
+            box(u+(step-.3)*.408,sy-sh*.39,signV+.097,(step-.3)*.138,sh*.77,.056,0xb83b32,{ solid:false });
+            sign('2층',u+(step-.3)*.408,sy,signV+.128,(step-.3)*.12,sh*.59,null,{offset:.009});
+          } else if(n===5 && f===3 && j===0) {
+            // Identified clinic and storey; dimensions and typographic
+            // treatment are an interpretation of the recorded street photo.
+            box(u,sy-sh/2,signV+.081,step-.31,.029,.036,0x94998e,{ solid:false });
+            sign(text,u-.22,sy+.035,signV+.085,step-.92,sh*.72,null,{offset:.009});
+            sign('3층',u+(step-.3)*.40,sy-.02,signV+.085,.47,sh*.48,'#e6e4d6',{fg:'#344047',offset:.009});
+          } else {
+            sign(text, u, sy, signV + 0.085, step - 0.3, sh, bg, { fg: bg === '#f2f2ee' ? '#303638' : '#ffffff', offset: 0.01 });
+          }
         }
         // Short-edge signs use actual OSM edge normals, including the 8동
         // chamfer. These wrap the first 3m of each end at floors 1 and 2.
@@ -1206,7 +1261,7 @@ export function build(K) {
       }
       // Retain the previously identified ground-floor return signs after
       // moving the long-front signs onto their corresponding shop bays.
-      if (f === 1) for (const e of endEdges) {
+      if (f === 1 && n !== 2) for (const e of endEdges) {
         const at = local(e.a)[1] > local(e.b)[1] ? 1.65 : e.L - 1.65;
         const [x, z] = edgePoint(e, at, 0.23);
         K.box({ x, y: 2.85, z, w: 3, h: 0.8, d: 0.15, rotY: e.rotY, mat: 0xf2f2ee, solid: false });
@@ -1257,14 +1312,13 @@ export function build(K) {
             }
             if (f === 0 && n === 4 && start > 0) name = (side > 0 ? ['하얀집', '정선 감자탕', '식당'] : ['충무할매김밥', '하림', '장터순대국'])[j] || name;
             if (f === 0 && n === 5 && side < 0 && start > 0 && j === 0) name = '주점';
-            if (f === 1 && n === 5 && side > 0 && j === 0 && start < 0) name = '리스본 안경';
             if (f === 1 && n === 3 && side > 0 && start > 0 && j === count - 1) name = 'JEWELRY';
             // Ground-floor pins override blog-relative directions: KFC is in
             // the eastern half of 4동, GS25 in the eastern half of 5동.
             if (f === 1 && n === 4 && side > 0) {
               name = start > 0 && j === 1 ? 'KFC' : start < 0 && j === count - 1 ? 'KT' : '';
             }
-            if (f === 1 && n === 5 && side > 0 && !(j === 0 && start < 0)) {
+            if (f === 1 && n === 5 && side > 0) {
               name = start > 0 && j === 1 ? 'GS25' : start > 0 && j === 0 ? '뉴스타공인중개사사무소' : '';
             }
             const hasTenant = !!name;
@@ -1305,9 +1359,14 @@ export function build(K) {
               const width = q - a - 0.18, fv = frontAt(mid);
               const bg = name === 'KFC' ? '#b92228' : name === 'GS25' ? '#f6f6ed' : /LG전자/.test(name) ? '#9b2344' : /기업은행/.test(name) ? '#185788' : /르웰|리스본/.test(name) ? '#eeeae0' : PALETTE[(serial + n) % PALETTE.length];
               const fg = name === 'GS25' ? '#187caa' : /르웰|리스본/.test(name) ? '#333937' : '#fff7e9';
-              box(mid, 2.82, fv + 0.18, width, 0.72, 0.24, Number(bg.replace('#', '0x')), { solid: false });
-              sign(name, mid + (kind === 'optical' ? 0.28 : 0), 3.18, fv + 0.315, width - (kind === 'optical' ? 0.75 : 0.14), 0.55, bg, { fg, offset: 0.015 });
-              const awning = name === 'KFC' ? 0x8d2225 : n <= 2 ? 0x6b7773 : n === 5 ? 0x595c55 : 0x3e4945;
+              if (n !== 2) {
+                // Unknown ground-floor occupancies keep an aluminium fascia,
+                // not a floating bright placard and not an invented trade name.
+                box(mid, 2.82, fv + 0.18, width, 0.72, 0.24, hasTenant ? Number(bg.replace('#','0x')) : 0x6d716c, { solid: false });
+                if (hasTenant) sign(name, mid, 3.18, fv + 0.315, width - 0.14, 0.55, bg, { fg, offset: 0.015 });
+                else for(const dy of [.05,.64]) box(mid,2.82+dy,fv+.32,width-.04,.021,.025,0x9c9f96,{ solid:false });
+              }
+              const awning = name === 'KFC' ? 0x8d2225 : n === 2 ? 0x6d6563 : n <= 2 ? 0x6b7773 : n === 5 ? 0x595c55 : 0x3e4945;
               box(mid, 2.73, fv + 0.50, width, 0.10, 1.02, awning, { solid: false });
               box(mid, 2.57, fv + 1.00, width, 0.18, 0.07, awning, { solid: false });
               box(mid, 2.70, fv + 0.50, width - 0.35, 0.025, 0.55, 0xb8b7a6, { solid: false });
@@ -1327,10 +1386,6 @@ export function build(K) {
                 box(q - 0.55, 0.03, fv + 0.5, 0.45, 0.04, 0.48, 0x3c4140, { solid: false });
                 sign(name === 'KFC' ? ['KFC', '메뉴 안내'] : [name, '어서오세요'], q - 0.55, 0.82, fv + 0.6, 0.48, 1.15, bg, { fg, box: 0.055 });
               } else if (kind === 'estate') for (let k = 0; k < 3; k++) sign(['매매 · 임대', '상담 안내'], a + 0.55 + k * 0.40, 1.45, fv + 0.04, 0.34, 0.50, '#f3ecd6', { fg: '#465c55', offset: 0.01 });
-            }
-            if (kind === 'optical') {
-              // Relocate the retained red optical mark onto the unified fascia.
-              for (const du of [-0.14, 0.14]) { const pp = P(mid - (q-a)/2 + 0.55 + du, front + 0.35); K.dome({ x: pp[0], y: 3.18, z: pp[1], rx: 0.12, ry: 0.1, rz: 0.02, mat: 0xb52632, seg: 10, rings: 4 }); }
             }
             // Interior floor finish and low ceiling are structural, not lazy.
             if (f === 0) {
@@ -1441,7 +1496,7 @@ export function build(K) {
       K.detail({ floor: labels[f], y0: y, y1: next, poly, name: `${n}동 ${labels[f]} 실내` }, () => furnish.forEach(fn => fn()));
     });
 
-    for (const end of [-1, 1]) {
+    if (n !== 2) for (const end of [-1, 1]) {
       const u = end < 0 ? -W / 2 + (n === 1 ? 8 : 0.7) : mainRight - (n === 8 ? 5.8 : 0.7);
       const v = front + 0.65;
       for (const yy of [8, 10.5]) box(u, yy, front + 0.3, 0.05, 0.06, 0.6, 0x666867, { solid: false });
