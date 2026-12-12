@@ -3418,6 +3418,41 @@ function buildMidoFrontage(K) {
     }
     g.fillStyle='#a9aa9f';g.fillRect(155,252,195,2);
   },[13,slabHeight]);
+  // The 308 number sits on a largely blind, diagonally patterned panel
+  // facing the public approach, not on the generic stair-window treatment.
+  K.texture('mido-308-concrete-relief',512,384,(g,w,h)=>{
+    g.fillStyle='#d5d7d1';g.fillRect(0,0,w,h);
+    const rnd=K.rand(308);
+    for(let i=0;i<1900;i++){
+      g.fillStyle=rnd()>.57?'#8e96941b':'#f8f6ec27';
+      g.fillRect(rnd()*w,rnd()*h,1+rnd()*3,1+rnd()*2);
+    }
+    const pass=(stroke,offset)=>{
+      g.strokeStyle=stroke;g.lineWidth=2.25;g.beginPath();
+      for(let ix=-1;ix<5;ix++)for(let iz=-1;iz<4;iz++){
+        const x=ix*128,y=iz*128+offset;
+        for(let k=0;k<6;k++){
+          const q=k*6;
+          if((ix+iz+20)%2){
+            g.moveTo(x,y+64+q);g.lineTo(x+48-q,y+16);g.lineTo(x+88,y+56+q);
+            g.lineTo(x+128,y+16+q);
+          }else{
+            g.moveTo(x,y+16+q);g.lineTo(x+40,y+56+q);g.lineTo(x+80+q,y+16);
+            g.lineTo(x+128,y+64-q);
+          }
+        }
+      }
+      g.stroke();
+    };
+    pass('#74817a80',0);pass('#f7f8ede0',2.45);
+    g.fillStyle='#9aa39b58';g.fillRect(0,382,w,2);
+  },[6.4,4.8]);
+  K.texture('mido-308-number',256,128,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.font='700 105px Arial,sans-serif';
+    g.textAlign='center';g.textBaseline='middle';g.fillStyle='#273138';
+    g.fillText('308',w/2,h/2+2,w*.89);
+  },[3.65,1.6],{transparent:true});
   K.texture('mido-plinth',256,256,(g,w,h)=>{
     const rnd=K.rand(112);
     g.fillStyle='#b9b7a8';g.fillRect(0,0,w,h);
@@ -3464,6 +3499,27 @@ function buildMidoFrontage(K) {
       }
     }
   };
+  const build308Gable=(a,c,nx,nz,len)=>{
+    const dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len;
+    const V=(u,y,d)=>[a[0]+u*dx+d*nx,y,a[1]+u*dz+d*nz];
+    const light=0xdaddd5, edge=0xc3c7c1, low=1.76;
+    const panel=(u,U,y,Y,d,mat,uv)=>K.quad(mat,
+      [V(u,y,d),V(U,y,d),V(U,Y,d),V(u,Y,d)],[nx,0,nz],uv);
+    // Wide blank concrete bands flank the patterned spine. Thin cast joints
+    // and projecting edge ribs give the panel shape under an oblique view.
+    panel(0,len,0,roof,.005,light);
+    const u=len*.27, U=len*.76, step=3*slabHeight;
+    for(let y=low;y<roof-.65;y+=step){
+      const Y=Math.min(y+step-.035,roof-.65);
+      panel(u,U,y,Y,.022,'mido-308-concrete-relief',[[0,0],[1,0],[1,(Y-y)/4.8],[0,(Y-y)/4.8]]);
+    }
+    const rib=(u)=>{const q=V(u,0,.06);K.box({
+      x:q[0],z:q[2],y:0,h:roof-.22,w:.21,d:.22,rotY:Math.atan2(nx,nz),mat:edge,solid:false
+    });};
+    for(const pos of [len*.232,len*.79])rib(pos);
+    const mid=(u+U)/2,y=roof-8.0;
+    panel(mid-1.825,mid+1.825,y-.80,y+.80,.045,'mido-308-number',[[0,0],[1,0],[1,1],[0,1]]);
+  };
   for(const id of MIDO_FIRST){
     const b=K.osmBuilding(id)[0];if(!b)continue;
     const p=b.poly, [x0,z0,x1,z1]=K.polyBBox(p);
@@ -3486,6 +3542,7 @@ function buildMidoFrontage(K) {
         // Projected slab edge gives the glass line a silhouette on oblique
         // approaches. Visual only: the footprint remains the collision wall.
         if(id===333257777&&i===2)build307Balconies(a,c,nx,nz,len);
+        else if(id===333257775&&i===1)build308Gable(a,c,nx,nz,len);
         else if(wide)for(let level=0;level<15;level++){
           const floorY=level*slabHeight;
           const phase=((level*3+Math.floor(level/3)+id+i)%8)/8;
@@ -3498,7 +3555,7 @@ function buildMidoFrontage(K) {
         }
         else face(0,roof,mat,0,15);
         face(roof,roof+.42,0x9da89c,0,1);
-        if(len>8&&len<18&&nx>.45&&b.name){
+        if(!(id===333257775&&i===1)&&len>8&&len<18&&nx>.45&&b.name){
           K.sign(b.name,{x:(a[0]+c[0])/2+nx*.08,z:(a[1]+c[1])/2+nz*.08,
             y:roof-7.8,w:3.35,h:.80,rotY:Math.atan2(nx,nz),fg:'#3e4848',bg:null,pxPerM:96});
         }
