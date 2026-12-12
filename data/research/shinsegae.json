@@ -1,4 +1,11 @@
 {
+  "twelve_wonder_bar_b1": {
+    "branch": "https://m.shinsegaev.com/shop/initMagazineDetail.siv?disp_ctg_no=2610264644",
+    "plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "photos": ["https://www.news1.kr/photos/7927220", "https://mbiz.heraldcorp.com/article/10960324"],
+    "observation": "비첸향 바로 옆 8GATE 점포. 신세계 제공 개점 사진과 12월 강남점 사진에서 밝은 둥근 상부, 노란 세로 살, 호박색 카운터 패널, 재료·메뉴 디스플레이가 일치한다.",
+    "model": "기존 B1 점포 셀과 보행 동선을 유지했다. 사진 비례를 좁은 게임 셀에 적용한 재구성이며, 현재 가격·재고·실측값을 나타내지 않는다. 오픈 협업 집기와 통로에 놓인 별도 입간판은 추가하지 않았다."
+  },
   "bee_cheng_hiang_b1": {
     "branch": "https://beechenghiang.co.kr/bch/store_map_list.php",
     "plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",

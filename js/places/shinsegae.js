@@ -2932,6 +2932,73 @@ export function build(K) {
       for(const h of [3.10,3.49])bb(W/2,.021,W-.12,.019,y+h,.021,brass);
       sg('BEE CHENG HIANG 美珍香',W/2,.012,y+3.29,W*.78,.25,{bg:null,fg:'#fff6e8',bold:true});
     }
+    function twelveWonderBar(c){
+      // The May opening photo and later Gangnam photo agree on the amber
+      // counter, yellow louvers and cream surround. This narrow cell uses
+      // their proportions selectively, rather than widening into Gate 8.
+      const {W,D,at,bb,sg}=cellFrame(c), ivory=0xe4d8b9, gold=0xc29543;
+      const steel={tex:'metal',color:0xb1aa98,gloss:.55}, graphite=0x363436;
+      const amber={tex:'emit',color:0xd97e35}, warm={tex:'emit',color:0xffe9b8};
+      const w=W-.21, bar=.84, barDepth=.78;
+      bb(W/2,bar,w,barDepth,y,.15,graphite,true);
+      bb(W/2,bar,w,barDepth,y+.15,.77,ivory,true);
+      bb(W/2,bar,w+.03,barDepth+.03,y+.922,.075,0xe9ddc5);
+      const p=w/3;
+      for(let i=0;i<3;i++) {
+        const s=W/2-w/2+(i+.5)*p;
+        bb(s,bar-barDepth/2-.008,p-.025,.026,y+.225,.625,gold);
+        bb(s,bar-barDepth/2-.024,p-.09,.020,y+.28,.517,amber);
+      }
+      bb(W/2,bar-.29,w-.18,.34,y+.995,.035,steel);
+      const fruits=[0xb83f51,0xd39334,0x955c9c,0x5a8b44,0xe4c759];
+      for(let i=0;i<5;i++){
+        const s=W/2-w*.39+i*w*.18;
+        bb(s,bar-.27,w*.144,.24,y+1.024,.04,0x5b4a3c);
+        bb(s,bar-.27,w*.14,.014,y+1.065,.105,'glass');
+        const [u,v]=at(s,bar-.268);
+        for(const du of [-.049,.048])cyl(u+.025,v+du,y+1.06,.039,.075,fruits[i],false,8);
+      }
+      const back=Math.min(2.55,D-.25);
+      bb(W/2,back,w+.04,.20,y+.19,2.69,0x65482e);
+      bb(W/2,back-.118,w-.12,.03,y+.6,2.17,{tex:'emit',color:0xc08834});
+      for(let i=0;i<13;i++){
+        const s=W/2-w/2+.12+(w-.24)*i/12;
+        bb(s,back-.157,.059,.088,y+.6,2.19,0xd4a749);
+      }
+      bb(W/2,back-.39,w-.06,.48,y,.93,steel,true);
+      for(const s of [W*.28,W*.66]){
+        bb(s,back-.52,.21,.22,y+.93,.090,graphite);
+        bb(s,back-.52,.154,.147,y+1.02,.265,'glass');
+        bb(s,back-.52,.175,.163,y+1.278,.033,graphite);
+      }
+      for(const [s,title] of [[W*.285,'스무디'],[W*.715,'주스']]) {
+        bb(s,back-.236,w*.40,.08,y+2.00,.54,graphite);
+        sg(title,s,back-.280,y+2.40,w*.31,.12,{bg:null,fg:'#f8eac7',bold:true});
+        for(let i=0;i<3;i++){
+          bb(s-w*.079,back-.280,w*.16,.014,y+2.29-i*.07,.015,0xc9c2ad);
+          bb(s+w*.110,back-.280,w*.065,.014,y+2.29-i*.07,.015,0xc9c2ad);
+        }
+      }
+      // Quarter-round corners along a continuous cream band. Lay out
+      // the polygon in the shop frame so the returns cannot enter the aisle.
+      const fascia=(inset,front,rear,r)=>{
+        const right=W-inset, pts=[];
+        for(const [s,t,a] of [[right-r,front+r,-PI/2],[right-r,rear-r,0],
+          [inset+r,rear-r,PI/2],[inset+r,front+r,PI]]){
+          for(let i=0;i<=4;i++){
+            const theta=a+i*PI/8;
+            pts.push(P(...at(s+r*Math.cos(theta),t+r*Math.sin(theta))));
+          }
+        }
+        return pts;
+      };
+      const roof=fascia(.043,.075,back+.13,.21);
+      K.prism(roof,y+3.08,y+3.46,{mat:ivory,solid:false,walkTop:false});
+      K.hpoly(0xe6d3a8,fascia(.125,.143,back-.12,.15),y+3.079,false);
+      for(const t of [.42,1.04,1.66])bb(W/2,t,w*.79,.055,y+3.068,.025,warm);
+      bb(W/2,back,.92*w,.18,y+2.87,.22,ivory);
+      sg('TWELVE WONDER BAR',W/2,.062,y+3.27,w-.15,.16,{bg:null,fg:'#494039',bold:true,pxPerM:160});
+    }
     function brandInterior(c){
       const{W,D,at,bb,sg,face}=cellFrame(c);
       if(c.name==='보앤미'){
@@ -2997,7 +3064,7 @@ export function build(K) {
       const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:fitFoodCounter(c);
       const sU=Math.max(u0+.35,Math.min(u1-.35,preferred[0])),sV=Math.max(v0+.35,Math.min(v1-.35,preferred[1]));
       const signName=c.name==='건강식품 복합셀'?'정관장 · 건강식품':c.name==='기프트 컨시어지'?'GIFT CONCIERGE':c.name==='팝업'&&c.rect[0]>780?'POP-UP':c.name;
-      if(!['보앤미','발효곳간','비첸향','교토 오니마루','구오 X 여경래'].includes(c.name)&&!(c.zone==='north_deli'&&c.kind==='deli'))
+      if(!['보앤미','발효곳간','비첸향','교토 오니마루','구오 X 여경래','트웰브 원더바'].includes(c.name)&&!(c.zone==='north_deli'&&c.kind==='deli'))
         sign(signName,sU,sV,y+2.25,face,Math.max(.8,Math.min(horizontal?W-.2:D-.2,6.4)),.40,{bg:c.kind==='popup'?'#6f2334':'#3b382d',fg:'#f4e4bd',twoSided:true,pxPerM:120});
       // A retained structural core may consume a tiny schematic cell. Keep its
       // plan sign at that cell, record the exception instead of moving its shop.
@@ -3008,6 +3075,7 @@ export function build(K) {
       const[u,v]=at,wood=c.name==='카멜커피'?0xd9b98a:c.name==='보앤미'?0xc8a77b:c.kind==='wine'?0x493529:c.kind==='deli'?0xb8925d:0x7e6044;
       const darkDeli=c.zone==='north_deli'&&c.kind==='deli', boAndMie=c.name==='보앤미';
       if(c.name==='비첸향'){beeChengHiang(c);return;}
+      if(c.name==='트웰브 원더바'){twelveWonderBar(c);return;}
       if(c.name==='에맥앤볼리오스 / 고디바크레페'){
         const [x,z]=P(u,v);
         box(u,v,w,d,y,.83,0x33312c,{skip:['top','bottom','n','s','e','w']});
