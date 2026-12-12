@@ -3570,11 +3570,40 @@ function buildSeoulStMaryFrontage(K) {
       K.quad(0xbcc4bd,[[a[0],-13,a[1]],[b[0],-13,b[1]],[b[0],.3,b[1]],[a[0],.3,a[1]]],[nx,0,nz]);
       K.quad(podiumGlass,[[a[0],.3,a[1]],[b[0],.3,b[1]],[b[0],21.6,b[1]],[a[0],21.6,a[1]]],
         [nx,0,nz],[[0,0],[len/12,0],[len/12,21.3/4.55],[0,21.3/4.55]]);
-      K.quad(i>=11&&i<=15?'cmc-orange-cladding':silverPanels,
-        [[a[0],21.6,a[1]],[b[0],21.6,b[1]],[b[0],podiumTop,b[1]],[a[0],podiumTop,a[1]]],
-        [nx,0,nz],[[0,0],[len/(i>=11&&i<=15?5.28:4.8),0],
-          [len/(i>=11&&i<=15?5.28:4.8),(podiumTop-21.6)/(i>=11&&i<=15?3.3:2.4)],
-          [0,(podiumTop-21.6)/(i>=11&&i<=15?3.3:2.4)]]);
+      // Marriott archive: the rust-red top band continues across both
+      // north-facing steps. Only the short west wing stays silver.
+      const clad=i>=11&&i<=17, tile=clad?'cmc-orange-cladding':silverPanels;
+      const at=(d,y,depth=0)=>[a[0]+(b[0]-a[0])*d/len+nx*depth,y,
+        a[1]+(b[1]-a[1])*d/len+nz*depth];
+      const band=(mat,l,r,lo,hi,depth=0,ux=clad?5.28:4.8,uy=clad?3.3:2.4)=>
+        K.quad(mat,[at(l,lo,depth),at(r,lo,depth),at(r,hi,depth),at(l,hi,depth)],
+          [nx,0,nz],[[l/ux,lo/uy],[r/ux,lo/uy],[r/ux,hi/uy],[l/ux,hi/uy]]);
+      if(i===14||i===16||i===18){
+        // Dark, recessed horizontal window groups are visible in the
+        // 2015 Marriott photo. These widths/depths are photo proportions.
+        const groups=i===14?2:i===16?3:1, margin=i===18?2.7:2.3;
+        const gap=i===18?0:1.8, sill=22.1, head=25.4, inset=-.32;
+        const width=(len-2*margin-(groups-1)*gap)/groups;
+        band(tile,0,len,21.6,sill);
+        band(tile,0,len,head,podiumTop);
+        band(tile,0,margin,sill,head);
+        for(let group=0;group<groups;group++){
+          const l=margin+group*(width+gap), r=l+width;
+          band(0x354757,l,r,sill,head,inset);
+          const reveal=clad?0x785346:0x7d8a92, [tx,tz]=[(b[0]-a[0])/len,(b[1]-a[1])/len];
+          K.quad(reveal,[at(l,sill,inset),at(l,sill),at(l,head),at(l,head,inset)],[tx,0,tz]);
+          K.quad(reveal,[at(r,sill),at(r,sill,inset),at(r,head,inset),at(r,head)],[-tx,0,-tz]);
+          K.quad(reveal,[at(l,sill),at(l,sill,inset),at(r,sill,inset),at(r,sill)],[0,1,0]);
+          K.quad(reveal,[at(l,head,inset),at(l,head),at(r,head),at(r,head,inset)],[0,-1,0]);
+          const panes=Math.round(width/1.42);
+          for(let bar=1;bar<panes;bar++){
+            const d=l+width*bar/panes;
+            band(0x5d6461,d-.04,d+.04,sill,head,inset+.018);
+          }
+          band(tile,r,group===groups-1?len:r+gap,sill,head);
+        }
+      }else band(tile,0,len,21.6,podiumTop);
+      if(i===16)band(tile,len-.98,len,2.8,21.6,.025); // rust-red end jamb before the west wing
       K.phys.addWall(...a,...b,-13,podiumTop,.12,'streets');
     }
     K.hpoly(0x727d78,shell,podiumTop);

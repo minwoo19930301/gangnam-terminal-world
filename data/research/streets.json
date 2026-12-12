@@ -22,6 +22,8 @@
       "sapyeong_comparison_photo_2025": "https://www.dailymedi.com/news/news_view.php?wr_id=928847",
       "archive_elevation_check": ["https://data.si.re.kr/node/47218", "https://data.si.re.kr/node/47219", "https://data.si.re.kr/node/47220"],
       "archive_orientation": "서울연구원 2015년 JW 메리어트·래미안퍼스티지 촬영 사진은 사평대로 쪽 곡면 코어를, 중앙디지털도서관 촬영 사진은 반대쪽의 평평한 유리 코어를 보여 준다. 방향이 뒤바뀐 곡면 코어를 바로잡았다. 두 저층 외벽에 테라코타가 있으나 서로 다른 창·돌출부 구성이고, 게임의 남쪽 저층 구성과 남문 위치는 실측 복원이 아니다.",
+      "north_podium_photo_match": "JW 메리어트 촬영 사진의 사평대로 쪽 두 저층 면을 테라코타 띠와 물러난 어두운 창으로 보강했다. 서쪽 은회색 구간과 기존 OSM 꺾임은 유지했다. 창 구획과 깊이는 사진 비례 근사다. 충남공공디자인센터 2015 자료집 36쪽의 별도 루버 근접 사진은 이 면의 정확한 위치와 대조되지 않아 이곳에 복제하지 않았다.",
+      "facade_case_collection": "https://www.cni.re.kr/main/contents/report/view.do?addType=3&docId=1515DE095&no=116&projectType=15",
       "model": "원래 지상 윤곽 위에서 하부동과 유리 타워를 분리하고 남측에 물러난 문틀과 지붕, 앞 보도 포장을 구현했다. 남문 주변 모델의 치수와 셔틀 승강장 경계는 실측하지 않았고 내부와 셔틀 운행은 대상이 아니다."
     },
     "aerial": "Esri World Imagery, zoom 19. 옥상 색과 건물군의 상대적 배치만 참고했다. 경사촬영에 따른 옥상 위치 이동으로 바닥 좌표나 폭을 추정하지 않았다."
