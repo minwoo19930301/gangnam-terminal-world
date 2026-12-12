@@ -1,4 +1,10 @@
 {
+  "house_atrium_champagne_piers": {
+    "operator_photo": "https://www.shinsegaegroupnewsroom.com/house-of-shinsegae/",
+    "photo_detail": "https://images.shinsegaegroupnewsroom.com/wp-content/uploads/2025/08/go-hyundai-department-store-and_3.png",
+    "observation": "아트리움 사진에서 목재 벽 사이의 기둥은 한 덩어리 금색이 아니라, 반사광을 받는 여러 면과 가로 이음새가 있는 금속 패널로 보인다.",
+    "model": "기존 1F·1M 기둥 네 곳의 위치와 동선을 유지하고 금속 면, 패널 이음새와 받침을 새로 만들었다. 실시간 거울 반사를 구현하거나 정확한 기둥 치수를 실측한 것은 아니다."
+  },
   "house_b1_lounge_flooring": {
     "operator_photo": "https://www.shinsegaegroupnewsroom.com/house-of-shinsegae/",
     "photo_detail": "https://images.shinsegaegroupnewsroom.com/wp-content/uploads/2025/08/go-hyundai-department-store-and_3.png",

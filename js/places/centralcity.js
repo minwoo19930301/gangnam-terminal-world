@@ -6283,9 +6283,31 @@ function hosUpperR20(K) {
         box(s,t+(t<0?.13:-.13),.12,.07,base+.1,.08,{tex:'emit',color:0xffc98a},{solid:false});
       }
     }
-    for(const s of [courtStart-.2,courtEnd+.2])for(const t of [-6.4,6.4]){
-      box(s,t,.32,.32,Y1,7.2,{color:0xc7b27c,gloss:.7},{solid:false});
-      for(const d of [-.18,.18])box(s+d,t,.025,.35,Y1,7.2,0x997537,{solid:false});
+    // The operator photo shows tall champagne mirror cladding in stacked
+    // panels. Refinish the existing four piers, not the rail or landing.
+    // Alternating narrow facets catch highlights without a reflection pass.
+    const shades=[
+      {color:0xdcd0bc,gloss:.92},{color:0xafa499,gloss:.92},
+      {color:0xd1bca5,gloss:.89},{color:0x82746a,gloss:.86},
+    ];
+    const joints=[0,1.12,2.26,3.58,4.68,5.77,7.2];
+    const ring=[[-.16,-.12],[-.12,-.16],[.12,-.16],[.16,-.12],
+      [.16,.12],[.12,.16],[-.12,.16],[-.16,.12]];
+    for(const [index,[s,t]] of [courtStart-.2,courtEnd+.2]
+      .flatMap(s=>[-6.4,6.4].map(t=>[s,t])).entries()){
+      const local=(d,y)=>{const [x,z]=Q(s+d[0],t+d[1]);return [x,Y1+y,z];};
+      for(let lift=0;lift<joints.length-1;lift++){
+        const low=joints[lift],high=joints[lift+1];
+        if(lift)box(s,t,.319,.319,Y1+low-.012,.024,0x806849,{solid:false});
+        for(let n=0;n<ring.length;n++){
+          const a=ring[n],b=ring[(n+1)%ring.length],wa=Q(s+a[0],t+a[1]),wb=Q(s+b[0],t+b[1]);
+          const dx=wb[0]-wa[0],dz=wb[1]-wa[1],len=Math.hypot(dx,dz);
+          K.quad(shades[(lift+index+(n%2===0?1:0))%shades.length],
+            [local(a,low+.009),local(b,low+.009),local(b,high-.009),local(a,high-.009)],
+            [-dz/len,0,dx/len]);
+        }
+      }
+      box(s,t,.34,.34,Y1,.06,0x7c5c3f,{solid:false});
     }
     for(const y of [Y1-.12,YM-.12])for(const t of [-6.2,6.2]){
       box(courtMiddle,t,courtLength+.8,.045,y,.045,{tex:'emit',color:0xffd69a},{solid:false});
