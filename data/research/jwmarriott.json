@@ -1,4 +1,10 @@
 {
+ "south_portico_arrival_photo": {
+  "hotel_gallery": "https://www.marriott.com/ko/hotels/seljw-jw-marriott-hotel-seoul/photos/",
+  "official_photo": "https://marriott.scene7.com/is/image/marriotts7prod/jw-seljw-hotel-entrance-38766%3AClassic-Hor?fit=constrain&wid=1336",
+  "observed": "호텔 공식 남측 입구 사진에 유리 아치 아래의 밝은 곡선 조명과, 청동색 수평 천장에 박힌 작은 다운라이트, 중앙의 유리 자동문과 어두운 프레임이 보인다.",
+  "fit": "기존 아치와 차도, 진입 폭과 바닥을 유지하고 문과 천장 마감·조명을 교체 또는 보강했다. 부속 치수와 문 열림 조건은 게임용이며 현장 실측이 아니다."
+ },
  "executive_service_20261126": {
   "floor": "9F",
   "official": "https://www.marriott.com/ko/hotels/seljw-jw-marriott-hotel-seoul/rooms/executive-lounge/",

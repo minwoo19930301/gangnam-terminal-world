@@ -2635,7 +2635,7 @@ export function build(K) {
     // Haeahn's entrance elevation shows three glazed barrel vaults across the drop-off.
     // The central arch shares the pedestrian axis above the Famille gallery.
     const span=7, back=v+11.9, front=back+7.2;
-    const glass={tex:'glass',color:0xbad4dc},rim=0xb39b7a,strip={tex:'emit',color:0xdcb387};
+    const glass={tex:'glass',color:0xbad4dc},rim=0x9c846e,strip={tex:'emit',color:0xffedd3};
     for(const bay of [-1,0,1]){
       const mid=u+bay*span;
       for(let i=0;i<12;i++){
@@ -2660,7 +2660,7 @@ export function build(K) {
         const [x,z]=mapPoint(...P(mid,back+(front-back)*fraction));
         K.streetLight?.(x,deck+5.4,z,power);
       }
-      for (const fraction of [.17,.33,.67,.83]) {
+      for (const fraction of [.18,.49,.81]) {
         const depth=back+(front-back)*fraction;
         const edge=(i,drop,dv)=>{
           const t=i*Math.PI/16, x=mid-span/2*Math.cos(t);
@@ -2670,8 +2670,8 @@ export function build(K) {
         for(let i=0;i<16;i++){
           K.quad(0x6d594a,[edge(i,.085,-.081),edge(i+1,.085,-.081),
             edge(i+1,.085,.081),edge(i,.085,.081)],[0,-1,0]);
-          K.quad(strip,[edge(i,.089,-.017),edge(i+1,.089,-.017),
-            edge(i+1,.089,.017),edge(i,.089,.017)],[0,-1,0]);
+          K.quad(strip,[edge(i,.089,-.026),edge(i+1,.089,-.026),
+            edge(i+1,.089,.026),edge(i,.089,.026)],[0,-1,0]);
           for(const side of [-1,1]) K.quad(rim,[edge(i,0,.081*side),
             edge(i+1,0,.081*side),edge(i+1,.085,.081*side),edge(i,.085,.081*side)],
           [SV[0]*side,0,SV[1]*side]);
@@ -2704,8 +2704,67 @@ export function build(K) {
     B({u,v:facade+.193,y:deck+3.22,w:4.32,d:.045,h:.61,mat:0x473830,solid:false});
     SG('JW MARRIOTT',{u,v:facade+.226,y:deck+3.55,w:3.55,h:.38,f:'S',bg:null,fg:'#fff0d5',pxPerM:180});
     for (const rib of [-1.5,-.5,.5,1.5]) {
-      B({u:u+rib*span,v:(back+front)/2,y:deck+4.29,w:.15,d:front-back,h:.08,mat:{tex:'emit',color:0xffe4ad},solid:false});
+      B({u:u+rib*span,v:(back+front)/2,y:deck+4.29,w:.15,d:front-back,h:.08,mat:0x605344,solid:false});
     }
+    // The official entrance image shows a separate amber soffit with a row
+    // of recessed lights tucked behind the glazed vault. Retain all spans and grade.
+    const soffitNear=facade+.18,soffitFar=back+1.68,soffitY=deck+3.94;
+    K.texture('jwArrivalBronzeSoffit',512,128,(g,w,h)=>{
+      const r=K.rand(42418);g.fillStyle='#a88760';g.fillRect(0,0,w,h);
+      for(let i=0;i<w;i++){
+        const shade=r();g.fillStyle=shade<.45?'#684b3424':'#edd3ab30';g.fillRect(i,0,1,h);
+      }
+      g.fillStyle='#6a50393b';g.fillRect(0,0,w,2);g.fillRect(0,h-2,w,2);
+    },[2.2,.84]);
+    B({u,v:(soffitNear+soffitFar)/2,y:soffitY,w:20.95,d:soffitFar-soffitNear,h:.17,
+      mat:{tex:'jwArrivalBronzeSoffit',gloss:.33},side:0x68503b,solid:false});
+    B({u,v:soffitFar-.027,y:soffitY-.012,w:21,d:.08,h:.20,mat:0x4f4942,solid:false});
+    for(const dv of [.40,1.20])for(let n=-6;n<=6;n++){
+      const x=u+n*1.51+(dv>.8 ? .16 : 0);
+      CY(x,soffitNear+dv,soffitY-.016,.062,.018,0x665645,{seg:10,solid:false});
+      CY(x,soffitNear+dv,soffitY-.020,.039,.008,{tex:'emit',color:0xffe1b9},{seg:10,solid:false});
+    }
+    // The two visual leaves tuck behind the sidelights. The existing
+    // public opening and its collision stay exactly as they were.
+    const T=K.THREE;
+    const doorMetal=new T.MeshStandardMaterial({color:0x383132,roughness:.48,metalness:.43});
+    const doorGlass=new T.MeshStandardMaterial({color:0x90a7b2,transparent:true,opacity:.26,roughness:.17,metalness:.08});
+    const portalDepth=facade-.08;
+    const rectangle=(Path,x0,y0,x1,y1)=>{
+      const p=new Path();p.moveTo(x0,y0);p.lineTo(x1,y0);p.lineTo(x1,y1);p.lineTo(x0,y1);p.closePath();return p;
+    };
+    const frame=rectangle(T.Shape,-.713,.011,.713,3.077);
+    frame.holes.push(rectangle(T.Path,-.667,.085,.667,3.003));
+    // All four frame rails share one mesh and both halves reuse their geometry.
+    const frameGeo=new T.ExtrudeGeometry(frame,{depth:.070,bevelEnabled:false});
+    frameGeo.translate(0,0,-.035);
+    const paneGeo=new T.PlaneGeometry(1.338,2.928);
+    doorGlass.side=T.DoubleSide;
+    const leaves=[];
+    for(const side of [-1,1]){
+      const group=new T.Group(),x=u+side*.725;
+      [group.position.x,group.position.z]=P(x,portalDepth);
+      group.position.y=deck;group.rotation.y=R;
+      const frameMesh=new T.Mesh(frameGeo,doorMetal);
+      const pane=new T.Mesh(paneGeo,doorGlass);
+      pane.position.y=1.544;
+      group.add(frameMesh,pane);K.addMesh(group);
+      leaves.push({group,x,side});
+    }
+    let opening=0;
+    const doorway=P(u,portalDepth);
+    K.onFrame((dt,t,player)=>{
+      const dx=player.x-doorway[0],dz=player.z-doorway[1];
+      const target=Math.abs(player.y-deck)<1.8&&Math.abs(dx*EV[0]+dz*EV[1])<2.4&&Math.abs(dx*SV[0]+dz*SV[1])<3.45?1:0;
+      const next=opening+(target-opening)*Math.min(1,dt*6);
+      if(Math.abs(next-opening)<.0005)return;
+      opening=next;
+      for(const {group,x,side}of leaves){
+        const shift=side*opening*1.37;
+        group.position.x=doorway[0]+(x-u+shift)*EV[0];
+        group.position.z=doorway[1]+(x-u+shift)*EV[1];
+      }
+    });
     // Arrival lounge occupies the raised entrance gallery. Screen the salons
     // on the inner axis and leave room to pass the artwork on either side.
     const lounge=[u-7,v-.45,u+7,facade+.04], walnut=0x342823;
