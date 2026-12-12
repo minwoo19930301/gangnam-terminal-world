@@ -2532,6 +2532,56 @@ export function build(K) {
     // This is a photo-anchored registration, not a metric survey; its remaining
     // source scale uncertainty is recorded in plan_transform_B1.
     boutiqueLobby(K,y);
+    // This is the glazed vestibule on the department-store side of the
+    // arcade, not the blue G5 doors within Goto Mall. Its public threshold
+    // and fork stay in place. New finishes never cross the moving leaf.
+    {
+      const a=rotaryPlan(577,998.5),b=rotaryPlan(577,1056.2),publicSide=rotaryPlan(610,1027);
+      const w=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/w,dz=(b[1]-a[1])/w;
+      const side=Math.sign((publicSide[0]-a[0])*-dz+(publicSide[1]-a[1])*dx);
+      const nx=-dz*side,nz=dx*side,rotY=Math.atan2(-dz,dx);
+      const pt=(s,d)=>[a[0]+dx*s+nx*d,a[1]+dz*s+nz*d];
+      const trim=(s,d,h,width,depth,height,mat)=>{
+        const [x,z]=pt(s,d);
+        K.box({x,z,y:y+h,w:width,d:depth,h:height,rotY,mat,solid:false});
+      };
+      const black=0x222526,steel=0x424649,band=0xb8c5c8;
+      // Fill the former cream gap above the glazing with the dark header
+      // and opaque ceiling return visible in the April 2025 walk-up photo.
+      trim(w/2,.046,3.35,w,.14,.46,black);
+      trim(w/2,.096,3.35,w,.045,.035,steel);
+      trim(w/2,.046,3.81,w,.14,.63,0xcac5b8);
+      trim(w/2,.15,3.78,w,.28,.08,0xaca69d);
+      K.texture('ssg_rotary_threshold_brick',192,96,(g,ww,hh)=>{
+        g.fillStyle='#867e72';g.fillRect(0,0,ww,hh);
+        for(let j=0;j<6;j++)for(let i=-1;i<4;i++){
+          const c=[156,163,170,177][((i+1)*7+j*3)%4];
+          g.fillStyle='rgb('+c+','+(c-7)+','+(c-17)+')';
+          g.fillRect(i*48+(j%2)*24+1,j*16+1,46,14);
+        }
+      },[.82,.42]);
+      // Clad only the narrow edge in front of the existing fixed panel;
+      // this is the pier between the vestibule and the open parallel hall.
+      const pierClose=.36;
+      trim(pierClose/2,.065,.02,pierClose,.18,3.74,'ssg_rotary_threshold_brick');
+      trim(pierClose/2,.082,.024,pierClose+.012,.19,.08,0x8b857a);
+      for(const [l,r] of [[pierClose+.02,w*.27-.025],[w*.73+.025,w-.025]]){
+        trim((l+r)/2,.064,1.04,r-l,.013,.103,band);
+        trim((l+r)/2,.070,1.15,r-l,.012,.025,steel);
+        for(let t=l+.065;t<r-.03;t+=.155)
+          trim(t,.074,1.064,.067,.007,.041,0xf2eee0);
+      }
+      // Stone sill, and yellow tactile dots on the room side as photographed.
+      trim(w/2,.018,.006,w,.125,.008,0x736d61);
+      trim(w/2,.22,.008,w-.12,.21,.008,0x9b8450);
+      for(let s=.15;s<w-.13;s+=.122)for(const d of [.16,.22,.28]){
+        const [x,z]=pt(s,d);
+        K.cyl({x,z,y:y+.017,r:.019,h:.007,seg:6,caps:false,mat:0xc4a768,solid:false});
+      }
+      const [gx,gz]=pt(w*.48,.135);
+      K.sign('비상구',{x:gx,z:gz,y:y+3.56,w:.33,h:.17,rotY:Math.atan2(nx,nz),offset:.015,
+        bg:'#12644a',fg:'#e3ffff',pxPerM:190});
+    }
     // April 2025 walk-up photo: dark woven bistro seating in the public
     // rotary, distinct from Camel Coffee's own seating. Keep it away from
     // the door, the default spawn and the routes to both shop fronts.

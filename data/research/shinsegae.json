@@ -1,4 +1,10 @@
 {
+  "cinema_rotary_glazed_locker_threshold_b1": {
+    "operator_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "walkthrough_photo": "https://nareumlog.tistory.com/37",
+    "observation": "2025년 4월 대형 보관함 방향 사진은 원형 광장 유리문 위의 검은 상부 프레임, 터치 높이의 밝은 유리 띠, 오른쪽 밝은 벽돌 기둥과 바닥 점형 안내를 보여준다.",
+    "model": "기존 문 폭·보행 충돌·분기 위치를 유지하고 광장 쪽 마감만 모델링했다. 간판은 사진을 복제하지 않았다. 개별 마감 폭은 게임 비례에 맞춘 추정이며 고투몰 G5로 연결되는 나머지 통로를 확정하거나 추가하지 않았다."
+  },
   "cinema_rotary_bistro_seats_b1": {
     "operator_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
     "walkthrough_photo": "https://nareumlog.tistory.com/37",
