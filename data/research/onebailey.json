@@ -1,4 +1,11 @@
 {
+  "street_gallery_entry_ceiling": {
+    "photo_2024": "https://mediahub.seoul.go.kr/uploads/mediahub/2024/07/bwIeiyDwAIEplTDgVYBfDGYWjvSwXtga.jpg",
+    "gallery_photo_2026": "https://mediahub.seoul.go.kr/uploads/mediahub/2026/01/zGKxLyNpGrEgslEgmyPazLAzYsosjnuV.jpg",
+    "report": "https://mediahub.seoul.go.kr/archives/2011689",
+    "observed": "서울의 24시간 벽화가 시작되는 구간에 흰 가로보, 벽 쪽의 빨간색과 파란색 배관, 중앙의 두 줄 사다리형 배선 트레이, 길이 방향 선형등과 매달린 흰색 그릴이 보인다.",
+    "fit": "첫 천장 구획에만 사진을 참고해 형태와 색을 반영했다. 개수·높이·간격은 게임 스케일에 맞춘 추정이며 바닥, 벽체, 접근 동선은 수정하지 않았다."
+  },
   "g2_public_court_gallery_lintel": {
     "photo": "https://mediahub.seoul.go.kr/archives/2011689",
     "public_route": "https://www.seocho.go.kr/site/seocho/04/10404081200002017101702.jsp",

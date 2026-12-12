@@ -334,13 +334,52 @@ export function build(K){
 
   for(let s0=0;s0<L;s0+=45)detail('배관 · 조명 '+s0,s0,-7,Math.min(L,s0+45),7,()=>{
     const s1=Math.min(L,s0+45),pic=s0>=270;paintStrip(P(s0),P(s1),.38,F+.014,'ob-tactile');
-    if(s0<278)for(const [v,r,c] of [[4.6,.225,0xc95a5e],[5.4,.175,0x3567b0]])pipe(P(s0,v),P(Math.min(s1,278),v),C-.35,r,c,12);
+    // At the gallery entrance the pipes and suspended ladder trays sit below
+    // the white crossbeams. Fit this photographed bay only, not the entire tunnel.
+    const entryBay=s0===0;
+    const entryPipes=[[-.22,.17,0xa52f3c],[-5.24,.16,0xad3543],[-5.85,.11,0x243d6e]];
+    if(entryBay){
+      const till=s1-.05;
+      // Keep the photographed overhead fit inside this first detail cell.
+      for(const [v,r,c] of entryPipes){
+        const end=v===-.22?v:v+0.12;
+        pipe(P(.4,v),P(till,end),C-.62,r,c,10);
+        for(let s=2.9;s<till;s+=3.1)pipe(P(s-.028,v+(end-v)*s/till),P(s+.028,v+(end-v)*s/till),C-.62,r+.014,0xaeb4b5,10);
+      }
+      for(const v of [-.57,.14]){
+        for(const edge of [-.117,.117])box(s1/2,v+edge,C-.907,.026,.094,s1-.6,0x7b8489);
+        for(let s=.6;s<s1-.2;s+=.31)box(s,v,C-.905,.23,.022,.035,0xa3aaab);
+      }
+      for(const v of [-4.95,.46]){
+        box(s1/2,v,C-.905,.063,.055,s1-.6,0x939a9d);
+        for(let s=3.1;s<s1-1.8;s+=5){
+          box(s,v,C-.963,.13,.056,2.18,0xd6d9d9);
+          box(s,v,C-.982,.08,.019,2.05,{tex:'emit',color:0xf6fcff});
+          for(const ds of [-.8,.8])box(s+ds,v,C-.902,.014,.43,.014,0x747e83);
+        }
+      }
+      for(let s=1.9;s<s1-1;s+=4.6){
+        box(s,-.22,C-.933,1.13,.028,.034,0x8d9599);
+        for(const v of [-.72,.29])box(s,v,C-.905,.016,.55,.018,0x7f898d);
+      }
+      // Suspended white linear grille adjacent to the first lit gallery wall.
+      for(const s of [8.1,21.7]){
+        box(s,-3.45,C-.84,1.65,.19,.27,0xd1d2d0);
+        for(let i=0;i<22;i++)box(s,-4.19+i*.07,C-.815,.022,.10,.275,0x6f797e);
+        for(const v of [-4.13,-2.77])box(s,v,C-.67,.018,.55,.018,0x8e979a);
+      }
+    }else if(s0<278)for(const [v,r,c] of [[4.6,.225,0xc95a5e],[5.4,.175,0x3567b0]])pipe(P(s0,v),P(Math.min(s1,278),v),C-.35,r,c,12);
     if(s1>278){const start=Math.max(s0,278);pipe(P(start,4.6),P(s1,4.6),C-.35,.025,0x8f9596,8);pipe(P(start,-4.2),P(s1,-4.2),C-.35,.06,0x5275a1,8);}
-    for(let s=s0+2;s<s1;s+=5){box(s,0,C-.38,14,.32,.38,0xcbd0ca);pipe(P(s,-6.6),P(s,6.6),C-.55,.035,0x899293,6);
+    for(let s=s0+2;s<s1;s+=5){box(s,0,C-.38,14,.35,entryBay ? .57 : .38,entryBay ? 0xdadad4 : 0xcbd0ca);
+      if(entryBay)continue;
+      pipe(P(s,-6.6),P(s,6.6),C-.55,.035,0x899293,6);
       for(const v of [-4.6,4.6]){box(s+1.3,v,C-.55,.13,.055,2.7,{tex:'emit',color:0xf5fff5});box(s+1.3,v,C-.48,.25,.06,2.9,0xc0c9c7);}
       for(const v of s<278?[4.6,5.4]:[4.6,-4.2])box(s,v,C-.37,.035,.37,.035,0xa5abaa);
       if(pic)box(s,0,C-.025,2.7,.03,2.1,{tex:'emit',color:0xf0f7e9});}
-    if(s0%90===0){sign('반포한강공원 ↑',s0+9,0,F+2.9,3.8,.45);sign('고투몰 G2 ↑',s0+9.1,0,F+2.9,3.8,.45,ROT);
+    if(s0%90===0){
+      // Keep both guide faces under the exposed services, with ample headroom.
+      const signY=F+(entryBay ? 2.55 : 2.9), signH=entryBay ? .38 : .45;
+      sign('반포한강공원 ↑',s0+9,0,signY,3.8,signH);sign('고투몰 G2 ↑',s0+9.1,0,signY,3.8,signH,ROT);
       box(s0+17,6.7,F+.65,.18,1.35,.8,0xb7bdbb);sign('소화전',s0+17,6.57,F+1.5,.6,.2,ROT-PI/2,{bg:'#b24646'});}
   });
 
