@@ -12,7 +12,7 @@ export const meta = {
     {x:379.36,z:-11.21,y:0,w:3.6,nx:-.445,nz:-.896,other:null},
     {x:427.19,z:-31.50,y:0,w:4.3,nx:.896,nz:-.445,other:null},
   ],
-  additionalEntrances: [{"x":373.17,"z":14.53,"y":gardenLevel,"w":2.7,"nx":0.445,"nz":0.896,"other":null},{"x":349.92,"z":26.18,"y":gardenLevel,"w":3,"nx":0.445,"nz":0.896,"other":null},{"x":353.73,"z":15.92,"y":gardenLevel,"w":1.2,"nx":-0.896,"nz":0.445,"other":null}],
+  additionalEntrances: [{"x":373.17,"z":14.53,"y":gardenLevel,"w":2.7,"nx":0.445,"nz":0.896,"other":null,"authoredDoor":true},{"x":349.92,"z":26.18,"y":gardenLevel,"w":3,"nx":0.445,"nz":0.896,"other":null},{"x":353.73,"z":15.92,"y":gardenLevel,"w":1.2,"nx":-0.896,"nz":0.445,"other":null}],
   sources: ['data/osm.json', 'refs/roadview/manifest.json',
     'refs/roadview/gbeast_01_parking_deck.jpg', 'refs/roadview/gbeast_02_bus_yard_road.jpg',
     'refs/roadview/gbeast_03_bus_yard_hedge.jpg', 'refs/interior/famille_back/notes.json',

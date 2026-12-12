@@ -42,7 +42,7 @@ export const meta = {
   claims: [136986976],
   claimRoads: [],
   claimAreas: [],
-  streetEntrances: [{x:3.64,z:166.74,y:11.5,w:4.4,nx:.359,nz:.933,other:null}],
+  streetEntrances: [{x:3.64,z:166.74,y:11.5,w:4.4,nx:.359,nz:.933,other:null,authoredDoor:true}],
   sources: [
     'https://ko.wikipedia.org/wiki/JW_메리어트_호텔_서울',
     'https://www.marriott.com/ko/hotels/seljw-jw-marriott-hotel-seoul/dining/',
