@@ -3254,15 +3254,31 @@ function buildPlace(K,facadeGround=relief) {
       }
     }
   });
-  K.texture('ccHosPersian',384,512,(g,w,h)=>{
-    g.fillStyle='#914132';g.fillRect(0,0,w,h);
-    for(const [i,c,b]of [[8,'#d8bc88',13],[24,'#243c52',8],[39,'#d6b68a',5]]){g.strokeStyle=c;g.lineWidth=b;g.strokeRect(i,i,w-i*2,h-i*2);}
-    for(let y=50;y<h-40;y+=34)for(let x=45;x<w-30;x+=36){g.strokeStyle='#d4af7a';g.lineWidth=2;g.beginPath();g.moveTo(x,y-7);g.lineTo(x+6,y);g.lineTo(x,y+7);g.lineTo(x-6,y);g.closePath();g.stroke();}
-  },[2.25,1.95]);
+  // Operator's B1 lounge photo: grey herringbone field with pale timber
+  // dividing strips. Draw an original seamless 8-cell parquet pattern.
+  K.texture('ccHosLoungeHerringbone',256,256,(g,w,h)=>{
+    const cell=w/8,wrap=n=>(n%8+8)%8;
+    const tones=['#877e72','#91897e','#807970','#9d9488','#8f8579','#a39a8c'];
+    g.fillStyle='#756d62';g.fillRect(0,0,w,h);
+    for(let row=-3;row<8;row++)for(let col=-3;col<8;col++){
+      const phase=wrap(col+row);
+      if(phase!==0&&phase!==4)continue;
+      const x=col*cell,z=row*cell,horizontal=phase===0;
+      const planks=horizontal?[4*cell,cell]:[cell,4*cell];
+      g.fillStyle=tones[(wrap(col)*11+wrap(row)*17+phase)%tones.length];
+      g.fillRect(x+1,z+1,planks[0]-2,planks[1]-2);
+      for(let j=0;j<18;j++){
+        const across=2+(j*13)%Math.floor(cell-4),along=3+(j*19)%Math.floor(4*cell-7);
+        const length=3+(j*7)%Math.max(3,Math.min(19,Math.floor(4*cell-along-3)));
+        g.fillStyle=j%3===0?'rgba(222,211,193,.19)':'rgba(69,60,50,.13)';
+        g.fillRect(x+(horizontal?along:across),z+(horizontal?across:along),horizontal?length:1,horizontal?1:length);
+      }
+    }
+  },[.94,.94]);
   // Restore the already reviewed sofa/tub-chair islands, now on the correct B1
   // floor beneath the interior court. No terminal furniture is placed outdoors.
   const hosLoungeKit=K;
-  K.detail({name:'하우스 라운지 · 여섯 러그와 소파 · 28명',floor:'B1',y0:YB1,y1:0,poly:hosRoofHole},()=>{
+  K.detail({name:'하우스 라운지 · 헤링본과 여섯 좌석군 · 28명',floor:'B1',y0:YB1,y1:0,poly:hosRoofHole},()=>{
     const K={...hosLoungeKit,
       box:o=>hosLoungeKit.box({...o,y:(o.y??0)+YB1}),
       cyl:o=>hosLoungeKit.cyl({...o,y:(o.y??0)+YB1}),
@@ -3283,18 +3299,24 @@ function buildPlace(K,facadeGround=relief) {
       lbox(ss,tt-.14,.17,.22,.765,.018,0xc4ad89,{solid:false});
     };
     const visitor=(ss,tt,angle,n)=>lperson(ss,tt,0,{sit:true,rotY:angle,shirt:[0xd7c6ad,0x383c38,0xf0e6d3,0x7d6858,0x88989a,0x544e49][n%6]});
+    const loungeWood={tex:'wood',color:0x916142,gloss:.28};
     const tub=(ss,tt,angle,n)=>{
       const q=P(ss,tt),rot=angle;
-      K.cyl({x:q[0],z:q[1],y:.14,r:.34,h:.31,mat:0xa7a53c,seg:12,solid:false});
-      // Curved back occupies the rear half, with the open side facing the table.
+      K.cyl({x:q[0],z:q[1],y:.10,r:.345,h:.115,mat:{color:0xa68b66,gloss:.43},seg:16,solid:false});
+      K.cyl({x:q[0],z:q[1],y:.215,r:.34,h:.235,mat:0x9a9840,seg:16,solid:false});
+      // Bent timber wraps the outside, leaving the olive fabric visible
+      // above the shell and across the open side facing the table.
       for(let k=0;k<9;k++){
         const a=rot+PI/2+k*PI/8;
-        K.box({x:q[0]+Math.sin(a)*.30,z:q[1]+Math.cos(a)*.30,y:.40,w:.16,d:.12,h:.38,rotY:a,mat:0xa7a53c,solid:false});
+        K.box({x:q[0]+Math.sin(a)*.30,z:q[1]+Math.cos(a)*.30,y:.40,w:.16,d:.12,h:.31,rotY:a,mat:0xa7a53c,solid:false});
+        K.box({x:q[0]+Math.sin(a)*.325,z:q[1]+Math.cos(a)*.325,y:.215,w:.15,d:.076,h:.43,rotY:a,mat:loungeWood,solid:false});
       }
       visitor(ss,tt,angle,n);
     };
     for(const [row,ss]of [101.8,106.95,112.1].entries())for(const [col,tt]of [25.7,29.9].entries()){
-      K.hpoly('ccHosPersian',RECT(ss-2.1,tt-1.45,ss+2.1,tt+1.45),.057,true);
+      const outer=RECT(ss-2.1,tt-1.45,ss+2.1,tt+1.45),field=RECT(ss-1.91,tt-1.29,ss+1.91,tt+1.29);
+      K.hpoly({tex:'wood',color:0xc6a778},outer,.057,true,[field],R);
+      K.hpoly('ccHosLoungeHerringbone',field,.057,true,null,R+PI/4);
       const idx=row*2+col;
       if(idx===1||idx===4){
         table(ss,tt,.54);
@@ -3304,7 +3326,12 @@ function buildPlace(K,facadeGround=relief) {
         for(const d of [-1.28,1.28]){
           lbox(ss+d,tt,.75,2.3,.10,.13,{tex:'wood',color:0x5c3c2c},{solid:false});
           lbox(ss+d,tt,.73,2.3,.23,.22,0xa34a2f,{solid:false});
-          lbox(ss+d+Math.sign(d)*.31,tt,.14,2.3,.43,.48,0xa34a2f,{solid:false});
+          const side=Math.sign(d),back=ss+d+side*.31;
+          lbox(back,tt,.14,2.3,.39,.51,loungeWood,{solid:false});
+          lbox(back+side*.07,tt,.035,2.18,.40,.055,0xb48656,{solid:false});
+          lbox(back-side*.065,tt,.16,2.28,.83,.10,0x9c4233,{solid:false});
+          for(let j=0;j<17;j++)
+            lbox(back-side*.081,tt+(j-8)*.128,.085,.116,.49,.36,j%3===0?0xaa5040:0x9d4738,{solid:false});
           for(const side of [-1.06,1.06])lbox(ss+d,tt+side,.73,.17,.43,.24,0xa34a2f,{solid:false});
           for(const side of [-.71,0,.71])lbox(ss+d-.03*Math.sign(d),tt+side,.58,.66,.45,.045,0xb45a3c,{solid:false});
           for(const side of [-.67,.67])visitor(ss+d,tt+side,d<0?R:R+PI,idx*4+(side>0?1:0)+(d>0?2:0));
