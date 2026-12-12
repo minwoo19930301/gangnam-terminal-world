@@ -1,4 +1,10 @@
 {
+  "flower_market_3f_glazed_entrance_detail": {
+    "walkthrough_photo": "https://honeybee-home.tistory.com/entry/고터꽃시장-가는법-총정리｜고속터미널-꽃시장-지하철-출구-지도-사진",
+    "date": "2026-01-18",
+    "observation": "에스컬레이터 상부 사진에 검은 영문 병기 층 안내판, 삼각 띠가 붙은 통유리, 긴 손잡이, 안쪽 라탄 바구니 진열이 한 화면에 보인다.",
+    "model": "경부선 3층 기존 문턱과 2.4m 게임 개구부를 유지하고 실제 사진에 맞춰 안내판·고정 유리·손잡이와 바깥에서 보이는 바구니를 새로 그렸다. 손잡이 위치와 바구니 수량은 게임 비례로 적용한다. 동선이나 실측값을 새로 확정하지 않았다."
+  },
   "daiso_homewear_and_checkout_20261127": {
     "지점": "다이소 강남고속버스터미널점, 신반포로 194 서울고속버스터미널 B1 44호",
     "네이버지도": "https://map.naver.com/p/entry/place/931234931",
