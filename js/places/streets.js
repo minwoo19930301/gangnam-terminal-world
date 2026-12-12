@@ -3661,6 +3661,17 @@ function buildSeoulStMaryFrontage(K) {
     g.fillStyle='#26373e';g.fillRect(0,0,w,h);
     g.fillStyle='#566167';for(let i=0;i<w;i+=8)g.fillRect(i,0,1,h);
   },[2.2,2.4]);
+  K.texture('cmc-south-canopy-soffit',768,432,(g,w,h)=>{
+    g.fillStyle='#b3b6b4';g.fillRect(0,0,w,h);
+    const rnd=K.rand(481);
+    const cols=8,rows=5,dx=w/cols,dy=h/rows;
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      g.fillStyle=['#c0c4c0','#b9bfbb','#bcc1bd','#b8bdb9'][(i*3+j*7)%4];
+      g.fillRect(i*dx+1.4,j*dy+1.4,dx-2.8,dy-2.8);
+    }
+    g.fillStyle='#646f661f';
+    for(let i=0;i<1900;i++)g.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1);
+  },[11.6,6.4]);
   const [x,z]=P(24,1);
   const box=(u,v,y,w,d,h,mat,opts={})=>{const [x,z]=P(u,v);K.box({x,z,y,w,d,h,mat,rotY:theta,solid:false,...opts});};
   const plaque=(text,u,v,y,w,h,opts={})=>{const [x,z]=P(u,v);K.sign(text,{x,z,y,w,h,rotY:theta,fg:'#e8efea',bg:null,bold:true,...opts});};
@@ -3787,8 +3798,27 @@ function buildSeoulStMaryFrontage(K) {
     box(22,-1.19,4.24,7.66,.28,.58,0x3a555d);
     plaque('서울성모병원 본관 · 남문',22,-1.01,4.53,5.8,.29);
     for(const u of [18.2,25.8])wall(u,-1.42,u,0,-.28,4.8,0x929e9d);
-    box(22,1.93,4.91,11.6,6.4,.26,0x82908c,{bottom:0xc0c8c0});
+    // The visitor photo shows the larger canopy above the shuttle
+    // approach with a grey jointed underside and inset circular lights.
+    box(22,1.93,4.91,11.6,6.4,.26,0x82908c,{skip:['bottom']});
+    K.quad('cmc-south-canopy-soffit',[[16.2,-1.27],[16.2,5.13],[27.8,5.13],[27.8,-1.27]]
+      .map(([u,v])=>{const [x,z]=P(u,v);return [x,4.908,z];}),[0,-1,0],[[0,0],[0,1],[1,1],[1,0]]);
+    box(22,5.11,4.92,11.54,.055,.095,0xa7aeac);
+    for(const u of [17.72,20.58,23.42,26.28])for(const v of [.25,3.55]){
+      const [x,z]=P(u,v);
+      K.cyl({x,z,y:4.885,r:.135,h:.025,seg:14,mat:0x767d79,solid:false});
+      K.cyl({x,z,y:4.881,r:.100,h:.008,seg:14,mat:{tex:'emit',color:0xffefcf},solid:false});
+    }
     for(const u of [16.65,27.35])box(u,4.0,-.36,.29,.29,5.4,0x7a8481,{solid:true});
+    // Text-only landmark for the operator-confirmed pick-up outside the
+    // south door. Set off the doorway centre; it does not mark a surveyed bay.
+    const stopU=25.80,stopV=3.96;
+    for(const off of [-.54,.54])box(stopU+off,stopV,3.09,.033,.033,1.82,0x687479);
+    box(stopU,stopV,2.59,2.18,.073,.50,0x183b6b);
+    plaque('셔틀버스 승강장',stopU,stopV+.047,2.84,1.98,.32,
+      {fg:'#f3f5f5',pxPerM:160});
+    plaque('셔틀버스 승강장',stopU,stopV-.047,2.84,1.98,.32,
+      {fg:'#f3f5f5',pxPerM:160,rotY:theta+Math.PI});
     // The Marriott and Firstige archive photos show the rounded core on
     // the Sapyeong-daero / north elevation. From the Digital Library the
     // opposite elevation has a flat narrow glazed strip instead.

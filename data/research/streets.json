@@ -1,4 +1,10 @@
 {
+  "seoul_st_mary_south_canopy_shuttle": {
+    "official_boarding": "https://www.cmcseoul.or.kr/hospitalguide.map.sp",
+    "boarding_photo": "https://blog.naver.com/ranuu9493/221590253284?viewType=pc",
+    "observation": "운영사는 대중교통 셔틀 원내 탑승 위치를 본관 남문 앞으로 안내한다. 2019 승강장 현장 사진에서 남문 쪽 큰 회색 패널 천장, 원형 매입등과 파란 셔틀 안내를 확인했다.",
+    "fit": "기존 남문 캐노피 아래를 패널 줄눈과 조명으로 보강하고 문 옆에 텍스트 표지를 달았다. 외부 소형 승강장 지붕 및 셔틀 정차선의 정확한 위치와 현황은 확인하지 못해 새로 배치하지 않았다. 기존 문턱·보도·차로·기둥 충돌은 유지한다."
+  },
   "mido_308_facing_approach": {
     "photo_2024": "https://www.mt.co.kr/amp/estate/2024/04/28/2024042614133336907",
     "second_ground_view": "https://www.dpnews.co.kr/news/articleView.html?idxno=246",
