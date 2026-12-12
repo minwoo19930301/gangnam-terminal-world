@@ -1711,7 +1711,7 @@ function buildPlace(K,facadeGround=relief) {
     const ds=face==='N'?-.14:face==='S'?.14:0,dt=face==='E'?.14:face==='W'?-.14:0;
     lbox(s+ds,t+dt,face==='N'||face==='S'?.045:.32,face==='N'||face==='S'?.32:.045,YB1+.49,.58,0x3f6b45,{solid:false});
   };
-  const spVitrine=(r,seed=0,stock=true,middleShelf=true,customDisplay)=>{
+  const spVitrine=(r,seed=0,stock=true,middleShelf=true,customDisplay,chefsStage=false)=>{
     if(!b1Safe(r))return false;
     const[s0,t0,s1,t1]=spBounds(r),s=(s0+s1)/2,t=(t0+t1)/2,ds=s1-s0,dt=t1-t0,cut=Math.min(.25,ds*.22,dt*.16);
     const shape=(pad=0)=>[[s0+cut-pad,t0-pad],[s1-cut+pad,t0-pad],[s1+pad,t0+cut-pad],[s1+pad,t1-cut+pad],[s1-cut+pad,t1+pad],[s0+cut-pad,t1+pad],[s0-pad,t1-cut+pad],[s0-pad,t0+cut-pad]].map(p=>P(...p));
@@ -1724,10 +1724,37 @@ function buildPlace(K,facadeGround=relief) {
       return true;
     }
     K.prism(shape(),YB1,YB1+.70,{mat:{tex:'wood',color:0x63422a}});
-    K.prism(shape(.06),YB1+.70,YB1+.80,{mat:{tex:'marble',color:0xece3cf,gloss:.7},solid:false});
-    K.prism(shape(-.025),YB1+.81,YB1+1.13,{mat:'glass',solid:false});
-    for(const yy of [.08,.66,1.13])K.prism(shape(.015),YB1+yy,YB1+yy+.025,{mat:b1Brass,solid:false,top:false,bottom:false});
-    const pp=shape(-.025);for(const[x,z]of pp)entryTubeWorld([x,YB1+.80,z],[x,YB1+1.14,z],.022,b1Brass);
+    if(chefsStage){
+      // Green-veined top and brass band in the opening photo. Keep the
+      // same solid polygon underneath the display.
+      K.prism(shape(.055),YB1+.69,YB1+.748,{mat:b1Brass,solid:false,top:false,bottom:false});
+      K.prism(shape(.06),YB1+.748,YB1+.80,{
+        mat:{tex:'marble',color:0x717f64,gloss:.68},top:{tex:'marble',color:0xc9c7ae,gloss:.60},solid:false
+      });
+    }else K.prism(shape(.06),YB1+.70,YB1+.80,{mat:{tex:'marble',color:0xece3cf,gloss:.7},solid:false});
+    if(chefsStage){
+      // Curved service glass, with a small radius at the upper visitor edge.
+      // Each ring doubles as the short-end glass; no collision or ceiling is added.
+      const stops=[[.81,-.026],[.98,-.026],[1.045,-.040],[1.10,-.078],[1.131,-.133]];
+      const rings=stops.map(([,pad])=>shape(pad));
+      for(let j=0;j<rings.length-1;j++)for(let i=0;i<8;i++){
+        const k=(i+1)%8,a=rings[j][i],b=rings[j][k],c=rings[j+1][k],d=rings[j+1][i];
+        const lo=YB1+stops[j][0],hi=YB1+stops[j+1][0];
+        const u=new K.THREE.Vector3(b[0]-a[0],0,b[1]-a[1]);
+        const v=new K.THREE.Vector3(d[0]-a[0],hi-lo,d[1]-a[1]);
+        const normal=u.cross(v).normalize().toArray();
+        K.quad('glass',[[a[0],lo,a[1]],[b[0],lo,b[1]],[c[0],hi,c[1]],[d[0],hi,d[1]]],normal);
+      }
+      const top=rings.at(-1);
+      K.hpoly('glass',top,YB1+stops.at(-1)[0],true);
+      K.prism(shape(-.137),YB1+1.119,YB1+1.134,{mat:b1Brass,solid:false,top:false,bottom:false});
+      K.prism(shape(-.141),YB1+1.108,YB1+1.116,{mat:{tex:'emit',color:0xffe2ac},solid:false,top:false,bottom:false});
+    }else{
+      K.prism(shape(-.025),YB1+.81,YB1+1.13,{mat:'glass',solid:false});
+      K.prism(shape(.015),YB1+1.13,YB1+1.155,{mat:b1Brass,solid:false,top:false,bottom:false});
+      for(const[x,z]of shape(-.025))entryTubeWorld([x,YB1+.80,z],[x,YB1+1.14,z],.022,b1Brass);
+    }
+    for(const yy of [.08,.66])K.prism(shape(.015),YB1+yy,YB1+yy+.025,{mat:b1Brass,solid:false,top:false,bottom:false});
     if(middleShelf)lbox(s,t,ds-.14,dt-.14,YB1+.96,.012,'glass',{solid:false});
     const rows=Math.max(1,Math.floor((ds-.22)/.27)),cols=Math.max(1,Math.floor((dt-.22)/.27));
     for(let i=0;stock&&i<rows;i++)for(let j=0;j<cols;j++){
@@ -1980,7 +2007,7 @@ function buildPlace(K,facadeGround=relief) {
     const cake=cell.name==='키친205'||cell.name==='쇼토';
     if(retail){
       if(caseRect){BPrism(caseRect,YB1,.9,{tex:'wood',color:0xd3c6af});for(let j=0;j<4;j++)BPrism(caseRect,YB1+.9+j*.4,.04,0xe6dcc9,false);}
-    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake,!cake);
+    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake,!cake&&!chefStage,undefined,chefStage);
     if(cell.name==='어나더팜'&&caseRect){
       const [a,b,c,d]=spBounds(caseRect),[x,z]=P((a+c)/2,(b+d)/2);
       anotherPalmEdition(K,x,YB1+1.155,z,F[face]+PI);
