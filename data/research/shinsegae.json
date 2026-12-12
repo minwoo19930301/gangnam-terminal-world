@@ -1,4 +1,9 @@
 {
+  "cinema_rotary_pier_soffit_b1": {
+    "walkthrough_photo": "https://nareumlog.tistory.com/37",
+    "observation": "현장 사진에서 원형 홀 좌석 옆 밝은 사각 기둥이 위쪽에서 넓게 휘어 천장으로 이어지고, 양옆에 선조명이 보인다.",
+    "model": "기존 광장 좌석 옆에 기둥 한 개와 새 천장 조명을 모델링했다. 홍보물은 제외했고 기둥 중심과 조명 치수는 실측값이 아닌 사진 기반 근사다. 유리문과 주요 통로는 손대지 않았다."
+  },
   "cinema_rotary_glazed_locker_threshold_b1": {
     "operator_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
     "walkthrough_photo": "https://nareumlog.tistory.com/37",

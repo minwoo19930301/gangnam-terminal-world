@@ -2636,6 +2636,44 @@ export function build(K) {
         }
       });
     }
+    // The April photo shows a square pier that opens into a broad soffit
+    // above the seating. Keep the flared part high and the base to the
+    // side of the public routes. Floor map does not provide its dimensions.
+    {
+      const [x,z]=rotaryPlan(633,1049),[ex,ez]=rotaryPlan(634,1049);
+      const len=Math.hypot(ex-x,ez-z),ux=(ex-x)/len,uz=(ez-z)/len;
+      const nx=-uz,nz=ux,rotY=Math.atan2(-uz,ux);
+      const point=(u,v,h)=>[x+ux*u+nx*v,y+h,z+uz*u+nz*v];
+      const shell=0xdad6c9,base=0xb1ada1;
+      const profiles=[[0,.425,.36],[1.94,.425,.36],[2.34,.441,.361],
+        [2.70,.52,.363],[3.08,.68,.370],[3.43,.90,.384],[3.76,1.18,.400],
+        [4.04,1.51,.425],[4.26,1.84,.451],[4.445,2.18,.47]];
+      const outline=(h,w,d)=>[point(-w,-d,h),point(-w,d,h),point(w,d,h),point(w,-d,h)];
+      const normals=[[-ux,0,-uz],[nx,0,nz],[ux,0,uz],[-nx,0,-nz]];
+      for(let j=0;j<profiles.length-1;j++){
+        const lower=outline(...profiles[j]),upper=outline(...profiles[j+1]);
+        for(let k=0;k<4;k++){
+          const n=(k+1)%4;
+          // Smooth, otherwise each step reads as a horizontal seam.
+          const dh=profiles[j+1][0]-profiles[j][0];
+          const widen=profiles[j+1][k%2?2:1]-profiles[j][k%2?2:1];
+          K.quad(shell,[lower[k],upper[k],upper[n],lower[n]],[normals[k][0],-widen/dh,normals[k][2]]);
+        }
+      }
+      K.box({x,z,y:y+.008,w:.858,d:.736,h:.067,rotY,mat:base,solid:false});
+      K.phys.addPolyWalls(outline(0,.425,.36).map(([px,,pz])=>[px,pz]),y,y+2.34,.015);
+      // Parallel warm-white edges and panel reveals recessed against the
+      // original ceiling, not new bulkheads or dividers across walkways.
+      const bar=(u,v,h,w,d,hei,mat)=>{
+        const [px,py,pz]=point(u,v,h);K.box({x:px,z:pz,y:py,w,d,h:hei,rotY,mat,solid:false});
+      };
+      for(const v of [-.49,.49]){
+        bar(0,v,4.391,4.36,.087,.025,0x8f8a80);
+        bar(0,v,4.383,4.28,.039,.012,{tex:'emit',color:0xfff1cc});
+      }
+      for(const [u,v] of [[-.98,-.77],[.98,-.77],[-.98,.77],[.98,.77]])
+        bar(u,v,4.430,.014,.45,.010,0x999185);
+    }
     // The bookshop and cinema frontages live on the public rotary layout
     // outside the tower's above-ground bounds. Mount directions in that
     // world frame, not in the clipped shop-cell coordinate system below.
