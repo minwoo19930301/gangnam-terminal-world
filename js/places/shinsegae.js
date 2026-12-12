@@ -3040,6 +3040,45 @@ export function build(K) {
       bb(W/2,back,.92*w,.18,y+2.87,.22,ivory);
       sg('TWELVE WONDER BAR',W/2,.062,y+3.27,w-.15,.16,{bg:null,fg:'#494039',bold:true,pxPerM:160});
     }
+    function marketCheeseCase(u,v){
+      // The field photo shows portion cheese in the same gourmet counter
+      // run as truffle. This adjacent model bay is not a surveyed location.
+      const black=0x282524, gold=0xb59467, mosaic=0x3a423e;
+      const draw=(U,V,w,d,yy,h,mat)=>box(U,V,w,d,y+yy,h,mat,{solid:false});
+      const clearGlass=K.material('ssg_cheese_case_glass',new K.THREE.MeshLambertMaterial({
+        color:0xeee2cd,transparent:true,opacity:.13,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      draw(u,v,.62,2.53,0,.14,black);
+      draw(u,v,.60,2.51,.14,.81,mosaic);
+      for(let n=0;n<11;n++)draw(u-.308,v-1.12+n*.222,.015,.208,.17,.72,n%3===0?0x475149:mosaic);
+      draw(u,v,.65,2.55,.91,.065,black);
+      for(const yy of [.19,.78,.947,1.41])draw(u-.334,v,.026,2.55,yy,.025,gold);
+      draw(u-.31,v,.023,2.53,.98,.43,clearGlass);
+      draw(u,v,.66,2.52,1.42,.024,clearGlass);
+      for(const d of [-1.245,1.245]){
+        draw(u,v+d,.66,.022,.98,.43,clearGlass);
+        draw(u-.312,v+d,.034,.034,.97,.48,gold);
+      }
+      draw(u-.24,v,.032,2.40,1.383,.018,{tex:'emit',color:0xffe7af});
+      const rind=[0xd0a45a,0x845637,0xd4c0ab,0xbf8e5a,0xb6854a,0xc79860];
+      const inner=[0xf3dfa0,0xf2cb79,0xf3e9ce,0xf0d6a0,0xf7de93,0xeaca84];
+      for(let n=0;n<6;n++){
+        const z=v-1.011+n*.40;
+        draw(u-.075,z,.49,.36,.975,.025,0x514332);
+        cyl(u+.04,z,y+1.003,.112,.092,rind[n],false,14);
+        cyl(u+.04,z,y+1.095,.102,.012,inner[n],false,14);
+        // Cut wedges, not generic rectangular packages. Alternate soft
+        // white, natural yellow and darker rind without claiming varieties.
+        const a=P(u-.22,z-.143),b=P(u-.227,z+.138),c=P(u-.063,z+.056);
+        K.prism([a,b,c],y+1.005,y+1.073,{mat:inner[n],side:rind[n],solid:false,walkTop:false});
+        draw(u-.248,z,.028,.17,1.02,.062,0xece0b8);
+      }
+      // Compact scale and plain prep shelf behind the case, within the
+      // available surround; no price list or stock levels are inferred.
+      draw(u+.255,v+.78,.12,.45,1.017,.06,0xa9aaa2);
+      draw(u+.254,v+.80,.11,.23,1.083,.12,0x45443a);
+      sign('포션치즈',u-.352,v,y+.555,'W',1.51,.23,{bg:null,fg:'#f0dfbc',bold:false,pxPerM:150});
+    }
     function marketRiceMill(u,v){
       // The photographed rice-milling service is near 발효:곳간. This
       // existing market bay is a placement estimate, not a surveyed counter.
@@ -3396,8 +3435,9 @@ export function build(K) {
         for(let rowU=mU0+1.8;rowU<mU1-1;rowU+=3.1)for(let v=mV0+3;v<mV1-2.2;v+=6.1){
           // The last gondola formerly left only 0.24 m in front of the adjoining specialty bay.
           // Balance the two customer aisles without removing any stock or narrowing the shop footprint.
-          const besideTruffles=rowU>mU1-2 && Math.abs(v-(mV0+21.3))<.01;
-          const u=besideTruffles?rowU-1.05:rowU;
+          const besideSpecialty=rowU>mU1-2 &&
+            [21.3,27.4].some(offset=>Math.abs(v-(mV0+offset))<.01);
+          const u=besideSpecialty?rowU-1.05:rowU;
           if(!clear(u,v,1.1,4.4))continue;
           // This bay is immediately beside the existing meat/seafood department sign.
           // Its position within the market is fitted to a previous grocery fixture.
@@ -3513,6 +3553,10 @@ export function build(K) {
           // The market polygon starts just inside its guide bounding box.
           // Keep the timber stock 10 cm farther in so the eligible bays pass the same perimeter test.
           const u=mU1-.45;if(!clear(u,v,.5,2.6))continue;
+          if(Math.abs(v-(mV0+27))<.01&&clear(mU1-.54,v,.68,2.55)){
+            marketCheeseCase(mU1-.54,v);
+            continue;
+          }
           if(Math.abs(v-(mV0+24))<.01&&clear(mU1-.54,v,.68,2.55)){
             // A previously empty timber surround opposite a customer cross aisle.
             // Only the market boundary, not this individual cabinet, is on the guide.
