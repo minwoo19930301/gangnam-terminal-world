@@ -2532,6 +2532,148 @@ export function build(K) {
     // This is a photo-anchored registration, not a metric survey; its remaining
     // source scale uncertainty is recorded in plan_transform_B1.
     boutiqueLobby(K,y);
+    // This is the glazed vestibule on the department-store side of the
+    // arcade, not the blue G5 doors within Goto Mall. Its public threshold
+    // and fork stay in place. New finishes never cross the moving leaf.
+    {
+      const a=rotaryPlan(577,998.5),b=rotaryPlan(577,1056.2),publicSide=rotaryPlan(610,1027);
+      const w=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/w,dz=(b[1]-a[1])/w;
+      const side=Math.sign((publicSide[0]-a[0])*-dz+(publicSide[1]-a[1])*dx);
+      const nx=-dz*side,nz=dx*side,rotY=Math.atan2(-dz,dx);
+      const pt=(s,d)=>[a[0]+dx*s+nx*d,a[1]+dz*s+nz*d];
+      const trim=(s,d,h,width,depth,height,mat)=>{
+        const [x,z]=pt(s,d);
+        K.box({x,z,y:y+h,w:width,d:depth,h:height,rotY,mat,solid:false});
+      };
+      const black=0x222526,steel=0x424649,band=0xb8c5c8;
+      // Fill the former cream gap above the glazing with the dark header
+      // and opaque ceiling return visible in the April 2025 walk-up photo.
+      trim(w/2,.046,3.35,w,.14,.46,black);
+      trim(w/2,.096,3.35,w,.045,.035,steel);
+      trim(w/2,.046,3.81,w,.14,.63,0xcac5b8);
+      trim(w/2,.15,3.78,w,.28,.08,0xaca69d);
+      K.texture('ssg_rotary_threshold_brick',192,96,(g,ww,hh)=>{
+        g.fillStyle='#867e72';g.fillRect(0,0,ww,hh);
+        for(let j=0;j<6;j++)for(let i=-1;i<4;i++){
+          const c=[156,163,170,177][((i+1)*7+j*3)%4];
+          g.fillStyle='rgb('+c+','+(c-7)+','+(c-17)+')';
+          g.fillRect(i*48+(j%2)*24+1,j*16+1,46,14);
+        }
+      },[.82,.42]);
+      // Clad only the narrow edge in front of the existing fixed panel;
+      // this is the pier between the vestibule and the open parallel hall.
+      const pierClose=.36;
+      trim(pierClose/2,.065,.02,pierClose,.18,3.74,'ssg_rotary_threshold_brick');
+      trim(pierClose/2,.082,.024,pierClose+.012,.19,.08,0x8b857a);
+      for(const [l,r] of [[pierClose+.02,w*.27-.025],[w*.73+.025,w-.025]]){
+        trim((l+r)/2,.064,1.04,r-l,.013,.103,band);
+        trim((l+r)/2,.070,1.15,r-l,.012,.025,steel);
+        for(let t=l+.065;t<r-.03;t+=.155)
+          trim(t,.074,1.064,.067,.007,.041,0xf2eee0);
+      }
+      // Stone sill, and yellow tactile dots on the room side as photographed.
+      trim(w/2,.018,.006,w,.125,.008,0x736d61);
+      trim(w/2,.22,.008,w-.12,.21,.008,0x9b8450);
+      for(let s=.15;s<w-.13;s+=.122)for(const d of [.16,.22,.28]){
+        const [x,z]=pt(s,d);
+        K.cyl({x,z,y:y+.017,r:.019,h:.007,seg:6,caps:false,mat:0xc4a768,solid:false});
+      }
+      const [gx,gz]=pt(w*.48,.135);
+      K.sign('비상구',{x:gx,z:gz,y:y+3.56,w:.33,h:.17,rotY:Math.atan2(nx,nz),offset:.015,
+        bg:'#12644a',fg:'#e3ffff',pxPerM:190});
+    }
+    // April 2025 walk-up photo: dark woven bistro seating in the public
+    // rotary, distinct from Camel Coffee's own seating. Keep it away from
+    // the door, the default spawn and the routes to both shop fronts.
+    const rotarySeats=[rotaryPlan(644,1038),rotaryPlan(626,1030)];
+    K.texture('ssg_rotary_weave',64,64,(g,w,h)=>{
+      g.fillStyle='#382d22';g.fillRect(0,0,w,h);
+      for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+        g.fillStyle=(i+j)%2?'#675747':'#7c6852';
+        g.fillRect(i*8+((i+j)%2?1:3),j*8+2,(i+j)%2?6:2,4);
+      }
+    },[.14,.14]);
+    for(let table=0;table<rotarySeats.length;table++){
+      const [tx,tz]=rotarySeats[table],frame=0x302c27,top=0x68605a;
+      K.detail({floor:'B1',y0:y,y1:y+1.2,rect:[tx-1.05,tz-1.05,tx+1.05,tz+1.05],
+        name:'메가박스 앞 원형 광장 · 공용 좌석'},kit=>{
+        kit.cyl({x:tx,z:tz,y:y+.696,r:.37,h:.038,seg:20,mat:top,solid:false});
+        kit.cyl({x:tx,z:tz,y:y+.671,r:.374,h:.026,seg:20,mat:frame,solid:false});
+        kit.cyl({x:tx,z:tz,y:y+.05,r:.043,h:.63,seg:8,mat:frame,solid:false});
+        for(const yaw of [.42,Math.PI/2+.42])
+          kit.box({x:tx,z:tz,y:y+.025,w:.56,h:.035,d:.039,rotY:yaw,mat:frame,solid:false});
+        kit.phys.addPolyWalls(Array.from({length:10},(_,i)=>{
+          const a=i*Math.PI/5;return [tx+.37*Math.cos(a),tz+.37*Math.sin(a)];
+        }),y,y+.74,.012);
+        for(const a of (table?[1.52,4.46]:[.48,3.56])){
+          const cx=tx+.66*Math.cos(a),cz=tz+.66*Math.sin(a);
+          const nx=-Math.cos(a),nz=-Math.sin(a),yaw=Math.atan2(nx,nz);
+          const pt=(s,h,d)=>[cx+nz*s+nx*d,y+h,cz-nx*s+nz*d];
+          const chair=(s,d,h,w,l,hei,mat=frame)=>{
+            const [x,yy,z]=pt(s,h,d);kit.box({x,z,y:yy,w,d:l,h:hei,rotY:yaw,mat,solid:false});
+          };
+          for(const s of [-.166,.166])for(const d of [-.158,.158])
+            chair(s,d,.025,.025,.025,.41);
+          chair(0,0,.405,.426,.387,.025);
+          chair(0,0,.430,.391,.350,.023,'ssg_rotary_weave');
+          for(const s of [-.139,.139])chair(s,-.175,.425,.023,.035,.19);
+          const oval=(i,f=1)=>{const b=i*Math.PI/8,t=Math.sin(b)*f;return pt(Math.cos(b)*.192*f,.738+t*.220,-.182-t*.036);};
+          for(let i=0;i<16;i++){
+            const e=oval(i),f=oval(i+1),g=oval(i+1,.88),h=oval(i,.88);
+            kit.quad(frame,[e,f,g,h],[nx,0,nz]);
+            kit.quad(frame,[h,g,f,e],[-nx,0,-nz]);
+          }
+          // A backed woven surface, with UVs in the local chair plane.
+          const mid=pt(0,.738,-.182),texUV=i=>[.50+.44*Math.cos(i*Math.PI/8),.50+.44*Math.sin(i*Math.PI/8)];
+          for(let i=0;i<16;i++){
+            const a=oval(i,.88),b=oval(i+1,.88),u=texUV(i),v=texUV(i+1);
+            kit.quad('ssg_rotary_weave',[mid,a,b,b],[nx,0,nz],[[.5,.5],u,v,v]);
+            kit.quad('ssg_rotary_weave',[mid,b,a,a],[-nx,0,-nz],[[.5,.5],v,u,u]);
+          }
+          kit.phys.addPolyWalls([[-.215,-.21],[.215,-.21],[.215,.20],[-.215,.20]].map(([s,d])=>{
+            const [x,,z]=pt(s,0,d);return [x,z];
+          }),y,y+.95,.012);
+        }
+      });
+    }
+    // The April photo shows a square pier that opens into a broad soffit
+    // above the seating. Keep the flared part high and the base to the
+    // side of the public routes. Floor map does not provide its dimensions.
+    {
+      const [x,z]=rotaryPlan(633,1049),[ex,ez]=rotaryPlan(634,1049);
+      const len=Math.hypot(ex-x,ez-z),ux=(ex-x)/len,uz=(ez-z)/len;
+      const nx=-uz,nz=ux,rotY=Math.atan2(-uz,ux);
+      const point=(u,v,h)=>[x+ux*u+nx*v,y+h,z+uz*u+nz*v];
+      const shell=0xdad6c9,base=0xb1ada1;
+      const profiles=[[0,.425,.36],[1.94,.425,.36],[2.34,.441,.361],
+        [2.70,.52,.363],[3.08,.68,.370],[3.43,.90,.384],[3.76,1.18,.400],
+        [4.04,1.51,.425],[4.26,1.84,.451],[4.445,2.18,.47]];
+      const outline=(h,w,d)=>[point(-w,-d,h),point(-w,d,h),point(w,d,h),point(w,-d,h)];
+      const normals=[[-ux,0,-uz],[nx,0,nz],[ux,0,uz],[-nx,0,-nz]];
+      for(let j=0;j<profiles.length-1;j++){
+        const lower=outline(...profiles[j]),upper=outline(...profiles[j+1]);
+        for(let k=0;k<4;k++){
+          const n=(k+1)%4;
+          // Smooth, otherwise each step reads as a horizontal seam.
+          const dh=profiles[j+1][0]-profiles[j][0];
+          const widen=profiles[j+1][k%2?2:1]-profiles[j][k%2?2:1];
+          K.quad(shell,[lower[k],upper[k],upper[n],lower[n]],[normals[k][0],-widen/dh,normals[k][2]]);
+        }
+      }
+      K.box({x,z,y:y+.008,w:.858,d:.736,h:.067,rotY,mat:base,solid:false});
+      K.phys.addPolyWalls(outline(0,.425,.36).map(([px,,pz])=>[px,pz]),y,y+2.34,.015);
+      // Parallel warm-white edges and panel reveals recessed against the
+      // original ceiling, not new bulkheads or dividers across walkways.
+      const bar=(u,v,h,w,d,hei,mat)=>{
+        const [px,py,pz]=point(u,v,h);K.box({x:px,z:pz,y:py,w,d,h:hei,rotY,mat,solid:false});
+      };
+      for(const v of [-.49,.49]){
+        bar(0,v,4.391,4.36,.087,.025,0x8f8a80);
+        bar(0,v,4.383,4.28,.039,.012,{tex:'emit',color:0xfff1cc});
+      }
+      for(const [u,v] of [[-.98,-.77],[.98,-.77],[-.98,.77],[.98,.77]])
+        bar(u,v,4.430,.014,.45,.010,0x999185);
+    }
     // The bookshop and cinema frontages live on the public rotary layout
     // outside the tower's above-ground bounds. Mount directions in that
     // world frame, not in the clipped shop-cell coordinate system below.
@@ -3040,6 +3182,152 @@ export function build(K) {
       bb(W/2,back,.92*w,.18,y+2.87,.22,ivory);
       sg('TWELVE WONDER BAR',W/2,.062,y+3.27,w-.15,.16,{bg:null,fg:'#494039',bold:true,pxPerM:160});
     }
+    function marketCheeseCase(u,v){
+      // The field photo shows portion cheese in the same gourmet counter
+      // run as truffle. This adjacent model bay is not a surveyed location.
+      const black=0x282524, gold=0xb59467, mosaic=0x3a423e;
+      const draw=(U,V,w,d,yy,h,mat)=>box(U,V,w,d,y+yy,h,mat,{solid:false});
+      const clearGlass=K.material('ssg_cheese_case_glass',new K.THREE.MeshLambertMaterial({
+        color:0xeee2cd,transparent:true,opacity:.13,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      draw(u,v,.62,2.53,0,.14,black);
+      draw(u,v,.60,2.51,.14,.81,mosaic);
+      for(let n=0;n<11;n++)draw(u-.308,v-1.12+n*.222,.015,.208,.17,.72,n%3===0?0x475149:mosaic);
+      draw(u,v,.65,2.55,.91,.065,black);
+      for(const yy of [.19,.78,.947,1.41])draw(u-.334,v,.026,2.55,yy,.025,gold);
+      draw(u-.31,v,.023,2.53,.98,.43,clearGlass);
+      draw(u,v,.66,2.52,1.42,.024,clearGlass);
+      for(const d of [-1.245,1.245]){
+        draw(u,v+d,.66,.022,.98,.43,clearGlass);
+        draw(u-.312,v+d,.034,.034,.97,.48,gold);
+      }
+      draw(u-.24,v,.032,2.40,1.383,.018,{tex:'emit',color:0xffe7af});
+      const rind=[0xd0a45a,0x845637,0xd4c0ab,0xbf8e5a,0xb6854a,0xc79860];
+      const inner=[0xf3dfa0,0xf2cb79,0xf3e9ce,0xf0d6a0,0xf7de93,0xeaca84];
+      for(let n=0;n<6;n++){
+        const z=v-1.011+n*.40;
+        draw(u-.075,z,.49,.36,.975,.025,0x514332);
+        cyl(u+.04,z,y+1.003,.112,.092,rind[n],false,14);
+        cyl(u+.04,z,y+1.095,.102,.012,inner[n],false,14);
+        // Cut wedges, not generic rectangular packages. Alternate soft
+        // white, natural yellow and darker rind without claiming varieties.
+        const a=P(u-.22,z-.143),b=P(u-.227,z+.138),c=P(u-.063,z+.056);
+        K.prism([a,b,c],y+1.005,y+1.073,{mat:inner[n],side:rind[n],solid:false,walkTop:false});
+        draw(u-.248,z,.028,.17,1.02,.062,0xece0b8);
+      }
+      // Compact scale and plain prep shelf behind the case, within the
+      // available surround; no price list or stock levels are inferred.
+      draw(u+.255,v+.78,.12,.45,1.017,.06,0xa9aaa2);
+      draw(u+.254,v+.80,.11,.23,1.083,.12,0x45443a);
+      sign('포션치즈',u-.352,v,y+.555,'W',1.51,.23,{bg:null,fg:'#f0dfbc',bold:false,pxPerM:150});
+    }
+    function marketBanchanCase(u,v){
+      // The field photo shows a gold-edged dark service counter, prepared
+      // dishes on pale pedestal bowls, and separate shelf-stable packs.
+      // Fit those details inside the former deli island, not a surveyed footprint.
+      const dark=0x28211d, gold=0xa68954, pale=0xeee4cd;
+      const face={tex:'marble',color:0x50463a,gloss:.5};
+      const draw=(U,V,w,d,yy,h,mat)=>box(U,V,w,d,y+yy,h,mat,{solid:false});
+      const glazing=K.material('ssg_banchan_case_glass',new K.THREE.MeshLambertMaterial({
+        color:0xe7f5ef,transparent:true,opacity:.13,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      box(u,v,1.1,4.4,y,.91,dark); // Original deli island collider.
+      draw(u+.515,v,.065,4.32,.17,.70,face);
+      draw(u,v,1.06,4.38,0,.14,0x1d1b17);
+      draw(u,v,1.10,4.4,.86,.09,face);
+      draw(u,v,.96,4.24,.952,.025,0x35332b);
+      draw(u+.51,v,.02,4.28,.975,.405,glazing);
+      draw(u+.043,v,.94,4.30,1.38,.018,glazing);
+      for(const dz of [-2.14,.26,2.14]){
+        draw(u+.027,v+dz,.96,.021,.977,.409,glazing);
+        draw(u+.51,v+dz,.032,.032,.965,.423,gold);
+      }
+      for(const yy of [.969,1.378])draw(u+.515,v,.027,4.32,yy,.017,gold);
+      draw(u+.445,v,.031,4.16,1.355,.018,{tex:'emit',color:0xffe9bd});
+      // The serving display uses two rows of bowls. The shapes and colours
+      // suggest seasoned vegetables, braised foods and kimchi, not a fixed menu.
+      const foods=[[0x983c24,0xd67035],[0x547437,0x85974c],[0x81533a,0xbf8950],
+        [0xa97538,0xc9944a],[0x60432d,0x94755a],[0xaf4f2c,0xd7824b]];
+      for(let n=0;n<6;n++){
+        const col=n%3,row=n>2?1:0,U=u+.28-row*.355,V=v-.15-col*.73;
+        const by=.989+row*.085;
+        cyl(U,V,y+by,.070,.042,pale,false,12);
+        cyl(U,V,y+by+.034,.146,.063,pale,false,16);
+        cyl(U,V,y+by+.093,.136,.018,0xd9ccb0,false,16);
+        for(let j=0;j<8;j++){
+          const r=.028+(j%3)*.035,a=j*2.399+n;
+          const [x,z]=P(U+Math.cos(a)*r,V+Math.sin(a)*r);
+          const sliced=n===0||n===1||n===5;
+          K.box({x,z,y:y+by+.106+(j%3)*.013,w:sliced?.080:.053+j%3*.005,
+            d:sliced?.019+j%2*.011:.037,h:sliced?.014:.024,
+            rotY:a,mat:foods[n][j%2],solid:false});
+        }
+        draw(u+.456,V,.027,.12,.992,.052,0xded5bd);
+      }
+      // Dressed jars and prepared takeaway packs share the left glass bay;
+      // simplified gold lids and blank labels, no copied photo or packaging.
+      for(let n=0;n<4;n++)for(let row=0;row<2;row++){
+        const U=u+.30-row*.27,V=v+1.86-n*.39,color=[0x9e4a29,0x955235,0x62673e,0xb78042][n];
+        cyl(U,V,y+.981,.066,.128,color,false,12);
+        cyl(U,V,y+1.103,.072,.017,gold,false,12);
+        draw(U+.067,V,.006,.059,1.017,.048,0xe8ddc1);
+      }
+      for(let n=0;n<3;n++){
+        const V=v+.70+n*.37;
+        draw(u-.27,V,.18,.30,.985,.138,[0xd5be8d,0xb89661,0xa6a27a][n]);
+        draw(u-.176,V,.010,.19,1.014,.067,0xe9e2c9);
+      }
+      draw(u-.40,v-.36,.17,.48,.985,.057,0xa6a7a2);
+      draw(u-.42,v-.36,.14,.27,1.042,.114,0x454742);
+      sign('가정식 반찬',u+.558,v,y+.53,'E',1.7,.23,{bg:null,fg:'#ffe6b4',bold:false,pxPerM:150});
+    }
+    function marketRiceMill(u,v){
+      // The photographed rice-milling service is near 발효:곳간. This
+      // existing market bay is a placement estimate, not a surveyed counter.
+      const dark={tex:'wood',color:0x392e27}, brass=0xb59460;
+      const steel={tex:'metal',color:0x87969a,gloss:.55}, wood={tex:'wood',color:0x856142};
+      const blank={skip:['top','bottom','n','s','e','w']};
+      const draw=(X,Z,w,d,yy,h,mat)=>box(X,Z,w,d,y+yy,h,mat,{solid:false});
+      // Preserve exactly the old grocery shelf spine and two end colliders.
+      box(u,v,.10,4.4,y,1.55,0x222522,blank);
+      for(const vv of [v-2.16,v+2.16])box(u,vv,1.1,.05,y,1.65,0x252925,blank);
+      draw(u,v,1.08,4.36,0,.10,0x222222);
+      draw(u,v,1.04,4.32,.10,.82,dark);
+      draw(u,v,1.08,4.36,.92,.050,{tex:'marble',color:0x353838,gloss:.54});
+      for(const d of [-1,.20,1.68])draw(u+.524,v+d,.014,.029,.17,.67,brass);
+      draw(u+.524,v,.014,4.20,.83,.018,brass);
+      const glass=K.material('ssg_rice_showcase_glass',new K.THREE.MeshLambertMaterial({
+        color:0xe1e6de,transparent:true,opacity:.14,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      for(const x of [u+.478,u-.21])draw(x,v-.43,.024,2.98,.98,.46,glass);
+      draw(u+.133,v-.43,.70,2.98,1.44,.028,glass);
+      for(const vv of [v-1.92,v+1.06]){
+        draw(u+.13,vv,.70,.026,.98,.46,glass);
+        draw(u+.483,vv,.027,.027,.98,.47,brass);
+      }
+      draw(u+.481,v-.43,.030,2.99,1.437,.034,brass);
+      draw(u+.40,v-.43,.022,2.93,1.402,.022,{tex:'emit',color:0xffdf9f});
+      const rice=[0xe6dbb8,0xd1b77e,0xc3aa74,0xcfc9ac,0xece6ce];
+      for(let k=0;k<6;k++){
+        const vv=v-1.68+k*.50;
+        draw(u+.163,vv,.44,.36,.97,.055,wood);
+        draw(u+.163,vv,.39,.30,1.025,.064,rice[k%5]);
+        draw(u+.390,vv,.020,.23,1.025,.10,0x495f48);
+      }
+      for(let k=0;k<4;k++){
+        const vv=v-1.60+k*.67;
+        draw(u-.30,vv,.31,.34,.97,.52,glass);
+        draw(u-.30,vv,.267,.295,.98,.23+(k%2)*.08,rice[(k+1)%5]);
+        draw(u-.30,vv,.33,.36,1.49,.032,0x343632);
+      }
+      draw(u-.22,v+1.52,.49,.85,.970,.96,steel);
+      draw(u+.038,v+1.50,.025,.46,1.61,.23,0x202627);
+      draw(u+.053,v+1.50,.006,.15,1.72,.028,{tex:'emit',color:0xabc9a1});
+      draw(u+.22,v+1.53,.31,.48,.97,.075,steel);
+      draw(u+.23,v+1.52,.25,.22,1.045,.14,0xe4d4b0);
+      sign('쌀 방앗간',u+.54,v-.17,y+.55,'E',1.65,.25,{bg:null,fg:'#eddfc0',bold:false,pxPerM:150});
+      sign('즉석 도정',u+.058,v+1.50,y+1.52,'E',.36,.092,{bg:'#353a38',fg:'#f3e6c9',bold:false});
+    }
     function brandInterior(c){
       const{W,D,at,bb,sg,face}=cellFrame(c);
       if(c.name==='보앤미'){
@@ -3349,8 +3637,9 @@ export function build(K) {
         for(let rowU=mU0+1.8;rowU<mU1-1;rowU+=3.1)for(let v=mV0+3;v<mV1-2.2;v+=6.1){
           // The last gondola formerly left only 0.24 m in front of the adjoining specialty bay.
           // Balance the two customer aisles without removing any stock or narrowing the shop footprint.
-          const besideTruffles=rowU>mU1-2 && Math.abs(v-(mV0+21.3))<.01;
-          const u=besideTruffles?rowU-1.05:rowU;
+          const besideSpecialty=rowU>mU1-2 &&
+            [21.3,27.4].some(offset=>Math.abs(v-(mV0+offset))<.01);
+          const u=besideSpecialty?rowU-1.05:rowU;
           if(!clear(u,v,1.1,4.4))continue;
           // This bay is immediately beside the existing meat/seafood department sign.
           // Its position within the market is fitted to a previous grocery fixture.
@@ -3359,6 +3648,7 @@ export function build(K) {
             box(u,v,1.1,4.4,y,1.2,0,{skip:['top','bottom','n','s','e','w']});
             continue;
           }
+          if(Math.abs(u-(mU0+20.4))<.01&&Math.abs(v-(mV0+39.6))<.01){marketRiceMill(u,v);continue;}
           if(u<mU0+2&&v>55&&v<60)continue; // Retain the open bay in the outer grocery row.
           if(Math.abs(u-du)<.01&&Math.abs(v-dv)<.01)continue; // The aging cabinet occupies this exact fixture.
           // M27U-isS4EA_200: a pink-covered produce island takes a grocery fixture's
@@ -3399,22 +3689,7 @@ export function build(K) {
               }
             }
           }else if(u>mU0+7&&u<mU0+10&&v<mV0+12){
-            // T3: one soup/deli bar replaces a grocery fixture; exact position
-            // inside the official market is an estimate, not a located frame.
-            box(u,v,1.1,4.4,y,.91,0x272727);
-            box(u,v,1.13,4.43,y+.91,.06,{color:0x2a2a2a,gloss:.7},{solid:false});
-            for(const vv of [v-1.45,v-.70,v+.05]){
-              cyl(u+.1,vv,y+.97,.225,.055,'metal');
-              cyl(u+.1,vv,y+1.025,.192,.025,{tex:'metal',color:0xd0d3ce});
-              box(u+.1,vv,.10,.04,y+1.052,.035,0x424844,{solid:false});
-            }
-            box(u-.43,v,.025,4.0,y+1.39,.035,BRASS,{solid:false});
-            for(const vv of [v-1.95,v+1.95])box(u-.43,vv,.025,.025,y+.98,.44,BRASS,{solid:false});
-            for(let k=0;k<4;k++)for(let level=0;level<5;level++){
-              cyl(u-.16,v+.78+k*.26,y+.98+level*.06,.065,.085,0xf6f0df);
-              cyl(u-.16,v+.78+k*.26,y+1.003+level*.06,.066,.035,0x879253);
-            }
-            sign('수프 · 델리',u+.59,v,y+1.5,'E',1.9,.23,{bg:'#272727',fg:'#f3e8cd',bold:false});
+            marketBanchanCase(u,v);
           }else if(u<mU0+5){
             // Stainless refrigerated display and electronic shelf tickets.
             box(u,v,1.1,4.4,y,.12,'metal');box(u,v,.10,4.4,y+.12,1.88,0x5e6867);
@@ -3465,6 +3740,10 @@ export function build(K) {
           // The market polygon starts just inside its guide bounding box.
           // Keep the timber stock 10 cm farther in so the eligible bays pass the same perimeter test.
           const u=mU1-.45;if(!clear(u,v,.5,2.6))continue;
+          if(Math.abs(v-(mV0+27))<.01&&clear(mU1-.54,v,.68,2.55)){
+            marketCheeseCase(mU1-.54,v);
+            continue;
+          }
           if(Math.abs(v-(mV0+24))<.01&&clear(mU1-.54,v,.68,2.55)){
             // A previously empty timber surround opposite a customer cross aisle.
             // Only the market boundary, not this individual cabinet, is on the guide.

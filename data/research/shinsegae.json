@@ -1,4 +1,39 @@
 {
+  "cinema_rotary_pier_soffit_b1": {
+    "walkthrough_photo": "https://nareumlog.tistory.com/37",
+    "observation": "현장 사진에서 원형 홀 좌석 옆 밝은 사각 기둥이 위쪽에서 넓게 휘어 천장으로 이어지고, 양옆에 선조명이 보인다.",
+    "model": "기존 광장 좌석 옆에 기둥 한 개와 새 천장 조명을 모델링했다. 홍보물은 제외했고 기둥 중심과 조명 치수는 실측값이 아닌 사진 기반 근사다. 유리문과 주요 통로는 손대지 않았다."
+  },
+  "cinema_rotary_glazed_locker_threshold_b1": {
+    "operator_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "walkthrough_photo": "https://nareumlog.tistory.com/37",
+    "observation": "2025년 4월 대형 보관함 방향 사진은 원형 광장 유리문 위의 검은 상부 프레임, 터치 높이의 밝은 유리 띠, 오른쪽 밝은 벽돌 기둥과 바닥 점형 안내를 보여준다.",
+    "model": "기존 문 폭·보행 충돌·분기 위치를 유지하고 광장 쪽 마감만 모델링했다. 간판은 사진을 복제하지 않았다. 개별 마감 폭은 게임 비례에 맞춘 추정이며 고투몰 G5로 연결되는 나머지 통로를 확정하거나 추가하지 않았다."
+  },
+  "cinema_rotary_bistro_seats_b1": {
+    "operator_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "walkthrough_photo": "https://nareumlog.tistory.com/37",
+    "observation": "2025년 4월 현장 사진에 메가박스 앞 원형 홀과 서쪽 유리문 갈림길을 배경으로 검은 원형 테이블과 엮은 타원 등받이 의자가 보인다.",
+    "model": "층도상 원형 광장 안에 공용 좌석 두 세트를 사진 비례로 만들어 배치했다. 의자·테이블 수와 세부 위치는 게임에 맞춘 근사이며, 일시적인 기둥 광고와 통로 안내판은 추가하지 않았다. G5 통로, 기존 출입문 및 캐리어 보관함 배치는 바꾸지 않았다."
+  },
+  "market_banchan_counter_b1": {
+    "operator": "https://www.shinsegaegroupnewsroom.com/shinsegae-market-new-standard-opening/",
+    "photo": "https://heypop.kr/cabinet/120993/",
+    "observation": "운영사는 신세계 마켓의 가정식 전문관에 밑반찬·일품요리·선물용 반찬·케어 식단을 구분해 소개한다. 현장 사진에서 낮은 유리 쇼케이스 안의 밝은 받침 접시와 병·포장 진열이 구분된다.",
+    "model": "마켓 내부의 기존 수프·델리 섬과 충돌 면적을 유지하고 진열을 가정식 반찬으로 교체했다. 매대의 실제 위치·치수·메뉴와 상표는 사진으로 확정하지 않았다."
+  },
+  "market_portion_cheese_b1": {
+    "operator": "https://www.shinsegaegroupnewsroom.com/shinsegae-market-new-standard-opening/",
+    "opening_photo": "https://www.asiatoday.co.kr/kn/view.php?key=20250227010014897",
+    "observation": "강남점 신세계 마켓은 치즈를 원하는 무게로 잘라 판다. 취재 사진 한 장에 트러플과 포션치즈 쇼케이스가 함께 보인다.",
+    "model": "게임의 특선 식재료 매대열에 기존 빈 진열 구획 하나를 유리 쇼케이스로 바꿔 통치즈와 잘라낸 조각을 배치했다. 맞은편 선반 위치를 조정해 통로를 유지했다. 세부 순서·치수·상품 수는 사진 기반 게임 재구성이며 현장 실측값은 아니다."
+  },
+  "market_rice_mill_b1": {
+    "operator": "https://www.shinsegaegroupnewsroom.com/shinsegae-market-new-standard-opening/",
+    "photo_and_relation": "https://www.mk.co.kr/news/business/11292203",
+    "observation": "강남점 양곡 코너 쌀 방앗간은 현미부터 백미까지 즉석 도정한다. 취재 기사에서 발효:곳간 육수 코너 가까이 있다고 기록했다.",
+    "model": "마켓의 발효:곳간 쪽 기존 그로서리 진열 하나를 쌀 샘플 유리장과 도정·포장 집기로 교체했다. 기존 충돌면이 유지되며 개별 매대 위치와 치수는 추정이다. 장비 작동이나 재고는 구현하지 않았다."
+  },
   "yorf_7f_identification_20261212": {
     "earlier_record": "ssg_r14_upper_7F_028 (7F 울프)",
     "floor_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/11/17/GY5FSwwKSZxi.png",

@@ -2886,7 +2886,76 @@ export function build(K) {
     // Photos 06/07/12: blue G4, green G13 and pink 8-1 headers, glass threshold doors.
     const gateColor = X.id === 'G12' ? '#843f53' : X.id === 'G4' ? '#1d6fb8' : ['G13', 'G15'].includes(X.id) ? '#3b8445' : X.id === '8-1' ? '#c49aa6' : '#252627';
     const gateDest = X.id === 'G4' ? '반포한강공원' : X.id === 'G13' ? '고속버스터미널(경부·영동선)' : X.id === 'G15' ? '원촌중학교' : X.dest;
-    furnish(X.uc, () => {
+    if (X.id === 'G5') furnish(X.uc, () => {
+      // 2023 walk-up photo: three deep-blue header bays, dark stiles,
+      // paired dot graphics, and an offset tactile strip. The photo does
+      // not give the later corridor alignment; keep X.pass and J3 as-is.
+      const v = front + 0.04, [lo, hi] = X.mouth, mid = X.uc;
+      const frame = 0x252a30, face = '-v', glass = {tex:'glass', color:0xc1d4d8};
+      const b = (u0,u1,d0,d1,y,h,mat) => bx(u0,u1,v+d0,v+d1,FL+y,h,mat,{solid:false});
+      fq(M.ceil,lo-.08,Math.min(v,X.eV)-.10,hi+.08,Math.max(v,X.eV)+.10,FL+3.25,false);
+      for (const u of [mid-1.36,mid+1.06]) downlight(u,v-.75,FL+3.25);
+      // The door is set between pale stone returns, above a narrow band
+      // of darker polished floor. Keep the finishes on the existing approach.
+      fq({tex:'gt_floor',color:0x8d8180,gloss:.5},lo,v-2.05,hi,v-.018,FL+.009);
+      for (const [a,c] of [[lo-.12,lo],[hi,hi+.12]]) {
+        for (let k=0;k<5;k++) b(a,c,-.095,.108,.036+k*.576,.569,M.granite);
+      }
+      // Dark jambs divide the three upper blue panels without extending the
+      // gate outside its existing keep. The separate captions use plain text.
+      const seams = [lo,mid-.65,mid+.70,hi];
+      for (let i=0;i<3;i++) {
+        const L=seams[i]+.026,R=seams[i+1]-.026,C=(L+R)/2,w=R-L;
+        const panel = i===1 ? '#123957' : '#11344f';
+        b(L,R,-.064,.064,2.34,.56,parseInt(panel.slice(1),16));
+        b(L+.025,R-.025,-.075,-.063,2.40,.035,0x2e5b7d);
+        if (i===2) sg('고투몰',C,v-.077,FL+2.64,w-.10,.18,face,{bg:null,fg:'#e9f0f6',bold:false,pxPerM:180});
+        else {
+          sg('G5',C+.39,v-.077,FL+2.67,.23,.23,face,{bg:'#e8eceb',fg:'#213747',pxPerM:180});
+          sg('호남선 터미널',C-.16,v-.078,FL+2.67,.89,.20,face,{bg:panel,fg:'#f0f4fa',pxPerM:175});
+        }
+      }
+      for (const u of seams) b(u-.029,u+.029,-.077,.077,2.31,.64,frame);
+      b(lo,hi,-.075,.075,2.29,.065,frame);
+      b(lo,hi,-.075,.075,2.90,.042,frame);
+      sg('고투몰  G5',mid,v+.085,FL+2.61,2.34,.22,'+v',{bg:null,fg:'#e4eff4',pxPerM:150});
+      const renderMark = (letter, color) => {
+        const id = 'gt_g5_photo_dot_'+letter;
+        K.texture(id,256,256,(g,w,h)=>{
+          g.clearRect(0,0,w,h); g.fillStyle=color; g.font='bold 300px Arial,sans-serif';
+          g.textAlign='center'; g.textBaseline='alphabetic'; g.fillText(letter,w/2,h*.94,w*.92);
+          g.globalCompositeOperation='destination-in';g.beginPath();
+          for(let j=4;j<256;j+=7)for(let k=4;k<256;k+=7){g.moveTo(k+2.45,j);g.arc(k,j,2.45,0,Math.PI*2);}
+          g.fill();g.globalCompositeOperation='source-over';
+        },[1,1],{transparent:true});
+        K.material(id,new K.THREE.MeshBasicMaterial({map:K.T.custom(id).tex,transparent:true,alphaTest:.22,depthWrite:false,side:K.THREE.DoubleSide}));
+        return {tex:id};
+      };
+      const blueG=renderMark('G','#3384bc'), paleFive=renderMark('5','#e5eced');
+      // Park the inner leaves open at the sides so the level game entrance
+      // reads as a passage, not an invitation to walk through closed glass.
+      const panes = [[lo+.06,mid-1.44,paleFive],[mid-1.40,mid-.77,blueG],
+        [mid+.77,mid+1.40,paleFive],[mid+1.44,hi-.06,blueG]];
+      for (const [L,R,mark] of panes) {
+        b(L+.021,R-.021,-.018,.018,.07,2.18,glass);
+        for (const h of [.047,2.24]) b(L,R,-.034,.034,h,.044,frame);
+        for (const u of [L,R]) b(u-.022,u+.022,-.036,.036,.046,2.23,frame);
+        const nearMid=Math.abs(L-mid)<Math.abs(R-mid)?L:R;
+        const hand=nearMid+(nearMid<mid?-.07:.07);
+        b(hand-.018,hand+.018,-.071,-.033,.62,1.12,0x283039);
+        const a=P(R-.045,v-.044),c=P(L+.045,v-.044),top=FL+1.42,bot=FL+.15;
+        K.quad(mark,[[a[0],bot,a[1]],[c[0],bot,c[1]],[c[0],top,c[1]],[a[0],top,a[1]]],[-DV[0],0,-DV[1]]);
+      }
+      // Traveler-facing right-hand tactile approach, stopping at the
+      // visible threshold instead of suggesting a route beyond the photo.
+      fq(0xd9b44e,lo+.03,v-.30,hi-.03,v-.025,FL+.018);
+      for (let u=lo+.15;u<hi-.13;u+=.15) {
+        for (const dv of [-.23,-.14,-.055]) fq(0xf2ce68,u-.021,v+dv-.022,u+.021,v+dv+.022,FL+.020);
+      }
+      tactilePath([[mid-1.22,v-2.04],[mid-1.22,v-.297]]);
+      exitPictogram(mid+.08,v-.084,FL+2.87,face);
+    });
+    else furnish(X.uc, () => {
       // 06/07/12: doors meet the shop line, with the coloured header immediately above.
       // Transparent door leaves remain non-colliding like the original entrance glazing.
       const face = inward > 0 ? '+v' : '-v', backFace = inward > 0 ? '-v' : '+v';

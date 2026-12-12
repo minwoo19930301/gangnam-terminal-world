@@ -4492,6 +4492,22 @@ function buildPlace(K,facadeGround=relief) {
     walk[7]=[-46.2,233.65]; walk[8]=[-41.65,232.85];
     const paving={tex:'ccPlazaGranite',color:0xd1ceca,scale:[2.5,2.5]};
     const lot={tex:'asphalt',color:0xe0dfdb,scale:[5,5]};
+    // The Sapyeong-daero photograph shows pink jointed stone and a
+    // distinct coping, not a raw soil edge. Avoid changing the grade here:
+    // in the model the sidewalk is higher than the café threshold.
+    K.texture('ccReserveRoseStone',256,96,(g,w,h)=>{
+      const tone=['#9e8172','#a88c7c','#a18678','#ae8f81'];
+      g.fillStyle='#7a6259';g.fillRect(0,0,w,h);
+      for(let i=0;i<4;i++){
+        g.fillStyle=tone[i];g.fillRect(i*64+1,2,62,92);
+        for(let j=0;j<112;j++){
+          const x=i*64+3+((j*23+i*11)%57),y=4+((j*43+i*19)%86);
+          g.fillStyle=j%4?'rgba(70,49,41,.16)':'rgba(255,231,215,.21)';
+          g.fillRect(x,y,j%9===0?2:1,1);
+        }
+      }
+    },[2.55,.55]);
+    const reserveStone={tex:'ccReserveRoseStone',color:0xd9beb3};
     K.withTerrainSurface(finish,()=>{
       const deck=(poly,mat)=>K.slab(poly,.075,{mat,thick:.26,edge:false,under:0x938b7f});
       for(let i=1;i<reserveRim.length;i++){
@@ -4505,13 +4521,16 @@ function buildPlace(K,facadeGround=relief) {
         const along=(s,t)=>mix(mix(d,c,s),mix(u,v,s),t);
         const bed=(s,t)=>[along(s,.04),along(1-s,.04),along(1-s,t),along(s,t)];
         // Leave a narrow asphalt margin next to the existing marked stalls.
-        K.prism(bed(.015,.79),.035,.52,{mat:0x996d57,top:0xb8937a});
+        K.prism(bed(.015,.79),.035,.52,{mat:reserveStone,top:0xb69b8a});
+        K.prism(bed(.012,.80),.475,.537,{mat:0x9b7e72,top:0xb69b8a,solid:false});
+        // The clipped plants hug the inner rim. Leave the paving and the
+        // centre approach clear, preserving the old planter collision.
         K.prism(bed(.055,.74),.515,.57,{mat:0x526040,solid:false});
         const [x,z]=along(i%2?.37:.62,.41);
         K.tree(x,z,{y:.55,h:[5.6,4.8,6.1][i%3],kind:'zelkova'});
         for(let j=0;j<5;j++){
           const [x,z]=along(.14+j*.18,.22);
-          K.cyl({x,z,y:.55,r:.52,h:.42+.12*Math.sin(3*i+j),mat:[0x415932,0x556936,0x475932][j%3],solid:false});
+          K.dome({x,z,y:.56,rx:.47,rz:.41,ry:.39+.07*Math.sin(3*i+j),hemi:true,seg:10,rings:4,mat:[0x415932,0x556936,0x475932][j%3],solid:false});
         }
       }
       // Close the last triangular cell at sidewalk elevation, without

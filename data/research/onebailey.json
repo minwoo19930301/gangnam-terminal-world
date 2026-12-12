@@ -1,4 +1,17 @@
 {
+  "street_gallery_entry_ceiling": {
+    "photo_2024": "https://mediahub.seoul.go.kr/uploads/mediahub/2024/07/bwIeiyDwAIEplTDgVYBfDGYWjvSwXtga.jpg",
+    "gallery_photo_2026": "https://mediahub.seoul.go.kr/uploads/mediahub/2026/01/zGKxLyNpGrEgslEgmyPazLAzYsosjnuV.jpg",
+    "report": "https://mediahub.seoul.go.kr/archives/2011689",
+    "observed": "서울의 24시간 벽화가 시작되는 구간에 흰 가로보, 벽 쪽의 빨간색과 파란색 배관, 중앙의 두 줄 사다리형 배선 트레이, 길이 방향 선형등과 매달린 흰색 그릴이 보인다.",
+    "fit": "첫 천장 구획에만 사진을 참고해 형태와 색을 반영했다. 개수·높이·간격은 게임 스케일에 맞춘 추정이며 바닥, 벽체, 접근 동선은 수정하지 않았다."
+  },
+  "g2_public_court_gallery_lintel": {
+    "photo": "https://mediahub.seoul.go.kr/archives/2011689",
+    "public_route": "https://www.seocho.go.kr/site/seocho/04/10404081200002017101702.jsp",
+    "observed": "G2에서 공개공지를 지난 뒤 반포한강공원 방향 통로 입구 위에 검은 천장과 분홍색 한영 안내판이 붙어 있다. 실제 표지는 고터·세빛 관광안내센터와 피카소 벽화를 함께 안내한다.",
+    "fit": "원래 떠 있던 안내판을 통로 상부 마감으로 교체했다. 치수와 세부 배치는 사진을 기준으로 게임에 맞춘 근사다. 촬영 이미지와 벽화는 복제하지 않았으며 출입구 폭, 바닥, 승강기와 경로 연결은 이 변경에서 수정하지 않았다."
+  },
   "sebit_gallery_media_20261126": {
     "primary": "https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=406540&cbIdx=61",
     "gallery_photo_january": "https://mediahub.seoul.go.kr/archives/2016771",

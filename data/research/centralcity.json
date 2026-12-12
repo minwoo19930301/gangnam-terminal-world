@@ -1,4 +1,10 @@
 {
+  "reserve_sapyeong_retaining_planters": {
+    "photo": "https://middleclass.sg/travel/starbucks-famille-park-seoul/",
+    "visit": "https://kr.trip.com/moments/detail/seoul-234-133203835/",
+    "observation": "사평대로 쪽 촬영 사진에 장밋빛 석재로 구획한 화단, 낮게 다듬은 관목, 양쪽 화단 사이 계단이 보인다.",
+    "model": "기존 화단 범위와 충돌은 유지하면서 석재 줄눈과 상부 마감, 관목 형상을 바꿨다. 현행 모형은 이 접근부에서 카페 문턱과 도로 사이 단차 방향이 사진과 반대다. 하부 층과 인접 도로를 함께 검증할 수 있는 높이 근거 없이는 계단과 주변 레벨을 확정하지 않는다."
+  },
   "famille_honam_gate_coffee": {
     "name": "스타벅스 센트럴시티점",
     "naver": "https://map.naver.com/p/entry/place/33385525",
