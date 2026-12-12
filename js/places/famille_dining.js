@@ -36,5 +36,5 @@ export function diningRoom(K, front, yaw, w, d, level = 0, shopID = 0) {
     for (const dx of [-1,1]) for (const dz of [-1,1]) box(x+dx*(width/2-.09),z+dz*(depth/2-.08),0,.055,.055,.70,0x423b33);
   };
   const poly = [point(-w/2,0),point(w/2,0),point(w/2,d),point(-w/2,d)];
-  return {w,d,poly,box,cyl,sphere,sign,seat,table,person,texture:K.texture};
+  return {w,d,poly,point,box,cyl,sphere,sign,seat,table,person,texture:K.texture};
 }

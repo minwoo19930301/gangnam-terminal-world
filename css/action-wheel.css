@@ -1,0 +1,30 @@
+/* Adapted from GTA-Times-Square by Patrick Sun (MIT), src/game/wheel.js.
+   Licence: LICENSES/GTA-Times-Square-MIT.txt */
+canvas.wheel-backdrop { filter: saturate(.35) brightness(.5) blur(2px); }
+body.action-choosing #cross, body.action-choosing #arcade { visibility: hidden; }
+#action-wheel {
+  position: fixed; z-index: 14; inset: 50% auto auto 50%; width: min(88vw, 75vh); aspect-ratio: 1;
+  transform: translate(-50%,-50%) scale(.9); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .12s ease-in, transform .14s ease-in, visibility 0s .14s;
+}
+#action-wheel.open {
+  opacity: 1; visibility: visible; transform: translate(-50%,-50%) scale(1);
+  transition: opacity .16s ease-out, transform .24s cubic-bezier(.2,.9,.25,1), visibility 0s;
+}
+#action-wheel svg { width: 100%; height: 100%; filter: drop-shadow(0 3px 12px #0008); }
+#action-wheel text { text-anchor: middle; font-weight: 700; font-variant-numeric: tabular-nums; fill: #f4f1ea; }
+#action-wheel .segment { transition: transform .1s cubic-bezier(.2,.9,.25,1); }
+#action-wheel .plate { fill: #080a0eb8; stroke: #f4f1ea47; stroke-width: 1.4; transition: fill .1s; }
+#action-wheel .rim { fill: none; stroke: #ffb056; stroke-width: 7; opacity: 0; transition: opacity .1s; }
+#action-wheel image { opacity: .72; transition: opacity .1s; }
+#action-wheel .on .plate { fill: #342614db; stroke: #ffb056bf; }
+#action-wheel .on .rim, #action-wheel .on image, #action-wheel .on .count { opacity: 1; }
+#action-wheel .count { opacity: .78; font-size: 20px; }
+#action-wheel .key, #action-wheel .slot, #action-wheel .pip { fill: #ffb056; font-size: 18px; }
+#action-wheel .hub { fill: #080a0ec9; stroke: #f4f1ea33; stroke-width: 1.2; }
+#action-wheel .name { font-size: 28px; }
+#action-wheel .ammo { font-size: 32px; }
+#action-wheel .hint { fill: #f4f1eaba; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) {
+  #action-wheel, #action-wheel.open, #action-wheel .segment { transition: none; }
+}

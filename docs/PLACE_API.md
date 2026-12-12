@@ -47,7 +47,7 @@ Geometry (all static geometry is merged per material; thousands of calls are fin
   - `kind:'car'` picks a sedan, SUV or hatchback from the position (the same spot always gets the same body); `body:'car'|'suv'|'hatch'` fixes it.
   - `kind:'taxi'` given a light `color` (every channel above 150) becomes a private cab (`taxiPrivate`, white, 개인 roof sign); otherwise it is the company cab in 꽃담황토색 `#d8742a`.
   - `lamps:true`: head and tail lamps on after dusk (a car standing in a traffic lane). Parked cars have them off.
-- `K.person(x,y,z,{rotY,shirt,pants,sit})`, `K.crowd(poly, y, n)` — instanced people. `K.tree(x,z,{y,h,kind:'zelkova'|'ginkgo'|'pine'|'cherry'})`.
+- `K.person(x,y,z,{rotY,shirt,pants,sit,outfit})`, `K.crowd(poly, y, n)` — instanced people. Use `outfit` to request `shirt`, `knit`, `cardigan`, `stripe`, `blouse` or `suit`. Seated visitors use trouser outfits. Setting `shirt` or `pants` overrides that colour and disables bags. `K.tree(x,z,{y,h,kind:'zelkova'|'ginkgo'|'pine'|'cherry'})`.
 
 Gameplay:
 - `K.zone({name, floor, sub, poly|rect:[x0,z0,x1,z1], y0, y1, priority})` — what the HUD shows (e.g. name `신세계백화점 강남점`, floor `3F`, sub `여성 컨템포러리 · 해외패션`). Register one per floor (and per notable sub-area) with `y0`=floor y, `y1`=next floor y.

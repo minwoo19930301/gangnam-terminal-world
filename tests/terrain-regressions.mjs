@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { installRelief, relief, surveyElevation } from '../js/banpo_relief.js';
 import { gardenForkAxis, gardenForkProfile } from '../js/garden_fork.js';
+import { gardenPoint } from '../js/places/_gardenGrade.js';
 import { terminalSurveyHeight } from '../js/banpo_dem.js';
 import { createKit } from '../js/kit.js';
 import { createPhysics } from '../js/physics.js';
@@ -21,6 +22,20 @@ near(surveyElevation(329.81,71.89)+11.838,17.67,.08,'original DEM at F002 road m
 near(relief(373.17,14.53)+9.3+11.838,19.09,.05,'east pub datum');
 near(relief(8.56,168.75)+11.5+11.838,19.08,.05,'west hotel datum');
 near(relief(351.48,74.25),surveyElevation(351.48,74.25),.02,'public arterial footway');
+// A short interpolation between two vertical datums used to tilt a 4.8 m
+// marked stall by as much as 1.8 m. Sample the visible bays, including the
+// ties at the two ends, and the through-aisle beside the glass stair tower.
+for(const [start,end,v] of [[54,96,-16],[105,151,-16],[160,176,-7],[186,196,-6],
+  [209,217,-6],[231,261,-6],[268,287,-6]]) {
+  for(let s=start;s<=end;s+=1) {
+    const crossfall=(relief(...gardenPoint(s,v+2.4))-relief(...gardenPoint(s,v-2.4)))/4.8;
+    assert.ok(Math.abs(crossfall)<.04,'parking stall crossfall at station '+s);
+  }
+}
+for(const s of [180,195,212,238,266]){
+  const road=relief(...gardenPoint(s,-20)),door=relief(...gardenPoint(s,-1.4));
+  near(door,road,.06,'level 1 of parking joins its outside aisle at '+s);
+}
 
 // A 25m terrain triangle used to cut through the east fork's asphalt and
 // stripes. Test the full slip width through the bend, not only its centre.

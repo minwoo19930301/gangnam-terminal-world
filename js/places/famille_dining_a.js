@@ -1,8 +1,29 @@
+import {displayGoods} from '../../assets/models/shopping-goods/counter.js';
 const walnut = 0x634431;
 const oak = 0xb98451;
 const porcelain = 0xf5efe5;
 const iron = 0x302e2b;
 const metal = 0xabaead;
+
+// These are the existing case, countertop and pickup heights used by buildFourb.
+export function registerFourbCounter(K,s,angle,ground) {
+  const cz=s.d*.77;
+  const onSurface=(x,z,y)=>{
+    const [wx,wz]=s.point(x,z);
+    return [wx,y,wz];
+  };
+  for(const [label,shape,xs] of [
+    ['플레인 베이글','bagel',[-2.53,-2.32]],
+    ['잠봉뵈르 베이글 샌드위치','bagelsandwich',[-1.91,-1.67]],
+    ['광화문 라떼','coffee',[.93]],
+  ]) {
+    displayGoods(K,{name:'포비 · '+label,shape,angle,ground,
+      positions:xs.map(x=>onSurface(x,cz-.39,1.068))});
+  }
+  // The barista stands behind the machine. The player speaks from the open aisle.
+  const [x,z]=s.point(1.02,cz-1.03);
+  K.interact({place:'famille',shop:'포비',floor:'1F',x,y:0,z,r:1.8,label:'포비 · 직원에게 상품 문의'});
+}
 
 export function buildFourb(s) {
   // The operator's interior photo shows the oak coffee bar under a shallow
@@ -69,7 +90,7 @@ export function buildFourb(s) {
     s.cyl(x,z,1.139,.031,.005,0x764b32);
   }
   s.box(1.54,cz,1.07,.37,.32,.22,0x363834);
-  s.person(1.00,cz+.85,1,{shirt:0x414c46});
+  s.person(1.00,cz+.85,-1,{outfit:'shirt',shirt:0x414c46}); // Face the register and customers in the arcade.
   // Large round communal table and branches in its central vase.
   const r = Math.min(s.w*.15, s.d*.16, 1.30), tz=s.d*.40;
   s.cyl(0, tz, 0, r*.22, .72, walnut);

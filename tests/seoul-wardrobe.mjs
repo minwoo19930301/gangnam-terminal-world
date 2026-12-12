@@ -1,4 +1,4 @@
-// The replacement street roster stays distinct from the stock visitor and driver assets.
+// The six-model cast is shared by walkers and visitors. Drivers keep the original stock assets.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import * as THREE from 'three';
@@ -14,7 +14,7 @@ assert.equal(streetModels.length,6);
 assert.equal(streetModels.filter(m=>m.fem).length,3);
 assert.deepEqual(streetModels.map(m=>m.style), ['shirt','cardigan','knit','blouse','suit','stripe']);
 
-assert.deepEqual(streetModels.filter(m=>m.character).map(m=>m.character), ['jiho','sujin','dongho']);
+assert.deepEqual(streetModels.filter(m=>m.character).map(m=>m.character), ['jiho','eunseo','jaemin','sujin','dongho','yuri']);
 const signatures=[];
 for (const [mi,m] of streetModels.entries()) {
   const b=crowdBatch(THREE,mi,5,{street:true}), far=crowdBatch(THREE,mi,5,{street:true,far:true});
@@ -23,7 +23,8 @@ for (const [mi,m] of streetModels.entries()) {
   assert.equal(b.mesh.material,far.mesh.material,'the same texture and palette survive the LOD switch');
   assert.equal(b.mesh.material.alphaTest,.43,'only transparent hair/brow texture tiles are clipped');
   const looks=Array.from({length:9},(_,i)=>lookOf(mi,i,{street:true}).look);
-  assert.equal(new Set(looks.map(x=>x.topKind)).size,3);
+  assert.equal(new Set(looks.map(x=>x.topKind)).size,5);
+  assert.ok(new Set(looks.map(x=>x.bag)).size>=3, 'luggage varies independently of the outfit');
   assert.ok(looks.every(x=>x.style===m.style&&!/패딩|롱코트/.test(x.topKind)));
   const {clips}=m; assert.ok(clips.walk.frames>20 && clips.idle.frames>20);
   for (const [lod,g] of b.levels.entries()) {
@@ -39,6 +40,12 @@ for (const [mi,m] of streetModels.entries()) {
       roles.add(R.array[i]);
     }
     assert.ok([0,1,2,3,4,5].every(r=>roles.has(r)), 'anatomy and costume regions');
+    const carry = ['shirt','knit','stripe'].includes(m.style) ? 8 : 9;
+    assert.ok(roles.has(carry) && !roles.has(17-carry), 'one accessory type in both LODs');
+    for (let i=0; i<P.count; i++) if (R.getX(i)===carry) {
+      if (carry===9) assert.equal(J.getX(i),17, 'shopping bag follows the right hand');
+      else assert.ok([2,3].includes(J.getX(i)), 'pack follows the spine');
+    }
     assert.ok(bones.size >= 19 && Math.max(...bones) < 22);
     assert.ok(g.boundingBox.min.y > -.0041 && g.boundingBox.min.y < .005,'feet sit level with other models');
     if (m.character) {

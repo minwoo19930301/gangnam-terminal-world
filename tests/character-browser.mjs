@@ -122,6 +122,8 @@ console.log('sprint 7 m/s, stop clip on letting go');
 
 // ---- 2) V ---------------------------------------------------------------------------------------------
 await page.keyboard.press('KeyV'); await frames(page, 3);
+assert.equal((await S(page)).view, 'gta');
+await page.keyboard.press('KeyV'); await frames(page, 3);
 s = await S(page); assert.equal(s.view, 1); assert.ok(!s.visible, 'hidden in first person');
 assert.ok(Math.hypot(s.cam[0] - s.px, s.cam[2] - s.pz) < 0.01, 'first-person camera at the eyes');
 assert.equal(s.run, 11, 'the walker sprints at 11 m/s in first person');

@@ -130,3 +130,27 @@ export function drip(sr, rng, f0 = 900, f1 = 1900, len = 0.045, amp = 1) {
   for (let i = 0; i < n; i++) { const u = i / n, f = f0 + (f1 - f0) * u * u; ph += TAU * f / sr; a[i] = Math.sin(ph) * amp * Math.min(1, i / (0.002 * sr)) * Math.exp(-u * 5); }
   return a;
 }
+
+// Voiced formant synthesis for screams and shouts: a buzzy glottal source through parallel
+// resonators. f0(t) and the formant list may vary over the note via callbacks.
+export function voiced(sr, len, rng, { f0, formants, breath = 0.1, rough = 0, jitter = 0.01 }) {
+  const n = N(sr, len), out = new Float32Array(n);
+  const F = formants.map(([f, q, g]) => ({ b: new Biquad(sr, 'bp', f, q), g }));
+  const br = new Biquad(sr, 'bp', 2600, 0.9);
+  let ph = 0, drift = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    drift = drift * 0.9995 + rng.bi() * 0.0005;
+    const f = f0(t) * (1 + drift * jitter * 40);
+    ph += f / sr; if (ph >= 1) ph -= 1;
+    // glottal pulse: asymmetric saw with a closed phase
+    let src = ph < 0.6 ? (ph / 0.6) * 2 - 1 : 1 - (ph - 0.6) / 0.4 * 2;
+    src = src * 0.7 + (ph < 0.12 ? 0.6 : -0.08);
+    if (rough) src *= 1 + rough * Math.sin(TAU * 71 * t) * Math.sin(TAU * 0.5 * f * t);
+    let y = src * 0.04;
+    for (const r of F) y += r.b.run(src) * r.g;
+    y += br.run(rng.bi()) * breath;
+    out[i] = y;
+  }
+  return out;
+}

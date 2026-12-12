@@ -504,8 +504,53 @@ LOD_RATIO = {   # part: (level 1, level 2) of the full mesh's triangles; None le
     'body': (0.16, 0.045), 'cloth': (0.40, 0.15), 'shoes': (0.20, 0.065), 'hair': (0.22, 0.08), 'eyes': (0.24, 0.10),
     'brows': (1.0, None), 'lashes': (None, None)}
 
+def tailor_jacket(me):
+    # Lowering both arms from MPFB's rest pose folds the back of each sleeve
+    # through the yoke. Relax just those folds, keeping the chest pockets,
+    # collar, waist and front of the armhole in their fitted positions.
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    seam = [v for v in bm.verts if .138 < abs(v.co.x) < .21
+            and v.co.y > .07 and 1.30 < v.co.z < 1.41]
+    for _ in range(4):
+        bmesh.ops.smooth_vert(bm, verts=seam, factor=.55,
+                              use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+def fabric_light(me):
+    # Short-range, cosine-weighted visibility on the fitted coat. The asset's
+    # flat AO texture misses the shadow where the sleeves meet the back.
+    from mathutils.bvhtree import BVHTree
+    surface = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    samples = []
+    for i in range(48):
+        radial = (i + .5) / 48
+        angle = math.pi * (3 - math.sqrt(5)) * i
+        samples.append(Vector((math.sqrt(radial) * math.cos(angle), math.sqrt(radial) * math.sin(angle), math.sqrt(1 - radial))))
+    # The two denim islands are on the bottom left of the source atlas.
+    # Keep denim indigo while giving the jacket a lighter blue-grey weave.
+    uv = me.uv_layers.active.data
+    denim = {loop.vertex_index for loop in me.loops
+             if uv[loop.index].uv.x < .599 and uv[loop.index].uv.y < .444}
+    colors = me.color_attributes.new('Col', 'BYTE_COLOR', 'POINT')
+    for v in me.vertices:
+        direction = v.normal.to_track_quat('Z', 'Y')
+        start = v.co + .001 * v.normal
+        shade = 0
+        for ray in samples:
+            distance = surface.ray_cast(start, direction @ ray, .07)[3]
+            if distance is not None:
+                shade += 1 - distance / .07
+        light = 1 - .76 * shade / len(samples)
+        dye = (.67, .59, .62) if v.index in denim else (.89, 1, .9)
+        colors.data[v.index].color = (*[light * channel for channel in dye], 1)
+
 def export(ro, objs, closed, report, tex):
     sc = bpy.context.scene
+    tailor_jacket(objs['cloth'].data)
+    fabric_light(objs['cloth'].data)
     # vertex colours for the hair cards (the hair material multiplies them)
     for part in ('hair', 'brows', 'lashes'):
         me = objs[part].data; ca = me.color_attributes.new('Col', 'BYTE_COLOR', 'POINT')
@@ -534,6 +579,11 @@ def export(ro, objs, closed, report, tex):
     wgt = np.array([(wgt[i] + sum(wgt[j] for j in nb[i])) / (1 + len(nb[i])) for i in range(n)], np.float32)
     scalp = np.array([0.16, 0.15, 0.15], np.float32)
     col = np.ones((n, 4), np.float32); col[:, :3] = 1 - wgt[:, None] * (1 - scalp)
+    # The part on the crown opens slightly as the head turns. Darken the
+    # underlying roots on the back, fading out before the hairline and ears.
+    coords = np.array([v.co for v in me.vertices])
+    roots = smooth(.025, .075, coords[:, 1]) * smooth(top - .025, top + .012, coords[:, 2])
+    col[:, :3] *= 1 - .93 * roots[:, None]
     me.color_attributes.new('Col', 'BYTE_COLOR', 'POINT').data.foreach_set('color', col.ravel())
     report['scalp_verts'] = int((wgt > 0.5).sum())
     for ob in objs.values():

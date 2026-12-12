@@ -1,4 +1,10 @@
 {
+  "rear_parking_frontage": {
+    "source": "https://map.naver.com/p?p=M-t110JzmFAQJ7-8qlw49g,-152.89,0.24,80,Float&c=15.00,0,0,3,adh",
+    "approach": "https://map.naver.com/p?p=aCT2_emNgSI_1k6R5N2mnw,-64.33,-8.12,80,Float&c=15.00,0,0,3,adh",
+    "observed": "버스 차고지와 파미에 주차장 사이의 낮은 차로에서 열린 주차층 두 줄, 맨 위 띠창, 유리 계단실과 주차 안내가 보인다. 위로 올라가는 도로에는 파란 강재 거더와 하단을 흰색으로 칠한 콘크리트 교각이 있다.",
+    "estimated": "층별 구조와 표지는 거리뷰와 첨부 사진을 참고했다. 기둥 간격과 부재 두께는 사진 비례로 잡았으며, 주차 차량의 배치는 장면을 재현한 예시다."
+  },
   "mido_cmc_public_frontages": {
     "banpo_mido_first": {
       "ground_source": "OSM landuse 414891728, 8 named 15-floor footprints (301·302·303·305·306·307·308·309), northeast road 913880501",

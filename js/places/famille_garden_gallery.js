@@ -39,7 +39,7 @@ export function buildGardenGallery(K, kit) {
     [P(206.55,19),P(206.55,26.2),top],
   ])guard(a,b,h);
   K.stairs(...P(208.4,36.35),...P(208.4,26.2),
-    {ya:y,yb:top,w:3.7,mat:tile,railMat:rail,sideMat:stone});
+    {ya:y,yb:top,w:3.7,mat:tile,railMat:rail,sideMat:stone,nosing:0x9f8a64});
   for(const [poly,level,label] of [[lower,y,'파미에스테이션 정원'],[upper,top,'스타벅스 정원 테라스'],
     [RECT(202.60,22.69,210.25,38.45),y,'파미에스테이션 정원'],
     [RECT(206.55,22.69,210.25,26.2),top,'스타벅스 정원 테라스']]){
@@ -50,16 +50,53 @@ export function buildGardenGallery(K, kit) {
   // Slim canopy over the public facilities. The upper terrace itself stays open.
   K.material('famGardenPane',new K.THREE.MeshLambertMaterial({color:0x94c6ad,transparent:true,
     opacity:.34,depthWrite:false,side:K.THREE.DoubleSide}));
-  const span0=202.62,span1=206.05, c0=8.68,c1=8.42;
+  const span0=202.52,span1=206.05, c0=8.68,c1=8.42;
+  const steel=0x315548,cap=0x658070,soffit=0x233d36;
   const roofPoint=(s,t,h)=>{const [x,z]=P(s,t);return [x,h,z];};
-  for(let t=19;t<37.05;t+=2.6){
-    const next=Math.min(t+2.6,37.05);
-    K.quad('famGardenPane',[roofPoint(span0,t,c0),roofPoint(span1,t,c1),roofPoint(span1,next,c1),roofPoint(span0,next,c0)],[0,1,0]);
-    beam([span0,t,c0],[span1,t,c1],.07,0x39574c);
+  const rib=(t,w)=>beam([span0,t,c0],[span1,t,c1],w,steel);
+  const bays=8, tStart=19, tEnd=37.05, pitch=(tEnd-tStart)/bays;
+  const rise=(c0-c1)/(span1-span0), normalLength=Math.hypot(1,rise);
+  const [dx,dz]=P(1,0), [ox,oz]=P(0,0);
+  const normal=[rise*(dx-ox)/normalLength,1/normalLength,rise*(dz-oz)/normalLength];
+  // Glazing, glazing bars and the headroom surface all use the same pitch.
+  // The outer rail ends before the stair cutout and never covers the 3F terrace.
+  for(let i=0;i<bays;i++){
+    const t=tStart+pitch*i, next=t+pitch;
+    K.quad('famGardenPane',[roofPoint(span0,t,c0),roofPoint(span1,t,c1),roofPoint(span1,next,c1),roofPoint(span0,next,c0)],normal);
+    rib(t,.095);
+    rib(t+pitch/2,.035);
+    const mid=t+pitch/2;
+    lbox(202.79,mid,.45,pitch-.02,c0-.24,.19,soffit,{solid:false});
+    lbox(202.87,mid,.08,pitch-.18,c0-.255,.018,lamp,{solid:false});
+    for(const side of [-1,1]) lbox(205.91,mid+side*.48,.11,.11,c1-.225,.044,cap,{solid:false});
   }
-  for(const [s,h] of [[span0,c0],[span1,c1]])beam([s,19,h],[s,37.05,h],.095,0x39574c);
-  beam([span0,37.05,c0],[span1,37.05,c1],.07,0x39574c);
-  for(const t of [19.1,27.95,36.95])lbox(205.96,t,.095,.095,y,c1-y,0x39574c);
+  rib(tEnd,.095);
+  K.phys.addCeiling(RECT(span0,tStart,span1,tEnd),c0,{heights:[c0,c1,c1,c0]});
+  for(const f of [0,.45,1]){
+    const s=span0+(span1-span0)*f,h=c0+(c1-c0)*f;
+    beam([s,tStart,h],[s,tEnd,h],f===.45?.048:.105,steel);
+  }
+  const center=(tStart+tEnd)/2;
+  for(const [s,h,d,w,m] of [[205.96,c1-.21,.20,.18,steel],[206.06,c1-.065,.08,.105,cap],
+    [205.85,c1-.20,.04,.04,soffit],[205.84,c1-.214,.04,.018,lamp]]){
+    lbox(s,center,d,tEnd-tStart,h,w,m,{solid:false});
+  }
+  for(const t of [19.1,center,36.95]){
+    lbox(205.96,t,.115,.115,y,c1-y,steel);
+    lbox(205.96,t,.21,.21,y,.19,soffit,{solid:false});
+    beam([205.96,t,c1-.81],[205.08,t,c1+.073],.07,steel);
+    for(const dir of [-1,1])if(t+dir*.74>tStart&&t+dir*.74<tEnd)
+      beam([205.96,t,c1-.83],[205.96,t+dir*.74,c1-.12],.063,steel);
+  }
+  // Clad the cheek in one running bond. Each tread has different height,
+  // so mapping masonry independently on the risers stretches the courses.
+  const cheek=[[26.2,y],[36.35,y],[36.35,y+.1],[26.2,top+.1]];
+  K.quad('ccFamBuffBrick',cheek.map(([t,h])=>roofPoint(206.535,t,h)),
+    [ox-dx,0,oz-dz],cheek.map(([t,h])=>[(t-26.2)/1.04,(h-y)/.52]));
+  lbox(206.51,31.275,.09,10.15,y,.12,stone,{solid:false});
+  // A coping and concealed light follow the stair cheek down to the landing.
+  beam([206.51,26.2,top+.095],[206.51,36.35,y+.095],.14,steel);
+  beam([206.45,26.2,top+.005],[206.45,36.35,y+.005],.043,lamp);
   for(const t of [19.1,37.65])lbox(205.7,t,.55,.55,.04,y-.22,0xb6ad9c);
 
   // Two distinct, openable frontages on the same sheltered landing. The

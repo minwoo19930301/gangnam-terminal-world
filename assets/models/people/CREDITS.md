@@ -24,7 +24,7 @@
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 
-## 봄·가을 거리 보행자
+## 봄·가을 보행자와 매장 방문객
 
 세 보행자(지호·수진·동호)는 [MPFB 2.0.18](https://github.com/makehumancommunity/mpfb2/tree/v2.0.18)에서 각각 새로 생성했습니다. `tools/blender_banpo_commuters.py`는 인체 매크로·얼굴 타깃과 아래 MakeHuman CC0 시스템 자산을 사용합니다. `tools/make_hero_mpfb.py`의 캐릭터 생성, 포즈, 리깅 함수를 재사용하지만 플레이어의 얼굴·몸·의복 메시를 불러오지 않습니다. MPFB 애드온 자체는 포함하지 않습니다.
 
@@ -33,7 +33,11 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 - 동호: middleage_asian_male, short04, eyebrow009, male_elegantsuit01, shoes04.
 - 공통: MakeHuman 기본 메시, 타깃, game_engine 가중치, high-poly 눈과 brown_eye 텍스처. 위에 명시한 CMU 걷기·대기 애니메이션을 사용합니다.
 
-카디건·니트·스트라이프 긴팔 3명은 `tools/blender_seoul_midseason.py`로 [MakeHuman 기반 민준 원본](../../characters/minjun/CREDITS.md)의 CC0 모델·텍스처를 변형했습니다.
+은서·재민·유리는 `tools/blender_seoul_midseason.py`에서 [민준 원본](../../characters/minjun/CREDITS.md)의 CC0 손·바지·신발과 새 상의를 조합했습니다. 두 번째 단계에서 MPFB로 각자의 머리와 얼굴을 만들고 공용 아틀라스에 맞춥니다. 재민의 안경은 같은 단계에서 생성합니다.
+
+- 은서에게 young_asian_female, bob02, eyebrow005를 사용했습니다.
+- 재민에게 young_asian_male, short02, eyebrow009를 사용했습니다.
+- 유리에게 young_asian_female, short03, eyebrow008을 사용했습니다.
 
 - `source/young-asian-female.jpg`: MakeHuman Community CC0 시스템 자산의
   `skins/young_asian_female/young_lightskinned_female_diffuse3.png`를 640×640 RGB JPG로 축소했습니다.

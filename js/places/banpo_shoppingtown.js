@@ -793,6 +793,21 @@ export function build(K) {
     for (let y = 0; y < h; y += 8) { g.fillStyle = '#707773'; g.fillRect(0, y, w, 2); g.fillStyle = '#d0d2ca'; g.fillRect(0, y + 2, w, 1); }
   }, [1, 1.4]);
 
+  K.texture('banpo-fan',128,128,(g,w,h)=>{
+    const x=w/2,y=h/2;
+    g.fillStyle='#d5d5cb'; g.fillRect(0,0,w,h);
+    g.fillStyle='#434946'; g.beginPath(); g.arc(x,y,58,0,2*PI); g.fill();
+    for(let i=0;i<5;i++) {
+      const angle=i*2*PI/5; g.fillStyle='#808780'; g.beginPath(); g.moveTo(x,y);
+      g.arc(x,y,46,angle,angle+.67); g.fill();
+    }
+    g.strokeStyle='#b0b4ad'; g.lineWidth=2;
+    for(let r=10;r<58;r+=7) { g.beginPath(); g.arc(x,y,r,0,2*PI); g.stroke(); }
+    for(let i=0;i<8;i++) {
+      const a=i*PI/4; g.beginPath(); g.moveTo(x,y); g.lineTo(x+56*Math.cos(a),y+56*Math.sin(a)); g.stroke();
+    }
+  },[.48,.48]);
+
   // Interior finishes traced independently of the retained exterior textures.
   K.texture('banpo-b1-tile', 256, 256, (g, w, h) => {
     g.fillStyle = '#c7c2ae'; g.fillRect(0, 0, w, h);
@@ -1015,31 +1030,107 @@ export function build(K) {
     const wells = n === 1 && K.phys.support(-308, -34.8, 0.5).y < -0.5 ? [g4] : undefined;
     K.slab(fore, 0.025, { mat: 'banpo-pavers', uvRot: angle, thick: 0.06, ceil: false, holes: wells });
     K.hpoly(0x8f8e89, rect(-W / 2 + (n === 1 ? 8 : 0.4), front + 2.4, W / 2 - 1, front + 3.0), 0.028, true, wells);
-    if (n !== 2) sign(`반포쇼핑타운 ${n}동`, entryU + 2.9, 2.1, front + 0.15, 2.5, 0.5, '#eeebe5', { fg: '#484746' });
-    // Slender tactile strip and threshold stay flat enough for the player capsule.
-    for (let u = entryU - 0.9; u < entryU + 1; u += 0.26) box(u, 0.027, front + 0.9, 0.14, 0.025, 0.6, 0xd2ad54, { solid: false });
-    if (n === 4 || n === 5) {
-      // Photos11/18: metallic portal and paired open glass leaves within the existing entrance.
-      box(entryU, 2.9, front + 0.15, 5.8, 0.48, 0.45, 0xbfc0b9, { solid: false });
-      sign(`반포쇼핑타운${n}동`, entryU, 3.1, front + 0.4, 4.8, 0.32, '#d3d2c8', { fg: '#9b8353', offset: 0.01 });
-      for (const du of [-1.25, 1.25]) {
-        box(entryU + du, 0, front + 0.1, 0.07, 2.9, 0.12, 0xb7babc, { solid: false });
-        box(entryU + du, 0.05, front - 0.5, 0.04, 2.6, 1, 'glass', { solid: false });
-        box(entryU + du, 0.85, front - 0.6, 0.045, 0.65, 0.045, 0x777d7c, { solid: false });
+    const glazedEntrance = n === 4 || n === 5;
+    const sidelights = [[-5.72, entryU - 1.44], [entryU + 1.44, 5.72]];
+    if (glazedEntrance) {
+      const panel = (u,y,v,w,h,d,mat) => box(u,y,front+v,w,h,d,mat,{solid:false});
+      const steel = 0x9da5a6, lip = 0xd9dedb, charcoal = 0x424950;
+      // The metal header, jamb returns and transom read as one portal when
+      // looking up from the public sidewalk (entrance photos 11, 18 and 23).
+      const header = n === 4 ? 4.35 : 5.30;
+      panel(entryU,2.66,.40,header,.76,.96,steel);
+      panel(entryU,3.38,.42,header+.08,.065,1.03,lip);
+      panel(entryU,2.65,.43,header+.05,.065,1.00,charcoal);
+      sign(`반포쇼핑타운 ${n}동`,entryU,3.01,front+.90,header-.34,.50,null,
+        {fg:'#b19257',pxPerM:220,offset:.012});
+      for (const du of [-1.34,1.34]) {
+        panel(entryU+du,.03,.07,.17,2.63,.40,steel);
+        panel(entryU+du,.04,.277,.13,2.60,.025,lip);
+        panel(entryU+du*.90,.06,-.49,.04,2.19,.94,'glass');
+        panel(entryU+du*.90,.78,-.32,.045,.55,.055,charcoal);
       }
-      for (let j = 0; j < 3; j++) box(entryU, 0.025 + j * 0.025, front + 0.25 + (2 - j) * 0.28, 2.7, 0.025, 0.28, 0xa7aaa3, { solid: false });
-    }
-    // Entrance assembly, distinct from shop awnings. Photo11's vertical
-    // charcoal battens and stainless pilasters must remain visible around
-    // the 4동 metal nameplate, rather than behind unrelated shop signboxes.
-    for (const [a, b] of [[-5.95, entryU - 1.35], [entryU + 1.35, 5.95]]) {
-      if (b - a < 0.1) continue;
-      box((a + b) / 2, 0.08, front + 0.045, b - a, 2.7, 0.09, n === 4 || n === 5 ? 0x555952 : facadeMat, { solid: false });
-      if (n === 4 || n === 5) for (let u = a + 0.07; u < b; u += 0.11) box(u, 0.12, front + 0.105, 0.037, 2.63, 0.07, 0x91938a, { solid: false });
-    }
-    for (const du of [-1.37, 1.37]) {
-      box(entryU + du, 0.03, front + 0.14, 0.18, 2.84, 0.23, 0xc0c2b9, { solid: false });
-      box(entryU + du, 0.04, front + 0.26, 0.045, 2.80, 0.025, 0xe0e0d6, { solid: false });
+      panel(entryU,2.27,-.07,2.50,.33,.045,'glass');
+      panel(entryU,2.23,.01,2.54,.055,.13,steel);
+      // Individual fixed panes around the common door share its real wall openings.
+      for (const [a,b] of sidelights) {
+        const mid=(a+b)/2, width=b-a, panels=Math.round(width/1.26);
+        box(mid,.10,front-.08,width,2.49,.035,'glass',{solid:true});
+        for(let j=0;j<=panels;j++) panel(a+j*width/panels,.06,.025,.055,2.56,.10,steel);
+        for (const y of [.09,.87,2.36]) panel(mid,y,.03,width,.042,.11,lip);
+        panel(mid,.032,.015,width,.073,.27,charcoal);
+      }
+      if (n === 4) {
+        // The timber-dark vertical fins are above the sidelights on the photo.
+        panel(0,2.68,.09,11.9,1.22,.20,charcoal);
+        for(let u=-5.91;u<5.94;u+=.115) panel(u,2.69,.22,.043,1.20,.13,0x92938a);
+        sign('노안·백내장  |  망막수술  |  녹내장 검진  |  황반변성',entryU,4.24,front+.17,8.2,.62,'#edeae0',
+          {fg:'#3e474b',box:.06,pxPerM:160});
+        // Displays either side of the door in the July 2025 photograph.
+        // Keep the lettering, handsets and menu cards inside the fixed panes.
+        const phone=entryU-2.58, menu=entryU+2.17;
+        sign(['KT에서 만나는 AI','Galaxy S25로 더 특별하게'],phone,2.02,front-.13,1.80,.47,'#e3ded1',
+          {fg:'#454753',offset:.01,pxPerM:160});
+        panel(phone,.36,-.25,1.48,.49,.40,0xa29e96);
+        for(const [dx,col] of [[-.44,0x9291ad],[0,0x515e69],[.44,0xc9b7a0]]) {
+          panel(phone+dx,.84,-.17,.18,.29,.07,col);
+          panel(phone+dx,.80,-.16,.22,.045,.12,lip);
+        }
+        panel(menu,.64,-.20,.88,1.47,.10,charcoal);
+        sign(['KFC','치킨 · 버거'],menu,1.63,front-.13,.79,.73,'#ac332c',{fg:'#fff2d8',offset:.008});
+        sign('버거 메뉴',menu,.99,front-.13,.79,.43,'#c47e36',{fg:'#fff5db',offset:.008});
+        // Three stone treads, then a short landing into the original level lobby.
+        for(let j=0;j<3;j++) {
+          const h=.085*(j+1), v=1.30-j*.32;
+          box(entryU,.027,front+v,3.60,h,.32,0xa7a59d,{walk:true,solid:false});
+          panel(entryU,h+.013,v+.156,3.60,.02,.015,0x676966);
+        }
+        box(entryU,.027,front-.06,3.60,.255,1.12,0xb2afa5,{walk:true,solid:false});
+        K.hpoly(0xd9a946,rect(entryU-1.45,front+.35,entryU+1.45,front+.47),.285);
+        K.hpoly(0xd9a946,rect(entryU-1.52,front+1.56,entryU+1.52,front+1.83),.032);
+        for(const v of [.43,1.55]) panel(entryU+1.74,.11,v,.044,.74,.046,lip);
+        panel(entryU+1.74,.84,.99,.055,.051,1.17,steel);
+        const [lx,lz]=P(entryU,front+.38);
+        K.cyl({x:lx,y:2.53,z:lz,r:.14,h:.14,mat:{tex:'emit',color:0xffebc5},solid:false});
+      } else {
+        // Three individual condensers and the double-height cabinet above the
+        // east end of the header, against a red-tiled spandrel (photo 23).
+        panel(entryU,3.43,.105,7.1,1.04,.19,0x9d5140);
+        for(const [u,h,rows] of [[-1.88,.58,1],[-.87,.55,1],[.26,.58,1],[1.65,1.06,2]]) {
+          const width=rows===2?.64:.87;
+          panel(entryU+u,3.44,.41,width,h,.47,0xd9d8cc);
+          for(let j=0;j<rows;j++){
+            const size=rows===2?.44:.48;
+            face(entryU+u-.055,3.47+j*.50,front+.656,size,size,'banpo-fan');
+          }
+        }
+        for (const du of [-2.95,3.55]) {
+          panel(entryU+du,4.41,.17,.085,7.35,.105,lip);
+          panel(entryU+du+.18,4.38,.17,.44,.077,.11,lip);
+        }
+        // The directory sits on the dark ribs beside the steel portal.
+        // Individual agent names are legible in the source; telephone numbers are omitted.
+        const directory=entryU+3.92;
+        panel(directory,2.68,.15,3.04,1.24,.20,charcoal);
+        const brokers=[['한신','플러스'],['','한울'],['영광','뉴스타'],['금성','충남']];
+        brokers.forEach((row,j)=>row.forEach((name,i)=>{
+          const u=directory+(i-.5)*1.44, yy=3.71-j*.28;
+          panel(u,yy-.105,.29,1.38,.22,.11,0x283c40);
+          if(name) sign(name,u,yy,front+.352,1.30,.19,'#315256',{fg:'#ffdf82',offset:.003,pxPerM:220});
+        }));
+        panel(entryU,.025,.08,2.68,.027,.36,0x989992);
+      }
+    } else {
+      if (n !== 2) sign(`반포쇼핑타운 ${n}동`, entryU + 2.9, 2.1, front + 0.15, 2.5, 0.5, '#eeebe5', { fg: '#484746' });
+      // Slender tactile strip and threshold stay flat enough for the player capsule.
+      for (let u = entryU - 0.9; u < entryU + 1; u += 0.26) box(u, 0.027, front + 0.9, 0.14, 0.025, 0.6, 0xd2ad54, { solid: false });
+      for (const [a, b] of [[-5.95, entryU - 1.35], [entryU + 1.35, 5.95]]) {
+        if (b - a < 0.1) continue;
+        box((a + b) / 2, 0.08, front + 0.045, b - a, 2.7, 0.09, facadeMat, { solid: false });
+      }
+      for (const du of [-1.37, 1.37]) {
+        box(entryU + du, 0.03, front + 0.14, 0.18, 2.84, 0.23, 0xc0c2b9, { solid: false });
+        box(entryU + du, 0.04, front + 0.26, 0.045, 2.80, 0.025, 0xe0e0d6, { solid: false });
+      }
     }
     if (n === 2) {
       // LG official center exterior and main door: split plum fascia across
@@ -1133,6 +1224,10 @@ export function build(K) {
       const openings = [];
       if (f === 1) for (const v of [front, back]) { const p = P(v === front ? entryU : -1.5, v); openings.push({ x: p[0], z: p[1], w: 2.6, y0: y, y1: y + 2.9 }); }
       if (f === 1) {
+        if(glazedEntrance) for(const [a,b] of sidelights) {
+          const [x,z]=P((a+b)/2,front);
+          openings.push({x,z,w:b-a,y0:.10,y1:2.59});
+        }
         if (n === 7) box(0, 2.85, front + 0.10, W - 0.8, 1.10, 0.12, 0xf2f2ee, { solid: false });
         const spans = [[-W / 2 + (n === 1 ? 7.8 : 0.65), -6.15], [6.15, W / 2 - (n === 8 ? 2.6 : 0.65)]];
         for (const [a, b] of spans) {
@@ -1164,12 +1259,14 @@ export function build(K) {
           // Avoid the truncated west corner of block 1 and east corner of block 8.
           if (!K.pointInPoly(...P(u, v > 0 ? v - 0.45 : v + 0.45), poly)) continue;
           if (f === 1 && (v === front || Math.abs(u + 1.5) < 5.5)) continue;
-          const p = P(u, v); const winW = f === 1 ? 2.5 : isBrick ? 1.3 : 2.2;
+          const transom = n === 5 && f === 2 && v === front && Math.abs(u-entryU)<6;
+          const p = P(u, v), winW = transom ? pierStep*.5-.15 : f === 1 ? 2.5 : isBrick ? 1.3 : 2.2;
           if (![u - winW / 2 - 0.1, u + winW / 2 + 0.1].every(t => K.pointInPoly(...P(t, v > 0 ? v - 0.10 : v + 0.10), poly))) continue;
           if (f > 0) {
-            const low = f === 1 ? 0.18 : 1, high = f === 1 ? 2.65 : isBrick ? 2.3 : 2.5;
+            const low = transom ? .63 : f === 1 ? .18 : 1;
+            const high = transom ? 1.34 : f === 1 ? 2.65 : isBrick ? 2.3 : 2.5;
             openings.push({ x: p[0], z: p[1], w: winW, y0: y + low, y1: y + high });
-            bays.push({ u, v, w: winW, low, high });
+            bays.push({ u, v, w: winW, low, high, transom });
           }
         }
       }
@@ -1187,12 +1284,31 @@ export function build(K) {
         }
       }
       K.polyWalls(poly, y, next, { mat: f === 0 ? 0xa29c8b : facadeMat, inner: f === 0 ? 0xd9ccb3 : 0xe6e2d5, thick: 0.24, openings });
-      bays.forEach(({ u, v, w, low, high }, wi) => {
-        const sg = Math.sign(v), frame = isBrick ? 0xe8e8e2 : 0x4a4f52;
-        box(u, y + low, v - sg * 0.04, w, high - low, 0.035, { tex: 'glass', color: 0x88a8a5 }, { solid: true });
+      bays.forEach(({ u, v, w, low, high, transom }, wi) => {
+        const sg = Math.sign(v), frame = transom ? 0xd8d8c8 : isBrick ? 0xe8e8e2 : 0x4a4f52;
+        const streetBay = glazedEntrance && f >= 2 && v === front;
+        box(u, y + low, v - sg * (streetBay ? .12 : .04), w, high - low, .035,
+          {tex:'glass',color:streetBay ? 0x7895a2 : 0x88a8a5}, {solid:true});
         for (const du of (isBrick || w < 1 ? [-w / 2, w / 2] : [-w / 2, 0, w / 2])) face(u + du, y + low - 0.04, v + sg * 0.015, 0.065, high - low + 0.08, frame);
         for (const h of [low, high]) face(u, y + h - 0.035, v + sg * 0.015, w + 0.10, 0.07, frame);
-        if (f >= 2 && wi % 7 === 0) {
+        if(streetBay) {
+          const h=high-low;
+          box(u,y+low-.032,v-.022,w+.085,.052,.25,0xc5c4b9,{solid:false});
+          // Interior shades stop at different heights behind the outer sliding sash.
+          const bay=Math.round((u+W/2)/(pierStep*.5)), variant=(bay*3+f*7)%9;
+          if(!transom && variant<5) {
+            const drop=h*(.21+.12*variant);
+            const fabric=[0xb9bcb3,0x7c8e89,0xd3cec2,0xd5d4c7,0xb2aaa0][variant];
+            face(u,y+high-drop,v-.18,w-.08,drop,fabric);
+            face(u,y+high-drop,v-.17,w-.08,.026,0x626966);
+          }
+          if(n===5 && f===3 && Math.abs(u-entryU)<4) {
+            const legend=u<entryU ? ['통증','추나'] : ['체형','교정'];
+            sign(legend,u+w*.22,y+(high+low)/2,v-.068,w*.42,h-.13,'#33384b',
+              {fg:'#e1e2d6',offset:.012,pxPerM:160});
+          }
+        }
+        if (f >= 2 && wi % 7 === 0 && !transom) {
           // Sparse condensers beside the window, below the upper signbox.
           box(u + w / 2 + 0.43, y + 1.05, v + sg * 0.21, 0.64, 0.50, 0.40, 0xd4d3cc, { solid: false });
           face(u + w / 2 + 0.43, y + 1.12, v + sg * 0.42, 0.53, 0.33, 'banpo-shutter');
@@ -1213,6 +1329,9 @@ export function build(K) {
         for (let j = 0; j < count; j++) {
           if (f === 4 && j % 3 !== 0) continue;
           const u = left + (j + 0.5) * step;
+          // The photographed entrance bays have their own lettering and exposed
+          // tiles. Procedural trade signs across them would repeat fictitious tenants.
+          if (glazedEntrance && Math.abs(u-entryU)<5.8 && !names[j]) continue;
           if (![u - step / 2 + 0.2, u + step / 2 - 0.2].every(t => K.pointInPoly(...P(t, front - 0.15), poly))) continue;
           let text = names[j] || generic[(j + n + f) % generic.length];
           let bg = n === 7 && f === 1 ? '#f2f2ee' : SIGN_COLORS[(j * 3 + n + f) % SIGN_COLORS.length];
@@ -1352,6 +1471,10 @@ export function build(K) {
             if (kind === 'clinic') wall(q - 1.7, minV + 0.2, q - 1.7, maxV - 1.5, y, ceiling, { mat: 0xe5e9e4, openings: [{ at: 1.4, w: 1.2, y0: y, y1: y + 2.2 }] });
             const C = { n, f, y, ceiling, a: a + 0.15, q: q - 0.15, va: minV + 0.1, vb: maxV - 0.1, side, name, kind, serial, angle, P, rect, box, sign, person, seat };
             rooms.push({ ...C, room, mid, atCorridor, inwardRot, hasTenant });
+            if (hasTenant && ['restaurant', 'grocery', 'electronics', 'optical', 'bookshop'].includes(kind)) {
+              const [x,z] = P(mid, atCorridor + side * .70);
+              K.interact({shop:name, x, y, z, r:1.4, label:name + ' · 상품 문의'});
+            }
             if (f === 1 && side > 0) {
               // Each sign belongs to the same bay as its door and interior.
               // Shallow individual awnings and piers form the street arcade;

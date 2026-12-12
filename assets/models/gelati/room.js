@@ -106,7 +106,7 @@ export function gelatiShop(K,{P,R,lbox,lwall,lzone},s0,t0,s1,t1){
   solid(-.715,1.62,4.49,.63,1.073,.515);solid(0,4.37,6.71,.75,.022,.949);
   // A customer can approach the whole open counter. A low side return marks the staff opening.
   lbox(mid-3.22,t0+2.49,.96,.137,.03,.99,0x302d28);
-  lzone(s0,t0,s1,t1,{name:'젤라띠젤라띠',floor:'1F',sub:'파미에스테이션 1층 22번',y0:0,y1:3.72,priority:9});
+  lzone(s0,t0,s1,t1,{place:'famille',name:'젤라띠젤라띠',floor:'1F',sub:'파미에스테이션 1층 22번',y0:0,y1:3.72,priority:9});
   const groups=[
     ['shell',0,0,.003,26,32,1.64,[-hwidth,-.15,hwidth,depth],[[0,.12],[2.5,.23],[-2.5,.23]]],
     ['brand',1.73,.14,2.42,24,29,.25,[.28,.095,3.18,.20],[[1.73,.14]]],

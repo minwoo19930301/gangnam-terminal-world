@@ -1,7 +1,13 @@
 {
   "id": "banpo_shoppingtown",
   "name": "반포쇼핑타운 1~8동",
-  "updated": "2026-11-27",
+  "updated": "2026-12-12",
+  "street_entrances": {
+    "4동": {"사진":"https://m.blog.naver.com/darrr2/223936759826","현장 특징":"금속색 차양과 금색 건물명, 상단 세로살, 유리 진열창, 현관등, 세 단의 계단과 우측 손잡이, 점자블록. 양쪽 유리 안에서 통신 매장과 치킨 매장 안내가 보인다."},
+    "5동": {"사진":"https://m.blog.naver.com/ellpiano_/224456489569","현장 특징":"현관 위 실외기 세 대와 세로형 실외기, 붉은 띠와 낮은 가로창, 노출 배관, 부동산 안내판과 한의원 창문 글씨."},
+    "재구성":"출입문의 지도 위치와 기존 내부 통로를 기준으로 폭과 깊이를 맞췄다. 사진 시점의 외관이며 광고 구성·블라인드·치수는 근사했다.",
+    "참고 구현":"https://github.com/tordanik/OSM2World/blob/master/core/src/main/java/org/osm2world/world/modules/building/GeometryWindow.java"
+  },
   "exterior_sign_review": {
     "source_verified_on": "2026-12-12",
     "scope": "신반포로 외부 간판·입면만. 사진이나 로고 파일을 재배포하지 않고 실제 확인된 상호를 별도 글씨로 그린다. 정확한 서체·부착 치수는 실측하지 않았다.",

@@ -1,3 +1,8 @@
+import {displayGoods} from '../../assets/models/shopping-goods/counter.js';
+import {gotoStockFor, prepareGotoStock} from './gotomall-stock.js';
+import {relief} from '../banpo_relief.js';
+import {gotoUnitGoods} from '../shopping/goto-units.js';
+import {mappedTourFrontages} from './gotomall-tour-frontages.js';
 import {placeG11Door} from '../../assets/models/gotomall-g11/place.js';
 import {placeExit81Lift} from '../../assets/models/goto-exit81-lift/model.js';
 import {detailModule} from '../detail-module.js';
@@ -27,6 +32,10 @@ export const meta = {
     'https://ko.wikipedia.org/wiki/강남터미널지하도상가',
     'https://gotomall.kr/',
     'https://gotomall.kr/stores?view=all',
+    'https://gotomall.kr/gotomall/map',
+    'https://golmok-store.kr/shop-vr/oBRNPxG1oNsRlYB9e2IB?vr=true', // B-004
+    'https://golmok-store.kr/shop-vr/SuQoNhmwicdyTetFRDPY?vr=true', // C-006
+    'https://golmok-store.kr/shop-vr/rVthL1ZVLs03iM8YHZlQ?vr=true', // D-076
     'https://www.sisul.or.kr/open_content/undershop/undershop/undershopDetail.do?menu_div=euljiro&page_div=02&shop_seq=32',
     'https://rurubu.jp/andmore/article/25097',
     'https://creatrip.com/en/blog/1665',
@@ -99,15 +108,15 @@ const POOL = {
 };
 // real tenants (research) placed by line + u (store-number letters A–D = 4 lines, per 2019 기사 C-083 / D-142)
 const NAMED = [
-  { row: 'A', u: -56, name: '프랭크버거', sub: '반포고투몰점', fx: 'food', bg: '#d62b1f', fg: '#fff', menu: ['프랭크버거 · 치즈버거', '감자튀김 · 음료'] },
-  { row: 'D', u: -38, name: '슈퍼몬스터', sub: '반포고투몰점', fx: 'food', bg: '#2c2c2c', fg: '#9be15d', menu: ['식사 · 음료'] },
+  { row: 'A', u: -56, name: '프랭크버거', sub: '반포고투몰점', samples: [['버거','burger']], fx: 'food', bg: '#d62b1f', fg: '#fff', menu: ['프랭크버거 · 치즈버거', '감자튀김 · 음료'] },
+  { row: 'D', u: -38, name: '슈퍼몬스터', sub: '반포고투몰점', samples: [['떡볶이','tteokbokki'], ['수제 튀김','tempura']], fx: 'food', bg: '#2c2c2c', fg: '#9be15d', menu: ['떡볶이 · 수제 튀김'] },
   // rLMagJuViqo_170: left of a west-facing G5 / G1–G4 / G6 sign.
   // B faces the A/B aisle; this western bay is a fit, not a surveyed store address.
   { row: 'B', u: -209.5, name: 'TONYMOLY', sub: '토니모리', fx: 'cosme', bg: '#171717', fg: '#ffffff', glass: true },
   { row: 'C', u: -47, name: '더페이스샵', sub: 'THE FACE SHOP', fx: 'cosme', bg: '#ffffff', fg: '#2f5d3c', glass: true },
   { row: 'B', u: -30, name: '오렌즈', sub: 'O-LENS 컬러렌즈', fx: 'cosme', bg: '#ffffff', fg: '#1f86c9', glass: true },
   { row: 'C', u: -22, name: '빽다방', sub: "PAIK'S COFFEE · 반포 GOTO MALL점 · T102", fx: 'cafe', bg: '#ffd21f', fg: '#1d2a5b', menu: ['아메리카노 · 앗!메리카노', '빽스치노 · 라떼 · 에이드'] },
-  { row: 'D', u: 112, name: '인사동칼국수만두', sub: '경부선 터미널 연결통로 앞', fx: 'food', bg: '#6b3a1e', fg: '#fff3d6', menu: ['칼국수 · 만두', '비빔국수 · 만둣국'] },
+  { row: 'D', u: 112, name: '인사동칼국수만두', sub: '고투몰 본점', samples: [['뚝배기만두전골','hotpot']], fx: 'food', bg: '#6b3a1e', fg: '#fff3d6', menu: ['뚝배기만두전골 · 인사동칼국수', '감자옹심이'] },
   // Names visible in 2026 photos; exact units are not identified by the photographer.
   // EDIYA is built beside the central round benches below (photo 05).
   { row: 'A', u: 164, name: 'BYC', photo: 'BYC', fx: 'clothes', bg: '#c91c35', fg: '#fff', small: true },
@@ -115,7 +124,7 @@ const NAMED = [
   { row: 'A', u: 230, name: 'A86 에이팔육', photo: 'A86', fx: 'clothes', bg: '#242526', fg: '#bce5f4', small: true },
   // Photos 27/28 identify B-line florist plates (B124/B125); their exact
   // chainage is unknown. Keep them away from the filmed west C/D clothing start.
-  { row: 'D', u: 276, name: '선정아트', photo: 'christmas', fx: 'flowers', bg: '#242526', fg: '#fff', small: true },
+  { row: 'D', u: 276, name: '선경아트', photo: 'christmas', fx: 'flowers', bg: '#242526', fg: '#fff', small: true },
   { row: 'B', u: 290, name: '숲으로', fx: 'flowers', bg: '#242526', fg: '#fff', small: true },
   { row: 'A', u: 184, name: 'Bazaar', fx: 'clothes', bg: '#242526', fg: '#fff', small: true },
   { row: 'C', u: 203, name: 'Monologue', fx: 'clothes', bg: '#242526', fg: '#fff', small: true },
@@ -125,10 +134,10 @@ const NAMED = [
   { row: 'A', u: 243, name: '침구', photo: 'bedding', fx: 'bedding', bg: '#242526', small: true },
   { row: 'C', u: 261, name: '성탄 장식', photo: 'christmas', fx: 'deco', bg: '#242526', small: true },
   { row: 'C', u: 265, name: '성탄 장식', photo: 'christmas', fx: 'deco', bg: '#242526', small: true },
-  { row: 'C', u: 268, name: '비엔나', unit: 'C110', photo: 'walk-brand', fx: 'clothes', bg: '#242526', small: true },
+  { row: 'C', u: 268, name: '비엔나', unit: 'C-110', photo: 'walk-brand', fx: 'shoes', bg: '#242526', small: true },
   { row: 'D', u: 271, name: '나무', photo: 'walk-brand', fx: 'clothes', bg: '#242526', small: true },
   { row: 'C', u: 284, name: 'GREY 101', photo: 'walk-brand', fx: 'clothes', bg: '#242526', small: true },
-  { row: 'D', u: 300, name: 'mai', unit: 'D138', photo: 'mai', fx: 'dishes', bg: '#242526', fg: '#fff', back: 0xd99570, small: true },
+  { row: 'D', u: 300, name: 'mai', photo: 'mai', fx: 'dishes', bg: '#242526', fg: '#fff', back: 0xd99570, small: true },
   { row: 'D', u: 304, name: '모자·양말', photo: 'sock-tower', fx: 'hats', bg: '#242526', small: true },
   { row: 'D', u: 325, name: 'rich', photo: 'walk-brand', fx: 'clothes', bg: '#242526', small: true },
   { row: 'A', u: 344, name: '화분·꽃', photo: 'poinsettia', fx: 'flowers', bg: '#242526', small: true },
@@ -187,8 +196,46 @@ const directoryBays = [
   ['B', 290, 'B-122', '숲으로', 'flowers', '#435545', '#fff5dc'],
   ['A', 345, 'A-144', '명플라워', 'flowers', '#675361', '#fff5dd'],
 ];
-const directoryUnits = new Set(directoryBays.flatMap(([row,,unit]) =>
-  unit.slice(2).split('·').map(number => row+'-'+number)));
+// Position between two identified A-row neighbours on the operator's walking tour.
+// There are fewer physical bays than leases here. Use one distinct frontage per fit.
+const tourBays = [
+  [-280.2,'A-009','women'], [-276.7,'A-010','women'], [-268.3,'A-011','men'],
+  [-259.9,'A-013','women'], [-255.7,'A-014','women'], [-247.3,'A-015','acc'],
+  [-243.8,'A-016','shoes'], [-234.7,'A-017','women'], [-230.5,'A-018','women'],
+  [-226.4,'A-019','acc'], [-220.2,'A-020','bags'], [-117.8,'A-042','women'],
+  [235.6,'A-117','curtain'],
+  [265.4,'A-121','women'], [269.2,'A-122','women'], [273.4,'A-123','acc'],
+  [281.8,'A-124','women'], [293.7,'A-128','deco'], [296.5,'A-129','women'],
+  [299.3,'A-130','women'], [302.8,'A-131','women'], [307.0,'A-132','bedding'],
+  [311.1,'A-134','women'], [315.3,'A-135','women'], [319.5,'A-136','women'],
+  [327.2,'A-139','women'], [330.0,'A-140','women'], [332.8,'A-141','women'],
+  [335.6,'A-142','acc'], [338.4,'A-143','bedding'],
+];
+// Operator VR tag order fitted near identified directory bays and between them.
+// These positions are approximate; passage openings and photographed shops win.
+// Missing tags are intentional where there is no available matching frontage,
+// the directory and VR disagree, or the product fixtures do not match the trade.
+const tourOtherBays = [
+  ['B',-294.2,'B-001','bedding'], ['B',-291.4,'B-002','women'],
+  ['B',-288.6,'B-003','women'], ['B',-283.0,'B-005','women'],
+  ['B',-280.2,'B-006','acc'], ['B',-277.4,'B-007','women'],
+  ['B',-274.6,'B-008','women'], ['B',-268.3,'B-010','women'],
+  ['C',-293.5,'C-001','women'], ['C',-289.3,'C-002','women'],
+  ['C',-285.1,'C-003','women'], ['C',-280.9,'C-004','women'],
+  ['C',-277.4,'C-005','shoes'], ['C',-271.8,'C-007','women'],
+  ['C',-268.3,'C-008','women'], ['C',-264.1,'C-009','women'],
+  ['C',-251.5,'C-011','phone'], ['C',-247.3,'C-012','bags'],
+  ['C',-243.8,'C-013','women'], ['C',-241.0,'C-014','women'],
+  ['C',-238.2,'C-015','women'], ['C',-234.7,'C-016','women'],
+  ['C',-230.5,'C-017','socks'], ['C',-226.4,'C-018','women'],
+  ['C',-211.2,'C-021','women'], ['C',-204.8,'C-023','acc'],
+  ['C',-201.1,'C-024','women'], ['C',-192.7,'C-026','bags'],
+  ['C',-188.5,'C-027','hats'],
+  ['D',-243.3,'D-021','women'],
+  ['D',50.1,'D-076','women'], ['D',52.9,'D-077','women'],
+  ['D',55.7,'D-078','women'],
+];
+const unitNames = new Map(gotoUnitGoods.flatMap(shop => shop.units.map(unit => [unit,shop.stores[0]])));
 const PLAZA_U0 = 246.0; // west edge of the 중앙광장 crossing (island end, #182–#185)
 const G13_DROW_U0 = 361.9; // first south-row unit east of the G13 door bay (#207/#208)
 // keep the side of a convex xz polygon where n·p <= c
@@ -1292,7 +1339,7 @@ export function build(K) {
   }
   function frontDisplay(loc, W, fx, r) { // goods spilling to the shop front (typical of 지하상가)
     // These photographed fixtures already have a complete front display.
-    if (loc.line === 'D' && loc.uc > 138 && loc.uc < 155 || loc.line === 'C' && loc.uc > -155 && loc.uc < -132 || loc.line === 'B' && loc.uc > -270 && loc.uc < -254) return;
+    if (loc.num === 'B-001' || loc.line === 'D' && loc.uc > 138 && loc.uc < 155 || loc.line === 'C' && loc.uc > -155 && loc.uc < -132 || loc.line === 'B' && loc.uc > -270 && loc.uc < -254) return;
     if (fx === 'clothes') {
       const n = 1 + (r * 3 | 0), face = outFace(loc), normal = [Math.sin(FACE[face]), 0, Math.cos(FACE[face])];
       for (let j = 0; j < n; j++) {
@@ -1314,7 +1361,7 @@ export function build(K) {
     else if (fx === 'bedding' || fx === 'curtain') lbox(loc, a0, a1, 0.12, 0.8, FL, 0.6 + r * 0.5, { tex: 'gt_bedding' });
     else if (fx === 'dishes' || fx === 'deco') lbox(loc, a0, a1, 0.12, 0.72, FL, 0.8, 0xb79c78, { top: { tex: 'gt_dishes' } });
   }
-  function directoryInterior(loc, info, W, D) {
+  function directoryInterior(loc, info, W, D, buildStock) {
     if (info.specialty === 'bags') {
       const [x,z]=P(...Lp(loc,W/2,.045));
       placeHessed(K,x,FL+.02,z,FACE[outFace(loc)],W-.14,D-.16);
@@ -1372,8 +1419,14 @@ export function build(K) {
       }
     }
     const myeong = loc.num === 'A-144' && info.name === '명플라워';
-    placeShopStock(K,info.specialty,[x,FL+.02,z],ROT,[sx,1,sz*loc.fr.dv],
+    // Leave room for the small purchasable items in front of the existing linen
+    // collection. Its display islands and back-wall shelving remain visible.
+    const inset = buildStock ? Math.min(1.15,D*.32) : 0;
+    const [stockX,stockZ] = P(...Lp(loc,W/2,.045+inset));
+    const stockDepth = sz-inset/3;
+    placeShopStock(K,info.specialty,[stockX,FL+.02,stockZ],ROT,[sx,1,stockDepth*loc.fr.dv],
       myeong ? {file:'../gotomall-myeong/myeong.glb',name:'명플라워'} : undefined);
+    if (buildStock) buildStock();
     if (myeong) {
       const footprint = {skip:['top','bottom','n','s','e','w']};
       for (const side of [-1,1]) {
@@ -1385,7 +1438,7 @@ export function build(K) {
       // The Blender bays have islands against the flanks and a clear customer aisle.
       const islands = info.specialty === 'tarot' ? [[-1.57,-.26,.81,2.46],[.94,1.6,1.55,2.29]] :
         [[-1.54,-.69,.41,1.12],[.69,1.54,.43,1.19]];
-      for (const [a,b,c,d] of islands) lbox(loc,W/2+a*sx,W/2+b*sx,c*sz,d*sz,FL,.8,0xffffff,
+      for (const [a,b,c,d] of islands) lbox(loc,W/2+a*sx,W/2+b*sx,inset+c*stockDepth,inset+d*stockDepth,FL,.8,0xffffff,
         {skip:['top','bottom','n','s','e','w']});
     }
     if (info.name === '틸다블루') {
@@ -1404,6 +1457,10 @@ export function build(K) {
     const depthAt = a => S.depth(S.a0 + a);
     const D = Math.min(depthAt(0), depthAt(W));
     const loc = { ...S, fr: { ...f, pu: f.pu + f.au * S.a0, pv: f.pv + f.av * S.a0 } }; // a measured from shop start
+    const stock = (!info.specialty || name==='틸다블루') && !S.photo && gotoStockFor(S.num, name);
+    const buildStock = stock && prepareGotoStock(K, {shop:stock,width:W,depth:D,frontOnly:!!info.specialty,floorY:FL,
+      angle:FACE[outFace(loc)],point:(a,d)=>P(...Lp(loc,a,d)),
+      box:(a,b,c,d,y,h,mat)=>lbox(loc,a,b,c,d,FL+y,h,mat,{solid:false})});
     // partitions (deduped per line)
     for (const [a, aw] of [[S.a0, 0], [S.a1, W]]) {
       const key = S.line + ':' + a.toFixed(2);
@@ -1436,7 +1493,7 @@ export function build(K) {
       lbox(loc, W / 2 - 0.36, W / 2 + 0.36, D * 0.5 - 0.36, D * 0.5 + 0.36, AY - 0.045, 0.05, 0xdfdcd5, { solid: false });
       lquadH(loc, W / 2 - 0.27, W / 2 + 0.27, D * 0.5 - 0.27, D * 0.5 + 0.27, AY - 0.05, 0x9d9b94, false);
     }
-    if (!info.specialty && info.fx === 'clothes' && W > 3.3 && r > 0.70) {
+    if (!buildStock && !info.specialty && info.fx === 'clothes' && W > 3.3 && r > 0.70) {
       // Photo 15: stacked folded pastel knitwear on a low white entry table.
       lbox(loc, W / 2 - 0.52, W / 2 + 0.52, -0.20, 0.42, FL, 0.63, 0xf2f0ea, { solid: false });
       for (let j = 0; j < 3; j++) for (let t = 0; t < 5; t++)
@@ -1472,7 +1529,7 @@ export function build(K) {
     if (S.photo && S.uc >= 240) {
       const [u,v]=Lp(loc,0.25,-0.35);
       for(const face of ['+u','-u'])sg(name,u,v,FL+2.4,0.66,0.31,face,{bg:'#202629',fg:'#ffffff',pxPerM:180,box:0.03});
-      lsign(loc,S.num,0.3,-0.11,FL+2.62,0.43,0.13,outFace(loc),{bg:'#d99eae',fg:'#343034',pxPerM:170});
+      if (S.num) lsign(loc,S.num,0.3,-0.11,FL+2.62,0.43,0.13,outFace(loc),{bg:'#d99eae',fg:'#343034',pxPerM:170});
       if (S.photo === 'bedding') lsign(loc,'2장 15,000',W/2,-0.12,FL+2.25,W-0.25,0.38,outFace(loc),{bg:'#f0d73b',fg:'#171b23',pxPerM:150});
       if (name === '나무') lsign(loc,'재고정리 30,000',W/2,-0.16,FL+2.15,Math.min(1.65,W-0.2),0.42,outFace(loc),{bg:'#f4dd44',fg:'#292b20',pxPerM:150});
     }
@@ -1483,15 +1540,21 @@ export function build(K) {
       lbox(loc, 0.08, W - 0.08, -0.38, 0.6, FL, 0.72, 0x242325, { solid: false });
       for (let a = 0.2; a < W - 0.1; a += 0.28) lbox(loc, a, a + 0.23, -0.3, 0.4, FL + 0.72, 0.10, fabric[Math.floor(a * 4) % fabric.length], { solid: false });
     }
-    if (!info.specialty && info.fx === 'clothes' && S.photo !== 'BYC' && r < 0.22) {
+    if (!buildStock && !info.specialty && info.fx === 'clothes' && S.photo !== 'BYC' && r < 0.22) {
       const label = r < 0.1 ? '품목 3,000원' : '14,900';
       lsign(loc, label, W / 2, 0.16, FL + 2.12, Math.min(W - 0.3, 2.65), 0.38, outFace(loc), { bg: '#f8f5ec', fg: '#252324', pxPerM: 100 });
     }
     if (info.specialty) {
-      directoryInterior(loc,info,W,D);
+      directoryInterior(loc,info,W,D,buildStock);
       return;
     }
     // counter / cash desk for retail
+    if (buildStock) {
+      // The two face-out displays flank the entry. The till fits between the rear racks.
+      if (W > 2.6) lbox(loc,W/2-.37,W/2+.37,D-.68,D-.18,FL,.95,0xd8cfc0,{top:0x5b4b3c});
+      buildStock();
+      return;
+    }
     if (!['food', 'cafe', 'office', 'cosme'].includes(info.fx) && W > 2.6) lbox(loc, W - 1.15, W - 0.35, D - 1.25, D - 0.75, FL, 0.95, 0xd8cfc0, { top: 0x5b4b3c });
     (FX[info.fx] || FX.clothes)(loc, W, D, r, info);
     photoWalkStock(loc, W, D);
@@ -1501,6 +1564,19 @@ export function build(K) {
       shopper(u, v, Math.floor(r * 1000), FACE[outFace(loc)]); // staff behind the cash desk
     }
     });
+    if (info.samples) {
+      // The white counter in FX.food starts at .18 and ends .92 m before the right wall.
+      const worktopWidth = W - 1.10;
+      const angle = FACE[outFace(loc)];
+      info.samples.forEach(([label,shape], i) => {
+        const along = .18 + worktopWidth * (i + 1) / (info.samples.length + 1);
+        const [x,z] = P(...Lp(loc,along,.40));
+        displayGoods(K,{name:name+' · '+label+' 진열',shape,positions:[[x,FL+.883,z]],
+          angle,ground:relief(x,z),floor:'B1',floorY:FL});
+      });
+      const [x,z] = P(...Lp(loc,.18 + worktopWidth / 2,-.50));
+      K.interact({place:'gotomall',floor:'B1',shop:name,label:name+' · 직원에게 주문',x,y:FL,z,r:1.30});
+    }
     // shop zone (HUD + map)
     const p0 = Lp(loc, 0, 0), p1 = Lp(loc, W, D);
     let mapArrival;
@@ -1513,7 +1589,14 @@ export function build(K) {
       const brand = name === '애니타임' ? 'ANY TIME' : 'Myeong Flower';
       shopArrivals.push({name,aliases:[brand,S.num],floor:'B1',mapDestination:true,...mapArrival});
     }
-    K.zone({ name: info.zname || name, floor: 'B1', sub: info.zsub, mapArrival, poly: R(Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])), y0: FL - 0.5, y1: CY, priority: 4 });
+    const zone=K.zone({ name: info.zname || name, floor: 'B1', sub: info.zsub, mapArrival, poly: R(Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])), y0: FL - 0.5, y1: CY, priority: 4 });
+    if(S.num && !info.samples && info.fx!=='office') {
+      // Shoppers can stop at the open frontage. Bind it to the numbered bay so two
+      // shops with the same sign still show their own stock and receipt address.
+      const [x,z]=P(...Lp(loc,W/2,-.28));
+      K.interact({shop:name,shopZone:zone,floor:'B1',label:name+' · 매장 보기',x,y:FL,z,
+        yaw:FACE[outFace(loc)],r:Math.min(1.22,W*.46)});
+    }
   }
 
   // ---------- sections ----------
@@ -1531,8 +1614,6 @@ export function build(K) {
   // Polish (#182–#185): bay 67 is no longer a passage; its island runs to the plaza edge at u246.
   const PASSAGE = new Set([7, 12, 17, 22, 33, 47, 52, 57, 62, 77]); // cross passages through lines B/C
   const isPassage = k => hasCentral(k) && PASSAGE.has(k);
-  const counters = { A: 0, B: 0, C: 0, D: 0 };
-
   function namedFor(row, ua, ub) { return NAMED.find(n => n.row === row && n.u >= ua && n.u < ub); }
 
   function rowIntervals(ua, ub, v0, v1) {
@@ -1602,32 +1683,54 @@ export function build(K) {
           if (Ln.line === 'D' && a + i * w < -292 && a + (i + 1) * w > -300) ck = 'women';
           // L3's changed subdivision count must not re-dress the unrelated curtain stall.
           if (Ln.line === 'D' && a + i * w > -197.7 && a + (i + 1) * w < -194.7) ck = 'curtain';
-          const no = ++counters[Ln.line]; const generatedNum = `${Ln.line}-${String(no).padStart(3, '0')}`;
           const S = makeShop({ line: Ln.line, a0: a + i * w, a1: a + (i + 1) * w, fr: Ln.fr, depth: Ln.depth, r });
           // Keep known tenants at their existing frontage when a neighbouring passage changes bay counts.
           const jewellery = Ln.line === 'C' && S.a0 <= 145.29 && S.a1 > 145.29;
           const office = Ln.line === 'D' && S.a0 <= 285.26 && S.a1 > 285.26;
-          const num = jewellery ? 'C-083' : office ? 'D-142' : generatedNum === 'C-083' ? 'C-084' : generatedNum === 'D-142' ? 'D-140' : generatedNum;
+          const num = jewellery ? 'C-083' : office ? 'D-142' : '';
           let info;
           // zone sub = store number only (short map labels; the section is named by the corridor zones)
           const tenant = namedFor(Ln.line, S.a0, S.a1);
           S.photo = tenant?.photo;
-          if (tenant) info = { name: tenant.name, sub: `${tenant.sub ? tenant.sub + ' · ' : ''}${num}`, fx: tenant.fx, bg: tenant.bg, fg: tenant.fg, menu: tenant.menu, glass: tenant.glass, back: tenant.back, zsub: num };
-          else if (jewellery) info = { name: '주얼리 하우스', sub: '목걸이·팔찌·반지 · C-083', fx: 'acc', bg: '#3b2a46', fg: '#f3d98b', zsub: 'C-083 · 액세서리' };
+          if (tenant) {
+            // A procedural bay number is not evidence of the photographed shop's address.
+            const sub = [tenant.unit, tenant.sub].filter(Boolean).join(' · ');
+            info = { name: tenant.name, sub, fx: tenant.fx, bg: tenant.bg, fg: tenant.fg,
+              menu: tenant.menu, samples: tenant.samples, glass: tenant.glass, back: tenant.back, zsub: sub };
+          }
+          // A 2019 report identifies this jewellery shop, but the current VR
+          // splits C-083 into two differently named units. Keep its historic
+          // frontage without claiming the modern plate is the same lease.
+          else if (jewellery) info = { name: '주얼리 하우스', sub: '목걸이·팔찌·반지', fx: 'acc', bg: '#3b2a46', fg: '#f3d98b', zsub: '2019년 소개 · 액세서리' };
           else if (office) info = { ...CAT.office, name: '고투몰 관리사무소', sub: '고객센터 · D-142', zsub: 'D-142 · 고객센터 · 분실물' };
-          else { const C = CAT[ck]; info = { name: C.label, sub: num, fx: C.fx, bg: C.bg, fg: C.fg, menu: C.menu, glass: ck === 'cosme' || ck === 'lens', zname: C.label, zsub: num }; }
-          S.num = tenant?.unit || num; S.uc = (S.a0 + S.a1) / 2; S.col = info.bg; S.named = !!tenant || jewellery || office;
+          else { const C = CAT[ck]; info = { name: C.label, sub: '', fx: C.fx, bg: C.bg, fg: C.fg, menu: C.menu, glass: ck === 'cosme' || ck === 'lens', zname: C.label, zsub: '게임 예시 · '+C.label }; }
+          // The counter is only a subdivision order, not evidence of a lease number.
+          S.num = tenant ? tenant.unit ?? '' : office ? num : ''; S.uc = (S.a0 + S.a1) / 2; S.col = info.bg; S.named = !!tenant || jewellery || office;
           const documented = directoryBays.find(([row, u]) => row === S.line && u >= S.a0 && u < S.a1);
+          const tour = !tenant && (S.line === 'A'
+            ? tourBays.find(([u]) => u >= S.a0 && u < S.a1)
+            : tourOtherBays.filter(([row]) => row === S.line).map(([,u,unit,category]) => [u,unit,category])
+                .find(([u]) => u >= S.a0 && u < S.a1));
+          const inferred = !tenant && !jewellery && !office &&
+            mappedTourFrontages.find(([row,u]) => row === S.line && u >= S.a0 && u < S.a1);
           if (documented) {
             const [, , unit, name, specialty, bg, fg] = documented;
             const category = {scarves:'hats',quilts:'bedding',apparel:'women',junior:'kids',linen:'bedding',flowers:'flowers',kitchen:'dishes',bags:'bags'}[specialty];
             const label = category ? CAT[category].label : '타로·사주';
             info = {name, specialty, fx:category ? CAT[category].fx : 'experience', bg, fg, zsub:unit+' · '+label};
             S.num = unit; S.named = true; S.col = bg;
-          } else if (!tenant && !jewellery && !office && directoryUnits.has(num)) {
-            // A placeholder frontage must not repeat an operator-confirmed address elsewhere.
-            S.num = ''; info.zsub = CAT[ck].label;
+          } else if (tour) {
+            const [,unit,category] = tour;
+            const name = unitNames.get(unit);
+            info = { ...CAT[category], name, zsub:unit+' · 위치 추정' };
+            S.num = unit; S.named = true; S.col = info.bg;
+          } else if (inferred) {
+            const [,,unit,category] = inferred;
+            const name = unitNames.get(unit.split('·')[0]);
+            info = { ...CAT[category], name, zsub:unit+' · 위치 추정' };
+            S.num = unit; S.named = true; S.col = info.bg;
           }
+          S.placeholder = !S.named;
           buildShop(S, info);
         }
       }
@@ -3567,6 +3670,12 @@ export function build(K) {
       // #205/#206: the G13 hall floor in front of the sign column is clear; its map is the one at the doors.
       { u: -296.8, v: lay(-296.8).mid + 0.1, title: '서편광장', zone: 'WEST ZONE' },
     ]) {
+      // Register a verified clear walking side of each existing map. Keep the
+      // interaction live even while the board's visual detail is still loading.
+      const side = B.u === -101 ? 1 : -1;
+      const [x,z] = P(B.u + side * 0.8, B.v);
+      K.interact({place:'gotomall', floor:'B1', shopDirectory:true,
+        label:'고투몰 매장 안내', x, y:FL, z, r:1.2});
       furnish(B.u, () => {
       mapBoard({ ...B, face: '+u', free: true }, true);
       mapBoard({ ...B, face: '-u', free: true, back: true }, true);

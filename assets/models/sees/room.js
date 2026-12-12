@@ -75,27 +75,25 @@ function glass(K,key,at,angle){
   mesh.position.set(...at);mesh.rotation.y=angle;mesh.name='씨즈캔디 · '+pieces[key];return K.addMesh(mesh);
 }
 export function seesShop(K,{P,R,lbox,lwall,lzone},s0,t0,s1,t1){
-  const T=K.THREE,sCenter=s1-4.24,angle=R+Math.PI/2;
-  const W=(x,d)=>P(sCenter-x,t0+d),at=(x,d,h)=>{const[xx,zz]=W(x,d);return[xx,h,zz]};
+  const T=K.THREE,sCenter=s0+4.24,angle=R-Math.PI/2;
+  const W=(x,d)=>P(sCenter+x,t1-d),at=(x,d,h)=>{const[xx,zz]=W(x,d);return[xx,h,zz]};
   const poly=(x0,d0,x1,d1)=>[W(x0,d0),W(x0,d1),W(x1,d1),W(x1,d0)];
   const minX=-4.24,maxX=3.64,depth=7.22,[ox,oz]=W(0,0),cs=Math.cos(angle),sn=Math.sin(angle);
   const local=(x,z)=>[(x-ox)*cs-(z-oz)*sn,(x-ox)*sn+(z-oz)*cs];
-  const wall=(a,b,c,d,mat)=>lwall(sCenter-a,t0+b,sCenter-c,t0+d,0,3.72,{mat,thick:.116});
-  // The published plan fixes the cell and its neighbours. Preserve the entire outside partition,
-  // with the photographed public counter occupying the corner on the gallery side.
-  wall(sCenter-s0,0,sCenter-s0,t1-t0,0xe4ddd2);
-  wall(sCenter-s0,t1-t0,minX,t1-t0,0xe4ddd2);
-  wall(maxX,0,sCenter-s0,0,'ccFamBuffBrick');
-  wall(maxX,0,maxX,depth,0xe9e4d9);wall(maxX,depth,minX,depth,0xe9e4d9);
+  const wall=(a,b,c,d,mat)=>lwall(sCenter+a,t1-b,sCenter+c,t1-d,0,3.72,{mat,thick:.116});
+  // Only the two back partitions are opaque. Both gallery-facing openings
+  // line up with the photographed storefront and its permanent colliders.
+  wall(s1-sCenter,0,s1-sCenter,t1-t0,0xe9e4d9);
+  wall(s1-sCenter,t1-t0,minX,t1-t0,0xe9e4d9);
   const inv={skip:['top','bottom','n','s','e','w']};
-  function collider(x,d,w,dep,base,h){lbox(sCenter-x,t0+d,w,dep,base,h,0,inv);}
+  function collider(x,d,w,dep,base,h){lbox(sCenter+x,t1-d,w,dep,base,h,0,inv);}
   // Front window panes and fascia keep collision when their render detail has not been built.
   for(const[a,b] of [[minX,.35],[2.52,maxX]])collider((a+b)/2,0,b-a,.155,.03,2.80);
   collider(1.435,0,2.17,.155,2.70,.95);
   for(const[a,b] of [[0,.64],[6.67,depth]])collider(minX,(a+b)/2,.15,b-a,.03,2.80);
   collider(3.18,3.66,.70,5.72,.04,2.61);collider(-2.99,4.28,1,4.46,.04,1.48);
   collider(-1.87,.66,.96,.50,.05,.80);collider(-1.87,.66,.50,.96,.05,.80);
-  lzone(sCenter-maxX,t0,s1,t0+depth,{name:'씨즈캔디',floor:'1F',sub:'파미에스테이션 FP-104',y0:0,y1:4.6,priority:9});
+  lzone(s0,t1-depth,sCenter+maxX,t1,{place:'famille',name:'씨즈캔디',floor:'1F',sub:'파미에스테이션 FP-104',y0:0,y1:4.6,priority:9});
   function throughOpening(x,d,tx,td){
     if(x>=minX-.05&&x<=maxX+.05&&d>=-.08&&d<=depth+.06)return true;
     const vx=tx-x,vd=td-d;

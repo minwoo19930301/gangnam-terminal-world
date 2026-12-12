@@ -12,6 +12,12 @@ function blend(start,end,x) {
   const t=clamp((x-start)/(end-start));
   return t*t*(3-2*t);
 }
+// Constant main grade, with a parabolic transition to level at each end.
+function gradedRise(t,shoulder) {
+  const rise=t<shoulder?t*t/(2*shoulder):
+    t>1-shoulder?1-shoulder-(1-t)*(1-t)/(2*shoulder):t-shoulder/2;
+  return rise/(1-shoulder);
+}
 
 export function gardenReference(x,z,ground) {
   const s=.89563*(x-71.26)-.4448*(z-143.25);
@@ -38,7 +44,17 @@ export function gardenReference(x,z,ground) {
   // The 18.22 m point above that aisle belongs to the blue-girder bridge.
   const low=mix(10.93,10.40,blend(20,285,s));
   const northFoot=mix(-39,-14,blend(-22,25,s));
-  const foundation=mix(low,garageBase,blend(northFoot,northFoot+13,v));
+  const originalEdge=blend(northFoot,northFoot+13,v);
+  // The marked bays, the parallel through-aisle and the garage threshold
+  // share the same 1F apron in street view. A 13 m interpolation across
+  // these bays pitched parked cars into the facade. The 10.40 m F002 spot
+  // is in the open bus yard at (s286.5,v-110.9), not beside the garage.
+  // Carry the garage floor through the parking row and distribute the tie
+  // to the survey across the yard. Ease out before the western survey spots
+  // and the eastern junction; the upper street still uses its own datum.
+  const westernTie=gradedRise(clamp((s-20)/138),.12);
+  const apron=westernTie*(1-blend(288,321,s));
+  const foundation=mix(low,garageBase,mix(originalEdge,blend(-107,-40,v),apron));
   let reference=mix(ground,foundation-terminalSurveyHeight,weight);
 
   // The roof and approach road sit above Famille's covered street. The two
@@ -111,9 +127,6 @@ export function gardenReference(x,z,ground) {
   const streetWeight=blend(-22,-8,along)*(1-blend(length-5,length+8,along))*
     (1-blend(7.6,15.5,Math.abs(across)));
   if (!streetWeight) return island;
-  const u=clamp((along-4)/(length-4)), shoulder=.09;
-  const rise=u<shoulder?u*u/(2*shoulder):
-    u>1-shoulder?1-shoulder-(1-u)*(1-u)/(2*shoulder):u-shoulder/2;
-  const street=mix(10.16,16.64,rise/(1-shoulder))-terminalSurveyHeight;
+  const street=mix(10.16,16.64,gradedRise(clamp((along-4)/(length-4)),.09))-terminalSurveyHeight;
   return mix(island,street,streetWeight);
 }

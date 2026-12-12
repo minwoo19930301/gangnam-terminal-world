@@ -5,8 +5,8 @@
 //
 // Situations (ctx):
 //   walk    on foot                         fly     on foot, flying (G)
-//   drive   in the car                      weapon  on foot with a weapon drawn (reserved for the weapon mode)
-//   menu    the lift menu open (E)          shop    a shop counter open (reserved for the shops)
+//   drive   in the car                      weapon  on foot with a weapon drawn
+//   menu    the lift menu open (E)          shop    a shop counter open
 //   map     the full map open (M)
 // Codes are KeyboardEvent.code values; 'Shift+KeyN' is N with Shift held; 'Mouse0' / 'Mouse2' are the left and
 // right mouse buttons. `reserved`: kept free for a mode not built yet, not shown in the help.
@@ -36,29 +36,30 @@ export const KEYS = [
   { id: 'night', codes: ['KeyN'], label: 'N', ctx: PLAY, text: '밤/낮' },
   { id: 'live', codes: ['Shift+KeyN'], label: 'Shift+N', ctx: PLAY, text: '서울 실시간' },
   { id: 'weather', codes: ['KeyY'], label: 'Y', ctx: PLAY, text: '날씨(맑음/비/눈)' },
-  { id: 'view', codes: ['KeyV'], label: 'V', ctx: PLAY, text: '1인칭/3인칭 시점' },
+  { id: 'view', codes: ['KeyV'], label: 'V', ctx: PLAY, text: '1인칭/3인칭/GTA 모드' },
   { id: 'mute', codes: ['KeyK'], label: 'K', ctx: PLAY, text: '소리 끄기/켜기' },
   { id: 'volDown', codes: ['BracketLeft'], label: '[', ctx: PLAY, text: '음량 줄이기' },
   { id: 'volUp', codes: ['BracketRight'], label: ']', ctx: PLAY, text: '음량 키우기' },
+  { id: 'settings', codes: ['Escape'], label: 'Esc', ctx: PLAY, text: '게임 설정 열기/닫기' },
   { id: 'help', codes: ['KeyH'], label: 'H', ctx: PLAY, text: '도움말' },
   { id: 'zoomIn', codes: ['Equal', 'NumpadAdd'], label: '+', ctx: [...PLAY, 'map'], text: '지도 확대' },
   { id: 'zoomOut', codes: ['Minus', 'NumpadSubtract'], label: '-', ctx: [...PLAY, 'map'], text: '지도 축소' },
-  // the weapon mode (reserved: not built yet)
-  { id: 'weapon', codes: ['KeyQ'], label: 'Q', ctx: ['walk', 'weapon'], text: '무기 꺼내기/넣기', reserved: true },
-  { id: 'weapon1', codes: ['Digit1'], label: '1', ctx: ['walk', 'weapon'], text: '무기 1', reserved: true },
-  { id: 'weapon2', codes: ['Digit2'], label: '2', ctx: ['walk', 'weapon'], text: '무기 2', reserved: true },
-  { id: 'weapon3', codes: ['Digit3'], label: '3', ctx: ['walk', 'weapon'], text: '무기 3', reserved: true },
-  { id: 'weapon4', codes: ['Digit4'], label: '4', ctx: ['walk', 'weapon'], text: '무기 4', reserved: true },
-  { id: 'fire', codes: ['Mouse0'], label: '왼쪽 클릭', ctx: ['weapon'], text: '쏘기', reserved: true },
-  { id: 'aim', codes: ['Mouse2'], label: '오른쪽 클릭', ctx: ['weapon'], text: '조준', reserved: true },
-  { id: 'reload', codes: ['KeyR'], label: 'R', ctx: ['weapon'], text: '재장전', reserved: true },
+  // GTA mode on foot
+  { id: 'weapon', codes: ['KeyQ'], label: 'Q', ctx: ['walk', 'weapon'], text: '무기 꺼내기/넣기' },
+  { id: 'weapon1', codes: ['Digit1'], label: '1', ctx: ['walk', 'weapon'], text: '무기 1' },
+  { id: 'weapon2', codes: ['Digit2'], label: '2', ctx: ['walk', 'weapon'], text: '무기 2' },
+  { id: 'weapon3', codes: ['Digit3'], label: '3', ctx: ['walk', 'weapon'], text: '무기 3' },
+  { id: 'weapon4', codes: ['Digit4'], label: '4', ctx: ['walk', 'weapon'], text: '무기 4' },
+  { id: 'fire', codes: ['Mouse0'], label: '왼쪽 클릭', ctx: ['weapon'], text: '쏘기' },
+  { id: 'aim', codes: ['Mouse2'], label: '오른쪽 클릭', ctx: ['weapon'], text: '조준' },
+  { id: 'reload', codes: ['KeyR'], label: 'R', ctx: ['weapon'], text: '재장전' },
   // the lift menu
   { id: 'floor', codes: [...digits(0, 9), 'Numpad0', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad7', 'Numpad8', 'Numpad9'], label: '숫자', ctx: ['menu'], text: '층 고르기' },
   { id: 'menuClose', codes: ['Escape', 'KeyE'], label: 'E', ctx: ['menu'], text: '닫기' },
-  // a shop counter (reserved: not built yet)
-  { id: 'shopPick', codes: digits(1, 9), label: '숫자', ctx: ['shop'], text: '물건 고르기', reserved: true },
-  { id: 'shopBuy', codes: ['Enter'], label: 'Enter', ctx: ['shop'], text: '사기', reserved: true },
-  { id: 'shopClose', codes: ['Escape', 'KeyE'], label: 'E', ctx: ['shop'], text: '닫기', reserved: true },
+  // a shop counter
+  { id: 'shopPick', codes: digits(1, 9), label: '숫자', ctx: ['shop'], text: '물건 고르기' },
+  { id: 'shopBuy', codes: ['Enter'], label: 'Enter', ctx: ['shop'], text: '사기' },
+  { id: 'shopClose', codes: ['Escape', 'KeyE'], label: 'E', ctx: ['shop'], text: '닫기' },
   // the full map
   { id: 'mapClose', codes: ['Escape'], label: 'Esc', ctx: ['map'], text: '지도 닫기' },
   { id: 'mapFocus', codes: ['Tab'], label: 'Tab', ctx: ['map'], text: '다음 버튼' },
@@ -103,7 +104,9 @@ export const HELP = [
   ['걷기', [[`${L('forward')}${L('left')}${L('back')}${L('right')}`, '이동'], ['마우스', '시점'], [L('run'), '달리기'], [L('jump'), '점프'], [L('interact'), '엘리베이터/상호작용'], [L('map'), '지도(클릭해서 순간이동)'], [L('respawn'), '처음 위치']]],
   ['비행', [[L('fly'), '비행 모드 켜기/끄기'], [`${L('up')}/${L('down')}`, '위/아래'], [L('run'), '빠르게']]],
   ['차', [[L('car'), '차 옆에서 타기, 다시 누르면 내리기'], [L('forward'), '가속'], [L('back'), '브레이크/후진'], [`${L('left')}/${L('right')}`, '핸들'], [L('handbrake'), '핸드브레이크'], ['마우스', '카메라']]],
-  ['화면·소리', [[L('night'), '밤/낮'], [L('live'), '서울 실시간'], [L('weather'), '날씨(맑음/비/눈)'], [L('view'), '1인칭/3인칭 시점'], [L('mute'), '소리 끄기/켜기'], [`${L('volDown')} ${L('volUp')}`, '음량 (소리는 첫 키나 클릭 뒤에 나요)'], [L('help'), '도움말']]],
+  ['상점', [[L('interact'), '상점에서 상품 보기'], [L('shopPick'), '상품 선택'], [L('shopBuy'), '구매'], [L('shopClose'), '닫기']]],
+  ['GTA', [[L('weapon'), '길게 눌러 선택 · 짧게 눌러 꺼내기/넣기'], [`${L('weapon1')}~${L('weapon4')} / 휠`, '무기 전환'], [L('aim'), '조준'], [L('fire'), '발사'], [L('reload'), '재장전']]],
+  ['화면·소리', [[L('settings'), '게임 설정'], [L('night'), '밤/낮'], [L('live'), '서울 실시간'], [L('weather'), '날씨(맑음/비/눈)'], [L('view'), '1인칭/3인칭/GTA 모드'], [L('mute'), '소리 끄기/켜기'], [`${L('volDown')} ${L('volUp')}`, '음량 (소리는 첫 키나 클릭 뒤에 나요)'], [L('help'), '도움말']]],
 ];
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 export function helpHTML() {
@@ -111,5 +114,5 @@ export function helpHTML() {
 }
 // the start card's one line
 export function startKeysText() {
-  return [[`${L('forward')}${L('left')}${L('back')}${L('right')}`, '이동'], ['마우스', '시점'], [L('interact'), '엘리베이터'], [L('map'), '지도'], [L('car'), '차 타기'], [L('fly'), '비행'], [L('night'), '밤/낮'], [L('weather'), '날씨'], [L('view'), '3인칭'], [L('mute'), '소리']].map(([k, t]) => `${k} ${t}`).join(' · ');
+  return [[`${L('forward')}${L('left')}${L('back')}${L('right')}`, '이동'], ['마우스', '시점'], [L('interact'), '엘리베이터·상점'], [L('map'), '지도'], [L('car'), '차 타기'], [L('fly'), '비행'], [L('night'), '밤/낮'], [L('weather'), '날씨'], [L('view'), '3인칭/GTA'], [L('mute'), '소리'], [L('settings'), '설정']].map(([k, t]) => `${k} ${t}`).join(' · ');
 }

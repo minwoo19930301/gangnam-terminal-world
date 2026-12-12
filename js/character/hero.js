@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BONE_INDEX, REST } from './rig.js';
+import { groundShadows } from '../ground-shadows.js';
 import { heroMaterials, eyeMaterial } from './hero-mat.js';
 
 export const HERO_URL = 'assets/characters/minjun/';
@@ -36,7 +37,7 @@ export async function loadHero(key = 'minjun', { url = HERO_URL, fade = { value:
     geo.boundingBox = new THREE.Box3(new THREE.Vector3(-2, -0.2, -2), new THREE.Vector3(2, 2.4, 2));
     geo.userData.morphs = o.morphTargetDictionary ? { ...o.morphTargetDictionary } : null;
     if (!geo.attributes.normal) geo.computeVertexNormals();
-    // (the skin and strand materials multiply a vertex colour: white where a model has none)
+    // (the skin, cloth and strand materials multiply a vertex colour: white where a model has none)
     if (!geo.attributes.color) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
     lods[m[3] ? +m[3] : 0][m[2]] = geo;
   });
@@ -49,9 +50,41 @@ export function heroTris(H, lod = 0) {
 }
 
 const NO_SHADOW = ['eyes', 'lashes', 'brows'];
+
+// Broad shade under the body and a smaller, denser shadow under each shoe.
+// One draw, using the same per-vertex terrain displacement as the pavement.
+function shoeShadows(model, bones, fade, soleRise) {
+  const shadows = groundShadows(THREE, 3, 'hero ground shadows');
+  const { mesh } = shadows;
+  mesh.matrixAutoUpdate = false;
+  model.add(mesh);
+  const feet = [[bones.footL, bones.toeL], [bones.footR, bones.toeR]];
+  return (surface, floorY) => {
+    mesh.visible = !!surface;
+    if (!surface) return;
+    // Inherit the model's visibility, but the vertices are already in world
+    // space. Cancel the parent transform, including its centre terrain lift.
+    mesh.matrix.copy(model.matrixWorld).invert();
+    mesh.matrixWorldNeedsUpdate = true;
+    const m = model.matrixWorld.elements, x = m[12], z = m[14];
+    shadows.add(x, floorY, z, surface, Math.atan2(m[8], m[10]), .26, .46, .55);
+    for (let i = 0; i < feet.length; i++) {
+      const [foot, toe] = feet[i], rise = soleRise[i];
+      const a = foot.matrixWorld.elements, b = toe.matrixWorld.elements;
+      const yaw = Math.atan2(b[12] - a[12], b[14] - a[14]);
+      const lift = Math.max(0, (a[13] + b[13] - (REST.footL.y + REST.toeL.y) * m[5]) * .5 - m[13] - rise);
+      shadows.add(x, floorY + rise, z, surface, yaw, .52 * Math.exp(-lift * 19), .15, .245,
+        (a[12] + b[12]) * .5 - x, (a[14] + b[14]) * .5 - z);
+    }
+    mesh.material.opacity = fade.value;
+    shadows.draw();
+  };
+}
+
 // Builds the meshes of the hero on a skeleton (inside mdlG) and returns its controller. c: { bones, speed } (speed: m/s
 // over the ground, for the breathing)
 export function makeHero(H, c, mdlG, skeleton, IDENT) {
+  const shadows = shoeShadows(mdlG, c.bones, H.fade, c.soleRise);
   const eyeMat = eyeMaterial(H.tex, H.key, Object.assign(H.info.eyes.map((e) => e.slice()), { r: H.info.eye_r }), H.fade);
   const levels = H.lods.map((parts, li) => {
     const g = new THREE.Group(); g.name = 'hero_lod' + li; const meshes = {};
@@ -76,8 +109,9 @@ export function makeHero(H, c, mdlG, skeleton, IDENT) {
     tris: () => heroTris(H, st.lod),
     get lod() { return st.lod; },
     // cam: the camera position in the world; dist: metres from it
-    update(dt, cam, dist) {
+    update(dt, cam, dist, surface, floorY) {
       st.t += dt;
+      shadows(surface, floorY);
       // level of detail
       let li = st.lod; const want = dist < LOD_IN[0] ? 0 : dist < LOD_IN[1] ? 1 : 2;
       if (want < li && dist < LOD_IN[want] - LOD_HYST) li = want; else if (want > li) li = want;

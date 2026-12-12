@@ -56,7 +56,8 @@ try{
       }
       requestAnimationFrame(sample);
     });
-    for(const [x,z] of [[-51.8,222.05],[-52.3,220],[-51.8,222.05],[-46.9,221.56],
+    // Approach the western seats around the end of the rail, then cross the south balcony.
+    for(const [x,z] of [[-55,222.05],[-55.5,220],[-55,222.05],[-46.9,221.56],
                         [-34.6,221.55],[-35.38,215],[-35.43,212.63]])await walk(page,x,z);
     await page.locator('#sky-mode').selectOption('night');await page.waitForTimeout(250);
     const track=await page.evaluate(()=>window.cafeWalk);

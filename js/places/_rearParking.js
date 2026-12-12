@@ -9,6 +9,20 @@ export function buildRearParking(K) {
     const [x,z]=P(s,v);
     K.box({x,z,y,w,d,h,mat,solid,rotY:rot});
   }
+  // Each concrete knee runs down into its own column. Keep its section
+  // through the depth of the bay; a flat diagonal disappears on approach.
+  function brace(s,v,bottom,top,mat) {
+    const end=s+2.1, y0=bottom+.12, y1=top-.22;
+    const face=offset=>[[s-.15,y0],[s+.15,y0],[end+.16,y1],[end-.16,y1]].map(([u,y])=>{
+      const [x,z]=P(u,v+offset); return [x,y,z];
+    });
+    const a=face(-.14), b=face(.14);
+    K.quad(mat,a,[-V,0,-U]); K.quad(mat,b,[V,0,U]);
+    for(const i of [1,3]){
+      const j=(i+1)%4, n=new K.THREE.Triangle(...[a[i],a[j],b[j]].map(p=>new K.THREE.Vector3(...p))).getNormal(new K.THREE.Vector3());
+      K.quad(mat,[a[i],a[j],b[j],b[i]],n.toArray());
+    }
+  }
 
   // Linked panorama centres projected onto the parking building's long axis.
   // The bend by the police pavilion clears its mapped south corner.
@@ -34,7 +48,7 @@ export function buildRearParking(K) {
   // active vehicle aisle and the building, with turning space at each end.
   const cars=[0xe4e6e4,0x353d45,0xd5d4ce,0x262e38,0x999b98];
   for(const [a,b,v] of [[54,96,-16],[105,151,-16],[160,176,-7],
-    [231,261,-6],[268,287,-6]]){
+    [186,196,-6],[209,217,-6],[231,261,-6],[268,287,-6]]){
     for(let s=a, i=0;s<b;s+=2.62,i++){
       K.hpoly(0xddd9cd,rect(s,v-2.4,s+.085,v+2.4),.044);
       if(i%4===1 && s+2.62<b){
@@ -46,8 +60,7 @@ export function buildRearParking(K) {
 
   // The street-facing parking decks continue between the two OSM buildings.
   // The strip at s196 reaches the south face of the transverse service block
-  // at s197. Past it the deck stands over bare ground, so streets.js walls the
-  // decks off there and the two sides do not join below the garden.
+  // at s197. East of the block the parking floors face the open aisle.
   const runs=[[104.85,160,1,1],[160,196,1,26],[196,196.75,26,26],[207.5,270,17,17]];
   const front=-1.4, floor={tex:'concrete',color:0x999a96};
   for(const [a,b,va,vb] of runs){
@@ -56,6 +69,19 @@ export function buildRearParking(K) {
       K.slab(footprint,level,{mat:floor,under:0x46494b,thick:.32});
     }
     if(b<=197) K.slab(footprint,12.6,{mat:'sidewalk',under:0x626564,thick:.3});
+  }
+  // Two rows of parked cars can be seen through the openings from the
+  // bridge. Leave the stair approaches and the inside circulation aisle free.
+  for(const [level,occupied] of [[0,[0,3,7,12,14,18]],[5,[1,5,9,13,17]]]){
+    for(let i=0;i<20;i++){
+      const s=209.2+i*2.92;
+      if(s>217&&s<225) continue;
+      K.hpoly(0xd7d6cb,rect(s-.05,.45,s+.05,5.55),level+.02);
+      if(occupied.includes(i)){
+        const [x,z]=P(s+1.46,3.1);
+        K.vehicle({x,z,y:level+.025,rotY:i%3===0?rot:rot+Math.PI,kind:'car',color:cars[(i+level)%cars.length]});
+      }
+    }
   }
   // Merge the upper decks down to the east wing's actual slab heights.
   for(const [y0,y1] of [[0,0],[5,eastParkingSecond],[9,eastParkingThird]]){
@@ -70,6 +96,16 @@ export function buildRearParking(K) {
       if(i===count) continue;
       const pitch=(b-a)/count, mid=s+pitch/2, blend=Math.min(1,Math.max(0,(mid-270)/21.72));
       const second=5+(eastParkingSecond-5)*blend, third=9+(eastParkingThird-9)*blend;
+      // January street view, also visible in famille_back/20 and 21 at
+      // night: orange bases on the first deck, blue above, pale diagonal
+      // struts, and strip lighting behind the shadowed edge of each slab.
+      for(const [lo,hi,color] of [[0,second,0xc88a42],[second,third,0x4b83a8]]){
+        brace(s+.19,front+.49,lo,hi,pale);
+        box(s+.38,.52,lo,.41,.4,Math.min(2.32,hi-lo-.5),color);
+        box(s+.38,.52,lo+.26,.425,.42,.12,0x464642);
+        box(mid,-.72,hi-.47,pitch*.63,.18,.07,0x788181);
+        box(mid,-.72,hi-.5,pitch*.61,.115,.029,{tex:'emit',color:0xecebd6});
+      }
       box(mid,front,second-.35,pitch,.47,.35,pale);
       // Upper stair landings open into the parking deck on the west side of the tower.
       const strips=[];
@@ -80,8 +116,10 @@ export function buildRearParking(K) {
         for(const h of [.28,.62,.98]) box(c,front,second+h,width,.06,.048,0x565f61);
         K.phys.addWall(...P(left,front),...P(right,front),second,second+1.05,.04,'streets');
         box(c,front,third,width,.14,parkingRoof(c)-.24-third,0x909a9e);
-        box(c,front-.09,third+.28,Math.max(.1,width-.22),.07,1.46,0x4e656a);
-        for(const j of [1,2,3]) box(left+width*j/4,front-.15,third+.28,.065,.07,1.46,pale);
+        const glassH=Math.min(1.55,parkingRoof(c)-.24-third-.28);
+        box(c,front-.10,third+.28,Math.max(.1,width-.22),.07,glassH,0x50696d);
+        for(const j of [1,2,3]) box(left+width*j/4,front-.15,third+.28,.065,.07,glassH,pale);
+        box(c,front-.155,third+.28+glassH*.37,width-.1,.085,.045,0x87979a);
       }
       box(mid,front,third-.33,pitch,.47,.33,pale);
       box(mid,front,parkingRoof(mid)-.23,pitch,.46,.22,pale);
@@ -110,4 +148,28 @@ export function buildRearParking(K) {
   for(const s of [219,223.2])box(s,-3.15,0,.045,3.3,15,'glass',true);
   K.wall(...P(219,-4.8),...P(223.2,-4.8),0,15,{mat:'glass',thick:.045,
     openings:[{at:.8,w:1.3,y0:0,y1:2.2}]});
+  // The entrance occupies the west half of the ground-level glass. The
+  // photo shows a separate parking panel on the stair core above the door.
+  for(const s of [219.08,221.1,223.12]){
+    box(s,-4.84,0,.095,.1,15,0x75828c);
+  }
+  for(let level=2.5;level<15;level+=2.5){
+    box(221.1,-4.84,level,4.24,.09,.085,0x7a8790);
+    for(const s of [219,223.2])box(s,-3.15,level,.09,3.35,.085,0x7a8790);
+  }
+  box(222.23,-4.86,.04,1.92,.11,.51,0xbdbfbc);
+  const [signX,signZ]=P(221.1,-4.93);
+  K.sign(['P   ↑','반포천 공영주차장'],{x:signX,z:signZ,y:4.68,w:2.88,h:1.44,
+    rotY:rot+Math.PI,box:.07,bg:'#294452',fg:'#f1f3eb',pxPerM:116});
+
+  // The striped flex-post row is on the parking side of the low aisle.
+  // Leave the stair doorway, turning connections and marked bays accessible.
+  for(const [a,b,v] of [[131,153,-12.7],[160,174,-10.4],[186,196,-9.05],[231,261,-9.05],[268,287,-9.05]]){
+    for(let s=a+.25;s<b;s+=5.24){
+      const [x,z]=P(s,v);
+      for(const [y,r,h,color] of [[.025,.15,.055,0x484641],[.08,.069,.74,0xc55d36],[.48,.072,.065,0xe4d9bc],[.64,.072,.065,0xe4d9bc]]){
+        K.cyl({x,z,y,r,h,seg:8,mat:color,solid:false});
+      }
+    }
+  }
 }

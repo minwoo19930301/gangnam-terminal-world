@@ -3,6 +3,18 @@
   "name": "르본시티 · 강남귀금속타운",
   "updated": "2026-11-25",
   "round": 13,
+  "street_frontage": {
+    "checked": "2026-12-12",
+    "images": [
+      "refs/interior/lebon/kakao_roadview_20260625_left.jpg",
+      "refs/interior/lebon/blog_2026-01_gyeolgeum_landscape_01.jpg",
+      "refs/interior/lebon/blog_2026-09_yeboh_resetting_01.jpg",
+      "refs/interior/lebon/blog_2026-09_yeboh_resetting_02.jpg"
+    ],
+    "observed": "신반포로에서 보이는 상층 연속 띠창과 양끝 좁은 창, 돌출한 석재 창턱·처마, 정면을 마주 보고 왼쪽 꽃도매상가·오른쪽 귀금속타운 세로 글씨. 진입부 양쪽 외부 계단 중간참과 열린 하부, 기둥, 짙은 현관 창호와 굽은 철제 난간, 회색 포장.",
+    "placement": "기존 OSM 외곽과 층별 높이·출입구를 사용. 줄 전체의 창 개수, 실측 치수, 재료색, 계단참과 지지점 위치, 난간 무늬와 포장 줄눈은 사진을 기준으로 추정.",
+    "preview": "#/street?p=-247.37,0,-27.55,-162.35,27"
+  },
   "source_research": ".codex-jobs/evidence/research_lebon.json",
   "sources": [
     {"reference":"https://map.naver.com/p?c=18,0,0,0,adh&p=FmNf2XmJtk1RjDP3k0TI7A,230,18,51,Float","topic":"2026년 1월 신반포로 거리뷰","access":"황갈색 건물 옥상 가로 전광판, 흰 화면·붉은 머리글·어두운 본문 줄·어두운 테두리 확인. 전문·픽셀 피치·치수는 판독 불가."},
