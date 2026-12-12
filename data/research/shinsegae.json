@@ -1,4 +1,12 @@
 {
+  "bee_cheng_hiang_b1": {
+    "branch": "https://beechenghiang.co.kr/bch/store_map_list.php",
+    "plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "store_photo_brand_supplied_2025": "https://www.news1.kr/industry/general-industry/5894244",
+    "observation": "지하 1층 8GATE 가까이, 키키모아나와 트웰브 원더바 사이 델리 셀. 브랜드 제공 리뉴얼 사진의 통로 정면 기준 왼쪽은 갓 구운 육포의 조명 유리 쇼케이스, 오른쪽은 포장품과 선물세트 진열이며, 뒤에는 밝게 비춘 녹색 타일 선반이 있다.",
+    "current_game_cell": "현재 b1Plan 변환으로 본 셀은 폭 약 9.58m × 깊이 약 2.92m, 점포 정면 중심 world x=-38.94, z=12.05. 이 값은 게임 좌표이며 도면 배치 검증용이다. 현장 계측값은 없다.",
+    "model": "도면상 기존 매장 셀을 유지하고 왼쪽 쇼케이스와 오른쪽 단차 진열대, 녹색 오목 선반과 검정·황동 입구를 재구성했다. 사진은 배치와 마감 참조로만 썼으며 치수, 상품 개수와 현재 재고는 실측 또는 확인값이 아니다."
+  },
   "lush_famille_street_b1": {
     "plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
     "branch": "https://www.lush.co.kr/m/board/shop/265",

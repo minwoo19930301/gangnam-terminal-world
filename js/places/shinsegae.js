@@ -2760,8 +2760,15 @@ export function build(K) {
       }
     },[1.2,1.2]);
     K.texture('ssg_bicheng_jade',256,256,(g,w,h)=>{
-      g.fillStyle='#2e6b5a';g.fillRect(0,0,w,h);g.strokeStyle='#769487';g.lineWidth=1.5;
-      for(let j=0;j<8;j++)for(let i=-1;i<8;i++)g.strokeRect(i*36+(j%2)*18,j*32,36,32);
+      const rnd=K.rand(351);
+      g.fillStyle='#203830';g.fillRect(0,0,w,h);
+      for(let j=-1;j<7;j++)for(let i=-1;i<8;i++){
+        const x=i*36+(j%2)*18, yy=j*42;
+        g.beginPath();g.moveTo(x,yy-19);g.bezierCurveTo(x+19,yy-12,x+19,yy+10,x,yy+20);
+        g.bezierCurveTo(x-19,yy+10,x-19,yy-12,x,yy-19);g.closePath();
+        g.fillStyle=['#315344','#2c4b3e','#335849','#3a6050'][Math.floor(rnd()*4)];g.fill();
+        g.strokeStyle='#6e8a78';g.lineWidth=1.3;g.stroke();
+      }
     },[.8,.8]);
     K.texture('ssg_cinema_portrait',256,384,(g,w,h)=>{
       g.fillStyle='#b5b4af';g.fillRect(0,0,w,h);g.fillStyle='#2c2c2b';
@@ -2839,17 +2846,94 @@ export function build(K) {
         bb(W-.35,Math.min(D-.4,1.8)+.20,.40,.065,y+.76,.32,0xa3282c);
       }
     }
+    function beeChengHiang(c){
+      // The brand-provided opening photo gives the left/right product split,
+      // not survey dimensions. Keep every cabinet within the original B1 cell.
+      const {W,D,bb,sg}=cellFrame(c);
+      const black=0x25221f, brass=0x9f7b49, dark=0x342420;
+      const walnut={tex:'marble',color:0x784632,gloss:.48};
+      const glass=K.material('ssg_bicheng_clear',new K.THREE.MeshLambertMaterial({
+        color:0xf7e7cb,transparent:true,opacity:.14,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      const t=.70, split=W*.54, start=.38, end=W-.38, gap=.065;
+      const left=(start+split-gap)/2, leftW=split-gap-start;
+      const right=(split+gap+end)/2, rightW=end-split-gap;
+      bb(W/2,t,W-.32,1.04,y,.19,black,true);
+      for(const [x,span] of [[left,leftW],[right,rightW]]){
+        bb(x,t,span,.91,y+.19,.70,x===left?walnut:black,true);
+        bb(x,t-.468,span,.055,y+.23,.055,brass);
+        bb(x,t-.468,span,.055,y+.81,.055,brass);
+        bb(x,t,.98*span,.94,y+.89,.041,{tex:'marble',color:0x473a31});
+      }
+      // On the left, warm-lit trays of flat glazed slices behind clear glass.
+      const chops=[0x8e3025,0xab4931,0x6f2921,0xb56344,0x994131];
+      bb(left,t-.456,leftW,.025,y+.928,.46,glass);
+      bb(left,t+.06,leftW,.99,y+1.383,.037,glass);
+      bb(left,t-.46,leftW,.06,y+1.378,.047,brass);
+      bb(left,t-.388,leftW-.10,.034,y+1.346,.026,glow);
+      for(const side of [-1,1]){
+        bb(left+side*(leftW/2-.017),t,.035,.91,y+.92,.46,glass);
+        bb(left+side*(leftW/2-.025),t-.45,.043,.05,y+.91,.48,brass);
+      }
+      const trays=Math.max(4,Math.round(leftW/.42)), tray=leftW/trays;
+      for(let col=0;col<trays;col++){
+        const s=start+(col+.50)*tray;
+        bb(s,t+.02,tray-.035,.72,y+.93,.025,0x4d463c);
+        for(let row=0;row<3;row++){
+          const depth=t-.21+row*.226;
+          bb(s,depth,tray*.76,.17,y+.965+row*.019,.027,chops[(col+row*2)%chops.length]);
+          bb(s+tray*.12,depth+.024,tray*.28,.083,y+1.001+row*.019,.008,0xc4855f);
+        }
+        bb(s,t-.37,tray*.36,.019,y+.995,.06,0xe4cf9f);
+      }
+      // Open, stepped gift boxes and packaged products to the right.
+      const packs=[0xb53e28,0xb32020,0xd56a3c,0xd3944d,0xe1c88f,0x91445c,0x254d65];
+      for(let tier=0;tier<2;tier++){
+        const base=y+.94+tier*.27, depth=t-.23+tier*.43;
+        bb(right,depth,rightW,.36,base,.045,dark);
+        bb(right,depth-.17,rightW,.032,base+.035,.045,brass);
+        const n=Math.max(4,Math.round(rightW/(tier?.39:.34)));
+        for(let i=0;i<n;i++){
+          const s=split+gap+(i+.5)*rightW/n, width=rightW/n*(i%3===1?.68:.86);
+          const height=(tier?.21:.16)+(i%3)*.045;
+          bb(s,depth,width,.14,base+.048,height,packs[(i+tier*3)%packs.length]);
+          bb(s,depth-.073,width*.29,.007,base+.073,height*.45,i%3===0?brass:0xe8d4aa);
+        }
+      }
+      // Backlit green relief tiles in a dark display recess; text is rendered
+      // in-engine rather than taking a logo or pixel asset from the photo.
+      const rear=Math.min(D-.32,2.70), alcove=W*.70;
+      bb(W/2,rear,alcove,.17,y+.70,2.09,'ssg_bicheng_jade');
+      bb(W/2,rear-.16,alcove,.33,y+2.80,.14,black);
+      bb(W/2,rear-.34,alcove-.17,.03,y+2.76,.03,glow);
+      for(const side of [-1,1]){
+        bb(W/2+side*(alcove/2+.10),rear-.13,.16,.40,y+.53,2.39,dark);
+        bb(W/2+side*(alcove/2+.04),rear-.337,.026,.024,y+.56,2.28,brass);
+      }
+      for(let row=0;row<3;row++){
+        const base=y+1.02+row*.48;
+        bb(W/2,rear-.40,alcove-.18,.45,base,.055,black);
+        bb(W/2,rear-.629,alcove-.18,.028,base,.018,brass);
+        for(let k=0;k<7;k++)if((k+row)%5!==0){
+          const s=W/2+(k-3)*alcove/8;
+          bb(s,rear-.44,alcove*(k%3===0?.105:.072),.16,base+.055,.17+(k%3)*.06,packs[(k+row)%packs.length]);
+        }
+      }
+      // Give the fascia a shallow ceiling and real side returns so it is
+      // attached to the counter bay, not a sign floating in the aisle.
+      const canopyD=Math.min(2.55,D-.27);
+      bb(W/2,.14+canopyD/2,W-.08,canopyD,y+3.44,.13,black);
+      for(const s of [W*.12,W*.88]){
+        bb(s,.70,W*.20,1.12,y+3.12,.32,black);
+        for(const dx of [-W*.05,0,W*.05])bb(s+dx,.70,.032,1.12,y+3.085,.037,brass);
+      }
+      bb(W/2,1.16,W*.52,.39,y+3.405,.026,glow);
+      bb(W/2,.10,W-.06,.16,y+3.07,.48,black);
+      for(const h of [3.10,3.49])bb(W/2,.021,W-.12,.019,y+h,.021,brass);
+      sg('BEE CHENG HIANG 美珍香',W/2,.012,y+3.29,W*.78,.25,{bg:null,fg:'#fff6e8',bold:true});
+    }
     function brandInterior(c){
       const{W,D,at,bb,sg,face}=cellFrame(c);
-      if(c.name==='비첸향'){
-        bb(W/2,D-.14,W-.14,.16,y+.55,2.45,'ssg_bicheng_jade');
-        for(let row=0;row<3;row++){
-          bb(W/2,D-.45,W-.3,.65,y+.62+row*.57,.065,{color:0x972925,gloss:.5});
-          for(let k=0;k<Math.max(2,Math.floor(W/.34));k++)bb(.24+k*.34,D-.47,.24,.22,y+.7+row*.57,.31,0xb52326);
-        }
-        bb(W/2,.04,W-.08,.12,y+3.10,.45,0x211d1a);
-        sg('BEE CHENG HIANG 美珍香',W/2,-.04,y+3.32,W-.20,.28,{bg:'#211d1a',fg:'#ffffff',bold:false});
-      }
       if(c.name==='보앤미'){
         // White coffer/cove replaces only the contradicted timber ceiling slats.
         bb(W/2,D/2,W-.12,D-.12,y+3.45,.12,CREAM);
@@ -2923,6 +3007,7 @@ export function build(K) {
       }
       const[u,v]=at,wood=c.name==='카멜커피'?0xd9b98a:c.name==='보앤미'?0xc8a77b:c.kind==='wine'?0x493529:c.kind==='deli'?0xb8925d:0x7e6044;
       const darkDeli=c.zone==='north_deli'&&c.kind==='deli', boAndMie=c.name==='보앤미';
+      if(c.name==='비첸향'){beeChengHiang(c);return;}
       if(c.name==='에맥앤볼리오스 / 고디바크레페'){
         const [x,z]=P(u,v);
         box(u,v,w,d,y,.83,0x33312c,{skip:['top','bottom','n','s','e','w']});
@@ -3051,7 +3136,7 @@ export function build(K) {
         box(tu,tv,.8,.8,y+.72,.06,{tex:'wood',color:0x7f6045});
         for(const dd of [-.6,.6])box(tu,tv+dd,.4,.42,y+.43,.10,0x6b5845);
       }
-      if(darkDeli&&c.name!=='비첸향')deliPavilion(c);
+      if(darkDeli)deliPavilion(c);
       brandInterior(c);
     }
     function lockers(c){
