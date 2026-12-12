@@ -3079,6 +3079,66 @@ export function build(K) {
       draw(u+.254,v+.80,.11,.23,1.083,.12,0x45443a);
       sign('포션치즈',u-.352,v,y+.555,'W',1.51,.23,{bg:null,fg:'#f0dfbc',bold:false,pxPerM:150});
     }
+    function marketBanchanCase(u,v){
+      // The field photo shows a gold-edged dark service counter, prepared
+      // dishes on pale pedestal bowls, and separate shelf-stable packs.
+      // Fit those details inside the former deli island, not a surveyed footprint.
+      const dark=0x28211d, gold=0xa68954, pale=0xeee4cd;
+      const face={tex:'marble',color:0x50463a,gloss:.5};
+      const draw=(U,V,w,d,yy,h,mat)=>box(U,V,w,d,y+yy,h,mat,{solid:false});
+      const glazing=K.material('ssg_banchan_case_glass',new K.THREE.MeshLambertMaterial({
+        color:0xe7f5ef,transparent:true,opacity:.13,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      box(u,v,1.1,4.4,y,.91,dark); // Original deli island collider.
+      draw(u+.515,v,.065,4.32,.17,.70,face);
+      draw(u,v,1.06,4.38,0,.14,0x1d1b17);
+      draw(u,v,1.10,4.4,.86,.09,face);
+      draw(u,v,.96,4.24,.952,.025,0x35332b);
+      draw(u+.51,v,.02,4.28,.975,.405,glazing);
+      draw(u+.043,v,.94,4.30,1.38,.018,glazing);
+      for(const dz of [-2.14,.26,2.14]){
+        draw(u+.027,v+dz,.96,.021,.977,.409,glazing);
+        draw(u+.51,v+dz,.032,.032,.965,.423,gold);
+      }
+      for(const yy of [.969,1.378])draw(u+.515,v,.027,4.32,yy,.017,gold);
+      draw(u+.445,v,.031,4.16,1.355,.018,{tex:'emit',color:0xffe9bd});
+      // The serving display uses two rows of bowls. The shapes and colours
+      // suggest seasoned vegetables, braised foods and kimchi, not a fixed menu.
+      const foods=[[0x983c24,0xd67035],[0x547437,0x85974c],[0x81533a,0xbf8950],
+        [0xa97538,0xc9944a],[0x60432d,0x94755a],[0xaf4f2c,0xd7824b]];
+      for(let n=0;n<6;n++){
+        const col=n%3,row=n>2?1:0,U=u+.28-row*.355,V=v-.15-col*.73;
+        const by=.989+row*.085;
+        cyl(U,V,y+by,.070,.042,pale,false,12);
+        cyl(U,V,y+by+.034,.146,.063,pale,false,16);
+        cyl(U,V,y+by+.093,.136,.018,0xd9ccb0,false,16);
+        for(let j=0;j<8;j++){
+          const r=.028+(j%3)*.035,a=j*2.399+n;
+          const [x,z]=P(U+Math.cos(a)*r,V+Math.sin(a)*r);
+          const sliced=n===0||n===1||n===5;
+          K.box({x,z,y:y+by+.106+(j%3)*.013,w:sliced?.080:.053+j%3*.005,
+            d:sliced?.019+j%2*.011:.037,h:sliced?.014:.024,
+            rotY:a,mat:foods[n][j%2],solid:false});
+        }
+        draw(u+.456,V,.027,.12,.992,.052,0xded5bd);
+      }
+      // Dressed jars and prepared takeaway packs share the left glass bay;
+      // simplified gold lids and blank labels, no copied photo or packaging.
+      for(let n=0;n<4;n++)for(let row=0;row<2;row++){
+        const U=u+.30-row*.27,V=v+1.86-n*.39,color=[0x9e4a29,0x955235,0x62673e,0xb78042][n];
+        cyl(U,V,y+.981,.066,.128,color,false,12);
+        cyl(U,V,y+1.103,.072,.017,gold,false,12);
+        draw(U+.067,V,.006,.059,1.017,.048,0xe8ddc1);
+      }
+      for(let n=0;n<3;n++){
+        const V=v+.70+n*.37;
+        draw(u-.27,V,.18,.30,.985,.138,[0xd5be8d,0xb89661,0xa6a27a][n]);
+        draw(u-.176,V,.010,.19,1.014,.067,0xe9e2c9);
+      }
+      draw(u-.40,v-.36,.17,.48,.985,.057,0xa6a7a2);
+      draw(u-.42,v-.36,.14,.27,1.042,.114,0x454742);
+      sign('가정식 반찬',u+.558,v,y+.53,'E',1.7,.23,{bg:null,fg:'#ffe6b4',bold:false,pxPerM:150});
+    }
     function marketRiceMill(u,v){
       // The photographed rice-milling service is near 발효:곳간. This
       // existing market bay is a placement estimate, not a surveyed counter.
@@ -3487,22 +3547,7 @@ export function build(K) {
               }
             }
           }else if(u>mU0+7&&u<mU0+10&&v<mV0+12){
-            // T3: one soup/deli bar replaces a grocery fixture; exact position
-            // inside the official market is an estimate, not a located frame.
-            box(u,v,1.1,4.4,y,.91,0x272727);
-            box(u,v,1.13,4.43,y+.91,.06,{color:0x2a2a2a,gloss:.7},{solid:false});
-            for(const vv of [v-1.45,v-.70,v+.05]){
-              cyl(u+.1,vv,y+.97,.225,.055,'metal');
-              cyl(u+.1,vv,y+1.025,.192,.025,{tex:'metal',color:0xd0d3ce});
-              box(u+.1,vv,.10,.04,y+1.052,.035,0x424844,{solid:false});
-            }
-            box(u-.43,v,.025,4.0,y+1.39,.035,BRASS,{solid:false});
-            for(const vv of [v-1.95,v+1.95])box(u-.43,vv,.025,.025,y+.98,.44,BRASS,{solid:false});
-            for(let k=0;k<4;k++)for(let level=0;level<5;level++){
-              cyl(u-.16,v+.78+k*.26,y+.98+level*.06,.065,.085,0xf6f0df);
-              cyl(u-.16,v+.78+k*.26,y+1.003+level*.06,.066,.035,0x879253);
-            }
-            sign('수프 · 델리',u+.59,v,y+1.5,'E',1.9,.23,{bg:'#272727',fg:'#f3e8cd',bold:false});
+            marketBanchanCase(u,v);
           }else if(u<mU0+5){
             // Stainless refrigerated display and electronic shelf tickets.
             box(u,v,1.1,4.4,y,.12,'metal');box(u,v,.10,4.4,y+.12,1.88,0x5e6867);
