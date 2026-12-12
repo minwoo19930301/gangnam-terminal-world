@@ -2532,6 +2532,60 @@ export function build(K) {
     // This is a photo-anchored registration, not a metric survey; its remaining
     // source scale uncertainty is recorded in plan_transform_B1.
     boutiqueLobby(K,y);
+    // April 2025 walk-up photo: dark woven bistro seating in the public
+    // rotary, distinct from Camel Coffee's own seating. Keep it away from
+    // the door, the default spawn and the routes to both shop fronts.
+    const rotarySeats=[rotaryPlan(644,1038),rotaryPlan(626,1030)];
+    K.texture('ssg_rotary_weave',64,64,(g,w,h)=>{
+      g.fillStyle='#382d22';g.fillRect(0,0,w,h);
+      for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+        g.fillStyle=(i+j)%2?'#675747':'#7c6852';
+        g.fillRect(i*8+((i+j)%2?1:3),j*8+2,(i+j)%2?6:2,4);
+      }
+    },[.14,.14]);
+    for(let table=0;table<rotarySeats.length;table++){
+      const [tx,tz]=rotarySeats[table],frame=0x302c27,top=0x68605a;
+      K.detail({floor:'B1',y0:y,y1:y+1.2,rect:[tx-1.05,tz-1.05,tx+1.05,tz+1.05],
+        name:'메가박스 앞 원형 광장 · 공용 좌석'},kit=>{
+        kit.cyl({x:tx,z:tz,y:y+.696,r:.37,h:.038,seg:20,mat:top,solid:false});
+        kit.cyl({x:tx,z:tz,y:y+.671,r:.374,h:.026,seg:20,mat:frame,solid:false});
+        kit.cyl({x:tx,z:tz,y:y+.05,r:.043,h:.63,seg:8,mat:frame,solid:false});
+        for(const yaw of [.42,Math.PI/2+.42])
+          kit.box({x:tx,z:tz,y:y+.025,w:.56,h:.035,d:.039,rotY:yaw,mat:frame,solid:false});
+        kit.phys.addPolyWalls(Array.from({length:10},(_,i)=>{
+          const a=i*Math.PI/5;return [tx+.37*Math.cos(a),tz+.37*Math.sin(a)];
+        }),y,y+.74,.012);
+        for(const a of (table?[1.52,4.46]:[.48,3.56])){
+          const cx=tx+.66*Math.cos(a),cz=tz+.66*Math.sin(a);
+          const nx=-Math.cos(a),nz=-Math.sin(a),yaw=Math.atan2(nx,nz);
+          const pt=(s,h,d)=>[cx+nz*s+nx*d,y+h,cz-nx*s+nz*d];
+          const chair=(s,d,h,w,l,hei,mat=frame)=>{
+            const [x,yy,z]=pt(s,h,d);kit.box({x,z,y:yy,w,d:l,h:hei,rotY:yaw,mat,solid:false});
+          };
+          for(const s of [-.166,.166])for(const d of [-.158,.158])
+            chair(s,d,.025,.025,.025,.41);
+          chair(0,0,.405,.426,.387,.025);
+          chair(0,0,.430,.391,.350,.023,'ssg_rotary_weave');
+          for(const s of [-.139,.139])chair(s,-.175,.425,.023,.035,.19);
+          const oval=(i,f=1)=>{const b=i*Math.PI/8,t=Math.sin(b)*f;return pt(Math.cos(b)*.192*f,.738+t*.220,-.182-t*.036);};
+          for(let i=0;i<16;i++){
+            const e=oval(i),f=oval(i+1),g=oval(i+1,.88),h=oval(i,.88);
+            kit.quad(frame,[e,f,g,h],[nx,0,nz]);
+            kit.quad(frame,[h,g,f,e],[-nx,0,-nz]);
+          }
+          // A backed woven surface, with UVs in the local chair plane.
+          const mid=pt(0,.738,-.182),texUV=i=>[.50+.44*Math.cos(i*Math.PI/8),.50+.44*Math.sin(i*Math.PI/8)];
+          for(let i=0;i<16;i++){
+            const a=oval(i,.88),b=oval(i+1,.88),u=texUV(i),v=texUV(i+1);
+            kit.quad('ssg_rotary_weave',[mid,a,b,b],[nx,0,nz],[[.5,.5],u,v,v]);
+            kit.quad('ssg_rotary_weave',[mid,b,a,a],[-nx,0,-nz],[[.5,.5],v,u,u]);
+          }
+          kit.phys.addPolyWalls([[-.215,-.21],[.215,-.21],[.215,.20],[-.215,.20]].map(([s,d])=>{
+            const [x,,z]=pt(s,0,d);return [x,z];
+          }),y,y+.95,.012);
+        }
+      });
+    }
     // The bookshop and cinema frontages live on the public rotary layout
     // outside the tower's above-ground bounds. Mount directions in that
     // world frame, not in the clipped shop-cell coordinate system below.

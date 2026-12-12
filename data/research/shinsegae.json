@@ -1,4 +1,10 @@
 {
+  "cinema_rotary_bistro_seats_b1": {
+    "operator_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "walkthrough_photo": "https://nareumlog.tistory.com/37",
+    "observation": "2025년 4월 현장 사진에 메가박스 앞 원형 홀과 서쪽 유리문 갈림길을 배경으로 검은 원형 테이블과 엮은 타원 등받이 의자가 보인다.",
+    "model": "층도상 원형 광장 안에 공용 좌석 두 세트를 사진 비례로 만들어 배치했다. 의자·테이블 수와 세부 위치는 게임에 맞춘 근사이며, 일시적인 기둥 광고와 통로 안내판은 추가하지 않았다. G5 통로, 기존 출입문 및 캐리어 보관함 배치는 바꾸지 않았다."
+  },
   "market_banchan_counter_b1": {
     "operator": "https://www.shinsegaegroupnewsroom.com/shinsegae-market-new-standard-opening/",
     "photo": "https://heypop.kr/cabinet/120993/",
