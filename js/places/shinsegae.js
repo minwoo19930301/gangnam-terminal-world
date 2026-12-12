@@ -3040,6 +3040,53 @@ export function build(K) {
       bb(W/2,back,.92*w,.18,y+2.87,.22,ivory);
       sg('TWELVE WONDER BAR',W/2,.062,y+3.27,w-.15,.16,{bg:null,fg:'#494039',bold:true,pxPerM:160});
     }
+    function marketRiceMill(u,v){
+      // The photographed rice-milling service is near 발효:곳간. This
+      // existing market bay is a placement estimate, not a surveyed counter.
+      const dark={tex:'wood',color:0x392e27}, brass=0xb59460;
+      const steel={tex:'metal',color:0x87969a,gloss:.55}, wood={tex:'wood',color:0x856142};
+      const blank={skip:['top','bottom','n','s','e','w']};
+      const draw=(X,Z,w,d,yy,h,mat)=>box(X,Z,w,d,y+yy,h,mat,{solid:false});
+      // Preserve exactly the old grocery shelf spine and two end colliders.
+      box(u,v,.10,4.4,y,1.55,0x222522,blank);
+      for(const vv of [v-2.16,v+2.16])box(u,vv,1.1,.05,y,1.65,0x252925,blank);
+      draw(u,v,1.08,4.36,0,.10,0x222222);
+      draw(u,v,1.04,4.32,.10,.82,dark);
+      draw(u,v,1.08,4.36,.92,.050,{tex:'marble',color:0x353838,gloss:.54});
+      for(const d of [-1,.20,1.68])draw(u+.524,v+d,.014,.029,.17,.67,brass);
+      draw(u+.524,v,.014,4.20,.83,.018,brass);
+      const glass=K.material('ssg_rice_showcase_glass',new K.THREE.MeshLambertMaterial({
+        color:0xe1e6de,transparent:true,opacity:.14,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      for(const x of [u+.478,u-.21])draw(x,v-.43,.024,2.98,.98,.46,glass);
+      draw(u+.133,v-.43,.70,2.98,1.44,.028,glass);
+      for(const vv of [v-1.92,v+1.06]){
+        draw(u+.13,vv,.70,.026,.98,.46,glass);
+        draw(u+.483,vv,.027,.027,.98,.47,brass);
+      }
+      draw(u+.481,v-.43,.030,2.99,1.437,.034,brass);
+      draw(u+.40,v-.43,.022,2.93,1.402,.022,{tex:'emit',color:0xffdf9f});
+      const rice=[0xe6dbb8,0xd1b77e,0xc3aa74,0xcfc9ac,0xece6ce];
+      for(let k=0;k<6;k++){
+        const vv=v-1.68+k*.50;
+        draw(u+.163,vv,.44,.36,.97,.055,wood);
+        draw(u+.163,vv,.39,.30,1.025,.064,rice[k%5]);
+        draw(u+.390,vv,.020,.23,1.025,.10,0x495f48);
+      }
+      for(let k=0;k<4;k++){
+        const vv=v-1.60+k*.67;
+        draw(u-.30,vv,.31,.34,.97,.52,glass);
+        draw(u-.30,vv,.267,.295,.98,.23+(k%2)*.08,rice[(k+1)%5]);
+        draw(u-.30,vv,.33,.36,1.49,.032,0x343632);
+      }
+      draw(u-.22,v+1.52,.49,.85,.970,.96,steel);
+      draw(u+.038,v+1.50,.025,.46,1.61,.23,0x202627);
+      draw(u+.053,v+1.50,.006,.15,1.72,.028,{tex:'emit',color:0xabc9a1});
+      draw(u+.22,v+1.53,.31,.48,.97,.075,steel);
+      draw(u+.23,v+1.52,.25,.22,1.045,.14,0xe4d4b0);
+      sign('쌀 방앗간',u+.54,v-.17,y+.55,'E',1.65,.25,{bg:null,fg:'#eddfc0',bold:false,pxPerM:150});
+      sign('즉석 도정',u+.058,v+1.50,y+1.52,'E',.36,.092,{bg:'#353a38',fg:'#f3e6c9',bold:false});
+    }
     function brandInterior(c){
       const{W,D,at,bb,sg,face}=cellFrame(c);
       if(c.name==='보앤미'){
@@ -3359,6 +3406,7 @@ export function build(K) {
             box(u,v,1.1,4.4,y,1.2,0,{skip:['top','bottom','n','s','e','w']});
             continue;
           }
+          if(Math.abs(u-(mU0+20.4))<.01&&Math.abs(v-(mV0+39.6))<.01){marketRiceMill(u,v);continue;}
           if(u<mU0+2&&v>55&&v<60)continue; // Retain the open bay in the outer grocery row.
           if(Math.abs(u-du)<.01&&Math.abs(v-dv)<.01)continue; // The aging cabinet occupies this exact fixture.
           // M27U-isS4EA_200: a pink-covered produce island takes a grocery fixture's
