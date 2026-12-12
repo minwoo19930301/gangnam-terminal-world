@@ -5,13 +5,15 @@
 // master bus). Licence: LICENSES/GTA-Times-Square-MIT.txt
 //
 // One AudioContext and one master for every sound of the page (the car's engine in js/drive/engine-sound.js
-// plugs into `sfx`), so V (mute) and [ ] (volume) reach all of them. Synthesis only, no recordings.
+// plugs into `sfx`), so K (mute) and [ ] (volume) reach all of them. Vehicle recordings are optional;
+// the weather and synthesis fallback stay self-contained.
 // The context is created inside the first key or pointer press (browsers allow audio only after a gesture).
 // Carried over: the rain bed, the city bed (traffic wash, far tyres, wind, gutter water, cars passing),
 // the tyre squeal and the crash; a horn of this repo's own (sounds.js horn). Left out: the reverb, positional sources, sirens, music, and
 // everything to do with weapons or police.
 import { clamp } from './dsp.js';
 import { crash, tireSkid, tick, dripOne, trickle, passBy, noiseLoop, horn as hornBuf } from './sounds.js';
+import { loadVehicleRecording, vehicleRecording } from './vehicle-recordings.js';
 
 const PREFS = 'gtw.sound';
 // how much of each bed reaches the ear where the listener stands (js/weather/state.js shelterAt)
@@ -50,9 +52,11 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
   };
   const noiseBuf = (kind, sec, seed) => buffer(`noise_${kind}_${sec}_${seed}`, sr => noiseLoop(sr, kind, sec, seed));
   // a scheduled one-off (a drip, a car passing) inside a bed
-  function fire(buf, dest, t, g, pan = 0, rate = 1) {
+  function fire(buf, dest, t, g, pan = 0, rate = 1, cutoff = 0) {
     const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
-    const gn = mk.gain(g); s.connect(gn);
+    const gn = mk.gain(g);
+    if (cutoff > 0) mk.chain(s, mk.biq('lowpass', cutoff), gn);
+    else s.connect(gn);
     if (pan) { const p = mk.pan(pan); gn.connect(p); p.connect(dest); } else gn.connect(dest);
     s.start(t);
     return { s, gn };
@@ -87,7 +91,11 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
           if (wet > 0.2) { const v = Math.floor(rnd() * 4), b = rnd() < 0.3 ? buffer('tick_' + v, sr => tick(sr, v)) : buffer('drip_' + v, sr => dripOne(sr, v)); fire(b, gutter, T.drip, range(0.04, 0.16), range(-0.9, 0.9), range(0.8, 1.3)); }
           T.drip += range(0.12, 1.1);
         }
-        while (T.pass < h) { const v = Math.floor(rnd() * 3); fire(buffer('pass_' + v, sr => passBy(sr, v)), out, T.pass, range(0.1, 0.22), range(-0.7, 0.7), range(0.75, 1.2)); T.pass += range(4, 11); }
+        while (T.pass < h) {
+          const v = Math.floor(rnd() * 3), sample = vehicleRecording(ctx, 'pass');
+          fire(sample ?? buffer('pass_' + v, sr => passBy(sr, v)), out, T.pass, range(0.08, 0.17), range(-0.7, 0.7), range(0.90, 1.10));
+          T.pass += range(5, 12);
+        }
       },
     };
   }
@@ -132,6 +140,7 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
       ambLP = mk.biq('lowpass', 14000, 0.5); ambOut = mk.gain(0); ambOut.connect(ambLP); ambLP.connect(master);
       rainOut = mk.gain(0); rainOut.connect(master);
       amb = buildAmbience(); amb.out.connect(ambOut);
+      for (const name of ['impact', 'skid', 'pass']) loadVehicleRecording(ctx, name);
       // the rest is rendered a piece at a time after the first frame, so the first press does not hitch
       jobs.push(() => buffer('skid_0', sr => tireSkid(sr, 0)), () => buffer('crash_l0', sr => crash(sr, false, 0)), () => buffer('crash_h0', sr => crash(sr, true, 0)),
         () => buffer('skid_1', sr => tireSkid(sr, 1)), () => buffer('crash_l1', sr => crash(sr, false, 1)), () => buffer('crash_h1', sr => crash(sr, true, 1)));
@@ -150,7 +159,14 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
   }
   // a car body against a wall, louder and heavier with the speed into it (m/s along the wall's normal)
   function hit(speed) {
-    if (!ctx || !(speed > 1.2)) return;
+    if (!ctx || prefs.muted || !(speed > 1.2)) return;
+    const sample = vehicleRecording(ctx, 'impact');
+    if (sample) {
+      // A crawl-speed tap gets only a distant thud, not the full glass-and-metal tail.
+      const weight = clamp((speed - 1.2) / 13, 0, 1);
+      fire(sample, sfx, now(), 0.13 + 0.82 * weight, 0, 0.99 + 0.16 * (1 - weight) + 0.08 * rnd(), 490 + 7550 * weight);
+      return;
+    }
     const v = rnd() < 0.5 ? 0 : 1, heavy = speed > 9;
     play((heavy ? 'crash_h' : 'crash_l') + v, sr => crash(sr, heavy, v), Math.min(1, heavy ? 0.6 + speed / 40 : 0.2 + speed / 12), 0.94 + 0.12 * rnd());
   }
@@ -169,13 +185,14 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
     const p = v?.ph, sp = Math.abs(v?.speed || 0), c = v?.controls || {};
     const sliding = !!p && sp > 5 && (c.handbrake || p.slipR > 0.16 || p.slipF > 0.24 || ((c.brake || 0) > 0.85 && sp > 12));
     const t = now();
-    if (sliding && t >= nextSkid) {
+    if (sliding && !prefs.muted && t >= nextSkid) {
       const k = Math.floor(rnd() * 2), g = Math.min(1, 0.4 + sp / 40) * (1 - 0.5 * (ground.wet || 0)) * (1 - 0.7 * (ground.cover || 0));
-      const s = play('skid_' + k, sr => tireSkid(sr, k), g * 0.8, 0.9 + 0.2 * rnd());
+      const recording = vehicleRecording(ctx, 'skid'), rate = 0.9 + 0.2 * rnd();
+      const s = recording ? fire(recording, sfx, t, g * 0.56, 0, rate) : play('skid_' + k, sr => tireSkid(sr, k), g * 0.8, rate);
       if (s) { skids.push(s); s.s.onended = () => { const i = skids.indexOf(s); if (i >= 0) skids.splice(i, 1); }; }
       nextSkid = t + 0.6;
     }
-    if (!sliding && skids.length) { for (const s of skids.splice(0)) s.gn.gain.setTargetAtTime(0, t, 0.06); nextSkid = 0; }
+    if ((!sliding || prefs.muted) && skids.length) { for (const s of skids.splice(0)) s.gn.gain.setTargetAtTime(0, t, 0.06); nextSkid = 0; }
   }
   // the beds, once a frame. shelter: 'open' | 'cover' | 'indoor' | 'under'; inCar: sitting in the driven car
   function update(dt, { rain: r = 0, snow = 0, wet = 0, shelter = 'open', inCar = false } = {}) {

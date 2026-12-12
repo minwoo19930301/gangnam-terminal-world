@@ -42,7 +42,7 @@ export const meta = {
   claims: [136986976],
   claimRoads: [],
   claimAreas: [],
-  streetEntrances: [{x:3.64,z:166.74,y:11.5,w:4.4,nx:.359,nz:.933,other:null}],
+  streetEntrances: [{x:3.64,z:166.74,y:11.5,w:4.4,nx:.359,nz:.933,other:null,authoredDoor:true}],
   sources: [
     'https://ko.wikipedia.org/wiki/JW_메리어트_호텔_서울',
     'https://www.marriott.com/ko/hotels/seljw-jw-marriott-hotel-seoul/dining/',
@@ -2635,7 +2635,7 @@ export function build(K) {
     // Haeahn's entrance elevation shows three glazed barrel vaults across the drop-off.
     // The central arch shares the pedestrian axis above the Famille gallery.
     const span=7, back=v+11.9, front=back+7.2;
-    const glass={tex:'glass',color:0xbad4dc},rim=0xb39b7a;
+    const glass={tex:'glass',color:0xbad4dc},rim=0xb39b7a,strip={tex:'emit',color:0xdcb387};
     for(const bay of [-1,0,1]){
       const mid=u+bay*span;
       for(let i=0;i<12;i++){
@@ -2644,12 +2644,39 @@ export function build(K) {
         const corners=[[x0,y0,back],[x1,y1,back],[x1,y1,front],[x0,y0,front]].map(([x,y,z])=>{
           const [wx,wz]=P(x,z);return [wx,y,wz];
         });
-        K.quad(glass,corners,[0,1,0]);
-        K.quad(glass,[...corners].reverse(),[0,-1,0]);
+        // Each pane follows its real roof pitch, rather than reflecting as a flat sheet.
+        const rise = y1-y0, run = x1-x0, length = Math.hypot(run,rise);
+        const normal = [-rise*EV[0]/length,run/length,-rise*EV[1]/length];
+        K.quad(glass,corners,normal);
+        K.quad(glass,[...corners].reverse(),normal.map(n=>-n));
 
         if(i%3===0) ROD([x0,y0,back],[x0,y0,front],.055,rim);
       }
       for(const depth of [back,(back+front)/2,front])fixture('canopy',mid,depth,deck+4.35);
+      // The architect's courtyard photo shows a row of bowed ribs, each with a
+      // slim warm underside. Keep the insertions in the three vaults, not in
+      // the street-wide lighting rig.
+      for (const [fraction,power] of [[.26,.17],[.72,.12]]) {
+        const [x,z]=mapPoint(...P(mid,back+(front-back)*fraction));
+        K.streetLight?.(x,deck+5.4,z,power);
+      }
+      for (const fraction of [.17,.33,.67,.83]) {
+        const depth=back+(front-back)*fraction;
+        const edge=(i,drop,dv)=>{
+          const t=i*Math.PI/16, x=mid-span/2*Math.cos(t);
+          const [wx,wz]=P(x,depth+dv);
+          return [wx,deck+4.35+2.15*Math.sin(t)-drop,wz];
+        };
+        for(let i=0;i<16;i++){
+          K.quad(0x6d594a,[edge(i,.085,-.081),edge(i+1,.085,-.081),
+            edge(i+1,.085,.081),edge(i,.085,.081)],[0,-1,0]);
+          K.quad(strip,[edge(i,.089,-.017),edge(i+1,.089,-.017),
+            edge(i+1,.089,.017),edge(i,.089,.017)],[0,-1,0]);
+          for(const side of [-1,1]) K.quad(rim,[edge(i,0,.081*side),
+            edge(i+1,0,.081*side),edge(i+1,.085,.081*side),edge(i,.085,.081*side)],
+          [SV[0]*side,0,SV[1]*side]);
+        }
+      }
     }
     fixture('bow',u,back-.61,deck+5.65);
     // The east frontage panel would stand inside the ballroom escalator wing, whose own south wall carries the cladding.
@@ -2706,7 +2733,7 @@ export function build(K) {
     B({u,v:v+2.35,y:deck+.03,w:4.3,d:.18,h:3.87,mat:walnut});
     ZN('JW 메리어트 현관 라운지','3F','유리 샹들리에 · 백화점 연결',lounge,deck-.12,ceiling,22);
     registerPendant(baseKit,P,RECT,R,u,v+4.2,ceiling-ceilingThickness);
-    SG('신세계백화점 2층 연결통로 →',{u,v:v+.6,y:deck+2.28,w:2.7,h:.32,f:'S',bg:'#49392f',fg:'#fff1d8'});
+    SG('신세계백화점 2층 연결통로 →',{u:u-2.73,v:v+.64,y:deck+2.23,w:1.77,h:.21,f:'S',bg:'#49392f',fg:'#fff1d8'});
 
     // The lower route turns into its own department-store passage behind
     // the artwork. The salon floor occupies the far side of these partitions.

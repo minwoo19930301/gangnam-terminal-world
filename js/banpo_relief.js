@@ -196,52 +196,70 @@ function cutAt(poly,index,grid) {
   return first <= last ? origin + Math.floor((first+last)/2)*step : null;
 }
 
+function localCutGrid(poly) {
+  // The caller has already cut this face to one 25 m survey triangle.
+  let x=0,z=0;
+  for(let i=0;i<poly.length;i++) { x+=poly[i][0]; z+=poly[i][2]; }
+  x/=poly.length; z/=poly.length;
+  if(inCreek(x,z))return creek;
+  if(inGarden(x,z)&&changedCells[Math.floor((z-z0)/step)*lastX+Math.floor((x-x0)/step)]!==0)return garden;
+  return null;
+}
+
+function divideTerrain(poly, index, grid, pieces, firstCut) {
+  for (; index < 3; index++) {
+    const cut = firstCut === undefined ? cutAt(poly,index,grid) : firstCut;
+    firstCut = undefined;
+    if (cut === null) continue;
+    const axis = axes[index], lower = [], upper = [];
+    for (let i=0;i<poly.length;i++) {
+      const a=poly[i], b=poly[(i+1)%poly.length];
+      const da=(axis===3?a[0]+a[2]:a[axis])-cut, db=(axis===3?b[0]+b[2]:b[axis])-cut;
+      if (da<=0) lower.push(a);
+      if (da>=0) upper.push(a);
+      if (da*db<0) {
+        const t=da/(da-db), x=a[0], y=a[1], z=a[2], u=a[3], v=a[4];
+        const intersection=[x+t*(b[0]-x),y+t*(b[1]-y),z+t*(b[2]-z),
+                            u+t*(b[3]-u),v+t*(b[4]-v)];
+        lower.push(intersection); upper.push(intersection);
+      }
+    }
+    if (lower.length>=3) divideTerrain(lower,index,grid,pieces);
+    if (upper.length>=3) divideTerrain(upper,index,grid,pieces);
+    return;
+  }
+  const local=grid===city && localCutGrid(poly);
+  if (local) divideTerrain(poly,0,local,pieces);
+  else pieces.push(poly);
+}
+
 // Cut each convex face on the same cell edges and diagonals used by relief().
 // Work inward from the middle grid line so the large, perforated ground plate
 // visits only the cells touched by each triangle, including near the map rim.
 export function terrainPieces(points, uvs) {
   if (!enabled) return null;
-  function localCutGrid(poly) {
-    // The caller has already cut this face to one 25 m survey triangle.
-    let x=0,z=0;
-    for(const p of poly) { x+=p[0]; z+=p[2]; }
-    x/=poly.length; z/=poly.length;
-    if(inCreek(x,z))return creek;
-    if(inGarden(x,z)&&changedCells[Math.floor((z-z0)/step)*lastX+Math.floor((x-x0)/step)]!==0)return garden;
-    return null;
+  let firstAxis=0, cut=null, grid=city;
+  for (; firstAxis<3; firstAxis++) {
+    cut=cutAt(points,firstAxis,city);
+    if(cut!==null)break;
   }
-  let firstAxis = 0;
-  while (firstAxis < 3 && cutAt(points,firstAxis,city) === null) firstAxis++;
   if(firstAxis===3){
-    const local=localCutGrid(points);
-    if(!local || axes.every((_,i)=>cutAt(points,i,local)===null))return null;
+    // Already contained by the coarse grid: do not repeat its centroid or
+    // the first fine-grid bounds test when starting the actual clipping.
+    grid=localCutGrid(points);
+    if(!grid)return null;
+    for(firstAxis=0;firstAxis<3;firstAxis++){
+      cut=cutAt(points,firstAxis,grid);
+      if(cut!==null)break;
+    }
+    if(firstAxis===3)return null;
   }
 
-  const pieces = [];
-  function divide(poly, index, grid) {
-    for (; index < 3; index++) {
-      const cut = cutAt(poly,index,grid);
-      if (cut === null) continue;
-      const axis = axes[index], lower = [], upper = [];
-      for (let i=0;i<poly.length;i++) {
-        const a=poly[i], b=poly[(i+1)%poly.length];
-        const da=(axis===3?a[0]+a[2]:a[axis])-cut, db=(axis===3?b[0]+b[2]:b[axis])-cut;
-        if (da<=0) lower.push(a);
-        if (da>=0) upper.push(a);
-        if (da*db<0) {
-          const t=da/(da-db);
-          const intersection=a.map((value,k)=>value+t*(b[k]-value));
-          lower.push(intersection); upper.push(intersection);
-        }
-      }
-      if (lower.length>=3) divide(lower,index,grid);
-      if (upper.length>=3) divide(upper,index,grid);
-      return;
-    }
-    const local=grid===city && localCutGrid(poly);
-    if (local) divide(poly,0,local);
-    else pieces.push(poly);
+  const pieces=[], polygon=new Array(points.length);
+  for(let i=0;i<points.length;i++){
+    const [x,y,z]=points[i], [u,v]=uvs[i];
+    polygon[i]=[x,y,z,u,v];
   }
-  divide(points.map((p,i)=>[...p,...uvs[i]]),firstAxis,city);
+  divideTerrain(polygon,firstAxis,grid,pieces,cut);
   return pieces;
 }

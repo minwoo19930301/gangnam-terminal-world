@@ -8,6 +8,7 @@ import {ferragamoDisplay} from '../../assets/models/ssg-ferragamo/model.js';
 import {rawrowDisplay} from '../../assets/models/ssg-rawrow/model.js';
 import {boutiqueLobby} from '../../assets/models/megabox-central/place.js';
 import {angle as cinemaYaw,point as cinemaPoint} from '../../assets/models/megabox-central/layout.js';
+import {bookAngle,bookPoint,plan as rotaryPlan} from '../../assets/models/cinema-rotary/layout.js';
 import {placeAtriumCeiling} from '../../assets/models/ssg-atrium-soffit/model.js';
 import {marketProduceCeiling} from '../../assets/models/ssg-market-ceiling/model.js';
 import {shopArrival as onimaruArrival} from '../../assets/models/kyoto-onimaru/layout.js';
@@ -2522,6 +2523,30 @@ export function build(K) {
     // This is a photo-anchored registration, not a metric survey; its remaining
     // source scale uncertainty is recorded in plan_transform_B1.
     boutiqueLobby(K,y);
+    // The bookshop and cinema frontages live on the public rotary layout
+    // outside the tower's above-ground bounds. Mount directions in that
+    // world frame, not in the clipped shop-cell coordinate system below.
+    // Keep both directions legible before the detailed shop meshes load.
+    const rotaryGuide=(at,readFrom,near,far,width)=>{
+      const [x,z]=at,rotY=Math.atan2(readFrom[0]-x,readFrom[1]-z);
+      const nx=Math.sin(rotY),nz=Math.cos(rotY),cx=Math.cos(rotY),cz=-Math.sin(rotY);
+      K.box({x,z,y:y+2.98,w:width,h:.47,d:.105,rotY,mat:0x273139,solid:false});
+      for(const offset of [-.38,.38]){
+        const dx=cx*width*offset,dz=cz*width*offset;
+        K.box({x:x+dx,z:z+dz,y:y+3.45,w:.031,h:1.01,d:.031,mat:0x4b4843,solid:false});
+      }
+      for(const [text,d] of [[near,1],[far,-1]])if(text){
+        K.sign(text,{x:x+nx*.058*d,z:z+nz*.058*d,y:y+3.25,w:width-.22,h:.18,
+          rotY:rotY+(d<0?Math.PI:0),bg:null,fg:'#fff7e7',pxPerM:196,bold:true});
+      }
+      K.box({x:x+nx*.053,z:z+nz*.053,y:y+3.005,w:width-.16,h:.026,d:.012,
+        rotY,mat:0xb89761,solid:false});
+    };
+    rotaryGuide(rotaryPlan(831,804),rotaryPlan(831,768),
+      '↑  메가박스 센트럴     ↑  영풍문고', '↑  신세계 마켓 · 식품관',2.65);
+    rotaryGuide(rotaryPlan(687,970),rotaryPlan(703,944),
+      '↑  영풍문고 · 원형 광장', '↑  메가박스 센트럴',3.0);
+
     const BPLAN=B1_PLAN;
     // R20: source plan-right is SSE, plan-down is WSW. The source is 2000×1500;
     // all digitised cell coordinates below use its 1823×1367 display grid.
@@ -2553,7 +2578,7 @@ export function build(K) {
     const BP=(px,py)=>P(...BPLAN(px,py));
     const BRECT=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d]];
     const BPOLY=pp=>clipLocal(pp.map(q=>BPLAN(...q))).map(q=>P(...q));
-    const cells=[{"zone":"west_strip","name":"고래사어묵","rect":[428.4,346.31,468.51,371.82],"frontage_image":"S","kind":"deli"},{"zone":"west_strip","name":"JS가든 델리","rect":[401.06,362.71,420.2,406.45],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"동경라멘학교","rect":[401.06,413.75,420.2,440.17],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"에그롤린","rect":[428.4,382.76,448.46,407.37],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"구오 X 여경래","rect":[450.28,382.76,469.42,432.88],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"시아리","rect":[428.4,409.19,448.46,432.88],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"원디그리노스","rect":[428.4,443.82,447.55,478.45],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"교토 오니마루","rect":[449.37,443.82,468.51,515.81],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"야키토리코우키","rect":[428.4,480.27,447.55,515.81],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"서연","rect":[401.06,516.73,420.2,542.24],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"노가","rect":[428.4,527.66,447.55,552.27],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"하나하나","rect":[449.37,527.66,468.51,552.27],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"모스꼬라델리","rect":[401.06,546.8,420.2,579.61],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"호일당","rect":[428.4,554.09,447.55,578.7],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"방촌시장떡볶이","rect":[449.37,554.09,468.51,582.34],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"고은","rect":[401.06,595.1,432.96,619.71],"frontage_image":"N","kind":"deli"},{"zone":"west_strip","name":"오목집","rect":[434.79,595.1,467.6,619.71],"frontage_image":"N","kind":"deli"},{"zone":"north_deli","name":"도제","rect":[497.68,358.15,534.14,382.76],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"마음죽","rect":[535.96,358.15,572.42,382.76],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"더타코부스","rect":[620.73,358.15,655.37,382.76],"frontage_image":"S","kind":"deli","label_uncertain":true},{"zone":"north_deli","name":"위알 필라델피아","rect":[657.19,358.15,691.83,382.76],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"키키모아나","rect":[706.41,346.31,743.78,370.91],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"비첸향","rect":[745.61,359.07,811.24,379.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"트웰브 원더바","rect":[812.15,346.31,828.55,379.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"베통 키츠네트","rect":[853.16,346.31,915.15,379.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"온유가","rect":[499.5,400.99,529.58,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"델리카스타","rect":[499.5,425.59,529.58,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"블루버터플라이","rect":[531.4,400.99,551.46,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"베지스튜디오","rect":[564.22,400.99,595.21,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"남스델리","rect":[597.03,400.99,628.02,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"베키아에누보 가스트로","rect":[564.22,425.59,628.02,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"몰랑이수","rect":[638.05,400.99,659.01,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"와사비그린","rect":[660.84,400.99,691.83,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"파작","rect":[660.84,425.59,691.83,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"타마노카","rect":[709.15,400.99,749.25,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"오크베리 아사이","rect":[709.15,425.59,749.25,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"라플","rect":[853.16,400.99,883.24,425.59],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"pbs","rect":[885.07,400.99,915.15,425.59],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"베이크","rect":[853.16,427.42,915.15,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"본다이워시","rect":[749.25,452.93,798.47,467.51],"frontage_image":"S","kind":"retail","label_uncertain":false},{"zone":"north_deli","name":"고메시푸드","rect":[497.68,469.34,561.48,490.3],"frontage_image":"N","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"팝업","rect":[563.31,469.34,627.11,490.3],"frontage_image":"N","kind":"popup","label_uncertain":false},{"zone":"north_deli","name":"주스바","rect":[628.93,469.34,693.65,490.3],"frontage_image":"N","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"에맥앤볼리오스 / 고디바크레페","rect":[865.92,488.47,919.7,524.93],"frontage_image":"N","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"기프트 컨시어지","rect":[753.81,529.48,784.8,555.0],"frontage_image":"N","kind":"service","label_uncertain":false},{"zone":"north_deli","name":"팝업","rect":[786.62,529.48,818.53,555.0],"frontage_image":"N","kind":"popup","label_uncertain":false},{"zone":"north_deli","name":"포장 / 전통주","rect":[949.78,367.27,988.98,391.87],"frontage_image":"S","kind":"retail","label_uncertain":false},{"zone":"north_deli","name":"정관장 · 건강식품","rect":[949.78,393.7,1030.91,452.93],"frontage_image":"S","kind":"retail","brands":["정관장","강개상인","뉴트리코어","오쏘몰","GNC","솔가","콤비타","레이델","메리루스","경옥채","프로젝트라이프","발렌"],"label_uncertain":true},{"zone":"centre","name":"발효곳간","rect":[840.4,538.6,918.79,654.34],"frontage_image":"W","kind":"retail"},{"zone":"centre","name":"자주","rect":[920.62,538.6,956.16,573.23],"frontage_image":"N","kind":"retail"},{"zone":"centre","name":"보앤미","rect":[841.31,656.16,919.7,776.46],"frontage_image":"W","kind":"retail"},{"zone":"centre","name":"와인하우스","rect":[906.94,717.22,988.98,776.46],"frontage_image":"S","kind":"wine"},{"zone":"centre","name":"오설록","rect":[968.92,729.07,1018.15,776.46],"frontage_image":"S","kind":"cafe"},{"zone":"centre","name":"커피스니퍼","rect":[950.69,489.39,1030.91,533.13],"frontage_image":"N","kind":"cafe"},{"zone":"centre","name":"격물공부","rect":[780.24,776.46,813.97,798.33],"frontage_image":"S","kind":"retail"},{"zone":"centre","name":"고려당","rect":[735.58,800.15,820.35,871.23],"frontage_image":"SE","kind":"bakery"},{"zone":"centre","name":"인텔리젠시아","rect":[842.23,798.33,903.3,839.34],"frontage_image":"N","kind":"cafe"},{"zone":"centre","name":"소금집","rect":[905.12,798.33,966.19,839.34],"frontage_image":"N","kind":"deli"},{"zone":"centre","name":"네스프레소","rect":[968.01,798.33,1029.08,839.34],"frontage_image":"N","kind":"cafe"},{"zone":"market","name":"신세계 마켓","rect":[499.5,490.3,818.53,774.63],"frontage_image":"N","kind":"supermarket"},{"zone":"west_strip","name":"이벤트홀","rect":[401.06,621.53,467.6,731.8],"frontage_image":"E","kind":"event"},{"zone":"sw_plaza","name":"특설행사장","rect":[372.8,845.72,572.42,997.0],"frontage_image":"E","kind":"event"},{"zone":"sw_plaza","name":"패션 액세서리","rect":[497.68,846.63,621.64,960.55],"frontage_image":"S","kind":"accessories"},{"zone":"sw_plaza","name":"러쉬","rect":[711.88,846.63,758.37,890.37],"frontage_image":"SE","kind":"retail"},{"zone":"sw_plaza","name":"메가박스 영화관","rect":[623.47,874.88,903.3,1153.75],"frontage_image":"NW","kind":"cinema"},{"zone":"sw_plaza","name":"카멜커피","rect":[686.36,1027.98,734.67,1119.12],"frontage_image":"NW","kind":"cafe"},{"zone":"sw_plaza","name":"영풍문고","rect":[623.47,1063.53,733.76,1122.76],"frontage_image":"N","kind":"books"},{"zone":"sw_plaza","name":"스포츠 슈 전문관","rect":[373.71,1030.72,623.47,1153.75],"frontage_image":"N","kind":"shoes"},{"zone":"service","name":"북서 화장실","rect":[399.24,324.43,418.38,344.48],"frontage_image":"S","kind":"service"},{"zone":"service","name":"북동 화장실","rect":[990.8,326.26,1030.91,391.87],"frontage_image":"S","kind":"service"},{"zone":"service","name":"마켓 엘리베이터","rect":[541.43,598.75,614.35,656.16],"frontage_image":"S","kind":"service"},{"zone":"service","name":"북측 엘리베이터","rect":[914.23,313.5,958.9,345.4],"frontage_image":"S","kind":"service"},{"zone":"service","name":"소형 무인 물품 보관함","rect":[499.5,790.13,692.74,844.81],"frontage_image":"S","kind":"service"},{"zone":"service","name":"대형 캐리어 무인 물품보관함","rect":[466.69,991.53,561.48,1036.19],"frontage_image":"S","kind":"service"},{"zone":"service","name":"광장 화장실","rect":[678.16,846.63,743.78,948.7],"frontage_image":"S","kind":"service"},{"zone":"service","name":"남자 및 장애인 화장실","rect":[752.9,873.06,810.32,938.67],"frontage_image":"S","kind":"service"},{"zone":"service","name":"고객서비스데스크","rect":[801.21,844.81,840.4,894.02],"frontage_image":"S","kind":"service"}];
+    const cells=[{"zone":"west_strip","name":"고래사어묵","rect":[428.4,346.31,468.51,371.82],"frontage_image":"S","kind":"deli"},{"zone":"west_strip","name":"JS가든 델리","rect":[401.06,362.71,420.2,406.45],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"동경라멘학교","rect":[401.06,413.75,420.2,440.17],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"에그롤린","rect":[428.4,382.76,448.46,407.37],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"구오 X 여경래","rect":[450.28,382.76,469.42,432.88],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"시아리","rect":[428.4,409.19,448.46,432.88],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"원디그리노스","rect":[428.4,443.82,447.55,478.45],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"교토 오니마루","rect":[449.37,443.82,468.51,515.81],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"야키토리코우키","rect":[428.4,480.27,447.55,515.81],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"서연","rect":[401.06,516.73,420.2,542.24],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"노가","rect":[428.4,527.66,447.55,552.27],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"하나하나","rect":[449.37,527.66,468.51,552.27],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"모스꼬라델리","rect":[401.06,546.8,420.2,579.61],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"호일당","rect":[428.4,554.09,447.55,578.7],"frontage_image":"W","kind":"deli"},{"zone":"west_strip","name":"방촌시장떡볶이","rect":[449.37,554.09,468.51,582.34],"frontage_image":"E","kind":"deli"},{"zone":"west_strip","name":"고은","rect":[401.06,595.1,432.96,619.71],"frontage_image":"N","kind":"deli"},{"zone":"west_strip","name":"오목집","rect":[434.79,595.1,467.6,619.71],"frontage_image":"N","kind":"deli"},{"zone":"north_deli","name":"도제","rect":[497.68,358.15,534.14,382.76],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"마음죽","rect":[535.96,358.15,572.42,382.76],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"더타코부스","rect":[620.73,358.15,655.37,382.76],"frontage_image":"S","kind":"deli","label_uncertain":true},{"zone":"north_deli","name":"위알 필라델피아","rect":[657.19,358.15,691.83,382.76],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"키키모아나","rect":[706.41,346.31,743.78,370.91],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"비첸향","rect":[745.61,359.07,811.24,379.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"트웰브 원더바","rect":[812.15,346.31,828.55,379.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"베통 키츠네트","rect":[853.16,346.31,915.15,379.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"온유가","rect":[499.5,400.99,529.58,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"델리카스타","rect":[499.5,425.59,529.58,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"블루버터플라이","rect":[531.4,400.99,551.46,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"베지스튜디오","rect":[564.22,400.99,595.21,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"남스델리","rect":[597.03,400.99,628.02,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"베키아에누보 가스트로","rect":[564.22,425.59,628.02,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"방촌시장떡볶이","rect":[638.05,400.99,659.01,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"와사비그린","rect":[660.84,400.99,691.83,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"파작","rect":[660.84,425.59,691.83,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"타마노카","rect":[709.15,400.99,749.25,423.77],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"오크베리 아사이","rect":[709.15,425.59,749.25,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"라플","rect":[853.16,400.99,883.24,425.59],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"pbs","rect":[885.07,400.99,915.15,425.59],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"베이크","rect":[853.16,427.42,915.15,451.11],"frontage_image":"S","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"본다이워시","rect":[749.25,452.93,798.47,467.51],"frontage_image":"S","kind":"retail","label_uncertain":false},{"zone":"north_deli","name":"고메시푸드","rect":[497.68,469.34,561.48,490.3],"frontage_image":"N","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"팝업","rect":[563.31,469.34,627.11,490.3],"frontage_image":"N","kind":"popup","label_uncertain":false},{"zone":"north_deli","name":"주스바","rect":[628.93,469.34,693.65,490.3],"frontage_image":"N","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"에맥앤볼리오스 / 고디바크레페","rect":[865.92,488.47,919.7,524.93],"frontage_image":"N","kind":"deli","label_uncertain":false},{"zone":"north_deli","name":"기프트 컨시어지","rect":[753.81,529.48,784.8,555.0],"frontage_image":"N","kind":"service","label_uncertain":false},{"zone":"north_deli","name":"팝업","rect":[786.62,529.48,818.53,555.0],"frontage_image":"N","kind":"popup","label_uncertain":false},{"zone":"north_deli","name":"포장 / 전통주","rect":[949.78,367.27,988.98,391.87],"frontage_image":"S","kind":"retail","label_uncertain":false},{"zone":"north_deli","name":"정관장 · 건강식품","rect":[949.78,393.7,1030.91,452.93],"frontage_image":"S","kind":"retail","brands":["정관장","강개상인","뉴트리코어","오쏘몰","GNC","솔가","콤비타","레이델","메리루스","경옥채","프로젝트라이프","발렌"],"label_uncertain":true},{"zone":"centre","name":"발효곳간","rect":[840.4,538.6,918.79,654.34],"frontage_image":"W","kind":"retail"},{"zone":"centre","name":"자주","rect":[920.62,538.6,956.16,573.23],"frontage_image":"N","kind":"retail"},{"zone":"centre","name":"보앤미","rect":[841.31,656.16,919.7,776.46],"frontage_image":"W","kind":"retail"},{"zone":"centre","name":"와인하우스","rect":[906.94,717.22,988.98,776.46],"frontage_image":"S","kind":"wine"},{"zone":"centre","name":"오설록","rect":[968.92,729.07,1018.15,776.46],"frontage_image":"S","kind":"cafe"},{"zone":"centre","name":"커피스니퍼","rect":[950.69,489.39,1030.91,533.13],"frontage_image":"N","kind":"cafe"},{"zone":"centre","name":"격물공부","rect":[780.24,776.46,813.97,798.33],"frontage_image":"S","kind":"retail"},{"zone":"centre","name":"고려당","rect":[735.58,800.15,820.35,871.23],"frontage_image":"SE","kind":"bakery"},{"zone":"centre","name":"인텔리젠시아","rect":[842.23,798.33,903.3,839.34],"frontage_image":"N","kind":"cafe"},{"zone":"centre","name":"소금집","rect":[905.12,798.33,966.19,839.34],"frontage_image":"N","kind":"deli"},{"zone":"centre","name":"네스프레소","rect":[968.01,798.33,1029.08,839.34],"frontage_image":"N","kind":"cafe"},{"zone":"market","name":"신세계 마켓","rect":[499.5,490.3,818.53,774.63],"frontage_image":"N","kind":"supermarket"},{"zone":"west_strip","name":"이벤트홀","rect":[401.06,621.53,467.6,731.8],"frontage_image":"E","kind":"event"},{"zone":"sw_plaza","name":"특설행사장","rect":[372.8,845.72,572.42,997.0],"frontage_image":"E","kind":"event"},{"zone":"sw_plaza","name":"패션 액세서리","rect":[497.68,846.63,621.64,960.55],"frontage_image":"S","kind":"accessories"},{"zone":"sw_plaza","name":"러쉬","rect":[711.88,846.63,758.37,890.37],"frontage_image":"SE","kind":"retail"},{"zone":"sw_plaza","name":"메가박스 영화관","rect":[623.47,874.88,903.3,1153.75],"frontage_image":"NW","kind":"cinema"},{"zone":"sw_plaza","name":"카멜커피","rect":[686.36,1027.98,734.67,1119.12],"frontage_image":"NW","kind":"cafe"},{"zone":"sw_plaza","name":"영풍문고","rect":[623.47,1063.53,733.76,1122.76],"frontage_image":"N","kind":"books"},{"zone":"sw_plaza","name":"스포츠 슈 전문관","rect":[373.71,1030.72,623.47,1153.75],"frontage_image":"N","kind":"shoes"},{"zone":"service","name":"북서 화장실","rect":[399.24,324.43,418.38,344.48],"frontage_image":"S","kind":"service"},{"zone":"service","name":"북동 화장실","rect":[990.8,326.26,1030.91,391.87],"frontage_image":"S","kind":"service"},{"zone":"service","name":"마켓 엘리베이터","rect":[541.43,598.75,614.35,656.16],"frontage_image":"S","kind":"service"},{"zone":"service","name":"북측 엘리베이터","rect":[914.23,313.5,958.9,345.4],"frontage_image":"S","kind":"service"},{"zone":"service","name":"소형 무인 물품 보관함","rect":[499.5,790.13,692.74,844.81],"frontage_image":"S","kind":"service"},{"zone":"service","name":"대형 캐리어 무인 물품보관함","rect":[466.69,991.53,561.48,1036.19],"frontage_image":"S","kind":"service"},{"zone":"service","name":"광장 화장실","rect":[678.16,846.63,743.78,948.7],"frontage_image":"S","kind":"service"},{"zone":"service","name":"남자 및 장애인 화장실","rect":[752.9,873.06,810.32,938.67],"frontage_image":"S","kind":"service"},{"zone":"service","name":"고객서비스데스크","rect":[801.21,844.81,840.4,894.02],"frontage_image":"S","kind":"service"}];
     const curve=(cx,cy,rx,ry,a,b,n=24)=>Array.from({length:n+1},(_,i)=>[cx+rx*Math.cos(a+(b-a)*i/n),cy+ry*Math.sin(a+(b-a)*i/n)]);
     const accessoryShape=[[498,846],[622,846],[622,950],[611,958],[594,961],[575,958],[552,947],[530,932],[513,915],[502,894],[498,872]];
     const eventShape=[[372,845],[467,845],[467,872],[470,896],[480,922],[496,943],[519,963],[548,984],[571,998],[372,998]];
@@ -2691,9 +2716,14 @@ export function build(K) {
     const cinemaArc=curve(650,1014,63,61,-.8,.23,20);
     for(let i=0;i<cinemaArc.length-1;i++)bw(cinemaArc[i],cinemaArc[i+1]);
     // Public wayfinding stays in the white corridors. GATE8 is no longer atJ4.
-    for(const [label,px,py,face]of [['7GATE',483,346,'S'],['8GATE',840,346,'S'],['9GATE · 백화점 식품관',1026,477,'W'],['메가박스 ↓ 10GATE',481,704,'E'],['지하철 연결 ←',395,1014,'S']]){
+    for(const [label,px,py,face]of [['7GATE',483,346,'S'],['8GATE',840,346,'S'],['메가박스 ↓ 10GATE',481,704,'E'],['지하철 연결 ←',395,1014,'S']]){
       const[u,v]=BPLAN(px,py);sign(label,u,v,y+2.65,officialFace(face),3.2,.46,{bg:'#34382e',fg:'#f4ead7',twoSided:true});
     }
+    // Plan x1026 was past the department module's edge, so owned() silently
+    // discarded the old 9GATE sign. Use the existing in-footprint approach.
+    const wayfinding={bg:'#34382e',fg:'#f4ead7',pxPerM:120};
+    sign('↑ 스위트 파크 · 9GATE',39,67.3,y+3.10,'N',3.7,.43,wayfinding);
+    sign('↑ 신세계 마켓',31.9,63.4,y+3.10,'E',3.1,.43,wayfinding);
     // J1's independently fixed northern connection remains a plain lobby;
     // gate numbers belong only to their newly registered plan positions.
     const northVest=rect(16,-3.8,64,0);
@@ -2730,8 +2760,15 @@ export function build(K) {
       }
     },[1.2,1.2]);
     K.texture('ssg_bicheng_jade',256,256,(g,w,h)=>{
-      g.fillStyle='#2e6b5a';g.fillRect(0,0,w,h);g.strokeStyle='#769487';g.lineWidth=1.5;
-      for(let j=0;j<8;j++)for(let i=-1;i<8;i++)g.strokeRect(i*36+(j%2)*18,j*32,36,32);
+      const rnd=K.rand(351);
+      g.fillStyle='#203830';g.fillRect(0,0,w,h);
+      for(let j=-1;j<7;j++)for(let i=-1;i<8;i++){
+        const x=i*36+(j%2)*18, yy=j*42;
+        g.beginPath();g.moveTo(x,yy-19);g.bezierCurveTo(x+19,yy-12,x+19,yy+10,x,yy+20);
+        g.bezierCurveTo(x-19,yy+10,x-19,yy-12,x,yy-19);g.closePath();
+        g.fillStyle=['#315344','#2c4b3e','#335849','#3a6050'][Math.floor(rnd()*4)];g.fill();
+        g.strokeStyle='#6e8a78';g.lineWidth=1.3;g.stroke();
+      }
     },[.8,.8]);
     K.texture('ssg_cinema_portrait',256,384,(g,w,h)=>{
       g.fillStyle='#b5b4af';g.fillRect(0,0,w,h);g.fillStyle='#2c2c2b';
@@ -2809,17 +2846,161 @@ export function build(K) {
         bb(W-.35,Math.min(D-.4,1.8)+.20,.40,.065,y+.76,.32,0xa3282c);
       }
     }
+    function beeChengHiang(c){
+      // The brand-provided opening photo gives the left/right product split,
+      // not survey dimensions. Keep every cabinet within the original B1 cell.
+      const {W,D,bb,sg}=cellFrame(c);
+      const black=0x25221f, brass=0x9f7b49, dark=0x342420;
+      const walnut={tex:'marble',color:0x784632,gloss:.48};
+      const glass=K.material('ssg_bicheng_clear',new K.THREE.MeshLambertMaterial({
+        color:0xf7e7cb,transparent:true,opacity:.14,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      const t=.70, split=W*.54, start=.38, end=W-.38, gap=.065;
+      const left=(start+split-gap)/2, leftW=split-gap-start;
+      const right=(split+gap+end)/2, rightW=end-split-gap;
+      bb(W/2,t,W-.32,1.04,y,.19,black,true);
+      for(const [x,span] of [[left,leftW],[right,rightW]]){
+        bb(x,t,span,.91,y+.19,.70,x===left?walnut:black,true);
+        bb(x,t-.468,span,.055,y+.23,.055,brass);
+        bb(x,t-.468,span,.055,y+.81,.055,brass);
+        bb(x,t,.98*span,.94,y+.89,.041,{tex:'marble',color:0x473a31});
+      }
+      // On the left, warm-lit trays of flat glazed slices behind clear glass.
+      const chops=[0x8e3025,0xab4931,0x6f2921,0xb56344,0x994131];
+      bb(left,t-.456,leftW,.025,y+.928,.46,glass);
+      bb(left,t+.06,leftW,.99,y+1.383,.037,glass);
+      bb(left,t-.46,leftW,.06,y+1.378,.047,brass);
+      bb(left,t-.388,leftW-.10,.034,y+1.346,.026,glow);
+      for(const side of [-1,1]){
+        bb(left+side*(leftW/2-.017),t,.035,.91,y+.92,.46,glass);
+        bb(left+side*(leftW/2-.025),t-.45,.043,.05,y+.91,.48,brass);
+      }
+      const trays=Math.max(4,Math.round(leftW/.42)), tray=leftW/trays;
+      for(let col=0;col<trays;col++){
+        const s=start+(col+.50)*tray;
+        bb(s,t+.02,tray-.035,.72,y+.93,.025,0x4d463c);
+        for(let row=0;row<3;row++){
+          const depth=t-.21+row*.226;
+          bb(s,depth,tray*.76,.17,y+.965+row*.019,.027,chops[(col+row*2)%chops.length]);
+          bb(s+tray*.12,depth+.024,tray*.28,.083,y+1.001+row*.019,.008,0xc4855f);
+        }
+        bb(s,t-.37,tray*.36,.019,y+.995,.06,0xe4cf9f);
+      }
+      // Open, stepped gift boxes and packaged products to the right.
+      const packs=[0xb53e28,0xb32020,0xd56a3c,0xd3944d,0xe1c88f,0x91445c,0x254d65];
+      for(let tier=0;tier<2;tier++){
+        const base=y+.94+tier*.27, depth=t-.23+tier*.43;
+        bb(right,depth,rightW,.36,base,.045,dark);
+        bb(right,depth-.17,rightW,.032,base+.035,.045,brass);
+        const n=Math.max(4,Math.round(rightW/(tier?.39:.34)));
+        for(let i=0;i<n;i++){
+          const s=split+gap+(i+.5)*rightW/n, width=rightW/n*(i%3===1?.68:.86);
+          const height=(tier?.21:.16)+(i%3)*.045;
+          bb(s,depth,width,.14,base+.048,height,packs[(i+tier*3)%packs.length]);
+          bb(s,depth-.073,width*.29,.007,base+.073,height*.45,i%3===0?brass:0xe8d4aa);
+        }
+      }
+      // Backlit green relief tiles in a dark display recess; text is rendered
+      // in-engine rather than taking a logo or pixel asset from the photo.
+      const rear=Math.min(D-.32,2.70), alcove=W*.70;
+      bb(W/2,rear,alcove,.17,y+.70,2.09,'ssg_bicheng_jade');
+      bb(W/2,rear-.16,alcove,.33,y+2.80,.14,black);
+      bb(W/2,rear-.34,alcove-.17,.03,y+2.76,.03,glow);
+      for(const side of [-1,1]){
+        bb(W/2+side*(alcove/2+.10),rear-.13,.16,.40,y+.53,2.39,dark);
+        bb(W/2+side*(alcove/2+.04),rear-.337,.026,.024,y+.56,2.28,brass);
+      }
+      for(let row=0;row<3;row++){
+        const base=y+1.02+row*.48;
+        bb(W/2,rear-.40,alcove-.18,.45,base,.055,black);
+        bb(W/2,rear-.629,alcove-.18,.028,base,.018,brass);
+        for(let k=0;k<7;k++)if((k+row)%5!==0){
+          const s=W/2+(k-3)*alcove/8;
+          bb(s,rear-.44,alcove*(k%3===0?.105:.072),.16,base+.055,.17+(k%3)*.06,packs[(k+row)%packs.length]);
+        }
+      }
+      // Give the fascia a shallow ceiling and real side returns so it is
+      // attached to the counter bay, not a sign floating in the aisle.
+      const canopyD=Math.min(2.55,D-.27);
+      bb(W/2,.14+canopyD/2,W-.08,canopyD,y+3.44,.13,black);
+      for(const s of [W*.12,W*.88]){
+        bb(s,.70,W*.20,1.12,y+3.12,.32,black);
+        for(const dx of [-W*.05,0,W*.05])bb(s+dx,.70,.032,1.12,y+3.085,.037,brass);
+      }
+      bb(W/2,1.16,W*.52,.39,y+3.405,.026,glow);
+      bb(W/2,.10,W-.06,.16,y+3.07,.48,black);
+      for(const h of [3.10,3.49])bb(W/2,.021,W-.12,.019,y+h,.021,brass);
+      sg('BEE CHENG HIANG 美珍香',W/2,.012,y+3.29,W*.78,.25,{bg:null,fg:'#fff6e8',bold:true});
+    }
+    function twelveWonderBar(c){
+      // The May opening photo and later Gangnam photo agree on the amber
+      // counter, yellow louvers and cream surround. This narrow cell uses
+      // their proportions selectively, rather than widening into Gate 8.
+      const {W,D,at,bb,sg}=cellFrame(c), ivory=0xe4d8b9, gold=0xc29543;
+      const steel={tex:'metal',color:0xb1aa98,gloss:.55}, graphite=0x363436;
+      const amber={tex:'emit',color:0xd97e35}, warm={tex:'emit',color:0xffe9b8};
+      const w=W-.21, bar=.84, barDepth=.78;
+      bb(W/2,bar,w,barDepth,y,.15,graphite,true);
+      bb(W/2,bar,w,barDepth,y+.15,.77,ivory,true);
+      bb(W/2,bar,w+.03,barDepth+.03,y+.922,.075,0xe9ddc5);
+      const p=w/3;
+      for(let i=0;i<3;i++) {
+        const s=W/2-w/2+(i+.5)*p;
+        bb(s,bar-barDepth/2-.008,p-.025,.026,y+.225,.625,gold);
+        bb(s,bar-barDepth/2-.024,p-.09,.020,y+.28,.517,amber);
+      }
+      bb(W/2,bar-.29,w-.18,.34,y+.995,.035,steel);
+      const fruits=[0xb83f51,0xd39334,0x955c9c,0x5a8b44,0xe4c759];
+      for(let i=0;i<5;i++){
+        const s=W/2-w*.39+i*w*.18;
+        bb(s,bar-.27,w*.144,.24,y+1.024,.04,0x5b4a3c);
+        bb(s,bar-.27,w*.14,.014,y+1.065,.105,'glass');
+        const [u,v]=at(s,bar-.268);
+        for(const du of [-.049,.048])cyl(u+.025,v+du,y+1.06,.039,.075,fruits[i],false,8);
+      }
+      const back=Math.min(2.55,D-.25);
+      bb(W/2,back,w+.04,.20,y+.19,2.69,0x65482e);
+      bb(W/2,back-.118,w-.12,.03,y+.6,2.17,{tex:'emit',color:0xc08834});
+      for(let i=0;i<13;i++){
+        const s=W/2-w/2+.12+(w-.24)*i/12;
+        bb(s,back-.157,.059,.088,y+.6,2.19,0xd4a749);
+      }
+      bb(W/2,back-.39,w-.06,.48,y,.93,steel,true);
+      for(const s of [W*.28,W*.66]){
+        bb(s,back-.52,.21,.22,y+.93,.090,graphite);
+        bb(s,back-.52,.154,.147,y+1.02,.265,'glass');
+        bb(s,back-.52,.175,.163,y+1.278,.033,graphite);
+      }
+      for(const [s,title] of [[W*.285,'스무디'],[W*.715,'주스']]) {
+        bb(s,back-.236,w*.40,.08,y+2.00,.54,graphite);
+        sg(title,s,back-.280,y+2.40,w*.31,.12,{bg:null,fg:'#f8eac7',bold:true});
+        for(let i=0;i<3;i++){
+          bb(s-w*.079,back-.280,w*.16,.014,y+2.29-i*.07,.015,0xc9c2ad);
+          bb(s+w*.110,back-.280,w*.065,.014,y+2.29-i*.07,.015,0xc9c2ad);
+        }
+      }
+      // Quarter-round corners along a continuous cream band. Lay out
+      // the polygon in the shop frame so the returns cannot enter the aisle.
+      const fascia=(inset,front,rear,r)=>{
+        const right=W-inset, pts=[];
+        for(const [s,t,a] of [[right-r,front+r,-PI/2],[right-r,rear-r,0],
+          [inset+r,rear-r,PI/2],[inset+r,front+r,PI]]){
+          for(let i=0;i<=4;i++){
+            const theta=a+i*PI/8;
+            pts.push(P(...at(s+r*Math.cos(theta),t+r*Math.sin(theta))));
+          }
+        }
+        return pts;
+      };
+      const roof=fascia(.043,.075,back+.13,.21);
+      K.prism(roof,y+3.08,y+3.46,{mat:ivory,solid:false,walkTop:false});
+      K.hpoly(0xe6d3a8,fascia(.125,.143,back-.12,.15),y+3.079,false);
+      for(const t of [.42,1.04,1.66])bb(W/2,t,w*.79,.055,y+3.068,.025,warm);
+      bb(W/2,back,.92*w,.18,y+2.87,.22,ivory);
+      sg('TWELVE WONDER BAR',W/2,.062,y+3.27,w-.15,.16,{bg:null,fg:'#494039',bold:true,pxPerM:160});
+    }
     function brandInterior(c){
       const{W,D,at,bb,sg,face}=cellFrame(c);
-      if(c.name==='비첸향'){
-        bb(W/2,D-.14,W-.14,.16,y+.55,2.45,'ssg_bicheng_jade');
-        for(let row=0;row<3;row++){
-          bb(W/2,D-.45,W-.3,.65,y+.62+row*.57,.065,{color:0x972925,gloss:.5});
-          for(let k=0;k<Math.max(2,Math.floor(W/.34));k++)bb(.24+k*.34,D-.47,.24,.22,y+.7+row*.57,.31,0xb52326);
-        }
-        bb(W/2,.04,W-.08,.12,y+3.10,.45,0x211d1a);
-        sg('BEE CHENG HIANG 美珍香',W/2,-.04,y+3.32,W-.20,.28,{bg:'#211d1a',fg:'#ffffff',bold:false});
-      }
       if(c.name==='보앤미'){
         // White coffer/cove replaces only the contradicted timber ceiling slats.
         bb(W/2,D/2,W-.12,D-.12,y+3.45,.12,CREAM);
@@ -2883,7 +3064,7 @@ export function build(K) {
       const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:fitFoodCounter(c);
       const sU=Math.max(u0+.35,Math.min(u1-.35,preferred[0])),sV=Math.max(v0+.35,Math.min(v1-.35,preferred[1]));
       const signName=c.name==='건강식품 복합셀'?'정관장 · 건강식품':c.name==='기프트 컨시어지'?'GIFT CONCIERGE':c.name==='팝업'&&c.rect[0]>780?'POP-UP':c.name;
-      if(!['보앤미','발효곳간','비첸향','교토 오니마루','구오 X 여경래'].includes(c.name)&&!(c.zone==='north_deli'&&c.kind==='deli'))
+      if(!['보앤미','발효곳간','비첸향','교토 오니마루','구오 X 여경래','트웰브 원더바'].includes(c.name)&&!(c.zone==='north_deli'&&c.kind==='deli'))
         sign(signName,sU,sV,y+2.25,face,Math.max(.8,Math.min(horizontal?W-.2:D-.2,6.4)),.40,{bg:c.kind==='popup'?'#6f2334':'#3b382d',fg:'#f4e4bd',twoSided:true,pxPerM:120});
       // A retained structural core may consume a tiny schematic cell. Keep its
       // plan sign at that cell, record the exception instead of moving its shop.
@@ -2893,6 +3074,8 @@ export function build(K) {
       }
       const[u,v]=at,wood=c.name==='카멜커피'?0xd9b98a:c.name==='보앤미'?0xc8a77b:c.kind==='wine'?0x493529:c.kind==='deli'?0xb8925d:0x7e6044;
       const darkDeli=c.zone==='north_deli'&&c.kind==='deli', boAndMie=c.name==='보앤미';
+      if(c.name==='비첸향'){beeChengHiang(c);return;}
+      if(c.name==='트웰브 원더바'){twelveWonderBar(c);return;}
       if(c.name==='에맥앤볼리오스 / 고디바크레페'){
         const [x,z]=P(u,v);
         box(u,v,w,d,y,.83,0x33312c,{skip:['top','bottom','n','s','e','w']});
@@ -3021,7 +3204,7 @@ export function build(K) {
         box(tu,tv,.8,.8,y+.72,.06,{tex:'wood',color:0x7f6045});
         for(const dd of [-.6,.6])box(tu,tv+dd,.4,.42,y+.43,.10,0x6b5845);
       }
-      if(darkDeli&&c.name!=='비첸향')deliPavilion(c);
+      if(darkDeli)deliPavilion(c);
       brandInterior(c);
     }
     function lockers(c){
@@ -3110,8 +3293,8 @@ export function build(K) {
         if(c.name.includes('화장실')){toilet(c);continue;}
         if(c.kind==='supermarket')continue;
         if(c.kind==='event'){
-          const booth={...c,name:c.name==='이벤트홀'?'메다비타 팝업':'진도모피 스페셜 위크',kind:'popup'};
-          counter(booth,cindex);continue;
+          // The December guide names the space, not a permanent tenant.
+          counter({...c,kind:'popup'},cindex);continue;
         }
         counter(c,cindex);
       }
@@ -3276,10 +3459,8 @@ export function build(K) {
         K.hpoly({tex:'marble',color:0xf4e9d8,gloss:.7},BPOLY(plazaShape),y+.025,true);
         // One small popup marked in the white curved plaza, inset from the through aisle.
         const pop={name:'팝업',kind:'popup',rect:[553,969,585,992],frontage_image:'S'};counter(pop,91);
-        const shoe=cells.find(c=>c.kind==='shoes');
-        for(const[i,brand]of ['ABC마트 그랜드스테이지','호카','윌슨','에이치덱스','디어밸런스'].entries()){
-          const[u,v]=BPLAN(395+i*43,1125);sign(brand,u,v,y+2.6,'N',3.8,.34,{bg:'#242928',fg:'#ffffff'});
-        }
+        // The guide lists brands inside one outline, not five located
+        // individual shop fronts. The rotary showroom owns the real frontage.
         const[u,v]=BPLAN(805,1000);sign('메가박스',u,v,y+2.9,'N',7,.8,{bg:'#252329',fg:'#d3aaff'});
         for(let k=0;k<4;k++){
           const[uu,vv]=BPLAN(774+k*28,1092);if(!reserved(uu,vv)){box(uu,vv,.65,.4,y,1.5,0x242327);sign('예매 · 발권',uu,vv-.22,y+1.2,'N',.55,.16,{bg:'#3e3160',fg:'#fff'});}
@@ -3472,7 +3653,7 @@ export function build(K) {
         for(const du of[-.45,.45])cyl(19.4+du,v+.9,y,.32,.63,{tex:'wood',color:0xb18953});
       }
       for(let i=0;i<6;i++)box(20.5,65.5-i*.32,.58,.28,y,.72,0xc33d48,{solid:false});
-      sign('쓱데이',20.82,64.7,y+.45,'E',1.45,.32,{bg:null,fg:'#641a24',bold:true});
+      sign('제철 과일',20.82,64.7,y+.45,'E',1.45,.32,{bg:null,fg:'#641a24',bold:true});
       // Flower stand is on the viewer's left of the portal, not inferred from compass.
       box(24.1,67.0,1.0,1.8,y,.72,{tex:'wood',color:0x6a4831});
       for(let i=0;i<9;i++){
@@ -3482,7 +3663,7 @@ export function build(K) {
       }
       box(24.1,67,1.25,2.1,y+2.2,.10,0xf1eee7,{solid:false});
       for(let i=0;i<12;i++)globe(24.72,66.1+i*.16,y+2.16,.09);
-      sign('쓱데이',23.05,66.5,y+1.2,'E',.6,1.4,{bg:'#c83240',fg:'#ffffff'});
+      sign('꽃',23.05,66.5,y+1.2,'E',.6,.50,{bg:'#302e29',fg:'#f6edda'});
       // #547–#550: the ENE corridor is a 2.8 m mosaic field between black
       // bands. This owned section continues the Central City rotunda corridor.
       finish([.03,62.9,22.35,68.1],y+.040,R20WHITE,.65);
@@ -3556,7 +3737,8 @@ export function build(K) {
       for(const du of[-2,-.67,.67,2])box(fu+du,fv-.27,.04,.04,y+.15,2.43,0x111313,{solid:false});
       for(const du of[-1.33,0,1.33])box(fu+du,fv-.29,1.27,.018,y+.18,2.37,'glass',{solid:false});
       // Garlanded wayfinding at the in-footprint end of the 9GATE aisle.
-      sign('엘리베이터 · 화장실  ›',39,80.3,y+3.15,'S',5.7,.45,{bg:'#202320',fg:'#ffffff',twoSided:true});
+      sign('↑ 스위트 파크 · 9GATE',39,80.3,y+3.15,'N',5.2,.45,wayfinding);
+      sign('엘리베이터 · 화장실  ›',39,80.37,y+3.15,'S',5.7,.45,{bg:'#202320',fg:'#ffffff'});
       festive(39,80.3,y+3.44,false,6.0);
       for(const v of[63,71,79,83])sign('비상구  ↑',39,v,y+4.12,'S',.6,.25,{bg:'#087c5b',fg:'#effff4',twoSided:true});
       // White backlit escalator side and granite pier; 'B1' hangs over the foot.
@@ -3577,13 +3759,21 @@ export function build(K) {
         poiIds:[368634400,12079247768],place:'shinsegae',floor:'B1',mapDestination:true,
         x,y,z,yaw:cinemaYaw});
     }
+    // In the public aisle, facing the original bookshop fascia and clear
+    // of both display tables. Landing does not depend on the shop GLB.
+    {
+      const [x,z]=bookPoint(-1.06,-2.8);
+      K.spawn({name:'영풍문고 강남신세계점',destinationId:'ypbooks-gangnam',
+        aliases:['영풍문고','영풍문고 센트럴시티','센트럴시티 서점','YP Books'],
+        place:'shinsegae',floor:'B1',mapDestination:true,x,y,z,yaw:bookAngle});
+    }
     for(const[name,px,py]of [['B1 델리 · 8게이트',823,388],['B1 메가박스 원형 광장',648,1008],['B1 9게이트 · 스위트 파크 연결',1024,477]]){
       const[u,v]=BPLAN(px,py);if(!owned(u,v,1))continue;const[x,z]=P(u,v);K.spawn({name,x,z,y,yaw:RA});
     }
   }
 
 
-  // ================================================================= 1F — official 2026-11-06 plan cells
+  // ================================================================= 1F — official plan cells, 2026-12-03 jewelry / eyewear update
   // Pixel data is retained here so each name can be checked directly against the guide.
   // The photo-corrected registration is documented in research.plan_transform.
   const beautyDescription = landmark => landmark ? `화장품 · 향수 · ${landmark}` : '화장품 · 향수';
@@ -3593,7 +3783,7 @@ export function build(K) {
     ['바비 브라운',143,609,208,668],['구찌 코스메틱',234,609,282,669],['겔랑',283,609,355,669],['키엘',388,608,454,662],['산타마리아 노벨라',455,608,520,662],['시세이도',521,608,587,662],['랑콤',588,608,653,662],['시슬리 코스메틱',682,610,750,669],['끌레드뽀 보떼',752,610,794,669],
     ['맥',142,688,207,746],['나스',234,688,282,746],['톰포드 뷰티',284,688,355,746],['샤넬 코스메틱',682,688,794,746,'더 스테이지 옆'],
     ['디올화장품',143,782,207,841,'1게이트 안쪽 · 아베다 건너편'],['아베다',234,782,282,841],['에스티로더',283,782,355,841],['프라다 뷰티',690,786,750,843],['바이레도',752,786,802,843],
-    ['메이크업 포에버',143,861,175,926],['베네피트',177,861,208,926],['오휘/후',234,861,282,926],['설화수',283,861,355,926],['로에베 퍼퓸',388,861,445,926],['크리드',447,861,492,926],['킬리안',495,861,544,926],['아쿠아 디파르마',546,861,598,926],['탬버린즈',600,861,653,926],['케이스스터디',682,861,794,926],
+    ['메이크업 포에버',143,861,175,926],['베네피트',177,861,208,926],['오휘/후',234,861,282,926],['설화수',283,861,355,926],['로에베 퍼퓸',388,861,445,926],['크리드',447,861,492,926],['킬리안',495,861,544,926],['아쿠아 디파르마',546,861,598,926],['탬버린즈',600,861,653,926],['젠틀몬스터',682,861,794,926],
     ['다이슨 뷰티',143,933,208,968],['메종 프란시스 커정',820,575,850,624],['샤넬 코스메틱',820,664,876,720,'메자닌 에스컬레이터 옆'],
     ['탐포드 선글라스(DK)',820,863,851,881],['레이벤 선글라스',820,882,851,900],
     ['페라가모 선글라스(룩)',820,901,851,919],['케어링 선글라스',820,920,851,938]
@@ -3615,6 +3805,12 @@ export function build(K) {
     ['프릿',[[453,1014],[458,1008],[483,993],[492,993],[492,1024],[489,1029],[483,1033],[478,1033],[458,1028],[454,1024],[452,1020]]],
     ['아르투스 베르트랑',[[507,1014],[509,1009],[515,1004],[533,1004],[533,1016],[548,1032],[548,1040],[526,1039],[514,1036],[508,1032],[506,1027]]],
     ['리오레',[[561,1031],[575,1011],[575,1004],[592,1004],[598,1008],[600,1012],[600,1030],[596,1034],[590,1037],[561,1040]]],
+    // The 12/03 operator map removes the old curved eyewear bay. Its
+    // four individually named jewellery islands use the same display grid.
+    ['어니스트서울',[[611,947],[657,947],[665,951],[669,959],[669,977],[663,987],[653,988],[613,962]]],
+    ['루미너스랩',[[685,959],[689,951],[697,947],[707,947],[716,951],[719,959],[719,989],[685,989]]],
+    ['아가트',[[737,955],[747,948],[792,949],[792,962],[753,987],[746,989],[739,986],[737,982]]],
+    ['베베르',[[624,993],[632,993],[642,999],[656,1009],[653,1012],[636,1014],[627,1013],[624,1010]]],
   ];
   const planRect=(x0,y0,x1,y1,map=PLAN)=>{const a=map(x0,y0),b=map(x1,y1);return[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];};
   // The official cells retain their full plan footprint; furniture sits inside each cell,
@@ -3745,7 +3941,7 @@ export function build(K) {
   const remapRect=(r)=>{const a=lowerRemap(r[0],r[1]),b=lowerRemap(r[2],r[3]);return[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];};
   const nativeCounterTools={box,hq,sign,zone,beautyPerson};
   function planCounter(name,r,{y=0,kind='cos',floor='1F',customerSide=0,landmark}={}) {
-    // The four sunglass counters face the Case Study aisle. Their shared
+    // The four sunglass counters face the Gentle Monster aisle. Their shared
     // guide outline backs onto the women's room and the mezzanine escalator.
     const eyewear=/선글라스/.test(name);
     const remapped=floor==='1F'&&!eyewear,N=nativeCounterTools,T=remapped?lowerRemap:(u,v)=>[u,v];
@@ -3757,11 +3953,11 @@ export function build(K) {
     const zone=(name,fl,sub,r,ya,yb,priority)=>N.zone(name,fl,sub,R(r),ya,yb,priority);
     const beautyPerson=(u,v,yy,rot,staff,index,bag)=>N.beautyPerson(...T(u,v),yy,remapped?FACE.E:rot,staff,index,bag);
     const [u0,v0,u1,v1]=r,u=(u0+u1)/2,v=(v0+v1)/2,w=u1-u0,d=v1-v0;
-    // The 1F guide cuts the corner towards Gentle Monster and the sunglasses
-    // counter. Keep this diagonal part of the public walk clear.
-    const caseOutline = floor === '1F' && name === '케이스스터디'
-      ? [[682,861],[794,861],[794,886],[767,926],[682,926]].map(p => PLAN(...p)) : null;
-    if (caseOutline) K.zone({name,floor,sub:'패션 · 라이프스타일',poly:caseOutline.map(p => P(...p)),y0:y,y1:y+2.6,priority:3});
+    // 12/03 places Gentle Monster in this clipped bay east of Tamburins;
+    // retain the diagonal aisle between the bay and the sunglasses row.
+    const gentleOutline = floor === '1F' && name === '젠틀몬스터'
+      ? [[683,861],[793,861],[793,887],[767,924],[683,924]].map(p => PLAN(...p)) : null;
+    if (gentleOutline) K.zone({name,floor,sub:'아이웨어',poly:gentleOutline.map(p => P(...p)),y0:y,y1:y+2.6,priority:3});
     else if (customerSide) {
       // Map search takes the player to the zone centre. Use the viewing side
       // of the mezzanine case, so each destination is on the gallery floor.
@@ -4377,13 +4573,12 @@ export function build(K) {
         beautyPerson(u,v+.28,y,FACE.N,true,0);
         return;
       }
-      if(caseOutline){
-        // The user's 1F walk shows an open, pale lattice enclosure behind
-        // Byredo and the illuminated Casestudy name. The plan gives its cell;
-        // individual merchandise, fixture spacing and entrance are estimates.
+      if(gentleOutline){
+        // Keep the old low shelving and open circulation as schematic
+        // fittings for the new eyewear cell, not a measured Gentle Monster interior.
         const frame=0xe3e0d6, shelf=0xf2efe7, trim=0xb5b0a3;
         const left=u0+.28,right=u1-.28,back=v1-.27,front=v0+.27;
-        const sideEnd=T(...caseOutline[2])[1]-.12,backStart=T(...caseOutline[3])[0]+.12;
+        const sideEnd=T(...gentleOutline[2])[1]-.12,backStart=T(...gentleOutline[3])[0]+.12;
         const framePoints=[[left,front],[left,sideEnd],[backStart,back],[right,back],[right,front]];
         const framePoly=framePoints.map(p => P(...T(...p)));
         K.hpoly(0xe9e6df,framePoly,y+.018);
@@ -4399,13 +4594,9 @@ export function build(K) {
             K.wall(...pa,...pb,y+h,y+h+.045,{mat:frame,thick:.045,solid:false});
         }
         box(right,front,.045,.045,y,2.35,frame,{solid:false});
-        sign('Casestudy',(backStart+right)/2,back-.05,y+2.15,'N',Math.min(2.0,right-backStart-.2),.22,
-          {bg:null,fg:'#d9f2ff',bold:false,twoSided:true});
-        for(const [x,face,end] of [[left-.04,'W',sideEnd],[right+.04,'E',back]])
-          sign('Casestudy',x,(front+end)/2,y+2.15,face,Math.min(2.0,end-front-.2),.22,
-            {bg:null,fg:'#d9f2ff',bold:false,twoSided:true});
-        // Shelves and abstract shoe/bag forms suggest the fashion display
-        // without reproducing promotional graphics from the private photo.
+        sign('GENTLE MONSTER',(backStart+right)/2,back-.05,y+2.15,'N',Math.min(2.2,right-backStart-.2),.22,
+          {bg:'#e7e5dd',fg:'#282727',bold:false});
+        // Abstract eyewear on generic low shelves; no borrowed brand artwork.
         for(const side of [-1,1]){
           const x=side<0?left+.29:right-.29,fullDepth=Math.min(d-1.15,3.8),near=v+.28-fullDepth/2;
           const far=side<0?Math.min(near+fullDepth,sideEnd-.10):near+fullDepth;
@@ -4415,8 +4606,12 @@ export function build(K) {
           beautyObstacles.push(R([x-.25,z-depth/2,x+.25,z+depth/2]));
           for(let i=0;i<5;i++){
             const zz=z-depth*.4+i*depth*.2;
-            box(x,zz,.30,.24,y+.49,.15,[0x2d3031,0xded4c3,0x84433b,0x6d7a7c,0xc4a974][i],{solid:false});
-            box(x,zz,.21,.16,y+.64,.10,i%2?0xc8beb0:0x444344,{solid:false});
+            const tone=[0x2d3031,0xcbb399,0x68433b,0x6d7a7c,0xa48f72][i];
+            for(const du of [-.079,.079]){
+              box(x+du,zz,.088,.033,y+.57,.055,tone,{solid:false});
+              box(x+du,zz-.065,.032,.13,y+.57,.022,tone,{solid:false});
+            }
+            box(x,zz,.078,.023,y+.591,.02,tone,{solid:false});
           }
         }
         return;
@@ -6155,8 +6350,6 @@ export function build(K) {
       });
     }
     for(const [name,pixels,fronts]of jewelleryWedges)curvedBoutique(name,pixels,fronts);
-    const gentlePixels=[[631,947],[810,947],[795,964],[772,984],[746,1003],[713,1021],[676,1036],[631,1048]];
-    curvedBoutique('젠틀몬스터',gentlePixels,[0,1,2,3,4,5,6],true);
     // L01: service walls were stored as local coordinates, so transform them too.
     const remap=(u,v)=>[67*(1-v/84.7),84.7*(1-u/67)];
     for(const [u,v,U,V]of[[54.3,0,54.3,13.3],[54.3,13.3,61.1,13.3],[61.1,13.3,61.1,9.5],[61.1,9.5,67,9.5]])wall(...remap(u,v),...remap(U,V),0,3.1,{mat:0xe8e2d7,thick:.14});

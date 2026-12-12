@@ -19,7 +19,7 @@ const SLOT = {
 };
 // lamps: [unlit colour (linear), lamp kind, light when on (linear, can exceed 1)]
 const LAMP = {
-  lamp_head: [[0.62, 0.64, 0.67], 1, [2.6, 2.45, 2.15]], lamp_drl: [[0.7, 0.71, 0.74], 4, [1.5, 1.6, 1.75]],
+  lamp_head: [[0.62, 0.64, 0.67], 1, [2.6, 2.45, 2.15]], lamp_drl: [[0.46, 0.48, 0.51], 4, [1.5, 1.6, 1.75]],
   lamp_tail: [[0.2, 0.008, 0.012], 1, [1.6, 0.03, 0.02]], lamp_brake: [[0.24, 0.01, 0.014], 2, [3.2, 0.06, 0.03]],
   lamp_rev: [[0.6, 0.6, 0.6], 3, [1.6, 1.6, 1.6]], lamp_ind: [[0.5, 0.24, 0.03], 0, [0, 0, 0]],
   lamp_plate: [[0.6, 0.6, 0.6], 1, [0.6, 0.57, 0.5]], glow: [[0.01, 0.012, 0.016], 4, [0.05, 0.08, 0.12]],
@@ -67,7 +67,7 @@ function bake(THREE, type, lvl) {
     return acc.build(THREE);
   };
   // near: the player's car its full wheel; a city car the level-1 wheel with 14 segments round
-  const wheel = lvl === 2 ? wheelOf(2) : wheelOf(1, 14), far = farWheel(THREE, spec, up);
+  const wheel = lvl === 2 ? wheelOf(2) : wheelOf(1, spec.wr > .40 ? 16 : 14), far = farWheel(THREE, spec, up);
   // the distant wheel takes exactly the near wheel's bounds (tread contact and silhouette do not jump)
   fitBox(THREE, far, wheel);
   const a = car.anchors, at = (p) => [p[0], p[1], p[2] + dz];

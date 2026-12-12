@@ -324,9 +324,9 @@ async function boot() {
         if (OWNP && OWNP.has(mid)) { // a door out of this building: walking along +n leaves
           const tgt = e.other ? areaIdAt({ place: e.other }, e.x, e.y, e.z) : 'out:' + districtAt(e.x + e.nx * 3, e.z + e.nz * 3).id;
           if (tgt === AREA.id) continue;
-          add(e.x, e.z, e.y, e.w, e.nx, e.nz, tgt, e.other ? `${META[e.other]?.name || e.other} 가기` : `밖으로 · ${areaName(tgt, META)}`, `${e.other || 'street'}/1F`);
+          add(e.x, e.z, e.y, e.w, e.nx, e.nz, tgt, e.other ? `${META[e.other]?.name || e.other} 가기` : `밖으로 · ${areaName(tgt, META)}`, `${e.other || 'street'}/1F`, e.authoredDoor);
         } else if (!OWNP && inArea) { // outdoors: a door into this building (walking against n enters)
-          add(e.x, e.z, e.y, e.w, -e.nx, -e.nz, areaIdAt({ place: mid }, 0, 0, 0), `${v.name} 들어가기`, `${mid}/1F`);
+          add(e.x, e.z, e.y, e.w, -e.nx, -e.nz, areaIdAt({ place: mid }, 0, 0, 0), `${v.name} 들어가기`, `${mid}/1F`, e.authoredDoor);
         }
       }
       if (OWNP && OWNP.has(mid)) for (const j of v.junctions || []) { // corridors to the next building

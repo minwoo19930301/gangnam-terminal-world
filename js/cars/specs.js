@@ -23,7 +23,7 @@ const SEDAN = {
 // sign: the roof lamp's lettering, a rectangle [u0, v0, u1, v1] of the car atlas (js/cars/materials.js)
 export const SIGN_UV = { taxi: [0, 0.375, 0.25, 0.5], taxiPrivate: [0.25, 0.375, 0.5, 0.5] };
 
-export const CAR_SPECS = {
+const SPECS = {
   car: SEDAN,
   hatch: {
     style: 'hatch', L: 4.25, W: 1.8, H: 1.47, wb: 2.62, fo: 0.87, wr: 0.325, tw: 0.225, yb: 0.165,
@@ -42,7 +42,67 @@ export const CAR_SPECS = {
   taxi: { ...SEDAN, style: 'taxi', rim: 'steelcap', fixedColor: 0xd8742a, taxiPlate: true, sign: { uv: SIGN_UV.taxi, glow: [1, 0.78, 0.45] } },
   taxiPrivate: { ...SEDAN, style: 'taxi', rim: 'steelcap', fixedColor: 0xeceeea, taxiPlate: true, sign: { uv: SIGN_UV.taxiPrivate, glow: [1, 0.86, 0.6] } },
 };
-for (const k in CAR_SPECS) CAR_SPECS[k] = { ...CAR_SPECS[k], type: k };
+// Original silhouettes, using real flagship dimensions only as reference points.
+SPECS.executive = {
+  ...SEDAN, L: 5.015, W: 1.93, H: 1.49, wb: 3.18, fo: 0.91,
+  wr: 0.365, tw: 0.245, yb: 0.175, noseH: 0.875, cowlZ: 0.96, cowlH: 1.01,
+  wsTopZ: 0.21, peakZ: -0.34, roofEndZ: -1.29, rwBaseZ: -1.93, tailH: 0.945,
+  beltRear: 1.025, bPillarZ: -0.14, sideGlassRear: -1.57, tumble: 0.33,
+  tipF: 0.82, tipR: 0.78, noseR: 0.37, noseRoll: 0.49, noseDrop: 0.80,
+  noseBulge: 0.075, tailBulge: 0.065, spokes: 14, mass: 2120,
+  grille: 'woven',
+};
+SPECS.grandSuv = {
+  ...SPECS.suv, L: 4.72, W: 1.975, H: 1.715, wb: 2.955, fo: 0.835,
+  wr: 0.395, tw: 0.275, yb: 0.217, cowlZ: 0.93, cowlH: 1.14, noseH: 0.99,
+  wsTopZ: 0.22, peakZ: -0.32, roofEndZ: -1.76, rwBaseZ: -2.30, tailH: 1.13,
+  beltRear: 1.145, bPillarZ: -0.09, sideGlassRear: -1.69, tumble: 0.285,
+  tipF: 0.80, tipR: 0.78, noseRoll: 0.37, noseDrop: 0.87, noseBulge: 0.059,
+  spokes: 10, rails: false, mass: 2250, grille: 'bridged',
+};
+// These five silhouettes add separate body families rather than recolours.
+SPECS.sportback = {
+  ...SEDAN, style: 'hatch', L: 4.57, W: 1.91, H: 1.39, wb: 2.86, fo: .89, wr: .354, tw: .245, yb: .145,
+  noseH: .72, cowlZ: .84, cowlH: .91, beltRear: 1.015, wsTopZ: .15, peakZ: -.27, roofEndZ: -.52,
+  rwBaseZ: -2.04, tailH: .925, tumble: .43, tipF: .76, tipR: .86, noseR: .44, tailR: .26,
+  noseRoll: .72, noseDrop: .72, crownHood: .06, crownDeck: .018, crownRoof: .035, bPillarZ: -.07,
+  sideGlassRear: -1.66, flareR: .026, flareF: .016, spokes: 5, mass: 1620, aerial: false, rearSeatDrop: .16, rearSeatAdvance: .13, grille: 'splitIntake',
+};
+SPECS.cityEv = {
+  ...SPECS.hatch, L: 3.43, W: 1.62, H: 1.59, wb: 2.43, fo: .45, wr: .296, tw: .178, yb: .151,
+  noseH: .87, cowlZ: 1.04, cowlH: 1.015, beltRear: 1.055, wsTopZ: .60, peakZ: -.11, roofEndZ: -1.19,
+  rwBaseZ: -1.61, tailH: 1.07, tipF: .9, tipR: .92, noseR: .26, tailR: .21, tumble: .23,
+  crownHood: .03, crownDeck: .014, crownRoof: .03, noseRoll: .29, noseDrop: .84, noseBulge: .036, tailBulge: .033,
+  bPillarZ: .09, sideGlassRear: -1.32, flareR: .009, flareF: .012, spokes: 4, rim: 'steelcap', mass: 1260,
+  grille: 'evPanel',
+};
+SPECS.squareSuv = {
+  ...SPECS.suv, L: 4.60, W: 1.98, H: 1.91, wb: 2.82, fo: .79, wr: .419, tw: .273, yb: .255,
+  noseH: 1.17, cowlZ: .935, cowlH: 1.23, beltRear: 1.23, wsTopZ: .59, peakZ: .02, roofEndZ: -1.94,
+  rwBaseZ: -2.205, tailH: 1.21, tipF: .94, tipR: .94, noseR: .22, tailR: .14, tumble: .135,
+  crownHood: .023, crownDeck: .017, crownRoof: .022, noseRoll: .23, noseDrop: .92, noseBulge: .041, tailBulge: .026,
+  bPillarZ: .10, sideGlassRear: -1.94, spokes: 5, railH: .043, flareF: .014, flareR: .014, mass: 2320,
+  grille: 'uprightSlots',
+};
+SPECS.familyMpv = {
+  ...SPECS.suv, L: 4.91, W: 1.98, H: 1.82, wb: 3.09, fo: .86, wr: .36, tw: .248, yb: .182,
+  noseH: .94, cowlZ: 1.22, cowlH: 1.135, beltRear: 1.13, wsTopZ: .48, peakZ: -.08, roofEndZ: -2.08,
+  rwBaseZ: -2.36, tailH: 1.105, tipF: .85, tipR: .93, noseR: .38, tailR: .19, tumble: .18,
+  crownHood: .035, crownDeck: .016, crownRoof: .028, noseRoll: .36, noseDrop: .84, noseBulge: .043, tailBulge: .029,
+  bPillarZ: .25, sideGlassRear: -1.98, spokes: 7, flareF: .008, flareR: .008, cladding: false, rails: false, mass: 2210,
+  thirdRow: true, grille: 'mpvLattice',
+};
+SPECS.touring = {
+  ...SEDAN, style: 'hatch', L: 4.70, W: 1.875, H: 1.49, wb: 2.89, fo: .91, wr: .339, tw: .239, yb: .168,
+  noseH: .82, cowlZ: .92, cowlH: .975, beltRear: 1.025, wsTopZ: .28, peakZ: -.20, roofEndZ: -1.88,
+  rwBaseZ: -2.19, tailH: 1.015, tipF: .83, tipR: .90, noseR: .33, tailR: .20, tumble: .28,
+  crownHood: .045, crownDeck: .015, crownRoof: .032, noseRoll: .47, noseDrop: .82, noseBulge: .036, tailBulge: .027,
+  bPillarZ: -.10, sideGlassRear: -1.94, spokes: 9, mass: 1630, grille: 'touringTwin',
+};
+// Ten independent body forms counted here. Taxi trim does not create a new body.
+export const PASSENGER_BODIES = ['car', 'suv', 'hatch', 'executive', 'grandSuv',
+  'sportback', 'cityEv', 'squareSuv', 'familyMpv', 'touring'];
+export const CAR_SPECS = Object.fromEntries(Object.entries(SPECS).map(([k, s]) => [k, { ...s, type: k }]));
 export const CAR_TYPES = Object.keys(CAR_SPECS);
 
 // Korean plates: the long white plate of a private car (520 x 110 mm) and the two-line yellow plate of a
@@ -55,7 +115,7 @@ const SIGN_H = 0.2;
 // Length over the bumpers, twice the farther end from the axles' midpoint (the bumpers bulge past the nominal L,
 // and the body is not centred on its axles). Measured from the baked bodies; tests/car-bodies.mjs keeps it true.
 // The drive physics puts its collision circles on this length (js/drive/specs.js), and the city cars' boxes too.
-const LEN = { car: 5.15, hatch: 4.74, suv: 5.19, taxi: 5.15, taxiPrivate: 5.15 };
+const LEN = { car: 5.15, hatch: 4.74, suv: 5.19, taxi: 5.15, taxiPrivate: 5.15, executive: 5.34, grandSuv: 5.04, sportback: 5.03, cityEv: 3.744, squareSuv: 5.0, familyMpv: 5.22, touring: 4.97 };
 export const carLength = (type) => LEN[type] ?? LEN.car;
 
 // [width, height, length] like js/fleet.js vehicleSize
@@ -95,3 +155,21 @@ export function seoulPaint(u) {
 }
 // u in [0, 1): the body of an ordinary car on a Seoul street. Saloons, then SUVs, a few hatchbacks.
 export const seoulBody = (u) => (u < 0.52 ? 'car' : u < 0.86 ? 'suv' : 'hatch');
+
+
+// Art direction, not a measured traffic survey. Other callers keep the ordinary Seoul body mix.
+const banpoPick = (u, mix) => {
+  for (const [kind, top] of mix) if (u < top) return kind;
+  const end = mix.at(-1)[1];
+  return seoulBody((u - end) / (1 - end));
+};
+const TRAFFIC_MIX = [
+  ['executive', .06], ['grandSuv', .11], ['sportback', .15], ['cityEv', .22],
+  ['squareSuv', .25], ['familyMpv', .31], ['touring', .34],
+];
+const PARKED_MIX = [
+  ['executive', .11], ['grandSuv', .20], ['sportback', .26], ['cityEv', .35],
+  ['squareSuv', .39], ['familyMpv', .47], ['touring', .52],
+];
+export const banpoTrafficBody = u => banpoPick(u, TRAFFIC_MIX);
+export const banpoParkedBody = u => banpoPick(u, PARKED_MIX);

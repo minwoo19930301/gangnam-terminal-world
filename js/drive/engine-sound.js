@@ -3,11 +3,9 @@
 // src/audio/loops.js (buildEngine) and the engine gearing of src/audio/index.js.
 // Licence: LICENSES/GTA-Times-Square-MIT.txt
 //
-// The driven car's engine, synthesised in code (no recordings): two looped firing cycles, a low one for
-// idle and a bright one for high revs, crossfaded and pitched by revs, through a soft clipper and a tone
-// filter that opens with throttle, with intake noise and an idle lope. Only the player's car makes a sound.
-// The rest of the source's mixer (reverb, buses, positional one-shots, sirens) is not carried over; the tyre
-// squeal, crashes, rain and the city bed are in js/sound/city-sound.js.
+// The driven car plays real idle/rev and road recordings. The original engine
+// synthesis covers startup until the recordings decode and remains the offline fallback.
+import { loadVehicleRecording, vehicleRecording } from '../sound/vehicle-recordings.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -90,13 +88,13 @@ export function engineRate(speed, throttle) {
 // mixer: the page's shared sound (js/sound/city-sound.js): one AudioContext and one master, so mute and volume
 // reach the engine too. Without it the engine makes its own context.
 export function createEngineSound({ volume = 0.35, mixer = null } = {}) {
-  let ctx = null, master = null, eng = null, rate = 0.06, load = 0.3, lastR = -1, lastL = -1;
+  let ctx = null, master = null, eng = null, rate = 0.06, load = 0.3, speed = 0, lastR = -1, lastL = -1, lastS = -1;
   const buffers = {};
   function buffer(key, make) {
     if (!buffers[key]) { const data = make(ctx.sampleRate), b = ctx.createBuffer(1, data.length, ctx.sampleRate); b.copyToChannel(data, 0); buffers[key] = b; }
     return buffers[key];
   }
-  function build() {
+  function buildFallback() {
     const nodes = [], t0 = ctx.currentTime;
     const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g; };
     const biq = (type, f, q = 0.707, dB = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = dB; return b; };
@@ -133,31 +131,89 @@ export function createEngineSound({ volume = 0.35, mixer = null } = {}) {
     apply(rate, load);
     return { out, apply, stop: (t) => { for (const n of nodes) { try { n.stop(t); } catch { /* not started */ } } } };
   }
+  const sampleKeys = ['idle', 'rev', 'road'];
+  function buildRecorded(clips) {
+    const out = ctx.createGain(), tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass'; tone.Q.value = 0.6; tone.connect(out);
+    const layers = clips.map((data, i) => {
+      const src = ctx.createBufferSource(), gain = ctx.createGain();
+      src.buffer = data; src.loop = true;
+      src.connect(gain); gain.connect(i === 2 ? out : tone);
+      src.addEventListener('ended', () => { src.disconnect(); gain.disconnect(); }, { once: true });
+      return { src, gain: gain.gain };
+    });
+    const [idle, rev, road] = layers;
+    let first = true;
+    function apply(r, l, sp) {
+      const t = ctx.currentTime;
+      const set = (p, v) => { if (first) p.value = v; else p.setTargetAtTime(v, t, 0.08); };
+      const mix = smooth(0.10, 0.65, r);
+      set(idle.src.playbackRate, 0.91 + 1.15 * r);
+      set(rev.src.playbackRate, 0.62 + 0.92 * r);
+      set(road.src.playbackRate, 0.78 + 0.42 * smooth(4, 18, sp));
+      set(idle.gain, (0.40 + 0.25 * l) * Math.sqrt(1 - mix));
+      set(rev.gain, (0.34 + 0.62 * l) * Math.sqrt(mix));
+      set(road.gain, 0.52 * smooth(1.5, 22, sp));
+      set(tone.frequency, 750 + 4800 * (0.68 * r + 0.32 * l));
+      first = false;
+    }
+    apply(rate, load, speed);
+    for (const { src } of layers) src.start();
+    return { out, apply, stop: t => { for (const { src } of layers) src.stop(t); } };
+  }
+  function attach(graph) {
+    const gate = ctx.createGain();
+    gate.gain.value = 0;
+    graph.out.connect(gate); gate.connect(master);
+    gate.gain.setTargetAtTime(1, ctx.currentTime, 0.085);
+    return { ...graph, gate };
+  }
+  function fadeOut(graph) {
+    const t = ctx.currentTime;
+    graph.gate.gain.setTargetAtTime(0, t, 0.085);
+    graph.stop(t + 0.55);
+    setTimeout(() => { graph.out.disconnect(); graph.gate.disconnect(); }, 750);
+  }
   return {
-    // called from the F key press, so the browser allows the audio to start
+    // Called from the F key press, so the browser allows the audio to start.
     start() {
       try {
-        if (!ctx && mixer) { ctx = mixer.unlock(); if (!ctx) return; master = ctx.createGain(); master.gain.value = 0; master.connect(mixer.sfx); }
-        if (!ctx) { const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; ctx = new AC(); master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination); }
+        if (!ctx) {
+          if (mixer) ctx = mixer.unlock();
+          else { const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (AC) ctx = new AC(); }
+          if (!ctx) return;
+          master = ctx.createGain(); master.gain.value = volume; master.connect(mixer?.sfx ?? ctx.destination);
+        }
         ctx.resume?.();
-        if (!eng) { eng = build(); eng.out.connect(master); lastR = lastL = -1; }
-        master.gain.setTargetAtTime(volume, ctx.currentTime, 0.15);
+        if (eng) return;
+        lastR = lastL = lastS = -1;
+        const ready = sampleKeys.map(key => vehicleRecording(ctx, key));
+        if (ready.every(Boolean)) eng = attach(buildRecorded(ready));
+        else {
+          const fallback = eng = attach(buildFallback());
+          Promise.all(sampleKeys.map(key => loadVehicleRecording(ctx, key))).then(clips => {
+            // A door may close or reopen while loading: never activate a stale voice.
+            if (eng !== fallback || !clips.every(Boolean)) return;
+            eng = attach(buildRecorded(clips));
+            fadeOut(fallback);
+          }).catch(error => console.warn('[drive] sampled engine fallback', error));
+        }
       } catch (e) { console.warn('[drive] engine sound off', e); }
     },
     stop() {
-      if (!ctx || !eng) return;
-      const t = ctx.currentTime, e = eng; eng = null;
-      master.gain.setTargetAtTime(0, t, 0.12);
-      e.stop(t + 0.8);
+      if (!eng) return;
+      const e = eng; eng = null;
+      fadeOut(e);
     },
     update(v) {
       if (!eng) return;
-      const th = Math.max(0, v.controls.throttle || 0) + Math.max(0, -(v.controls.throttle || 0));
+      const th = Math.abs(v.controls.throttle || 0);
       rate += (engineRate(v.speed, th) - rate) * 0.18;
       load += (th - load) * 0.2;
+      speed = Math.min(24, Math.abs(v.speed || 0));
       const r = clamp(rate, 0, 1), L = clamp(0.15 + 0.85 * load, 0, 1);
-      if (Math.abs(r - lastR) < 0.0015 && Math.abs(L - lastL) < 0.01) return;   // automation only on a real change
-      lastR = r; lastL = L; eng.apply(r, L);
+      if (Math.abs(r - lastR) < 0.0015 && Math.abs(L - lastL) < 0.01 && Math.abs(speed - lastS) < 0.12) return;
+      lastR = r; lastL = L; lastS = speed; eng.apply(r, L, speed);
     },
   };
 }

@@ -1,4 +1,33 @@
 {
+  "twelve_wonder_bar_b1": {
+    "branch": "https://m.shinsegaev.com/shop/initMagazineDetail.siv?disp_ctg_no=2610264644",
+    "plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "photos": ["https://www.news1.kr/photos/7927220", "https://mbiz.heraldcorp.com/article/10960324"],
+    "observation": "비첸향 바로 옆 8GATE 점포. 신세계 제공 개점 사진과 12월 강남점 사진에서 밝은 둥근 상부, 노란 세로 살, 호박색 카운터 패널, 재료·메뉴 디스플레이가 일치한다.",
+    "model": "기존 B1 점포 셀과 보행 동선을 유지했다. 사진 비례를 좁은 게임 셀에 적용한 재구성이며, 현재 가격·재고·실측값을 나타내지 않는다. 오픈 협업 집기와 통로에 놓인 별도 입간판은 추가하지 않았다."
+  },
+  "bee_cheng_hiang_b1": {
+    "branch": "https://beechenghiang.co.kr/bch/store_map_list.php",
+    "plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "store_photo_brand_supplied_2025": "https://www.news1.kr/industry/general-industry/5894244",
+    "observation": "지하 1층 8GATE 가까이, 키키모아나와 트웰브 원더바 사이 델리 셀. 브랜드 제공 리뉴얼 사진의 통로 정면 기준 왼쪽은 갓 구운 육포의 조명 유리 쇼케이스, 오른쪽은 포장품과 선물세트 진열이며, 뒤에는 밝게 비춘 녹색 타일 선반이 있다.",
+    "current_game_cell": "현재 b1Plan 변환으로 본 셀은 폭 약 9.58m × 깊이 약 2.92m, 점포 정면 중심 world x=-38.94, z=12.05. 이 값은 게임 좌표이며 도면 배치 검증용이다. 현장 계측값은 없다.",
+    "model": "도면상 기존 매장 셀을 유지하고 왼쪽 쇼케이스와 오른쪽 단차 진열대, 녹색 오목 선반과 검정·황동 입구를 재구성했다. 사진은 배치와 마감 참조로만 썼으며 치수, 상품 개수와 현재 재고는 실측 또는 확인값이 아니다."
+  },
+  "lush_famille_street_b1": {
+    "plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "branch": "https://www.lush.co.kr/m/board/shop/265",
+    "placement": "파미에스트리트 B1, 메가박스로 가는 대각 보행로의 북서측, 고려당과 광장 화장실 사이. 백화점 타워 경계 밖의 영화관 통로 모듈에 시공.",
+    "confidence": "매장 셀과 출입 방향은 공식 도면, 아치·흰 글자·진열대는 공식 매장 사진에 근거. 진열 품목과 세부 치수는 게임용 재구성."
+  },
+  "b1_wayfinding_20261212": {
+    "store_directory": "https://www.shinsegae.com/store/floor.do?storCd=SC00002",
+    "department_b1_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "sweet_park_b1_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/lGjJww8iEXin.png",
+    "house_food_hall_b1_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/lBDTFxWKvj9I.png",
+    "observation": "12월 10일 도면의 9GATE는 신세계 마켓이 있는 백화점 식품관 구역에서 스위트 파크로 잇는다. 스위트 파크에서 푸드홀은 렌위치와 %아라비카 사이 북측 연결 통로로 이어진다. 하츠베이커리와 비스퀴테리 M.O 사이 셀은 이모야 킨지로, 오뜨르 베이커리 아래 디저트 아일랜드 셀은 팝업으로 기재된다. 마켓 북쪽 델리에는 베키아에누보 가스트로 옆 방촌시장떡볶이 셀이 표시된다. 이벤트홀과 특설행사장은 공간 이름이며 스포츠 슈 전문관은 개별 브랜드 경계가 없는 한 구역이다.",
+    "model": "9GATE를 찾도록 백화점 쪽 기존 통로 안에 방향 안내를 두고 마켓 복귀 안내와 스위트 파크에서 하우스 오브 신세계 푸드홀로 가는 안내를 추가했다. 직전 행사 상호와 분리 입점처럼 보이는 스포츠 브랜드 표지는 제거했다. 12월 도면과 공식 입점 목록이 함께 확인되는 이모야 킨지로에 B1 입구를 붙이고, 고리 표지는 도면과 같은 팝업으로 정리했다. 안내판은 신규 게임용 문자판이다. 하우스 푸드홀 검색은 1층 와인셀라가 아닌 B1 연결부의 기존 포털 앞에 도착한다. 도면은 상대 배치의 근거이며 벽 위치와 보행 거리 실측은 아니다. 도면·사진·로고 이미지는 포함하지 않았다."
+  },
   "north_gate_glazing_20261127": {
     "street": "https://map.naver.com/p?p=lHsXW6lxT97x-yAj0PFdXA,180,0,80,Float",
     "branch_photo": "https://tnnews.co.kr/archives/298378",
@@ -643,6 +672,12 @@
   "main_atrium_diagonal_shop_aisles_4f_20261117": {
     "guide": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/11/10/pLc2zpesvkoW.png",
     "layout": "The main wing has two sloping passages between the atrium and the outer fashion aisle. One passes between BEAKER and ENFÖLD. The other passes between Sea New York and Maison Kitsuné. Each shop's floor finish and map outline follow the continuous diagonal on the guide. Display positions are schematic."
+  },
+  "ground_floor_eyewear_and_jewellery_20261212": {
+    "source": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/03/9FpT8dkycVeB.png",
+    "directory": "https://www.shinsegae.com/store/floor.do?storCd=SC00002",
+    "observation": "12월 3일 강남점 1F 도면은 탬버린즈 옆 모서리가 잘린 셀에 젠틀몬스터를 표시한다. 예전 젠틀몬스터 곡선 매장을 대신해 어니스트서울·루미너스랩·아가트·두브니/베베르가 각각 표시된 주얼리 섬이 있다. 공식 입점 목록에는 베베르가 있으며 도면의 두브니/베베르를 두 개의 개별 매장으로 분리하지 않는다.",
+    "model": "1F 케이스스터디 간판과 구 젠틀몬스터 독립 구역을 제거한다. 기존 케이스스터디 베이의 모서리와 보행 폭을 유지하면서 젠틀몬스터 이름과 눈에 띄는 단순 안경 진열을 사용한다. 주얼리 섬은 도면에 식별되는 네 회색 폴리곤에 표시하고 두브니/베베르 공동 셀은 공식 목록에 있는 베베르로만 표시한다. 4F 케이스스터디에는 변경이 없다. 모형 집기·간판은 평면을 참고한 표현이며 실제 점포 내부 실측이나 로고 복제는 아니다."
   },
   "ground_floor_visitor_map_arrivals_20261117": {
     "guide": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/08/06/DWUvdakUS5Xd.png",

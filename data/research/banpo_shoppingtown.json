@@ -2,6 +2,52 @@
   "id": "banpo_shoppingtown",
   "name": "반포쇼핑타운 1~8동",
   "updated": "2026-11-27",
+  "exterior_sign_review": {
+    "source_verified_on": "2026-12-12",
+    "scope": "신반포로 외부 간판·입면만. 사진이나 로고 파일을 재배포하지 않고 실제 확인된 상호를 별도 글씨로 그린다. 정확한 서체·부착 치수는 실측하지 않았다.",
+    "verified_examples": [
+      {
+        "block": 2,
+        "business": "LG전자 베스트샵 반포점 / 서초서비스센터",
+        "evidence": [
+          "https://www.lge.co.kr/support/store-finder-ST00003065",
+          "https://www.lge.co.kr/support/find-service-center-136",
+          "https://www.lge.co.kr/kr/support/upload/TAB_SERVICE_CENTER/2023/02_1/PH0001_1.jpg",
+          "https://www.lge.co.kr/kr/support/upload/TAB_SERVICE_CENTER/2023/02_1/PH0001_2.jpg"
+        ],
+        "observation": "공식 전경 사진에서 1층 왼쪽 자주색 BEST 서비스센터 띠, 오른쪽 BEST SHOP 베스트샵 띠, 그 사이 금속 공용 출입문을 확인. 매장은 1층, 서비스센터는 2층으로 시설 위치와 외벽 표지 위치를 구분했다. 공식 전경에서 2동 상층은 작은 창이 드러나 있으므로 근거 없는 대형 가로판과 모서리 세로판을 생략했다. 공식 근접 사진에서 확인되지 않는 공용 출입구 바로 오른쪽 중복 동 패널도 제거했고, 지하 동선 안내는 게임 안내로 유지했다."
+      },
+      {
+        "block": 3,
+        "business": "생명의말씀사 강남점",
+        "evidence": [
+          "https://www.lifebook.co.kr/goods/brand_kn.asp",
+          "refs/roadview/bp_01_banpo_shoppingtown_exit82_north.jpg",
+          "refs/roadview/bp_02_banpo_shoppingtown_gotomall_canopy_west.jpg"
+        ],
+        "observation": "공식점포 안내의 3동 2층·출구 8-1 확인. 기존 로드뷰 판독의 남색 띠·동쪽 모서리를 유지. 2층 글자 상자와 얇은 하단 띠는 재구성, 사진 복제가 아니다."
+      },
+      {
+        "block": 5,
+        "business": "경희나은한의원",
+        "evidence": [
+          "https://www.hira.or.kr/ra/hosp/hospInfoAjax.do?isNewWindow=Y&ykiho=JDQ4MTg4MSM1MSMkMSMkNCMkMTMkNDgxMTkxIzUxIyQxIyQxIyQ3OSQyNjE0ODEjNjEjJDEjJDQjJDgz",
+          "refs/interior/bp_inside/23_exterior_5dong_facade.jpg"
+        ],
+        "observation": "건강보험심사평가원은 5동 3층을 확인. 간판은 저장소의 5동 외관 사진 판독 기록을 따르되 정확한 폭·부착점과 서체는 추정이다."
+      },
+      {
+        "block": 8,
+        "business": "리스본 안경원",
+        "evidence": [
+          "https://yeyak.seoul.go.kr/web/reservation/selectReservView.do?rsv_svc_id=S251117092208707190",
+          "refs/interior/bp_inside/39_1f_optical_shop_front.jpg"
+        ],
+        "observation": "서울시 공식 안경원 목록의 8동 1층을 따라 기존 5동 배치를 제거. 8동 공용 출입구에 빨간 글자로 안내만 한다. 원래 점포의 거리면 방향이나 전면 베이 위치는 미확인."
+      }
+    ],
+    "unverified": "상층 일반 간판의 업종·호실 분포는 기존 재구성이다. 특정 실물 상호로 세지 않는다. 1층에 상호가 없는 베이는 간판 대신 분할 알루미늄 헤더를 유지한다."
+  },
   "sources": [
     {
       "url": "https://map.naver.com/p?c=19.00,0,0,0,adh&p=1-vcvyHd322boFpQwiCU_w,322,2,80,Float",

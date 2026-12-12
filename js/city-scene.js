@@ -8,8 +8,8 @@ import { drawBlenderBuilding } from './blender-buildings.js';
 import { addStreetLamps } from './streetscape.js';
 import { withJamwonInlet } from './river-water.js';
 import { height as perstigeHeight, panels as perstigePanels } from '../assets/models/perstige/panels.js';
-import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty } from './fleet.js';
-import { CAR_SPECS } from './cars/specs.js';
+import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty } from './fleet.js';
+import { CAR_SPECS, banpoTrafficBody, banpoParkedBody } from './cars/specs.js';
 // Generic city layer from OpenStreetMap: everything not claimed by a detailed place module.
 import { pointInPoly, polyBBox, polyArea } from './physics.js';
 import { maxReliefInBounds, relief } from './banpo_relief.js';
@@ -426,7 +426,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     const rows = [[913880499,1,4], [913880501,7,15], [913880498,0,3]];
     const plantings = parcelCover[mido.id]?.green || [];
     const nearby = cutsAt(mido.poly);
-    const randomCar = K.rand(306307);
+    const randomCar = K.rand(306307), randomBody = K.rand(602301);
     const occupied = [];
     function clearApron(x,z) {
       return pointInPoly(x,z,mido.poly) && !inOpening(x,z,nearby) &&
@@ -451,7 +451,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
             occupied.push([x,z]);
             K.hpoly(0xe4e0d6,[pos(0,4.71),pos(0,4.8),pos(2.55,4.8),pos(2.55,4.71)],.016);
             K.hpoly(0xe4e0d6,[pos(0,0),pos(0,4.8),pos(.09,4.8),pos(.09,0)],.016);
-            if (randomCar()<.66) K.vehicle({x,z,y:precinctY,rotY:Math.atan2(nx,nz)+(randomCar()<.5?Math.PI:0),kind:'car',solid:true});
+            if (randomCar()<.66) K.vehicle({x,z,y:precinctY,rotY:Math.atan2(nx,nz)+(randomCar()<.5?Math.PI:0),kind:'car',body:banpoParkedBody(randomBody()),solid:true});
           }
         }
       }
@@ -1393,11 +1393,17 @@ export function createTraffic(K, roadsInfo, n = 160) {
   const look = K.rand(4111);
   function add(route, t, speed, kind, junction = false) {
     if (cars.length >= n) return;
-    const body = kind === 'bus' ? 'cityBus' : kind === 'minibus' ? 'minibus' : kind === 'taxi' ? (look() < 0.4 ? 'taxi' : 'taxiPrivate') : seoulBody(look());
+    const body = kind === 'bus' ? 'cityBus' : kind === 'minibus' ? 'minibus' : kind === 'taxi' ? (look() < 0.4 ? 'taxi' : 'taxiPrivate') : banpoTrafficBody(look());
     const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? CAR_SPECS[body === 'taxi' ? 'taxi' : 'taxiPrivate'].fixedColor : seoulPaint(look());
-    cars.push({ route, t, speed, v: speed, cruise: speed, kind, body, color, lat: 0, latT: 0, stun: 0, wait: 0 });
+    // Use the drawn bounds before seeding the red-light queues, not only during physics.
+    const [width, , length] = vehicleSize(body), hw = width / 2, hl = length / 2;
+    const at = typeof t === 'function' ? t(hl) : t;
+    if (at === null) return null;
+    const car = { route, t: at, speed, v: speed, cruise: speed, kind, body, color, hl, hw, lat: 0, latT: 0, stun: 0, wait: 0 };
+    cars.push(car);
     counts[kind === 'bus' ? 'cityBuses' : kind === 'minibus' ? 'villageBuses' : kind === 'taxi' ? 'taxis' : 'cars']++;
     if (junction) counts.junctionVehicles++;
+    return car;
   }
   // Module-owned asphalt still carries city traffic. Trace the actual approach
   // legs across OSM way splits, then join the corresponding receiving lane.
@@ -1415,12 +1421,13 @@ export function createTraffic(K, roadsInfo, n = 160) {
       const green = Math.abs(main.dx * a.dx + main.dz * a.dz) > 0.72;
       const route = junctionRoute(a, b, 0); routes.push(route);
       const kind = seeded === 0 ? 'bus' : seeded === 1 ? 'taxi' : seeded === 2 ? 'minibus' : 'car';
-      const halfLength = kind === 'bus' ? 5.5 : kind === 'minibus' ? 4.2 : 2.25;
-      const atStop = Math.max(0, route.entry - a.stopS - halfLength - 1.5);
-      add(route, green ? route.entry + (route.exit - route.entry) * 0.48 : atStop, green ? 7 : 0, kind, true);
-      // Opposing green lanes keep flowing; red approaches visibly queue behind
-      // the stop line. Two vehicles on a route avoid a vacant junction on wrap.
-      add(route, green ? Math.max(1, atStop - 19) : Math.max(1, atStop - halfLength - 7), green ? 7 : 0, 'car', true);
+      const stopAt = hl => Math.max(0, route.entry - a.stopS - hl - 1.5);
+      const lead = add(route, green ? route.entry + (route.exit - route.entry) * 0.48 : stopAt, green ? 7 : 0, kind, true);
+      // Seed a second car only if both bumpers and a gap fit on the approach.
+      if (lead) add(route, hl => {
+        const room = lead.t - lead.hl - hl - 2;
+        return room < 1 ? null : Math.min(room, Math.max(1, green ? stopAt(lead.hl) - 19 : lead.t - lead.hl - 7));
+      }, green ? 7 : 0, 'car', true);
       seeded++;
     }
     if (seeded) counts.junctions++;

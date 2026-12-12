@@ -6,7 +6,7 @@ import {hanjungsunIsland} from '../../assets/models/hanjungsun/model.js';
 import {courtBounds,pavingLevel} from '../../assets/models/central-plaza-granite/layout.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {placeSingleDetail} from '../../assets/models/interior-architecture/single-detail.js';
-import {relief} from '../banpo_relief.js';
+import {relief, surveyElevation} from '../banpo_relief.js';
 import {houseEntryGallery,houseEntryRamp} from '../../assets/models/house-entry-gallery/model.js';
 import {restaurantFront} from '../../assets/models/sweet-arcade/restaurant-fronts.js';
 import {sweetGardenSoffit} from '../../assets/models/sweet-garden-soffit/model.js';
@@ -1091,17 +1091,36 @@ function buildPlace(K) {
   const dx=houseLanding[0]-houseCourt[0],dz=houseLanding[1]-houseCourt[1];
   const hx=(dx*gx+dz*gy)/guideLength2,hz=(dz*gx-dx*gy)/guideLength2;
   const houseEast=(px,py)=>[houseCourt[0]+hx*(px-1632)-hz*(py-457),houseCourt[1]+hz*(px-1632)+hx*(py-457)];
-  const HP=(px,py)=>{
-    if(px<=1400)return P(...BPst(px,py));
-    if(px>=1587)return houseEast(px,py);
-    const west=P(...BPst(1400,py)),east=houseEast(1587,py),u=(px-1400)/187;
+  const houseSeam=1587, houseBlend=20, houseBlendStart=houseSeam-houseBlend, houseBlendEnd=houseSeam+houseBlend;
+  const houseMid=(px,py)=>{
+    const west=P(...BPst(1400,py)),east=houseEast(houseSeam,py),u=(px-1400)/(houseSeam-1400);
     return west.map((value,i)=>value+(east[i]-value)*u);
   };
+  // The December 10 guide's north aisle is straight through this registration
+  // seam. Smooth only the join at the aisle; the two photo anchors, Sweet Park,
+  // the food-hall perimeter and the rooms farther from this aisle remain fixed.
+  const houseBlendWeight=py=>{
+    const t=Math.max(0,1-Math.max(0,(300-py)/30,(py-360)/40));
+    return t*t*(3-2*t);
+  };
+  const HP=(px,py)=>{
+    if(px<=1400)return P(...BPst(px,py));
+    const prev=px<houseSeam?houseMid(px,py):houseEast(px,py);
+    if(px<=houseBlendStart||px>=houseBlendEnd)return prev;
+    const weight=houseBlendWeight(py);
+    if(!weight)return prev;
+    const t=(px-houseBlendStart)/(2*houseBlend),u=1-t;
+    const a=houseMid(houseBlendStart,py),joint=houseEast(houseSeam,py),b=houseEast(houseBlendEnd,py);
+    // Quadratic corner rounding matches both unaltered edge tangents.
+    return prev.map((v,i)=>v+weight*(u*u*a[i]+2*u*t*joint[i]+t*t*b[i]-v));
+  };
   const HPst=(px,py)=>{const q=HP(px,py);return[localS(q),localT(q)];};
-  // Include the two registration seams on long edges when projecting a room.
+  const houseCuts=[1400,houseBlendStart,houseBlendStart+5,houseBlendStart+10,houseBlendStart+15,houseSeam,
+    houseSeam+5,houseSeam+10,houseSeam+15,houseBlendEnd];
+  // Shared floor, ceilings and walls use the same sampled curved join.
   const HRect=(x0,y0,x1,y1)=>{
-    const xs=[x0,1400,1587,x1].filter((x,i)=>i===0||i===3||(x>x0&&x<x1));
-    return [...xs.map(x=>HP(x,y0)),...xs.reverse().map(x=>HP(x,y1))];
+    const edge=y=>[x0,...(houseBlendWeight(y)?houseCuts:[1400,houseSeam]).filter(x=>x>x0&&x<x1),x1].map(x=>HP(x,y));
+    return [...edge(y0),...edge(y1).reverse()];
   };
   const BP=(px,py)=>P(...BPst(px,py));
   const BRect=(x0,y0,x1,y1)=>[BP(x0,y0),BP(x1,y0),BP(x1,y1),BP(x0,y1)];
@@ -1121,8 +1140,11 @@ function buildPlace(K) {
     }
   };
   const BWall=(a,b,mat=0xd8cdb9,project=BP,top=-1.8)=>{
-    if(project===HP)for(const px of [1400,1587]){
-      if((a[0]-px)*(b[0]-px)<0){const cut=[px,a[1]+(b[1]-a[1])*(px-a[0])/(b[0]-a[0])];BWall(a,cut,mat,project,top);BWall(cut,b,mat,project,top);return;}
+    if(project===HP)for(const px of houseCuts){
+      if((a[0]-px)*(b[0]-px)>=0)continue;
+      const py=a[1]+(b[1]-a[1])*(px-a[0])/(b[0]-a[0]);
+      if(px!==1400&&px!==houseSeam&&!houseBlendWeight(py))continue;
+      const cut=[px,py];BWall(a,cut,mat,project,top);BWall(cut,b,mat,project,top);return;
     }
     const qa=project(...a),qb=project(...b),L=Math.hypot(qb[0]-qa[0],qb[1]-qa[1]),n=Math.max(1,Math.ceil(L/.22));
     let run=null;
@@ -1348,8 +1370,14 @@ function buildPlace(K) {
     // Entrance portal faces the interior connection at the start of the north passage.
     for(const py of [y0,y1])BPrism([entryX-1.2,py-1.2,entryX+1.2,py+1.2],YB1,3.18,'ccHosHoney',false);
     BPrism([entryX-1.2,y0,entryX+1.2,y1],YB1+2.99,.44,'ccHosHoney',false);
-    const q=BP(entryX-1.4,ym),back=BP(entryX-2.4,ym),rot=Math.atan2(back[0]-q[0],back[1]-q[1]);
-    sign('HOUSE OF SHINSEGAE',{x:q[0],z:q[1],y:YB1+3.05,w:2.6,h:.30,rotY:rot,bg:null,fg:'#5a3414',font:SERIF,pxPerM:160});
+    // HP shears the corridor. Align the letters to the exposed panel edge,
+    // not the walkway centreline: those angles differ in this guide transform.
+    const a=BP(entryX-1.2,y0),b=BP(entryX-1.2,y1),from=BP(entryX-5,ym);
+    const m=a.map((v,i)=>(v+b[i])/2),span=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    let nx=(a[1]-b[1])/span,nz=(b[0]-a[0])/span;
+    if(nx*(from[0]-m[0])+nz*(from[1]-m[1])<0){nx=-nx;nz=-nz;}
+    sign('HOUSE OF SHINSEGAE',{x:m[0]+nx*.065,z:m[1]+nz*.065,y:YB1+3.21,
+      w:Math.min(span-.22,2.8),h:.29,rotY:Math.atan2(nx,nz),bg:null,fg:'#5a3414',font:SERIF,pxPerM:160});
     const st=BPst(entryX-5,y1+4);lbox(st[0],st[1],.42,.12,YB1,1.48,0x4d3926,{solid:false});
     lsign(['하우스 오브 신세계','푸드홀'],st[0],st[1]+.07,YB1+1.04,.38,.6,'E',{bg:'#f1e5cc',fg:'#5c422b',font:SERIF});
     // Reeded glazing appears on the flanks without closing the corridor or any shop entry.
@@ -1371,7 +1399,7 @@ function buildPlace(K) {
     {"zone":"sweet","name":"배스 앤 바디 웍스","rect_display":[1098,398,1164,453],"front":"S","kind":"beauty","arrival":[1172,425],"lookAt":[1131,425.5],"aliases":["Bath & Body Works"]},
     {"zone":"sweet","name":"포트넘앤메이슨","rect_display":[1081,509,1164,533],"front":"E","kind":"tea","arrival":[1189,521],"aliases":["Fortnum & Mason"],"pitchDeg":3},
     {"zone":"sweet","name":"하츠베이커리","rect_display":[1032,540,1079,595],"front":"E","kind":"bakery","arrival":[1087,570],"aliases":["HAZ Bakery","하츠 베이커리"],"pitchDeg":-5},
-    {"zone":"sweet","name":"OPENING SOON","rect_display":[1032,596,1079,654],"front":"E","kind":"upcoming"},
+    {"zone":"sweet","name":"이모야 킨지로","rect_display":[1032,596,1079,654],"front":"E","kind":"bakery","arrival":[1089,625],"aliases":["Imoya Kinjiro","이모야킨지로"]},
     {"zone":"sweet","name":"비스퀴테리 M.O","rect_display":[1032,655,1079,716],"front":"E","kind":"bakery","arrival":[1089,666],"lookAt":[1062,688],"pitchDeg":5,"aliases":["Biscuiterie M.O","비스퀴테리 엠오"]},
     {"zone":"sweet","name":"피에르 마르콜리니","rect_display":[1032,717,1079,777],"front":"E","kind":"chocolate","arrival":[1087,747],"aliases":["Pierre Marcolini"]},
     {"zone":"sweet","name":"어나더팜","rect_display":[1136,809,1210,850],"front":"N","entrance":"W","kind":"grocery","arrival":[1173,832],"aliases":["Another Palm"]},
@@ -1409,7 +1437,7 @@ function buildPlace(K) {
     {"zone":"sweet_islands","name":"산스커피","rect_display":[1095,693,1147,718],"front":"W","kind":"bakery","arrival":[1087,705.5]},
     {"zone":"sweet_islands","name":"한정선","rect_display":[1155,665,1206,718],"front":"E","kind":"bakery","arrival":[1214,719],"lookAt":[1186,711],"pitchDeg":-4},
     {"zone":"sweet_islands","name":"오뜨르 베이커리","rect_display":[1223,665,1264,691],"front":"E","kind":"bakery","arrival":[1276,678]},
-    {"zone":"sweet_islands","name":"고리","rect_display":[1223,693,1264,718],"front":"E","kind":"bakery","arrival":[1276,705.5]},
+    {"zone":"sweet_islands","name":"팝업","rect_display":[1223,693,1264,718],"front":"E","kind":"bakery"},
     {"zone":"sweet_islands","name":"태극당","rect_display":[1094,725,1129,749],"front":"W","kind":"bakery","arrival":[1087,740]},
     {"zone":"sweet_islands","name":"버터베이커리","rect_display":[1132,725,1168,749],"front":"N","kind":"bakery","arrival":[1150,721],"aliases":["Butter Bakery"]},
     {"zone":"sweet_islands","name":"르빵","rect_display":[1170,725,1206,749],"front":"E","kind":"bakery","arrival":[1218,740]},
@@ -2096,9 +2124,18 @@ function buildPlace(K) {
   // The B1 guide sends Sweet Park visitors through 9GATE to the food floor.
   // The reverse face addresses visitors arriving from the market.
   const [gateS,gateT]=BPst(...gate9Plan);
-  for(const [face,label] of [['S','↑ 백화점 식품관 · 9GATE'],['N','↑ 스위트 파크']]){
+  for(const [face,label] of [['S','↑ 신세계 마켓 · 9GATE'],['N','↑ 스위트 파크']]){
     lsign(label,gateS-.12,gateT,YB1+3.2,3.7,.42,face,
       {bg:'#43382f',fg:'#fff5dd',bold:true,pxPerM:120});
+  }
+  // The December B1 plans show the Food Hall past Sweet Park's north arcade,
+  // between Lenwich and %Arabica. The sign faces people walking from Sweet Park.
+  {
+    const [x,z]=BP(1330,332),[lookX,lookZ]=BP(1270,332);
+    sign('↑ 하우스 오브 신세계 · 푸드홀',{
+      x,z,y:YB1+2.79,w:3.05,h:.37,rotY:Math.atan2(lookX-x,lookZ-z),
+      bg:'#43382f',fg:'#fff5dd',bold:true,pxPerM:120,
+    });
   }
   BSign('지하철 · 신세계 팩토리 스토어 ↑',[1078,266,1116,343],'W',3.05);
   // Sweet Park cars connect B1 with the existing department-store 1F landing.
@@ -4209,11 +4246,73 @@ function buildPlace(K) {
     K.zone({ name: '센트럴시티 보행 육교', floor: 'R', sub: '타워주차장 연결교 ↔ 터미널 옥상', poly: [...L, ...Rr.slice().reverse()], y0: y - .3, y1: y + 3, priority: 2 });
   }
 
-  // The arcade and the dome share a continuous shopping floor.
-  if (ROUND) buildFamilleAtrium(K, {
-    round:ROUND, entryTubeWorld, wallB1:M.wallB1, ceiling:M.ceil,
+  // The 18.5 m eaves project beyond the 16.8 m drum. Anchor the whole
+  // pavilion, including its roof trim, to 1F instead of folding its outer
+  // ring up the 5 m terrain cells at the edges of the covered hall.
+  const reserveDatum=relief(-47,214.6);
+  if (ROUND) K.withTerrainSurface(reserveDatum,()=>buildFamilleAtrium(K, {
+    round:ROUND, exteriorEntry:Boolean(reserveDatum), entryTubeWorld, wallB1:M.wallB1, ceiling:M.ceil,
     P, mouthWest:P(sE9(17.4),17.4), mouthEast:P(sE9(32.8),32.8)
-  });
+  }));
+
+  // Esri World Imagery z19 (447107,203148): keep the south road, curb and
+  // western parking. The hotel shadow hides the exact planting line. Estimate
+  // the short walk and planted beds from the street photo and Starbucks' own
+  // Korea_Famille_Park_9.jpg, not from the edge of the 5m terrain cells.
+  const reserveRim=ROUND && [...ROUND.slice(12),...ROUND.slice(0,3)];
+  const tie=[[-70,215],[-71,216],[-71,221],[-70,230],[-65,235],[-60,240],
+             [-54,240],[-49,240],[-45,240],[-35,235]];
+  const reserveApron=reserveRim && reserveDatum ? [...reserveRim,tie[9],[-40,240],...tie.slice(0,9).reverse()] : null;
+  if(reserveApron){
+    const cafe=reserveDatum+9.6;
+    const mix=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t);
+    const finish=(x,z)=>{
+      const t=Math.min(1,Math.max(0,(Math.hypot(x+47.05,z-214.45)-18)/6));
+      return Math.max(relief(x,z),cafe+(surveyElevation(x,z)-cafe)*t);
+    };
+    const walk=reserveRim.map((a,i)=>{
+      const b=tie[i];
+      return mix(a,b,2.8/Math.hypot(b[0]-a[0],b[1]-a[1]));
+    });
+    // The café door and the public sidewalk are at different datums here;
+    // keep the grade continuous rather than forcing steps in reverse.
+    walk[7]=[-46.2,233.65]; walk[8]=[-41.65,232.85];
+    const paving={tex:'ccPlazaGranite',color:0xd1ceca,scale:[2.5,2.5]};
+    const lot={tex:'asphalt',color:0xe0dfdb,scale:[5,5]};
+    K.withTerrainSurface(finish,()=>{
+      const deck=(poly,mat)=>K.slab(poly,.075,{mat,thick:.26,edge:false,under:0x938b7f});
+      for(let i=1;i<reserveRim.length;i++){
+        const a=reserveRim[i-1],b=reserveRim[i],c=walk[i],d=walk[i-1];
+        const u=tie[i-1],v=tie[i];
+        deck([a,b,c,d],paving);
+        deck([d,c,v,u],i===8||i===5?paving:lot);
+        K.wall(...v,...u,-.45,.075,{mat:0x82786a,thick:.075,solid:false});
+        if(i!==8&&i!==5)K.wall(...d,...c,.075,.15,{mat:0xaca79e,thick:.14,solid:false});
+        if(![2,4,6,7,9].includes(i))continue;
+        const along=(s,t)=>mix(mix(d,c,s),mix(u,v,s),t);
+        const bed=(s,t)=>[along(s,.04),along(1-s,.04),along(1-s,t),along(s,t)];
+        // Leave a narrow asphalt margin next to the existing marked stalls.
+        K.prism(bed(.015,.79),.035,.52,{mat:0x996d57,top:0xb8937a});
+        K.prism(bed(.055,.74),.515,.57,{mat:0x526040,solid:false});
+        const [x,z]=along(i%2?.37:.62,.41);
+        K.tree(x,z,{y:.55,h:[5.6,4.8,6.1][i%3],kind:'zelkova'});
+        for(let j=0;j<5;j++){
+          const [x,z]=along(.14+j*.18,.22);
+          K.cyl({x,z,y:.55,r:.52,h:.42+.12*Math.sin(3*i+j),mat:[0x415932,0x556936,0x475932][j%3],solid:false});
+        }
+      }
+      // Close the last triangular cell at sidewalk elevation, without
+      // filling beyond the roadway or leaving the lower windows exposed.
+      deck([tie[8],[-40,240],tie[9]],{tex:'sidewalk',color:0xe7ded0,scale:[2,2]});
+      for(const i of [0,reserveRim.length-1]){
+        const a=reserveRim[i],b=tie[i];
+        K.wall(...a,...b,-12,.83,{mat:'ccFamBuffBrick',thick:.18});
+        K.wall(...a,...b,.83,.91,{mat:0x626762,thick:.24,solid:false});
+      }
+    });
+    // Terminate directly against the north edge of OSM footway 1481658411.
+    K.hpoly(paving,[tie[7],tie[8],[-45.1,241],[-49,242.6]],.079,true);
+  }
 
   // ================================================================= 호남선 버스 주차장 (yard) + 데크 주차장 (1173096805)
   {
@@ -4456,6 +4555,14 @@ function buildPlace(K) {
         if(!points.every(q=>K.pointInPoly(...q,LOT)))continue;
         if(points.some(q=>nearRoad(q)||nearbyBuildings.some(b=>K.pointInPoly(...q,b.poly))))continue;
         if(points.some(q=>rearWalkSegments.some(([a,b])=>segDistance(q,a,b)<1.5)))continue;
+        // Leave the other parking spaces at their original deterministic indices.
+        // Do not stripe the short steep bank west of the café as a parking space.
+        const steepReturn=reserveApron && s<224 && t>=-25 && t<=-15 &&
+          points.some(q=>Math.abs(relief(...q)-relief(...P(s,t)))>.6);
+        if(steepReturn || (reserveApron && points.some(q=>K.pointInPoly(...q,reserveApron)))){
+          slots.push(null);
+          continue;
+        }
         for(const dt of [-1.25,1.25])lbox(s,t+dt,5,.10,.024,.005,0xf4f3ec,{solid:false});
         lbox(s+(row%2?2.5:-2.5),t,.1,2.5,.024,.005,0xf4f3ec,{solid:false});
         // Wheel stops and small stall numbers remain even in empty spaces.
@@ -4469,7 +4576,7 @@ function buildPlace(K) {
     const occupied=Math.round(slots.length*.7),chosen=new Set();
     for(let k=0;k<occupied;k++)chosen.add(Math.floor((k+.5)*slots.length/occupied));
     slots.forEach((q,i)=>{
-      if(!chosen.has(i))return;const[x,z]=P(q.s,q.t);
+      if(!q || !chosen.has(i))return;const[x,z]=P(q.s,q.t);
       // On a street page the lot's north edge lies on the surveyed bank: a stall steeper than a parking grade keeps its lines but no car.
       const bank=[];for(const ds of [-2.2,0,2.2])for(const dt of [-1,0,1])bank.push(relief(...P(q.s+ds,q.t+dt)));
       if(Math.max(...bank)-Math.min(...bank)>.6)return;
@@ -4552,7 +4659,7 @@ function buildPlace(K) {
       K.tree(...P(s,t),{y:.5,h:5.8,kind:'pine'});
     }
     for(const [s,t] of [[225,-90],[225,-72],[225,-38],[230,-17],[268,-94],[268,-69],[246,6.5],[250,22]]){
-      const q=P(s,t);if(nearRoad(q,.7))continue;
+      const q=P(s,t);if(nearRoad(q,.7)||(reserveApron && K.pointInPoly(...q,reserveApron)))continue;
       lcyl(s,t,0,.09,6.4,0x525b56);
       entryTube([s,t,6.1],[s,t+1.4,6.4],.07,0x525b56);
       lbox(s,t+1.4,.45,.8,6.32,.14,0x35463b,{solid:false});
@@ -4565,7 +4672,7 @@ function buildPlace(K) {
       [251,3.75],[251.5,18.75],[277,-61.25],[273,-41.25],[235,-13.75],
       [235,-98.75],[210,-96.25],[212,-88.75]]){ // the last three: west corner of the lot, on both sides of the drive lane past subway exit 4
       const q=P(s,t);
-      if(!K.pointInPoly(...q,LOT)||nearRoad(q,.7)||rearWalkSegments.some(([a,b])=>segDistance(q,a,b)<1.5))continue;
+      if(!K.pointInPoly(...q,LOT)||(reserveApron && K.pointInPoly(...q,reserveApron))||nearRoad(q,.7)||rearWalkSegments.some(([a,b])=>segDistance(q,a,b)<1.5))continue;
       lcyl(s,t,0,.09,6.4,0x525b56);
       entryTube([s,t,6.1],[s,t+1.4,6.4],.07,0x525b56);
       lbox(s,t+1.4,.45,.8,6.32,.14,0x35463b,{solid:false});
@@ -4614,6 +4721,14 @@ function buildPlace(K) {
     const [x,z]=BP(u,v),[lookX,lookZ]=BP(lookU,lookV);
     K.spawn({name:cell.name,aliases:cell.aliases,pitchDeg:cell.pitchDeg,place:'centralcity',floor:'B1',
       mapDestination:true,x,y:YB1,z,yaw:Math.atan2(x-lookX,z-lookZ)});
+  }
+  {
+    // Start on the public approach to the Food Hall's wood portal, not in
+    // the restaurant or on the upper Famille terrace.
+    const [x,z]=HP(1443,331.5),[lookX,lookZ]=HP(1465,331.5);
+    K.spawn({name:'하우스 오브 신세계 푸드홀 입구',destinationId:'house-of-shinsegae',
+      aliases:['하우스 오브 신세계','하우스오브신세계','하우스 오브 신세계 푸드홀','House of Shinsegae'],
+      place:'centralcity',floor:'B1',mapDestination:true,x,y:YB1,z,yaw:Math.atan2(x-lookX,z-lookZ)});
   }
   {const [x,z]=courtP(5.2,-1);K.spawn({name:'하우스 오브 신세계 · B1 라운지',x,z,y:YB1,yaw:courtR+PI});}
   sp('호남선 대합실 · 매표소와 B1 연결', 124.5, 28.5, 0, 'N', '1F');

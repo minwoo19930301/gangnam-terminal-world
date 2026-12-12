@@ -53,7 +53,7 @@ const levels = { '1F': 0, '1M': 3.6, '2F': 7, '3F': 11.8, '4F': 16.6, '5F': 21.4
 // y is independently checked so a matching label on another level cannot pass.
 for (const [floor, name, x, z, tolerance] of [
   ['1F', '딥티크', -43.46, -26.76, 3],
-  ['1F', '케이스스터디', -66.06, 23.26, 3],
+  ['1F', '젠틀몬스터', -66.06, 23.26, 3],
   ['1M', '멤버스바', -30.01, 31.03, 3],
   ['1M', '베키아에누보', -81.76, 29.05, 3],
 ]) {

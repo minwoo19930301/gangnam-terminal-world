@@ -64,7 +64,56 @@ export function publicRotary(K,y){
 
   edge([...arc(223,227,2),[623,950],[634,946],[646,944],[659,945],[669,948],[678,950]].map(p=>plan(...p)),0xcac4b7);
   for(const side of westSides)edge(side,0xd8d0c1);
+  // Shinsegae B1 customer plan (12/10): just west of the rotary, the
+  // larger locker alcove is on the north side of the subway approach.
+  // A photographed glazed threshold is on the left of the open, curved
+  // smaller-locker branch. Leave the glazed walking leaf open: do not put
+  // a barrier across the parallel branch or infer a station connection
+  // beyond the mapped end. See README: the G5 B1 seam is not modelled.
+  const frameRun=(a,b,bottom,head)=>{
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
+    const pt=s=>[a[0]+dx*s,a[1]+dz*s],rotY=Math.atan2(-dz,dx);
+    const frame=0x263036, glass={tex:'glass',color:0xc9d5d7};
+    function trim(s,h,w,d=.082){
+      const [x,z]=pt(s);K.box({x,z,y:y+h[0],w,h:h[1]-h[0],d,rotY,mat:frame,solid:false});
+    }
+    for(const [u,v] of [[0,.27],[.73,1]]){
+      wall(pt(len*u),pt(len*v),bottom+.08,head-.11,glass,true);
+      trim(len*(u+v)*.5,[bottom+.42,bottom+.46],len*(v-u));
+      for(const t of [u,(u+v)*.5,v])trim(t*len,[bottom,head],.055,.10);
+    }
+    trim(len*.5,[head-.1,head+.27],len,.17);
+    const [x,z]=pt(len*.55);
+    K.sign('대형 캐리어 보관함',{x,z,y:y+head+.05,w:Math.min(len-.3,2.95),h:.19,
+      bg:'#222b32',fg:'#fff6e5',pxPerM:160,rotY,twoSided:true,offset:.092});
+  };
+  frameRun(plan(577,998.5),plan(577,1056.2),0,3.12);
+  // Keep the final wall as the play-space boundary. The public plan proves the
+  // opening toward G5 but does not include the independent arcade-side geometry.
+  // No invisible collision edge and no route exposing an unsupported floor.
   wall(westSides[0].at(-1),westSides[1][0],0,4.45,0xd8d0c1);
+  const lockStart=plan(475,998.8),lockEnd=plan(551,998.8);
+  const w=Math.hypot(lockEnd[0]-lockStart[0],lockEnd[1]-lockStart[1]);
+  const ux=(lockEnd[0]-lockStart[0])/w,uz=(lockEnd[1]-lockStart[1])/w,nx=-uz,nz=ux;
+  // Select the cabinet's front normal using the mapped public corridor.
+  const toward=plan(505,1018),face=Math.sign((toward[0]-lockStart[0])*nx+(toward[1]-lockStart[1])*nz);
+  const cab=(s,t,h,width,depth,hei,mat,solid=false)=>{
+    const x=lockStart[0]+ux*s+nx*t*face,z=lockStart[1]+uz*s+nz*t*face;
+    return K.box({x,z,y:y+h,w:width,d:depth,h:hei,rotY:Math.atan2(-uz,ux),mat,solid});
+  };
+  const run=7*.77;
+  cab(run*.5,.37,.08,run,.74,2.01,0x2c3134,true);
+  for(let column=0;column<7;column++)for(let row=0;row<2;row++){
+    const s=(column+.5)*.77,h=.13+row*.94;
+    cab(s,.754,h,.738,.034,.912,(column+row)%3===0?0x646963:0x515754);
+    cab(s+.196,.781,h+.455,.06,.028,.088,0x242a2c);
+    cab(s+.227,.793,h+.600,.094,.020,.085,0xb5b5a9);
+  }
+  cab(run+.35,.33,.10,.66,.66,2.02,0x33383a,true);
+  cab(run+.35,.683,1.24,.40,.035,.44,{tex:'emit',color:0x92a7b9});
+  const [loX,loZ]=plan(501,1003);
+  K.sign('무인 물품보관함',{x:loX,z:loZ,y:y+2.34,w:3.7,h:.29,rotY:Math.atan2(nx*face,nz*face),
+    bg:'#353a3c',fg:'#fff6e3',sub:'대형 캐리어 전용',pxPerM:135});
   for(const side of [-1,1])wall(cafePoint(3.12*side,-.08),cafePoint(3.12*side,-2.23),0,4.45,0xbcb1a0);
   wall(cafePoint(-3.16,-2.23),cafePoint(3.16,-2.23),0,4.45,0xb49b7b);
   // Low counters and seats are contained on the cafe side of the court.
