@@ -3011,6 +3011,18 @@ function buildGardenTerrain(K) {
       }
       K.withTerrainSurface(onWalk,()=>K.slab([P(a,at(a)-.82),P(b,at(b)-.82),
         P(b,at(b)+.82),P(a,at(a)+.82)],0,{mat:'garden-grey-paving',under:false,edge:false,ceil:false}));
+      // Only the raised landing gets a visible exposed kerb. Follow the
+      // same graded surface as the slabs; this is a face, not another floor
+      // or a blocker across either end of the pedestrian route.
+      if(a>=175 && b<=208) {
+        const outer=u=>P(u,at(u)+.82);
+        const [ax,az]=outer(a),[bx,bz]=outer(b);
+        const ya=onWalk(ax,az),yb=onWalk(bx,bz);
+        const base=u=>worldHeight(u,at(u)+.82)+.006;
+        const normal=[-(bz-az),0,bx-ax], len=Math.hypot(normal[0],normal[2]);
+        K.withTerrainSurface(0,()=>K.quad(0x8a8275,[[ax,base(a),az],[bx,base(b),bz],
+          [bx,yb,bz],[ax,ya,az]],[normal[0]/len,0,normal[2]/len]));
+      }
     }
   }
   // Game wayfinding only. Both panels stand outside the walk and existing

@@ -417,10 +417,26 @@ export function build(K) {
     box(u, 15.4, 3.45, 1.85, .06, .15, { tex: 'emit', color: 0xffcf80 }, { solid: false });
   }
   sign('출입구', 53, 16.08, 3.28, 1.3, .3, 0, { bg: '#303a37', fg: '#e4d7b4' });
-  // Recessed steel portal: the real rounded slots belong in the door leaves,
-  // not in transom windows. Leaves open on approach and leave a 2.7 m route.
-  box(36, 15.86, 3.3, 4.8, .2, 1.5, 'ge-rusted-steel', { solid: false });
-  for (const u of [33.9, 38.1]) box(u, 15.86, 0, .6, .22, 3.3, 'ge-rusted-steel');
+  // The actual frame is set behind a deep concrete lintel. Model the
+  // surfaces someone sees walking past the threshold, not a second sign
+  // laid over the brick. Keep the original collision opening and level sill.
+  const portal = 15.58, doorCladding = 'ge-rusted-steel';
+  const renderOnly = { solid: false }, soffit = 0x575852;
+  box(36, portal, 3.30, 4.76, .10, 1.50, doorCladding, renderOnly);
+  for (const side of [-1,1]) {
+    box(36+side*1.88, portal, 0, 1.06, .10, 3.30, doorCladding);
+    box(36+side*1.37, portal+.07, .012, .06, .13, 3.29, 0x262f32, renderOnly);
+    box(36+side*2.37, 15.79, 0, .09, .52, 4.80, brick, renderOnly);
+  }
+  box(36, portal+.062, 3.28, 4.79, .11, .075, 0x404548, renderOnly);
+  box(36, 15.79, 4.77, 4.78, .52, .045, soffit, renderOnly);
+  box(36, 15.89, .004, 2.70, .80, .014, 0x474943, renderOnly);
+  for(const u of [34.6,37.4]){
+    const [x,z]=W(u,16.25);
+    // Sheltered recessed spots use the same tiled light budget as street
+    // lamps; no additional Three scene lights or street-wide exposure change.
+    parkingKit.streetLight?.(x,gardenLevel+4.75,z,.105);
+  }
   const doorMap = doorCanvas ? new K.THREE.CanvasTexture(doorCanvas) : null;
   if (doorMap) doorMap.colorSpace = K.THREE.SRGBColorSpace;
   const doorMat = new K.THREE.MeshStandardMaterial({ color: doorMap ? 0xffffff : 0x61717a, map: doorMap, roughness: .72, metalness: .38, side: K.THREE.DoubleSide });
@@ -430,7 +446,7 @@ export function build(K) {
     const p = new Path(); p.moveTo(x + r, y); p.lineTo(x + w - r, y); p.quadraticCurveTo(x + w, y, x + w, y + r); p.lineTo(x + w, y + h - r); p.quadraticCurveTo(x + w, y + h, x + w - r, y + h); p.lineTo(x + r, y + h); p.quadraticCurveTo(x, y + h, x, y + h - r); p.lineTo(x, y + r); p.quadraticCurveTo(x, y, x + r, y); return p;
   }
   for (const side of [-1, 1]) {
-    const group = new K.THREE.Group(), [x, z] = W(36 + side * 1.35, 15.84), leafX = side < 0 ? 0 : -1.35;
+    const group = new K.THREE.Group(), [x, z] = W(36 + side * 1.35, portal + .015), leafX = side < 0 ? 0 : -1.35;
     group.position.set(x, 0, z); group.rotation.y = ROT;
     const shape = roundedPath(K.THREE.Shape, leafX, .04, 1.35, 3.24, .09);
     shape.holes.push(roundedPath(K.THREE.Path, leafX + .28, .28, .78, 2.72, .18));
@@ -443,11 +459,11 @@ export function build(K) {
     K.onFrame((dt, t, player) => { const du = player.x - x, dv = player.z - z; const target = ROT + (du * du + dv * dv < 7.3 ? side * 1.35 : 0); group.rotation.y += (target - group.rotation.y) * Math.min(1, dt * 6); });
   }
   // Shallow offsets make the brand read as raised metal letters.
-  sign("DEVIL'S DOOR", 36.02, 15.99, 4.02, 2.3, .44, 0, { bg: null, fg: '#292722', bold: true });
-  sign("DEVIL'S DOOR", 36, 16.025, 4.04, 2.3, .44, 0, { bg: null, fg: '#bba180', bold: true });
-  sign('BREWERY', 36, 16.03, 3.73, 1.25, .15, 0, { bg: null, fg: '#b39c7c' });
+  sign("DEVIL'S DOOR", 36.02, portal+.059, 3.96, 2.3, .39, 0, { bg: null, fg: '#282824', bold: true });
+  sign("DEVIL'S DOOR", 36, portal+.085, 3.98, 2.3, .39, 0, { bg: null, fg: '#b09a7e', bold: true });
+  sign('BREWERY', 36, portal+.085, 3.71, 1.18, .14, 0, { bg: null, fg: '#b39c7c' });
   sign(['영업시간 안내', '문 앞 안내문을 확인해 주세요'], 38.08, 16.0, 1.65, .42, .35, 0, { bg: '#e9e3d7', fg: '#382c26' });
-  box(36, 16.05, 4.82, 5.4, .8, .3, 0x8c8980, { solid: false });
+  box(36, 16.04, 4.81, 5.4, .90, .36, 0x8c8980, renderOnly);
   cylinder(33.05, 16.1, 0, .29, 6.3, { tex: 'metal', color: 0x778184 });
   box(32.75, 16.02, .5, .045, .06, 3.7, { tex: 'emit', color: 0xa62b26 }, { solid: false });
   box(39.6, 16.02, 4.83, 2, .65, 1, 0x999990, { solid: false });
@@ -457,7 +473,7 @@ export function build(K) {
   cylinder(38.35, 16.25, 3.12, .08, .08, 0x212826, { solid: false });
   sign(['데블스도어', '수제맥주', '식사 메뉴'], 39.15, 16.1, 1.9, .45, .7, 0, { bg: '#573b30', fg: '#d4ba8e', box: .04 });
 
-  // Brick arcade, dark standing-seam eave, framed posters and warm wall lamps.
+  // Brick arcade, dark standing-seam eave and warm wall lamps.
   slab(18, 15.9, 63, 18.9, 0, { mat: { tex: 'ge-pavers', gloss: .42 }, thick: .12 });
   box(40.5, 17.05, 5.85, 45, 3.4, .18, 0x353b38, { solid: false });
   for (const u of [19.1, 23.4, 27.4, 31.4, 39.2, 43.2, 47.2, 55, 59, 62.6]) {
@@ -465,7 +481,6 @@ export function build(K) {
     beam([u, 3.3, 16.55], [u, 3.3, 16.88], .045, steel);
     cylinder(u, 16.88, 3.16, .2, .07, 0x343b35, { solid: false });
     cylinder(u, 16.88, 3.14, .16, .025, { tex: 'emit', color: 0xffce7e }, { solid: false });
-    if (u !== 31.4) sign(['DEVIL’S DOOR', '수제맥주 · 식사'], u, 16.55, 2.05, .44, .65, 0, { bg: '#e6d5b9', fg: '#54392a', box: .045 });
   }
   for (const [a, b] of [[19, 31], [40, 50], [55, 63]]) {
     box((a + b) / 2, 19.25, 0, b - a, .65, .62, { tex: 'darkstone', color: 0xb2a18a, gloss: .35 });
