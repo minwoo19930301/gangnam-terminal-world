@@ -1,3 +1,4 @@
+import {registerNewcoreSamples} from './newcore_merchandise.js';
 import {ashleyEntrance} from '../../assets/models/newcore-ashley-entry/model.js';
 import {oksobanReception} from '../../assets/models/newcore-oksoban-entry/model.js';
 import {placeCafeFront} from '../../assets/models/newcore-mamas/model.js';
@@ -64,6 +65,12 @@ function localFrame(K, F) {
   const person = (u, y, v, opts = {}) => { const [x, z] = P(u, v); K.person(x, y, z, { rotY: angle, ...opts }); };
   return { ...F, K, B, S, Q, wall, cyl, person };
 }
+// Register purchase points with the permanent floor, before its furniture streams in.
+function shopContact(F, name, floor, u, y, v) {
+  const [x, z] = F.P(u, v);
+  F.K.interact({ x, y, z, floor, r: 1.65, shop: name, label: name + ' · 상품 보기' });
+}
+
 function textures(K) {
   registerFloorFinishes(K);
   K.texture('newcore-cart-belt', 128, 128, (g, w, h) => {
@@ -548,7 +555,7 @@ function foodTextures(K) {
     g.beginPath(); g.moveTo(104, 44); g.lineTo(89, 68); g.lineTo(124, 81); g.lineTo(135, 109); g.moveTo(103, 52); g.lineTo(129, 61); g.lineTo(147, 45); g.moveTo(104, 72); g.lineTo(84, 110); g.stroke();
     g.font = 'bold 62px sans-serif'; g.fillText('←', 165, 80);
   }, [1, 1]);
-  const tenants = ['오근내 닭갈비', 'RIMINI', 'STEAK US', 'PhởVua', 'PizzaMall', '한성돈까스', '솥내음', '반궁', '봉혜자 별미요릿집', '평양옥', '신룽푸 마라탕', 'Perché no!!', '백미당', '두끼', '육된장', 'CHAI797 Plus', 'CAFÉ MAMAS', 'meal°', 'STARBUCKS', 'FRANGERIE'];
+  const tenants = ['오근내 닭갈비', 'RIMINI', 'STEAK US', 'PhởVua', 'PizzaMall', '한성돈까스', '솥내음', '반궁', '봉혜자 별미요릿집', '평양옥', '신룽푸 마라탕', 'Perché no!!', '백미당', '두끼', '옥된장', 'CHAI797 Plus', 'CAFÉ MAMAS', 'meal°', 'STARBUCKS', 'FRANGERIE'];
   K.texture('newcore-directory', 1536, 1024, (g, w, h) => {
     g.fillStyle = '#293832'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c5b379'; g.lineWidth = 3; g.strokeRect(56, 42, w - 112, 179); g.strokeRect(63, 49, w - 126, 165);
     g.textAlign = 'center'; g.fillStyle = '#d4be80'; g.font = 'italic 44px serif'; g.fillText('Select Dining', w / 2, 88);
@@ -559,7 +566,7 @@ function foodTextures(K) {
   K.texture('newcore-food-map', 1536, 960, (g, w, h) => {
     g.fillStyle = '#f6f2e9'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.fillStyle = '#62503f'; g.font = 'italic 52px serif'; g.fillText('Select Dining', w / 2, 82); g.font = 'bold 82px serif'; g.fillText("KIM'S FOOD STREET", w / 2, 174);
     g.strokeStyle = '#263333'; g.lineWidth = 35; g.beginPath(); g.moveTo(80, 335); g.lineTo(410, 335); g.lineTo(410, 690); g.lineTo(1350, 690); g.moveTo(410, 690); g.lineTo(200, 750); g.lineTo(90, 870); g.moveTo(680, 690); g.lineTo(680, 335); g.lineTo(1450, 335); g.moveTo(1160, 335); g.lineTo(1160, 690); g.moveTo(680, 690); g.lineTo(820, 807); g.lineTo(1100, 807); g.lineTo(1310, 690); g.stroke();
-    const shops = [['평양옥', 275, 430], ['봉혜자', 525, 540], ['오근내 닭갈비', 270, 620], ['두끼', 525, 342], ['반궁', 600, 630], ['STEAK US', 775, 580], ['한성돈까스', 900, 570], ['솥내음', 1030, 423], ['PhởVua', 1030, 565], ['육된장', 1110, 620], ['STARBUCKS', 1360, 595], ['스시마우', 1235, 595], ['PizzaMall', 380, 850], ['신차이', 610, 840], ['RIMINI', 1320, 850], ['Perché no!!', 875, 754], ['용호낙지', 805, 425], ['명동손칼국수', 940, 284], ['코아손만두', 1180, 284], ['임선생 비빔밥', 1390, 284]];
+    const shops = [['평양옥', 275, 430], ['봉혜자', 525, 540], ['오근내 닭갈비', 270, 620], ['두끼', 525, 342], ['반궁', 600, 630], ['STEAK US', 775, 580], ['한성돈까스', 900, 570], ['솥내음', 1030, 423], ['PhởVua', 1030, 565], ['옥된장', 1110, 620], ['STARBUCKS', 1360, 595], ['스시마우', 1235, 595], ['PizzaMall', 380, 850], ['신차이', 610, 840], ['RIMINI', 1320, 850], ['Perché no!!', 875, 754], ['용호낙지', 805, 425], ['명동손칼국수', 940, 284], ['코아손만두', 1180, 284], ['임선생 비빔밥', 1390, 284]];
     shops.forEach(([name, x, yy], i) => { g.fillStyle = ['#914d33', '#355c48', '#403a32'][i % 3]; g.font = 'bold 26px sans-serif'; g.fillText(name, x, yy, 175); });
     g.fillStyle = '#f7f3e6'; g.font = '24px sans-serif'; g.fillText('식당가 통로', 790, 699); g.fillText('킴스클럽 가는 길 →', 1300, 699);
   }, [1, 1]);
@@ -648,7 +655,7 @@ function planter(F, u, y, v, w) {
 
 function foodRoom(F, ci) {
   const { K, L, W, Q, B, S, wall, cyl, person } = F, y = K.LEVELS.B1;
-  const names = ['오근내 닭갈비', '봉혜자 별미요릿집', '솥내음', '한성돈까스', 'PhởVua', '육된장'];
+  const names = ['오근내 닭갈비', '봉혜자 별미요릿집', '솥내음', '한성돈까스', 'PhởVua', '옥된장'];
   const us = [-30, -18, -6, 6, 18, 30];
   // Photo08 puts Sotnaeum beside/behind PhởVua, reached from a side aisle.
   // Keep its complete fitted bay, turned into the rear inset; these metre
@@ -668,6 +675,20 @@ function foodRoom(F, ci) {
   }
   K.zone({ name: '킴스 푸드 스트리트', floor: 'B1', sub: '솥내음 · 봉혜자 · 공용 좌석', poly: Q(-L / 2 + 1, 1, L / 2 - 1, 21), y0: y, y1: -2.7, priority: 2 });
   K.zone({ name: '킴스 푸드 스트리트', floor: 'B1', sub: '솥내음 · 안쪽 통로', poly: Q(9.5, 21, 20.5, W - 0.1), y0: y, y1: -2.7, priority: 2 });
+  us.forEach((u, i) => {
+    const room = i === 2 ? sot : i === 4 ? pho : F;
+    if (names[i] === '한성돈까스') registerNewcoreSamples(room,names[i],'B1',y,u+.7,3.72,y+1.01);
+    // The pho stools face a second service counter at the front of that bay.
+    shopContact(room, names[i], 'B1', i === 4 ? u + 3.9 : u + 1, y, i === 4 ? 10.6 : 4.7);
+  });
+  const rearCounters = [
+    ['PizzaMall', -7, W - 3, false], ['신차이', 18, 3.3, true],
+    ['RIMINI', -6, 3.3, true], ['STARBUCKS', 26, W - 3, false],
+  ];
+  for (const [name, u, counterV, moved] of rearCounters) {
+    if (name === 'RIMINI') registerNewcoreSamples(F,name,'B1',y,u+2.8,counterV+.19,y+.95);
+    shopContact(F, name, 'B1', u + 3, y, counterV + (moved ? 1 : -1));
+  }
   // Separate exposed ceiling below the 6m structural floor interval.
   K.hpoly(C.black, F.p, y + 3.35, false, [ci.hole,ci.transfers[0].hole]);
   for (let u = -32; u < L / 2 - 4; u += 16) B(u, y, 21.5, 0.65, 3.35, 0.65, 0xd5cbb5);
@@ -727,10 +748,8 @@ function foodRoom(F, ci) {
       const inBranch = u > 8 && u < 14;
       table(F, inBranch ? u + 25 : u, y, inBranch ? 24 : 19, Math.round(u) % 3 === 0);
     }
-    for (const [i, name] of ['PizzaMall', '신차이', 'RIMINI', 'STARBUCKS'].entries()) {
-      const moved = i === 1 || i === 2;
-      const u = i === 1 ? 18 : i === 2 ? -6 : -7 + i * 11;
-      const counterV = moved ? 3.3 : W - 3, tableV = moved ? 7.6 : W - 7.4;
+    for (const [i, [name, u, counterV, moved]] of rearCounters.entries()) {
+      const tableV = moved ? 7.6 : W - 7.4;
       B(u, y, counterV, 8.6, 0.95, 1.1, C.wood);
       S(name, u, y + 2.35, moved ? 11.3 : W - 3.65, 7.5, 0.6, '#35423c', moved ? { rotY: F.angle } : {});
       for (const du of [-2.4, 1.2]) table(F, u + du, y, tableV, i % 2 === 0);
@@ -765,6 +784,13 @@ function retail(F, number) {
   // In 1관 the south end wall (with its street door) closes the bank bay; a last partition would leave a 4 m blank strip.
   for (let i = 0; i <= names.length; i++) { if (number === 1 && i === names.length) continue; const u = -L / 2 + 4 + i * span; wall(u, 1, u, depth, 0, 3.45, { mat: 0xe6dfd3, thick: 0.12 }); }
   for (let u = -L / 2 + 15; u < L / 2 - 5; u += 14) B(u, 0, depth + 6, 0.62, 4.8, 0.62, 0xe4ddce);
+  names.forEach((name, i) => {
+    if (['OLIVE YOUNG', '아웃도어', 'Black&White', 'FRANGERIE', 'luxury gallery'].includes(name)) {
+      const u = -L / 2 + 4 + (i + .5) * span;
+      registerNewcoreSamples(F,name,'1F',0,u+.60,depth-.87,.92);
+      shopContact(F, name, '1F', u+.9, 0, depth-.2);
+    }
+  });
   K.detail({ name: number + '관 1층 매장', floor: '1F', poly: F.p, y0: 0, y1: 5 }, () => {
     names.forEach((name, i) => {
       const u = -L / 2 + 4 + (i + 0.5) * span;
@@ -975,6 +1001,7 @@ function market(F, ci) {
   // Preserve the real-kit stair void in the lower visual ceiling as well.
   K.hpoly(0xb8b8b3, F.p, y + 3.65, false, [ci.hole,ci.transfers[0].hole]);
   registerDeli(F,y,deliV,ci.transfers[0]);
+  shopContact(F, '델리 바이 애슐리', 'B1', 5, y, deliV - 1);
   const unseen=['top','bottom','n','s','e','w'];
   for(let i=0;i<deliDishes.length;i++){
     B(i*5,y,deliV,2.90,.86,1.265,C.wood,{skip:unseen});
@@ -1168,6 +1195,7 @@ function kimsHall(F, ci) {
     const u = -L / 2 + 4 + (i + 0.5) * span;
     for (const du of [-span / 2, span / 2]) wall(u + du, 1.2, u + du, 10.3, 0, 4.2, { mat: 0xc7b99f, thick: 0.14 });
     wall(u - span / 2, 10.3, u + span / 2, 10.3, 0, 3.7, { mat: 'glass', thick: 0.08, openings: [{ at: span / 2, w: 2.2, y0: 0, y1: 2.8 }] });
+    registerNewcoreSamples(F,name,'1F',0,u,3.04,.95);
     K.zone({ name, floor: '1F', sub: '뉴코아 3관', poly: Q(u - span / 2, 1, u + span / 2, 10.3), y0: 0, y1: 5.8, priority: 2 });
   });
   K.hpoly(C.black, F.p, 5.6, false, [ci.hole]);
@@ -1362,6 +1390,14 @@ function upperSalesFloor(F, num, floor, top) {
       const hotpot = num === 1 && floor.label === '5F' && label === '옥소반';
       const [accent, wall] = (adidasGolf||akGolf) ? [0x252626,0xd5d3cc] : hotpot ? [0x9e4831, 0xc3b5a2] :
         kind === 'rail' ? clothingFinishes[(i + side + num) % 3] : finishes[kind];
+      // In the open Modern House department the customer buys at the photographed display.
+      // Clothing and restaurant points stay inside their own frontage, across from the central aisle.
+      if (provence) shopContact(F, '모던하우스 주방용품', floor.label, u + (span - 1.35) * .27, y, front - inset * (depth * .70 - 1.35));
+      else if (picnic || kidsRoom) shopContact(F, '모던하우스 ' + label, floor.label, u, y, front - inset * (depth * .36 - 1.4));
+      else if (num === 1 && floor.label === '4F') shopContact(F, '모던하우스 ' + label, floor.label, u, y, front - inset * .75);
+      else if (kind === 'rail' || kind === 'golf' || kind === 'dining' || kind === 'kids') {
+        shopContact(F, label, floor.label, u, y, front - inset * .75);
+      }
       const back = front - inset * depth;
       const bayWidth = span - 1.35;
       B(u, y + .015, front - inset * depth / 2, bayWidth, .018, depth, side ? 0xd8d1c3 : 0xe9dece, { solid:false });

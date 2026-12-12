@@ -1,4 +1,11 @@
 {
+ "shop_merchandise_20261212": {
+  "sources": ["https://gotomall.kr/gotomall/map", "https://gotomall.kr/stores?view=all", "https://gotomall.kr/stores?feature=food&section=menus"],
+  "placement": "A~D열 점포는 운영사 360도 안내도의 이웃 호수 순서와 게임 통로의 점포 폭을 맞췄다. 추정한 출입문에는 위치 추정이라고 표시한다. 서쪽·중앙·동쪽 안내판에서는 개별 출입문 위치를 확정하지 못한 점포도 상호와 호수로 찾을 수 있다.",
+  "stock": "운영사 점포 사진과 지점 메뉴, 방문 기록에 나온 품목을 점포 호수에 연결했다. 사진에 날짜가 없으면 촬영일 미상, 업종만 확인되면 업종 예시로 표시한다. 운영사 검색 키워드는 판매 근거에서 제외했다. 같은 상호라도 호수가 다르면 각각의 근거를 따른다.",
+  "A-125": {"상호":"틸다블루","공식 안내":"https://gotomall.kr/stores/993869af-caa9-4d5e-bac9-a41c35fe2b47","세안비누 방문 기록":"https://m.blog.naver.com/nonadri/222910284580","황동 수세미 구매 기록":"https://m.blog.naver.com/ppak0131/222968111775","배치":"기존 침구·소품 진열과 줄무늬 차양 앞에 방문 기록에서 확인한 두 품목을 놓았다. 개별 상품 진열 위치와 수량은 재구성이다."},
+  "walk_corrections": "보행 #194의 간판은 선경아트이다(D-128~130). #196의 흰 공기와 접시가 보이는 mai를 사진에 보이는 D138 표식만으로 해당 호수라 단정할 수 없다. 운영사 안내의 마이는 D-133, D-138은 로제이다. 두 점포를 별도로 다룬다."
+ },
  "south_pinkline_20261212": {
   "서울시 사진": "https://mediahub.seoul.go.kr/uploads/mediahub/2026/01/OsYBVkpKliTApVoRLgGZKzKlGqMXxcNs.jpg",
   "서울시 기사": "https://mediahub.seoul.go.kr/archives/2016771",

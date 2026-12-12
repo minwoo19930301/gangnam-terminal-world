@@ -1,13 +1,13 @@
 import { courtPaving, courtPlants, courtTables } from '../../assets/models/famille-atrium/model.js';
 import { buildAtriumArt } from './famille_atrium_art.js';
 import { diningRoom } from './famille_dining.js';
-import { buildFourb } from './famille_dining_a.js';
+import { buildFourb, registerFourbCounter } from './famille_dining_a.js';
 
 const cx = -47, cz = 214.6;
 const y2 = 5, y3 = 9.6, roofY = 23.4;
-// The avenue past the flower shop and emart arrives from the north. The
-// café and the moving stairs share that axis; the dome stays on its OSM drum.
-const courtX = -42.6, boardingZ = 197.8, landingZ = 208.8, onwardZ = 212.4, reserveZ = 220.8;
+// The right-hand aisle from Gate 1 opens between Hoho and See’s. The paired
+// flights meet that aisle inside the fixed footprint of the Starbucks pavilion.
+const courtX = -45.8, boardingZ = 197.8, landingZ = 208.8, onwardZ = 212.4, reserveZ = 220.8;
 const laneOffset = 5.2, flightWidth = 1.45;
 const rectangle = (x0,z0,x1,z1) => [[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
 
@@ -39,11 +39,11 @@ function suspendedFlight(K, x, z0, z1, ya, yb, dir, tube) {
   K.phys.addRamp(x,z0,x,z1,w/2,ya,yb,{steps:true,move:[0,travel*speed],tag:'centralcity'});
 }
 
-export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,mouthEast,wallB1,ceiling,entryTubeWorld}) {
+export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorner,wallB1,ceiling,entryTubeWorld,cafeDatum}) {
   const basement=K.LEVELS.B1, eave=13.1;
   // Exact rim segments shared with the arcade and upper terrace (OSM 593858530).
-  const [east,middle,landing,north,west]=round.slice(6,11);
-  const join=[mouthWest,mouthEast,east,middle,landing,north,west];
+  const [east,middle,landing,north,shoulder,west]=round.slice(6,12);
+  const join=[mouthWest,gardenCorner,east,middle,landing,north,shoulder,west];
   const tile={tex:'tile',color:0xe6d9c2,gloss:.4};
   K.slab(join,0,{mat:tile,under:false,ceil:false,thick:.10});
   // The occupied exterior 2F terrace forms the middle of this ceiling. Its
@@ -51,29 +51,47 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,mouthEast,
   const apronEdge=P(202.6,19), stairEdge=P(210.25,22.69);
   const axis=[Math.sin(Math.atan2(.3639,.9315)),Math.cos(Math.atan2(.3639,.9315))];
   const localS=p=>(p[0]+135.7)*axis[0]+(p[1]-9.9)*axis[1];
-  const fraction=(210.25-localS(mouthEast))/(localS(east)-localS(mouthEast));
-  const stairEnd=mouthEast.map((n,i)=>n+(east[i]-n)*fraction);
+  const fraction=(210.25-localS(gardenCorner))/(localS(east)-localS(gardenCorner));
+  const stairEnd=gardenCorner.map((n,i)=>n+(east[i]-n)*fraction);
   const glazed={tex:'glass',color:0xaad0c0};
   const at=(p,y)=>[p[0],y,p[1]];
-  function clerestory(poly,heights){
-    const points=poly.map((p,i)=>at(p,heights[i]));
-    for(let i=1;i<points.length-1;i++)K.quad(glazed,[points[0],points[i],points[i+1],points[i+1]],[0,1,0]);
-    for(let i=0;i<points.length;i++)entryTubeWorld(points[i],points[(i+1)%points.length],.12,0x536b60);
-    for(let i=2;i<points.length-1;i++)entryTubeWorld(points[0],points[i],.075,0x597467);
-  }
-  clerestory([mouthWest,apronEdge,landing,north,west],[4.78,4.78,8.3,8.9,9.0]);
-  clerestory([stairEdge,stairEnd,east,middle],[4.79,4.79,8.9,8.3]);
-  for(const [a,b] of [[mouthWest,west],[stairEnd,east],[apronEdge,landing],[stairEdge,middle]]){
-    const high=(b===west||b===east)?8.9:8.3;
-    const side=[at(a,4.66),at(b,4.66),at(b,high)];
-    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
-    K.quad(glazed,[...side,side[2]],[dz/len,0,-dx/len]);
-    for(const f of [.25,.50,.75]){
-      const point=a.map((v,i)=>v+(b[i]-v)*f);
-      entryTubeWorld(at(point,4.66),at(point,4.66+(high-4.66)*f),.075,0x586e62);
+  // Match each bay to a facet of the pavilion. The angled panes, crossbars
+  // and jambs share their endpoints, including the high edge over the bakery.
+  const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  function clerestory(start,end,ridge) {
+    const sill=4.78, bottom=4.66, steel=0x405d54;
+    const foot=i=>at(lerp(start,end,i/(ridge.length-1)),sill);
+    for(let i=0;i<ridge.length;i++){
+      const a=foot(i),b=ridge[i];
+      entryTubeWorld(a,b,.14,steel);
+      if(i===0 || i===ridge.length-1){
+        const lowA=[a[0],bottom,a[2]],lowB=[b[0],bottom,b[2]];
+        const dx=b[0]-a[0],dz=b[2]-a[2],len=Math.hypot(dx,dz);
+        K.quad(glazed,[lowA,lowB,b,a],[dz/len,0,-dx/len]);
+        for(const f of [.25,.50,.75,1])
+          entryTubeWorld(lerp(lowA,lowB,f),lerp(a,b,f),.075,steel);
+      }
+      if(!i)continue;
+      const c=foot(i-1),d=ridge[i-1];
+      // The perimeter kinks at each upper post. Split the lower rail into
+      // four panes across the slope so transverse glazing bars follow it.
+      for(let bay=0;bay<4;bay++){
+        const l=lerp(c,d,bay/4),r=lerp(a,b,bay/4);
+        const l2=lerp(c,d,(bay+1)/4),r2=lerp(a,b,(bay+1)/4);
+        for(const face of [[l,r,r2],[l,r2,l2]]){
+          const normal=new K.THREE.Triangle(...face.map(v=>new K.THREE.Vector3(...v))).getNormal(new K.THREE.Vector3());
+          if(normal.y<0)normal.negate();
+          K.quad(glazed,[...face,face[2]],normal.toArray());
+          K.phys.addCeiling(face.map(([x,,z])=>[x,z]),face[0][1],{heights:face.map(p=>p[1])});
+        }
+        entryTubeWorld(l,r,bay===0?.14:.06,steel);
+      }
+      entryTubeWorld(d,b,.15,steel);
     }
   }
-  for(const [a,b] of [[mouthWest,west],[mouthEast,east]]){
+  clerestory(mouthWest,apronEdge,[at(west,8.7),at(shoulder,9),at(north,8.9),at(landing,8.3)]);
+  clerestory(stairEdge,stairEnd,[at(middle,8.3),at(east,8.9)]);
+  for(const [a,b] of [[mouthWest,west],[gardenCorner,east]]){
     K.wall(...a,...b,0,4.66,{mat:'ccFamBuffBrick',thick:.20});
     K.wall(...a,...b,.08,.26,{mat:0xc4b59a,thick:.23,solid:false});
     K.wall(...a,...b,3.92,4.06,{mat:0xece2cd,thick:.27,solid:false});
@@ -86,8 +104,13 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,mouthEast,
   // bridge. It clears a standing passenger before the lower flight reaches it.
   const left = courtX-6.7, right = courtX+6.7;
   const northRim = [[left,199.7],[courtX,200.4],[right,204.2]];
-  const wellTo = z => [...northRim,[right,z],[left,z]];
-  const voidPoly = wellTo(reserveZ);
+  // Above FOURB the 2F gallery turns around the back bar. The 3F café
+  // has a wider balcony over that bay; its seating and roof columns rest on
+  // this deck. The central well around the flights is open through both.
+  const cafeRim=[[left,landingZ],[left-4.1,landingZ],[left-4.1,212.6],[left-8.6,212.6],
+    [left-8.6,209.6],[left-5.4,205.4],[left-2.5,202.25],northRim[0]];
+  const lowerWell=[...northRim,[right,landingZ],...cafeRim.slice(0,-1)];
+  const voidPoly=[...northRim,[right,reserveZ],[left,reserveZ]];
   const lift={x:-60.0,z:216.4}, shaft=rectangle(lift.x-1.1,lift.z-1.1,lift.x+1.1,lift.z+1.1);
   const stairWell=rectangle(-55.05,223.12,-44,226.48);
   // The B1 pair follows the southern crescent, clear of FOURB and both public flights.
@@ -107,10 +130,60 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,mouthEast,
   K.slab(round,0,{mat:tile,under:ceiling,holes:[shaft,stairWell]});
   const cafeDeck = round;
   const upperWell = rectangle(left,onwardZ,right,reserveZ);
+  const lowerHoles=[lowerWell,upperWell,shaft], upperHoles=[voidPoly,shaft];
   K.slab(round,y2,{mat:{tex:'wood',color:0xbf9e77},under:0xe7ddce,thick:.30,
-    holes:[wellTo(landingZ),upperWell,shaft]});
+    holes:lowerHoles});
   K.slab(cafeDeck,y3,{mat:{tex:'wood',color:0xad8d65},under:0xe7ddce,thick:.30,
-    holes:[voidPoly,shaft]});
+    holes:upperHoles});
+
+  // Give each gallery a continuous recessed light and bronze reveal. The
+  // vertical bands fit within the thickness of the slab, below the combs.
+  function balconyEdge(poly,level) {
+    for(let i=0;i<poly.length;i++){
+      const a=poly[i],b=poly[(i+1)%poly.length];
+      const band=(base,height,thick,mat)=>K.wall(...a,...b,level+base,level+base+height,{mat,thick,solid:false});
+      band(-.32,.31,.075,0x605043);
+      band(-.29,.047,.09,{tex:'emit',color:0xffdfaf});
+      band(-.23,.16,.102,0xd2b99a);
+      band(-.075,.058,.12,0x896e50);
+    }
+  }
+  balconyEdge(lowerWell,y2);
+  balconyEdge(upperWell,y2);
+  balconyEdge(voidPoly,y3);
+
+  // Cut the oak battens at the actual opening edges. The same section
+  // through the deck works for the re-entrant bakery bay and the lift.
+  function soffit(level,holes){
+    const loops=[round,...holes];
+    const lamp={tex:'emit',color:0xffe6bd}, oak={tex:'wood',color:0xb5906d};
+    for(let row=-22;row<=22;row++){
+      const z=cz+row*.72,cuts=[];
+      for(const poly of loops){
+        for(let i=0;i<poly.length;i++){
+          const a=poly[i],b=poly[(i+1)%poly.length];
+          if((a[1]>z)===(b[1]>z))continue;
+          const slope=(b[0]-a[0])/(b[1]-a[1]);
+          // Keep both corners inside even on the shallow north edge.
+          cuts.push({x:a[0]+slope*(z-a[1]),inset:.23+Math.abs(slope)*.064});
+        }
+      }
+      cuts.sort((a,b)=>a.x-b.x);
+      for(let i=0;i<cuts.length;i+=2){
+        const lo=cuts[i].x+cuts[i].inset,hi=cuts[i+1].x-cuts[i+1].inset;
+        const x=(lo+hi)/2,w=hi-lo;
+        if(w<.5)continue;
+        K.box({x,z,w,d:.128,y:level-.415,h:.116,mat:oak,solid:false});
+        if(row%4===0&&w>1.4){
+          const n=Math.ceil(w/4);
+          for(let j=0;j<n;j++)K.box({x:x+w*((j+.5)/n-.5),z,w:w/n-.45,d:.062,
+            y:level-.441,h:.027,mat:lamp,solid:false});
+        }
+      }
+    }
+  }
+  soffit(y2,lowerHoles);
+  soffit(y3,upperHoles);
 
   function guard(a,b,level) {
     K.wall(...a,...b,level,level+1.02,{mat:'glass',thick:.04});
@@ -128,11 +201,13 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,mouthEast,
   }
   for(const level of [y2,y3]){
     for(let i=1;i<northRim.length;i++) guard(northRim[i-1],northRim[i],level);
-    for (const [x,z0] of [northRim[0],northRim.at(-1)]) {
-      if (level===y2) {
-        guard([x,z0],[x,landingZ],level);
-        guard([x,onwardZ],[x,reserveZ],level);
-      } else guard([x,z0],[x,reserveZ],level);
+    if(level===y2){
+      for(let i=1;i<cafeRim.length;i++)guard(cafeRim[i-1],cafeRim[i],level);
+      guard(northRim.at(-1),[right,landingZ],level);
+      for(const x of [left,right])guard([x,onwardZ],[x,reserveZ],level);
+    }else{
+      guard(northRim.at(-1),[right,reserveZ],level);
+      guard(northRim[0],[left,reserveZ],level);
     }
     railAcross(reserveZ,level,level===y3);
   }
@@ -162,7 +237,7 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,mouthEast,
       if(b[0]<-49) K.wall(...cut(-49),b[0]+ix,b[1]+iz,basement,basement+3.4,{mat:wallB1,thick:.3});
     }
     const wall=(lo,hi,mat,options={})=>K.wall(...a,...b,lo,hi,{mat,thick:.075,...options});
-    const upperBridge=i===7, arcade=i>=6&&i<=9, street=i===0;
+    const upperBridge=i===7, arcade=i>=6&&i<=10, street=i===0;
     const glass={tex:'glass',color:0xc4d8d2};
     if(!arcade){
       const openings=street?[{at:Math.hypot(b[0]-a[0],b[1]-a[1])/2,w:3.2,y0:0,y1:2.9}]:[];
@@ -198,9 +273,10 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,mouthEast,
     }
   }
 
-  // The bakery turns toward the arriving arcade, tucked against the eastern
-  // return. Its seating extends into the well between the moving stairs.
-  const room=diningRoom(K,[-41.1,187.8],-2.45,7.4,10.5,0,12);
+  // No. 12 is behind the Hoho / See’s row. Its counter faces diagonally
+  // towards the right-hand aisle and its tables share the open stair court.
+  const room=diningRoom(K,[-55.37,205.7],2.55,7.4,7.5,0,12);
+  registerFourbCounter(K,room,2.55,cafeDatum);
   K.detail({name:'포비 강남',floor:'1F',poly:room.poly,y0:0,y1:roofY},()=>{
     buildFourb(room);
   });
@@ -227,9 +303,12 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,mouthEast,
     const balconyX=left-2.7,balconyZ=landingZ+.9;
     const mapArrival=floor==='2F' ? {x:balconyX,z:balconyZ,y:y2,
       yaw:Math.atan2(balconyX-(courtX+1.6),balconyZ-(landingZ-1.8))} : undefined;
-    K.zone({place:'famille',name,floor,sub,poly:round,y0,y1,priority,mapArrival});
+    K.zone({place:'famille',name,floor,sub,poly:round,y0,y1,priority,mapArrival,shop:floor !== '1F'});
   }
   K.sign(['지하철 7호선 연결','파미에스테이션 1층 ↑'],{x:-45,z:200.2,y:basement+3,w:6,h:.9,bg:'#282923',fg:'#f0e6c8'});
-  K.spawn({place:'famille',group:'파미에스테이션',name:'포비 · 중앙광장',x:courtX+.4,z:195.8,y:0,yaw:Math.PI});
+  const [cafeX,cafeZ]=P(204.8,10.1);
+  const [barLeft,barRight]=room.poly.slice(2);
+  const cafeYaw=Math.atan2(cafeX-(barLeft[0]+barRight[0])/2,cafeZ-(barLeft[1]+barRight[1])/2);
+  K.spawn({place:'famille',group:'파미에스테이션',name:'포비 · 중앙광장',x:cafeX,z:cafeZ,y:0,yaw:cafeYaw});
   K.spawn({place:'famille',group:'파미에스테이션',name:'스타벅스 파미에파크R · 3층',x:cx,z:cz+7.7,y:y3,yaw:0});
 }

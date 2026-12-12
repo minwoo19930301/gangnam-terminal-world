@@ -173,7 +173,34 @@
   "id": "famille",
   "name": "파미에스테이션 동관",
   "round": 20,
-  "updated": "2026-11-23",
+  "updated": "2026-12-10",
+  "ceilings_and_exterior_20261210": {
+    "operator": "https://www.shinsegaecentral.com/famille",
+    "indoor_photos": [
+      "cc_famille/01_hoho_entrance_queue_hall_skylight.jpg",
+      "cc_famille/02_hoho_sign_slat_ceiling_from_outside.jpg",
+      "cc_famille/03_hoho_wide_wood_slat_ceiling.jpg"
+    ],
+    "outdoor_photos": [
+      "famille_back/07_famille_building_glass_roof_lawn.jpg",
+      "famille_back/08_famille_facade_arched_windows_night.jpg",
+      "famille_back/09_brick_wall_walkway_hedge_night.jpg"
+    ],
+    "observed": "호호식당 대기 공간의 밝은 격자 천장과 매장 안의 나무 살, 투명한 채광 지붕과 돔, 벽돌 아치와 짙은 처마, 후면 보행로의 벽등과 생울타리를 참고했다.",
+    "interpretation": "사진은 같은 구역의 마감 참고용이다. 후문 전체가 사진 속 건물과 같다고 가정하지 않았다. 조명 간격과 유리 지붕 단면, 후문 아케이드의 길이, 난간 및 창틀 치수는 설계도 실측값이 아니다. 정원과 원형관은 매장 바닥 표고를 공유하며 주변 도로의 지형 자료는 유지했다.",
+    "geometry_references": [
+      "https://github.com/StrandedKitty/streets-gl/blob/dev/src/lib/tile-processing/tile3d/builders/roofs/CurvedRoofBuilder.ts",
+      "https://github.com/tordanik/OSM2World/blob/master/core/src/main/java/org/osm2world/world/modules/building/GeometryWindow.java"
+    ],
+    "implementation": "Streets GL의 외곽선에 맞춘 곡면 분할 방식과 OSM2World의 창틀 단면 구성을 참고해 기존 지도 도구로 구현했다. 후문 유리 패널과 보, 천장 충돌면을 같은 곡선에서 계산하고 창문은 출입구를 제외한 기존 벽체 개구부에 맞췄다."
+  },
+  "honam_gate1_20261129": {
+    "plan": "https://www.shinsegaecentral.com/famille",
+    "storefronts": "운영사 1층 매장 목록의 크림라벨과 더블해피니스 정면 사진을 참고했다.",
+    "registration": "사용자가 호남선에서 걸어 본 방향으로 1게이트와 1층 약도를 맞췄다. 입구에서 앞줄 왼쪽은 더블해피니스(25번), 정면은 크림라벨(23번)이다. 오른쪽의 호호식당(21번)과 씨즈캔디(20번) 사이로 들어가면 뒤쪽 포비(12번)와 3층 스타벅스로 이어지는 에스컬레이터가 나온다.",
+    "adjacent_units": "25번 뒤는 진중우육면관(24번), 23번 뒤는 젤라띠젤라띠(22번), 20번 뒤는 키커피 컴퍼니(19번)로 연결한 배치다.",
+    "scale": "약도는 점포와 통로의 상대 배치를 보여준다. 정확한 점포 폭과 회전 지점의 거리는 기존 1게이트 계단과 원형관 외곽 사이에 맞춰 추정했다."
+  },
   "fourb_arcade_alignment_20261123": {
     "storefront_photo": "https://www.shinsegaecentral.com/famille/fourb",
     "reference": "사용자가 제공한 꽃집·이마트24 사이 복도 시점과 운영사 매장 사진을 기준으로 포비 바와 좌우 에스컬레이터의 위치를 조정했다.",

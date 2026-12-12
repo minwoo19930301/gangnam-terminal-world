@@ -3,7 +3,7 @@
 // usage: node tests/people-look.mjs
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { crowdModels, crowdBatch, lookOf, LOOKS, FAR_LOD } from '../js/crowd.js';
+import { crowdModels, streetModels, crowdBatch, lookOf, LOOKS, FAR_LOD } from '../js/crowd.js';
 import { lookFor, heightFor, SKIN } from '../js/people-look.js';
 import { createPedestrians, WALKER_FAR_LOD } from '../js/pedestrians.js';
 import { visitorInstances } from '../js/visitors.js';
@@ -75,7 +75,24 @@ assert.ok(C.walk.duration > 0.8 && C.walk.duration < 1.3, 'a walk cycle of about
 // ---- 3) the visitors: two levels, swapped by js/kit.js beyond FAR_LOD ----
 const people = Array.from({ length: 40 }, (_, i) => ({ x: i, y: 0, z: 0, h: 1.65, rotY: 0, sit: i % 5 === 0 }));
 const vm = visitorInstances(THREE, people, people.map((_, i) => i));
-assert.ok(vm.length <= 8, 'visitors use eight of the people: ' + vm.length);
+assert.deepEqual(vm.map(m => m.name).sort(), streetModels.map(m => 'Visitors ' + m.name).sort());
+const seats = visitorInstances(THREE, people.map(p=>({...p, sit:true, browse:true})), people.map((_,i)=>i));
+assert.equal(seats.length,5);
+for (const seat of seats) {
+  assert.notEqual(seat.name,'Visitors seoul-f02','no skirt clipping on seated poses');
+  const anim=seat.geometry.attributes.crowdAnim;
+  for(let i=0;i<seat.count;i++){
+    assert.equal(anim.getX(i),C.sit.start*100+C.sit.frames);
+    assert.equal(anim.getY(i),0,'no browsing turn while seated');
+  }
+}
+const uniform={shirt:0x24583b,pants:0x1c1c1f,outfit:'knit'};
+const [staff] = visitorInstances(THREE,[{x:0,y:0,z:0,...uniform}], [0]);
+assert.equal(staff.name,'Visitors seoul-m02','authored uniform uses the matching outfit');
+const attrs=staff.geometry.attributes;
+assert.equal(attrs.look.getX(0),LOOKS,'uniform opts out of accessories');
+assert.equal(new THREE.Color().fromBufferAttribute(attrs.topColor,0).getHex(),uniform.shirt);
+assert.equal(new THREE.Color().fromBufferAttribute(attrs.bottomColor,0).getHex(),uniform.pants);
 for (const m of vm) { assert.equal(m.userData.lodDistance, FAR_LOD); assert.equal(m.userData.lod.length, 2); assert.equal(m.geometry, m.userData.lod[0]); }
 
 // ---- 4) the walkers: near within FAR_LOD of the camera, far beyond (25 m out, 20 m back), none out of view ----

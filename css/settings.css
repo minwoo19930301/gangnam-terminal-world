@@ -1,0 +1,45 @@
+.hud-options { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; }
+#open-settings { padding:3px 0; margin-top:3px; border:0; background:none; color:#fff;
+  pointer-events:auto; cursor:pointer; font:inherit; font-size:12px; }
+#open-settings:hover { color:#ffbb80; }
+#open-settings kbd, #settings kbd { font:600 11px/1.4 system-ui,sans-serif; border:1px solid currentColor;
+  border-radius:4px; padding:0 4px; opacity:.8; }
+@media (hover:none) and (pointer:coarse) { #open-settings kbd, #settings kbd { display:none; } }
+#settings {
+  color-scheme:dark; --highlight:#ffaf63; color:#f8fafc; background:linear-gradient(135deg,#1e2835fa,#101720fa);
+  width:min(432px,calc(100% - 28px)); max-height:calc(100dvh - 26px); overflow:auto;
+  border:1px solid #ffffff29; border-radius:20px; padding:clamp(16px,4vw,26px);
+  box-shadow:0 18px 60px #0006; touch-action:pan-y; font-size:14px; font-weight:700;
+}
+#settings::backdrop { background:#060b155e; }
+#settings button { display:inline-flex; align-items:center; justify-content:center; color:inherit; background:none;
+  border:0; padding:0; font:inherit; cursor:pointer; border-radius:8px; min-width:32px; min-height:32px; }
+#settings button:hover { background:#ffffff17; }
+#settings svg { width:21px; height:21px; stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+#settings header { display:flex; justify-content:space-between; align-items:center; margin-bottom:19px; }
+#settings h2 { margin:0; font-size:22px; letter-spacing:-.04em; }
+#settings header button { color:#bac5d3; margin-right:-5px; }
+#settings fieldset { border:0; padding:0; margin:0 0 22px; min-width:0; }
+#settings legend { padding:0; margin-bottom:9px; }
+#settings time { color:var(--highlight); margin-left:5px; font-variant-numeric:tabular-nums; font-size:13px; }
+#settings fieldset div { display:grid; grid-auto-columns:1fr; grid-auto-flow:column; gap:6px; }
+#settings fieldset label { position:relative; cursor:pointer; }
+#settings fieldset input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+#settings fieldset span { display:flex; align-items:center; justify-content:center; gap:6px;
+  padding:11px 0; border-radius:10px; color:#ccd5e0; font-size:13px; background:#ffffff09; border:1px solid #ffffff1c; }
+#settings .time-mode span { flex-direction:column; }
+#settings fieldset label:hover span { background:#ffffff14; }
+#settings fieldset input:checked + span { color:var(--highlight); background:#ff9e431a; border-color:#ffae63; }
+#settings input:focus-visible + span, #settings button:focus-visible, #settings [type=range]:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+#settings .sound-row { display:flex; align-items:center; gap:10px; margin:2px 0 21px; }
+#settings .sound-row input { flex:1; min-width:0; cursor:pointer; accent-color:var(--highlight); }
+#settings output { min-width:40px; font-size:13px; text-align:right; font-variant-numeric:tabular-nums; color:#d4dfeb; }
+#settings .resume { width:100%; gap:9px; background:var(--highlight); color:#261c12; height:45px; font-size:15px; border-radius:10px; }
+#settings .resume:hover { background:#ffc183; }
+@media (max-width:360px) { #settings fieldset span { font-size:12px; } }
+@media (max-height:490px) {
+  #settings { padding-block:12px; }
+  #settings fieldset, #settings header, #settings .sound-row { margin-bottom:10px; }
+  #settings fieldset span { padding:7px 0; }
+  #settings .time-mode svg { display:none; }
+}

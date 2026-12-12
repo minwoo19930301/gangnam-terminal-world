@@ -2,6 +2,7 @@ import {detailModule} from '../detail-module.js';
 import {placeYukgakRestaurant} from '../../assets/models/gyeongbu-yukgak/model.js';
 import {placeHyodoShop} from '../../assets/models/gyeongbu-hyodo/model.js';
 import {placeWicker} from '../../assets/models/gyeongbu-basket-display/model.js';
+import {placeMarketGoods} from './flower-market-retail.js';
 import {flowerBank} from '../../assets/models/gyeongbu-flower-bank/model.js';
 import {clothingFront} from '../../assets/models/gyeongbu-clothing-fronts/model.js';
 import {placeWaitingCeiling} from '../../assets/models/gyeongbu-waiting-ceiling/model.js';
@@ -37,6 +38,7 @@ import {placeCushionBay} from '../../assets/models/concourse-fixtures/cushions.j
 import {placePackingCheckout} from '../../assets/models/daiso-checkout/place.js';
 import {registerCeramics} from '../../assets/models/daiso-ceramics/model.js';
 import {homewearRail} from '../../assets/models/daiso-homewear/shelf.js';
+import {buildGroceryShelves, placeHallSamples} from './gyeongbu-merchandise.js';
 import {homeShelf} from '../../assets/models/daiso-home/shelf.js';
 import {accessoryShelf} from '../../assets/models/daiso-accessories/shelf.js';
 import {drawAisleFaces} from '../../assets/models/daiso/aisle-stock.js';
@@ -1121,7 +1123,8 @@ export function build(K) {
           lbox(59,v,.88,.74,step-.42,.036,0xd3c9b5,{solid:false});
         }else{lbox(64.1,v,0,.75,step-.9,1.7,0xe3e2d8,{side:'gb_shelf'});lbox(65.7,a+.9,0,1,.8,.95,0xc9baa1);}
         });
-        lzone(name==='DUNKIN’'?'던킨':name,'1F','대합실 상점',56,a,67,b,0,4.5,4);
+        // The ordering side of an open counter is in the concourse, beyond the till.
+        lzone(name==='DUNKIN’'?'던킨':name,'1F','대합실 상점',56,a,food?69.25:67,b,0,4.5,4);
         });
       }
     }
@@ -1167,7 +1170,7 @@ export function build(K) {
           for(let k=0;k<4;k++)lbox(u-step/2+.7+k*(step-1.4)/3,18,3.17,(step-1.5)/4,4,.04,{tex:'emit',color:k%2?0xffe9d9:0xfff2bf},{solid:false});
         }else if(name==='뚜레쥬르'||name==='던킨'){
           lbox(u,20.3,.5,step-1.2,.8,.8,doorGlass,{solid:false});
-          for(const y of [.55,.9,1.25])for(let k=0;k<9;k++){
+          if(name==='뚜레쥬르')for(const y of [.55,.9,1.25])for(let k=0;k<9;k++){
             lbox(u-step/2+.9+k*(step-1.8)/8,20.32,y,.32,.36,.12,[0xe4b16b,0xc18b46,0xf4d59c][k%3],{solid:false});
           }
         }else if(name==='버거킹'){
@@ -1181,7 +1184,7 @@ export function build(K) {
           lbox(u+.7,20.28,1.04,.38,.2,.32,0x242d2d,{solid:false});
           lsign('주문 · 결제',u+.7,20.41,1.25,.32,.18,'+v',{bg:'#c7d9db',fg:'#243b42'});
           for(const du of [-1.3,0,1.3]){
-            lsign(['메뉴 안내','버거 · 음료'],u+du,18.9,2.24,1.16,.65,'+v',{bg:name==='버거킹'?'#b32a2b':'#ec7b31',fg:'#fff'});
+            lsign(['메뉴 안내',name==='던킨'?'도넛 · 커피':'버거 · 음료'],u+du,18.9,2.24,1.16,.65,'+v',{bg:name==='버거킹'?'#b32a2b':'#ec7b31',fg:'#fff'});
             for(const dv of [15.2,17.1]){
               lbox(u+du,dv,.72,.65,.6,.06,0xb88e58);lbox(u+du,dv,.03,.08,.08,.69,0x343a38,{solid:false});
               lbox(u+du,dv+.65,.42,.42,.42,.06,0x785143);lbox(u+du,dv+.83,.48,.42,.06,.4,0x785143,{solid:false});
@@ -1757,6 +1760,7 @@ export function build(K) {
   }
 
   function buildOfficialHallRetail(){
+    placeHallSamples({K,W,face:FACE});
     // Round 10: operator directory numbers are kept separate from platform numbers.
     // Their exact metric locations are a schematic-to-OSM mapping, not a survey.
     const utilityUnits=[
@@ -2189,6 +2193,7 @@ export function build(K) {
       return {fu,fv,span};
     }
     for(const unit of units)shell(unit);
+    buildGroceryShelves({K,W,box:lbox,sign:lsign,zone:lzone,spawn:lspawn,face:FACE},y);
     // NoBrand's south-west arm and KB inset keep the T-junction fully open.
     lwall(0,40,9,40,y,y+2.8,{mat:doorGlass,thick:.04,openings:[{at:4.5,w:4,y0:y,y1:y+2.5}]});lwall(9,33,9,37,y,y+2.8,{mat:0xf1d330});lwall(14,33,14,41,y,y+2.8,{mat:0xf1d330});
     lwall(9,37,14,37,y,y+2.8,{mat:0xe9e5da});lzone('KB국민은행','B1','KB디지털뱅크 강남터미널점',9,37,14,41,y,y+2.85,6);
@@ -2217,7 +2222,7 @@ export function build(K) {
         lbox(uc,vc,y+2.76,Math.min(c-a-1,3),.4,.03,'emit',{solid:false});
       };
       for(const unit of units){const{name,no,r,face,kind}=unit,[a,b,c,d]=r,isU=face.endsWith('u'),f=FDIR[face],fu=isU?(f[0]>0?c:a):(a+c)/2,fv=isU?(b+d)/2:(f[1]>0?d:b),span=isU?d-b:c-a;
-        placeAssembly(transform(unit),()=>stock(name,unit.old,kind));
+        if(kind!=='market') placeAssembly(transform(unit),()=>stock(name,unit.old,kind));
         const col=name==='놀부부대찌개'?0x152b46:0x2b2d2f;
         lbox(fu,fv,y+2.42,isU?.2:span,isU?span:.2,.44,col,{solid:false});lsign(name==='서브웨이'?'SUBWAY':name,fu+f[0]*.14,fv+f[1]*.14,y+2.65,Math.min(span-.3,10),.32,face,{bg:null,fg:name==='서브웨이'?'#f2d531':name==='놀부부대찌개'?'#ffb4dd':'#fff',pxPerM:110});
         for(const t of [-span/2+.3,span/2-.3]){const pu=fu+(isU?0:t),pv=fv+(isU?t:0);lbox(pu,pv,y,isU?.3:.8,isU?.8:.3,2.4,0xc9bea8,{solid:false});for(let k=0;k<10;k++)lbox(pu+(isU?f[0]*.17:-.36+k*.08),pv+(isU?-.36+k*.08:f[1]*.17),y,isU?.025:.018,isU?.018:.025,2.4,0xafa28b,{solid:false});}
@@ -2699,7 +2704,17 @@ export function build(K) {
     // Do not box in the stalls. Reserve collision only for the floor-standing
     // fixtures, rear panels and side walls, leaving each doorless front open.
     for (const [u, side] of wings) for (const v of centers) {
-      if(localAisle&&v===centers[1])continue;
+      const sample = u === wings[0][0] && v === centers[0];
+      const shop = hanbokAt(u,v) ? '고명재한복' : yarnAt(u,v) ? '면사 · 울사와 아동 드레스' :
+        key === 'Bedding' && sample ? '연희침구' : key === 'Curtains' && sample ? '무지개장식' : label+' 도매 매대';
+      // Stop in the public aisle on the customer's side of the rail. Opposing
+      // displays have separate approach points, including the paired Blender aisles.
+      const sharedAisle = localAisle && v === centers[1];
+      const approach = sharedAisle ? 3.1 : sample ? 3.42 : 2.87;
+      const [x,z]=W(u+side*approach,v);
+      K.interact({x,y:floorY,z,r:1.05,yaw:yawL(-side,0),floor,shop,label:shop+' · 상품 보기',
+        zone:{name:shop,place:'gyeongbu',floor,approximate:true}});
+      if(sharedAisle)continue;
       const fixture = (a, b, w, d, h) => lbox(u + side * b, v - side * a,
         floorY, d, w, h, 0, {skip:['top','bottom','n','s','e','w']});
       fixture(0,-1.3,5.2,.12,2.96);
@@ -3114,7 +3129,10 @@ export function build(K) {
     // Continuous 5.8 m pitch; the one broad cross-aisle is v=85.55–91.45.
     const bands=[14.2,20,25.8,31.6,38.4,44.2,50,55.8,61.6,67.4];
     const rows=[14.4,20.2,26,31.8,37.6,43.4,49.2,55,60.8,66.6,72,77.8,83.6,93.4,100,105.8,111.6,117.4,123.2,131.2,137,142.8,148.6];
-    const marketBlocked=(u,v)=>blocked(u,v,2.15)||inRect(lobby,u,v,1.95)||inRect([23,78,25,90],u,v,1.95)||elevs.some(e=>e.u<72&&Math.abs(u-e.u)<5.4&&Math.abs(v-e.v)<5.4)||inRect([43.45,47,47.15,65.5],u,v,1.95);
+    // The B1–1F escalator and 2F gallery exclusions lie under the solid 3F
+    // slab at these two photographed stalls. Keep the real 3F lobby clear.
+    const recordedAboveLowerFloor=(u,v)=>v===77.8&&(u===31.6||u===61.6);
+    const marketBlocked=(u,v)=>(!recordedAboveLowerFloor(u,v)&&blocked(u,v,2.15))||inRect(lobby,u,v,1.95)||inRect([23,78,25,90],u,v,1.95)||elevs.some(e=>e.u<72&&Math.abs(u-e.u)<5.4&&Math.abs(v-e.v)<5.4)||inRect([43.45,47,47.15,65.5],u,v,1.95);
     function bunch(u,v,y,lot,tier,face,slot,full){
       // Zq_260 shows a bare wall here; keep the old aisle clear.
       if(u>53.85&&u<54.6&&v>43.5&&v<60.2||nearColumn(u,v,.65))return;
@@ -3429,6 +3447,32 @@ export function build(K) {
       ['38.4,131.2',['제185호','박테라리움','T.535-3056']],
       ['31.6,77.8',['제197호','모어라브르']]
     ]);
+    const signU=u=>u===67.4?65.1:u===31.6?33.9:u===38.4?36.1:u<33.6?u+2.25:[50,61.6].includes(u)?u-2.25:u+2.25;
+    function flowerTrade(u,v,n){
+      if(v<=83.6)return '생화';
+      if(v===131.2)return '관엽식물';
+      if(v>=137)return n%2?'바구니':'화기 · 화병';
+      return u<33.6?'조화':'크리스마스 장식';
+    }
+    const samples={'마티아':'frostfir','엠데코디자인':'minifir','플라워마트':'minifir','진흥조화':'ornamentset',
+      '예림조화':'bouquet','현대데코':'velvetroll','박테라리움':'terrarium','모어라브르':'minifir'};
+    for(const [i,u] of bands.entries())for(const [j,v] of rows.entries()){
+      if(marketBlocked(u,v)||(v===93.4&&u<27))continue;
+      if(v>=137&&(u===14.2||(v===148.6&&u>=35&&u<=45)))continue;
+      const sign=named.get(u+','+v),unit=sign?.[0].startsWith('제')?sign[0]:null;
+      const shop=sign?.[unit?1:0]??(u===bankU&&v===bankV?'절지 · 소재 진열대':
+        u===cutU&&v===cutV?'절화 진열대':flowerTrade(u,v,i*rows.length+j)+' 판매대');
+      const side=Math.sign(signU(u)-u),[x,z]=W(u+side*2.48,v);
+      K.interact({x,y:fy,z,r:1.18,yaw:yawL(-side,0),shop,floor:'3F',label:shop+' · 상품 문의',
+        zone:{place:'gyeongbu',floor:'3F',name:shop,approximate:true,...(unit && {unit})}});
+      if(!samples[shop])continue;
+      // Shallow endcap at the aisle end of the stall, clear of its long public front.
+      const face=u+side*1.18,end=v-2.08;
+      lbox(face,end,fy,1.12,.38,.79,0x785d48,{solid:false});
+      lbox(face,end,fy+.79,1.16,.41,.035,0xb68b67,{solid:false});
+      const shelf=[-.33,0,.33].map(t=>[face+t,end,fy+.825]);
+      placeMarketGoods(K,W,shop,samples[shop],'3F',fy,ROT+side*PI/2,shelf);
+    }
     const rooms=[
       ['생화 서편 북쪽',[10,12,34.5,48],(u,v)=>v<48&&u<35],
       ['생화 서편 남쪽',[10,48,34.5,86],(u,v)=>v>=48&&v<=83.6&&u<35],
@@ -3480,9 +3524,9 @@ export function build(K) {
       else if(u<33.6)artificial(u,v,n);
       else christmas(u,v,n);
       // Every sign is OUTSIDE the stock footprint, visible in both travel directions.
-      const su=u===67.4?65.1:u===31.6?33.9:u===38.4?36.1:u<33.6?u+2.25:[50,61.6].includes(u)?u-2.25:u+2.25;
+      const su=signU(u);
       for(const du of [-.25,.25])db(su+du,v,fy+2.58,.012,.012,.22,0x848c7e);
-      lsign(named.get(`${u},${v}`)||(v<=83.6?'생화':v===131.2?'관엽식물':v>=137?(n%2?'바구니':'화기 · 화병'):u<33.6?'조화':'크리스마스 장식'),su,v,fy+2.415,.66,.33,'-v',{bg:'#1d6e55',fg:'#f2f2e6',twoSided:true,offset:.025,pxPerM:300,padding:.015});
+      lsign(named.get(`${u},${v}`)||flowerTrade(u,v,n),su,v,fy+2.415,.66,.33,'-v',{bg:'#1d6e55',fg:'#f2f2e6',twoSided:true,offset:.025,pxPerM:300,padding:.015});
       for(const dv of [-.95,.95]){
         db(u,v+dv,fc-.6,.02,.02,.6,0x777b70);
         deco('dome',u,v+dv,fc-.67,.07,.07,.14,0xffe2a8,true);

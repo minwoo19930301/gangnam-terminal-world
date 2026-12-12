@@ -1,7 +1,8 @@
 """Independent MakeHuman cast. Blender 4.3 + MPFB 2.0.18 with system CC0 pack.
-Run after blender_seoul_midseason.py (which supplies the other three pedestrians).
+Run after blender_seoul_midseason.py (which supplies the knitwear, jeans and trainers).
 """
 import sys
+import math
 from pathlib import Path
 import bpy
 import numpy as np
@@ -34,6 +35,23 @@ CAST = [
      {"head-fat-incr":.18, "chin-width-incr":.4, "chin-height-incr":.23,
       "nose-point-width-incr":.3, "nose-hump-incr":.19, **both("eye-bag-incr",.16),
       "mouth-scale-horiz-incr":.29, "mouth-upperlip-volume-decr":.32})
+]
+
+# The three knitwear looks keep their sewn garments, hands and footwear from
+# the first pass. Fit a different MPFB head, eyes, brows and hair to each.
+KNITS = [
+    (1, "eunseo", "cardigan", 0, 28, .35, .48, .5, "young_asian_female",
+     "female_elegantsuit01", "shoes03", "bob02", "eyebrow005",
+     {"head-round": .28, "chin-width-decr": .29, "chin-height-decr": .2,
+      "mouth-angles-up": .38, **both("eye-height2-incr", .30)}),
+    (2, "jaemin", "knit", 1, 39, .54, .59, .48, "young_asian_male",
+     "male_casualsuit01", "shoes06", "short02", "eyebrow009",
+     {"chin-width-incr": .26, "head-fat-incr": .16, "chin-height-incr": .22,
+      "mouth-scale-horiz-incr": .22, "mouth-angles-up": .21, **both("eye-bag-incr", .1)}),
+    (5, "yuri", "stripe", 0, 23, .47, .34, .61, "young_asian_female",
+     "female_elegantsuit01", "shoes03", "short03", "eyebrow008",
+     {"head-oval": .35, "chin-height-incr": .12, "chin-width-decr": .33,
+      "nose-point-width-decr": .2, "mouth-angles-up": .28, **both("eye-height2-incr", .18)}),
 ]
 
 def character(profile):
@@ -93,6 +111,12 @@ def atlas(img, folder):
     put('eyes',Image.open(folder/'eyes/materials/brown_eye.png'),1008,784,112)
     for c in [1,2]:
         put(c,img.crop((448*c,448,448*(c+1),896)),1008+c*112,784,112)
+    # Reuse the full-resolution skin and hair tiles from the knitwear atlas.
+    for profile,(x,y),brow in zip(KNITS,[(1,0),(0,0),(0,1)],['sujin','dongho','jiho']):
+        key=profile[1]
+        uv[key+'body']=(3,3,442) if profile[3] else (899,899,442)
+        uv[key+'hair']=(224*x+3,448+224*y+3,218)
+        uv[key+'brows']=uv[brow+'brows']
     return out,uv
 
 def coord(t,u,v):
@@ -152,10 +176,23 @@ def sculpt(objs,slot):
     # Sweep asymmetrical fringes up from the eyes; a longer line at the temples.
     for v in objs['hair'].data.vertices:
         x,y,z=v.co
-        if slot!=0:continue
+        if slot not in (0,1,5):continue
         t=rig.smooth(.03,.094,-y)*rig.smooth(.09,.045,abs(x))
-        v.co.z+=max(0,1.706-z)*t*.92
+        v.co.z+=max(0,(1.691 if slot==1 else 1.706)-z)*t*.92
         v.co.y-=.006*t
+    if slot in (1,2,5):
+        # Keep the complete neck. Narrow its hidden base below the collar line.
+        body=objs['body'].data
+        rig.delete_faces(body,lambda f,uv:f.calc_center_median().z < 1.431)
+        for v in body.vertices:
+            x,y,z=v.co
+            t=rig.smooth(1.553,1.501,z)
+            v.co.x += (np.clip(x,-.048,.048) - x)*t
+            v.co.y += (.018-y)*.37*t
+            v.co.z -= .032*t
+        body.update()
+        objs['hair'].data.update()
+        return
     for v in objs['body'].data.vertices:
         x,y,z=v.co
         if abs(x)>.145 and .66<z<.865:
@@ -200,6 +237,9 @@ def bake(profile,objs,uv,far):
     slot,key=profile[:2]
     verts=[];idx=[]
     budget={'body':(2850,940),'cloth':(1900,730),'hair':(880,290),'shoes':(680,240),'eyes':(380,110),'brows':(178,72)}
+    head_only = slot in (1,2,5)
+    if head_only:
+        budget={'body':(1540,371),'hair':(790,234),'eyes':(244,82),'brows':(132,36)}
     for part,limits in budget.items():
         ob=simplify(objs[part],part,limits[far])
         me=ob.data
@@ -226,6 +266,8 @@ def bake(profile,objs,uv,far):
                     verts.append(((x,z,-y),(a,c,-b),coord(tile,t.x,1-t.y),role,*weights(ob,vertex)))
                 idx.append(lookup[item])
         bpy.data.objects.remove(ob,do_unlink=True)
+    if head_only:
+        return verts,idx
     zero=min(p[0][1] for p in verts)
     verts=[((x,y-zero,z),*rest) for (x,y,z),*rest in verts]
     return verts,idx
@@ -241,18 +283,59 @@ def pack(verts,indices,data):
         data.extend(arr.astype(dtype).tobytes())
     return block
 
-def retain(g,data,raw,tiles):
-    pos=g['position']
-    data.extend(bytes(-len(data)%4))
-    delta=len(data)-pos
-    data.extend(raw[pos:g['index']+g['indexCount']*2])
-    for k in ['position','normal','uv','role','skinIndex','skinWeight','index']:g[k]+=delta
-    arr=np.frombuffer(data,dtype='<u2',offset=g['uv'],count=2*g['vertexCount']).reshape(-1,2)
-    for row in arr:
-        u,v=row/65535.
-        if u>=1/3 and 1/3<=v<2/3:
-            col=int(3*u)
-            row[:]=np.rint(np.asarray(coord(tiles[col],3*u-col,3*v-1))*65535)
+def append_outfit(g, raw, verts, indices):
+    """Retain the topology, UVs and skinning of the first pass below the neck."""
+    def attribute(name,dtype,k):
+        return np.frombuffer(raw,dtype,count=g['vertexCount']*k,offset=g[name]).reshape(-1,k)
+    pos = attribute('position','<f4',3)
+    normals = attribute('normal','i1',3)/127.
+    uvs = attribute('uv','<u2',2)/65535.
+    roles = attribute('role','u1',1)[:,0]
+    bones = attribute('skinIndex','u1',4)
+    weights = attribute('skinWeight','u1',4)
+    remap={}
+    for face in np.frombuffer(raw,'<u2',g['indexCount'],g['index']).reshape(-1,3):
+        i=face[0]
+        if roles[i] in (0,2) or (roles[i]==1 and pos[i,1]>1.3):
+            continue
+        for j in face:
+            if j not in remap:
+                remap[j]=len(verts)
+                verts.append((pos[j],normals[j],uvs[j],roles[j],bones[j],weights[j]))
+            indices.append(remap[j])
+
+def glasses(verts, indices):
+    """Slim acetate frames. Attach to the head bone and reuse a dark, opaque swatch."""
+    def quad(a,b,c,d):
+        base=len(verts)
+        n=np.cross(np.subtract(b,a),np.subtract(c,a))
+        normal=n/np.linalg.norm(n)
+        for p in [a,b,c,d]:
+            verts.append((p,normal,(.13,.84),2,(5,0,0,0),(255,0,0,0)))
+        indices.extend(base+i for i in [0,1,2,0,2,3,2,1,0,3,2,0])
+
+    for sign in [-1,1]:
+        rim=[]
+        for i in range(16):
+            t=math.tau*i/16
+            x,y=math.cos(t),math.sin(t)
+            rim.append([((.037+x*w)*sign,1.666+y*h,.107-.007*x)
+                        for w,h in [(.028,.020),(.031,.023)]])
+        for i,(a,b) in enumerate(rim):
+            c,d=rim[i-1]
+            quad(c,d,b,a)
+        quad((.067*sign,1.669,.101),(.067*sign,1.673,.101),
+             (.081*sign,1.672,-.01),(.081*sign,1.668,-.01))
+    quad((-.009,1.67,.114),(-.009,1.674,.114),(.009,1.674,.114),(.009,1.67,.114))
+
+def ease_fingers(verts):
+    # Curl relaxed fingertips and bring the thumbs closer to the palms.
+    for i,((x,y,z),n,uv,role,bones,weights) in enumerate(verts):
+        if role!=1 or bones[0] not in (9,17) or y>.86: continue
+        bend=rig.smooth(.816,.715,y)
+        thumb=rig.smooth(.043,.091,z)*rig.smooth(.869,.805,y)
+        p=(x-np.sign(x)*(.026*bend-.012*thumb), y+.023*bend-.012*thumb, z*.91-.016*thumb)
+        verts[i]=(p,n,uv,role,bones,weights)
 
 def edit_source(manifest, data):
     # Rebuild the six-model editable project from the exact buffers in the game,
@@ -283,22 +366,23 @@ def run():
     img,uv=atlas(Image.open(base/'street-people.png'),Path(rig.USER_DATA))
     data=bytearray()
     for i,m in enumerate(manifest['models']):
-        profile=next((p for p in CAST if p[0]==i),None)
-        if profile is None:
-            retain(m,data,raw,uv)
-            retain(m['far'],data,raw,uv)
-            continue
+        profile=next(p for p in CAST+KNITS if p[0]==i)
         key,style=profile[1:3]
         objs=character(profile)
         sculpt(objs,i)
         for part,obj in objs.items(): anatomy(obj,part)
         for far in (False,True):
             verts,idx=bake(profile,objs,uv,far)
+            if profile in KNITS:
+                append_outfit(m['far'] if far else m,raw,verts,idx)
+            if i==2 and not far:
+                glasses(verts,idx)
+            ease_fingers(verts)
             print(key,far,len(verts),len(idx)//3,flush=True)
             if not far:
                 m['height']=round(max(v[0][1] for v in verts),5)
             (m['far'] if far else m).update(pack(verts,idx,data))
-        m.update(style=style,character=key,top=style,legs={0:'jeans',3:'skirt',4:'slacks'}[i])
+        m.update(style=style,character=key,top=style,legs={3:'skirt',4:'slacks'}.get(i,'jeans'))
     a=np.asarray(img).copy()
     # Two least significant bits of grey are below the shader's fabric contrast.
     grey=(a[:,:,0]==a[:,:,1]) & (a[:,:,1]==a[:,:,2])

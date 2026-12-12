@@ -35,8 +35,12 @@ for(const direction of [-1,1,-1,1]){
     const version=mesh.instanceMatrix.version;draw(direction*15);assert.equal(mesh.instanceMatrix.version,version);
   }
 }
+const shadow=scene.getObjectByName('Visitor ground shadows');
+assert.ok(shadow.visible && shadow.geometry.drawRange.count>0, 'visible visitors cast ground shadows');
+assert.ok(shadow.geometry.drawRange.count<=48*12*3,'only people on the visible side contribute');
 for(const mesh of group)mesh.position.x=3;
 draw(15);
+assert.equal(shadow.visible,false,'a moved batch leaves no shadow at its original position');
 for(const mesh of group){
   assert.equal(mesh.count,original.get(mesh)[0][1].length/16);
   for(const [attr,initial] of original.get(mesh))assert.deepEqual(attr.array,initial);

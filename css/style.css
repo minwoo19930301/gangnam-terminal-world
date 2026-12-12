@@ -19,6 +19,9 @@ canvas { display: block; }
 #toast { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); background: var(--panel); padding: 8px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #toast.show { opacity: 1; }
 #toast.pointer-hint { top: auto; bottom: 14px; left: 14px; transform: none; }
+@media (max-width:700px) {
+  #toast.pointer-hint { bottom: 154px; max-width: calc(100vw - 28px); font-size: 13px; }
+}
 #minimap { position: fixed; right: 14px; top: 14px; width: 200px; height: 200px; border-radius: 50%; box-shadow: 0 2px 12px rgba(0,0,0,.35); background: #e9e6df; }
 #help { position: fixed; left: 14px; bottom: 14px; background: var(--panel); padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 1.7; }
 #elev { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(20, 22, 26, 0.94); border-radius: 14px; padding: 16px; width: min(420px, calc(100vw - 32px)); max-height: 80vh; display: flex; flex-direction: column; gap: 10px; z-index: 20; }
@@ -83,3 +86,33 @@ body.night #minimap { filter: brightness(0.8); }
 @media (hover: none) and (pointer: coarse) and (max-height: 480px) {
   #hud { top: 14px; bottom: auto; }
 }
+/* Adapted from Patrick Sun, src/game/hud.js (MIT). LICENSES/GTA-Times-Square-MIT.txt */
+#arcade:not([hidden]) { position:fixed; right:26px; bottom:32px; display:flex; align-items:center; gap:16px; padding:8px 18px;
+  background:#11151cda; border-bottom:3px solid #ffab46; color:#fffaf1; border-radius:4px; pointer-events:none; font-variant-numeric:tabular-nums; }
+#arcade img { width:92px; height:46px; object-fit:contain; }
+#arcade b { display:block; font-size:13px; color:#ffb556; }
+#arcade strong { font-size:24px; line-height:1.05; }
+#arcade span { opacity:.75; }
+#action-cross, #action-scope { display:none; position:fixed; pointer-events:none; font-size:1vh; }
+.action-view #cross { display:none; }
+.action-view:not(.action-choosing):not(.action-scope) #action-cross, .action-scope #action-scope { display:block; }
+.action-scope #action-scope { z-index:4; }
+.action-scope #arcade { z-index:5; }
+.action-hit #action-scope .amb { stroke-width:1.8; }
+#action-cross { left: 50%; top: 50%; width: 2.6em; height: 2.6em; min-width: 22px; min-height: 22px; transform: translate(-50%, -50%); }
+#action-cross i { position: absolute; background: #fff; box-shadow: 0 0 2px rgba(0,0,0,.8); }
+#action-cross i:nth-child(1), #action-cross i:nth-child(2) { left: 50%; width: max(2px, .2em); height: 28%; transform: translateX(-50%); } #action-cross i:nth-child(1) { top: 0; } #action-cross i:nth-child(2) { bottom: 0; }
+#action-cross i:nth-child(3), #action-cross i:nth-child(4) { top: 50%; height: max(2px, .2em); width: 28%; transform: translateY(-50%); } #action-cross i:nth-child(3) { left: 0; } #action-cross i:nth-child(4) { right: 0; }
+.action-hit #action-cross i { background: #ffac47; }
+#action-scope { inset: 0;  background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) 43.2vmin, rgba(0,0,0,.6) 44vmin, #000 45.2vmin); }
+#action-scope svg { position: absolute; left: 50%; top: 50%; width: 90vmin; height: 90vmin; margin: -45vmin 0 0 -45vmin; }
+#action-scope line, #action-scope circle, #action-scope path { stroke: #0b0b0c; fill: none; stroke-width: .45; }
+#action-scope .fat { stroke-width: 1.6; }
+#action-scope .amb { stroke: #ff9a36; stroke-width: .5; }
+#response:not([hidden]) { position:fixed; z-index:5; bottom:118px; right:26px; background:#11151ce6;
+  display:flex; align-items:center; gap:8px; border-radius:6px; color:white; padding:7px 11px;
+  font-size:13px; font-weight:700; pointer-events:none; }
+#response svg { width:17px; height:17px; fill:#fff; }
+#response i { width:15px; height:6px; border-radius:3px; background:linear-gradient(90deg,#ff5264 48%,#83baff 52%); }
+.gt-map-open #response, .action-choosing #response { visibility:hidden; }
+@media (max-height:490px) { #response:not([hidden]) { bottom:110px; } }

@@ -7,12 +7,11 @@
 // character stands where the walker is, turns to the way the walker moves, and plays the motion-capture clips by the
 // walker's speed over the ground (./lead-pose.js: idle, walk, jog, run, sprint, starts, stops, turns on the spot), with
 // its feet held where they touch the ground.
-// Changes for this repo: no weapons, holds, aiming, guards, throws or props (the source's anim.js layers for them are not
-// carried over); the clips run on the walker's motion instead of the source's character controller; a dissolve for
-// getting into and out of the car.
+// The clips run on the walker's motion, with a dissolve when boarding and an optional upper-body overlay.
 import { makeRig } from './rig.js';
 import { fingerQuats, fingerBoneName } from './fingers.js';
 import { leadPose, leadFeet, restPose, MOCAP_READY } from './lead-pose.js';
+import { createActionPose } from '../action/pose.js';
 
 const TURN = 9;   // rad/s the body turns toward the way it walks
 // The model stands about 1.76 m (top of the hair over the soles, in the idle clip). The walkers' men stand 1.72 m on
@@ -22,7 +21,7 @@ const TURN = 9;   // rad/s the body turns toward the way it walks
 export const HERO_SCALE = 0.977;
 
 // THREE, scene, relief(x, z). Returns the controller; load() fetches the model (about 3 MB, first use only).
-export function createAvatar({ THREE, scene, relief = () => 0 }) {
+export function createAvatar({ THREE, scene, relief = () => 0, floorAt }) {
   const IDENT = new THREE.Matrix4();
   const group = new THREE.Group(); group.name = 'player character'; group.visible = false;
   const mdlG = new THREE.Group(); mdlG.scale.setScalar(HERO_SCALE); group.add(mdlG);
@@ -30,10 +29,20 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
   const fade = { value: 0 };
   // the character the pose code reads (ch) and its animation state (s), as in the source
   const ch = { heading: 0, faceYaw: 0, spec: { build: { height: HERO_SCALE } }, speed: 0, bones: rig.bones };
+  ch.soleRise = [0, 0];
+  const shoes = [[rig.bones.footL, rig.bones.toeL], [rig.bones.footR, rig.bones.toeR]];
   const s = { phase: 0, seed: 0.37, tread: false };
   const fingers = { L: [], R: [] };
   for (const n of ['L', 'R']) for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) fingers[n].push(rig.bones[fingerBoneName(n, i, k)]);
   const relaxed = { L: fingerQuats('relaxed', 1), R: fingerQuats('relaxed', -1) };
+  let action;
+  function setAction(id, focused, flashTime, progress) {
+    if (id) action ??= createActionPose(rig.bones, fingers);
+    action?.set(id, focused, flashTime, progress);
+  }
+  function shotOrigin(out) {
+    return group.visible && action ? action.origin(out) : null;
+  }
   const seen = {};   // frames of each transition clip played (start, stop, turn), for tests
   const st = { loaded: false, loading: null, hero: null, last: null, face: 0, fadeT: 0, fadeTo: 0, fadeRate: 3, shown: false, intent: 0 };
   scene.add(group);
@@ -83,6 +92,15 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
     if (intent > 0.3 && st.intent < 0.05 && was < 0.2) ch.speed = Math.min(ch.speed, 0.1);
     if (v > 0.3) st.face = Math.atan2(dx, dz);
     if (p.face !== undefined) st.face = p.face;   // (set from outside: the car door, the start of the view)
+    // Keep the chest facing the camera's direction while the legs can still strafe or backpedal.
+    let dirA = 0;
+    if (action?.focused) {
+      st.face = p.camera.rotation.y + Math.PI;
+      group.rotation.y = st.face;
+      const da = Math.atan2(dx, dz) - st.face;
+      dirA = Math.atan2(Math.sin(da), Math.cos(da));
+      if (s.mo?.tr?.kind === 'turn') s.mo.tr = null;
+    }
     // the body turns toward the way it walks
     let dh = st.face - group.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     const turn = jump > 3 || p.snap ? dh : Math.max(-TURN * dt, Math.min(TURN * dt, dh));
@@ -96,19 +114,29 @@ export function createAvatar({ THREE, scene, relief = () => 0 }) {
     // the pose: the clips by speed, relaxed hands, the feet held on the ground
     ch.moveIntent = intent;
     restPose(rig.list);
-    if (MOCAP_READY) leadPose(ch, s, rig.bones, { dt, g: group, sc: HERO_SCALE, spd: ch.speed, dirA: 0, intent });
+    if (MOCAP_READY) leadPose(ch, s, rig.bones, { dt, g: group, sc: HERO_SCALE, spd: ch.speed, dirA, intent });
     if (s.mo?.tr) seen[s.mo.tr.kind] = (seen[s.mo.tr.kind] || 0) + 1;
     for (const n of ['L', 'R']) for (let i = 0; i < 15; i++) fingers[n][i].quaternion.copy(relaxed[n][i]);
+    if (action?.visible) action.pose(dt, p.camera.rotation.x, ch.speed, s.phase);
     group.updateMatrixWorld(true);
+    // When straddling a kerb the player's centre can still be on the road.
+    // Sample each shoe independently and keep the root and camera unchanged.
+    for (let i = 0; i < shoes.length; i++) {
+      ch.soleRise[i] = 0;
+      if (!floorAt || !p.surface || p.surface.move || p.surface.kind === 'ramp') continue;
+      const a = shoes[i][0].matrixWorld.elements, b = shoes[i][1].matrixWorld.elements;
+      const floor = floorAt((a[12] + b[12]) / 2, (a[14] + b[14]) / 2, p.y + .18);
+      if (floor.s?.kind === 'poly' && !floor.s.move && floor.y > p.y) ch.soleRise[i] = floor.y - p.y;
+    }
     leadFeet(ch, s, rig.bones, group, dt, 1);
     group.updateMatrixWorld(true);
     const cam = p.camera.position;
-    st.hero.update(dt, cam, cam.distanceTo(group.position));
+    st.hero.update(dt, cam, cam.distanceTo(group.position), p.surface, p.y);
   }
   // standing still at once (out of the car: the car's speed and the walk to the door are not carried over)
   function still() { ch.speed = 0; st.last = null; s.mo = null; }   // (s.mo: the clip state, fresh and standing)
   return {
-    group, load, update, fadeTo, still, rig, ch, scale: HERO_SCALE,
+    group, load, update, fadeTo, still, rig, ch, scale: HERO_SCALE, setAction, shotOrigin,
     get loaded() { return st.loaded; },
     get fade() { return fade.value; },
     get fadeTarget() { return st.fadeTo; },

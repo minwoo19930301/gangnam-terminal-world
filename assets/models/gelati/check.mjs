@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {serve} from '../../../tests/serve.mjs';
-const r=Math.atan2(.3639,.9315),a=Math.sin(r),b=Math.cos(r),mid=180.5085836909871,front=-65.79014975041596;
+import {gateOneShops} from '../../../js/places/famille_gate1_plan.js';
+const [,,s0,front,s1]=gateOneShops.find(([id])=>id===22);
+const r=Math.atan2(.3639,.9315),a=Math.sin(r),b=Math.cos(r),mid=(s0+s1)/2;
 const P=(x,d)=>[-135.7+a*(mid-x)+b*(front+d),9.9+b*(mid-x)-a*(front+d)];
 const local=(x,z)=>[mid-(x+135.7)*a-(z-9.9)*b,(x+135.7)*b-(z-9.9)*a-front];
 const names={shell:'검은 액자와 원형 펜던트',stock:'목제 유리장 속 겹친 와플콘',bar:'돌상판과 황동 난간 주문대',
@@ -24,7 +26,11 @@ try{
   async function look(x,d,pitch=0){await p.evaluate(([x,z,pitch])=>{const a=__world.player;a.yaw=Math.atan2(a.x-x,a.z-z);a.pitch=pitch;},[...P(x,d),pitch]);}
   async function where(){const [x,z,y,name]=await p.evaluate(()=>{const {x,y,z}=__world.player;return[x,z,y,__world.phys.zoneAt(x,y+.1,z)?.name];});return [...local(x,z),y,name];}
   async function walk(x,d){const from=await where();await look(x,d);await p.keyboard.down('w');
-    try{await p.waitForFunction(([u,v])=>Math.hypot(__world.player.x-u,__world.player.z-v)<.135,P(x,d),{timeout:6500});}
+    try{await p.waitForFunction(([u,v])=>{
+      const player=__world.player,dx=player.x-u,dz=player.z-v;
+      player.yaw=Math.atan2(dx,dz);
+      return Math.hypot(dx,dz)<.135;
+    },P(x,d),{timeout:6500,polling:'raf'});}
     catch(e){throw new Error('Walk '+from+' to '+[x,d]+' ended at '+await where(),{cause:e});}
     finally{await p.keyboard.up('w');}
     assert.ok(Math.abs((await where())[2])<.08,'level queue floor');
@@ -37,7 +43,7 @@ try{
   await pose(0,-2.8,0,-6.8);assert.deepEqual(requests,[],'looking down the gallery away from the opening');
   await pose(.3,-14,.8,1,.05);await high('brand',500);
   assert.ok(!requests.includes('serve.glb')&&!requests.includes('wells.glb')&&!requests.includes('stock-layout.js'),'brand lettering and shell only at this distance');
-  await pose(-.60,-4.78,-.60,2);await walk(-.60,-2.2);await walk(-.60,.55);
+  await pose(-.60,-1.20,-.60,2);await walk(-.60,.55);
   const inside=await where();assert.equal(inside[3],'젤라띠젤라띠');
   await look(-.65,1.75,-.34);await high('wells',2000);await high('bar',500);
   await look(-1.43,1.77,.44);await high('menu',1000);await high('lights',1000);

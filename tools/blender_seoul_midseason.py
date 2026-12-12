@@ -1,4 +1,4 @@
-"""Build the street-only Seoul spring/autumn pedestrians with Blender 4.3+.
+"""Build the base meshes for Seoul spring/autumn pedestrians with Blender 4.3+.
 Run from the repository: blender -b -t 2 --factory-startup --python-exit-code 1 \
   --python tools/blender_seoul_midseason.py -- [--blend /tmp/seoul-midseason.blend]
 
@@ -248,6 +248,10 @@ def build_atlas(path):
             t = np.ones((TS - 6, TS - 6, 4), dtype=np.float32)
             v, u = np.mgrid[0:TS - 6, 0:TS - 6] / (TS - 6)
             f = .47 + .012 * np.cos(u * 270) * np.cos(v * 210)
+            # Knit ribbing catches light around the cuffs, collar and hem.
+            if name == "fabric":
+                rib = np.where((v<.105) | ((v>.83)&(v<.919)) | (v>.94),1.,0.)
+                f += rib * (.033*np.cos(u * math.tau * 54) - .07)
             if name == "striped":
                 band = np.cos(v * math.tau * 10)
                 f = np.where(band > .48, .27, .51) + .007 * np.cos(u * 180)
@@ -307,20 +311,23 @@ def morph(p, part, fit):
             mouth = (1. - ramp(.019, .040, abs(x))) * ramp(.074, .102, z)
             line = 1.591 + {"bob": .001, "shortbob": -.002, "neat": .001}.get(cut, 0.)
             y -= (y - line) * mouth * (1. - ramp(.008, .020, abs(y - line))) * .28
-    if part == "body" and style in ("knit","cardigan","stripe") and y > 1.40:
-        # Tuck the old jacket's shoulder bib, not the face, inside the connected neckline.
-        gate = 1.-ramp(1.453,1.525,y)
-        x *= 1.-.58*gate
-        z *= 1.-.25*gate
-        y -= .029*gate
-    # None of these crosses a shoe or ankle seam.
-    if part == "body" and style in ("knit","cardigan","stripe") and y > 1.40:
-        # Source neck has a hidden shoulder bib, cut to sit under its original jacket.
-        # Tuck that bib below the newly tailored crew neckline; do not touch the jaw.
-        gate = 1.-ramp(1.467,1.545,y)
-        x *= 1.-.70*gate
-        z *= 1.-.36*gate
-        y -= .035*gate
+    if style in ("knit","cardigan","stripe"):
+        if part == "body" and y > 1.40:
+            # Fit the hidden shoulder bib inside the new collar once.
+            gate = 1. - ramp(1.455, 1.535, y)
+            x *= 1. - .68*gate
+            z *= 1. - .35*gate
+            y -= .038*gate
+        elif part == "pants":
+            # Taper the waistband under the ribbed hem.
+            waist = ramp(.84, .963, y)
+            x *= 1. - .123*waist
+            z *= 1. - .16*waist
+        elif part == "body" and abs(x) > .14 and .80 < y < 1.15:
+            # Keep forearm skin inside the sleeve during wrist flexion.
+            wrist = ramp(.84, .90, y)
+            x += (.224*math.copysign(1.,x) - x)*.26*wrist
+            z += (-.009 - z)*.28*wrist
     y -= .0036
     if style == "bomber" and part in ("outer","under"):
         torso = 1. - ramp(.186, .232, abs(x))
@@ -534,12 +541,13 @@ def new_knit(fit, far):
     hem = .912 if card else .946
     ease = 1.037 if card else .985 if style == "stripe" else 1.
     profile = [
-        (hem, .149,.117,-.013),(hem+.018,.154,.122,-.013),
-        (1.024,.147,.121,-.013),(1.133,.148,.127,-.016),
+        (hem, .158,.132,-.005),(hem+.028,.159,.133,-.005),
+        (1.024,.163,.136,-.010),(1.133,.154,.127,-.016),
         (1.220,.168,.129,-.020),(1.286,.184,.128,-.023),
         (1.333,.184,.125,-.025),(1.376,.178,.115,-.024),
-        (1.412,.167,.103,-.023),(1.442,.140,.090,-.022),
-        (1.459,.104,.075,-.021),(1.473,.065,.055,-.020),
+        (1.422,.174,.103,-.023),(1.462,.151,.090,-.022),
+        (1.477,.112,.080,-.021),(1.486,.079,.065,-.020),
+        (1.504 if style=="knit" else 1.496,.067,.059,-.018),
     ]
     vs, weights, faces, tex = [], [], [], []
     def vertex(p, w, uv):
@@ -575,11 +583,11 @@ def new_knit(fit, far):
         # Map the loops by shortest possible stitch: shoulder-opening outline is
         # approximately vertical, then turns toward the elbow and wrist.
         rows=[
-            (.196,1.363,.066,.068,-.022,1.10),(.209,1.314,.064,.058,-.024,.64),
+            (.196,1.383,.066,.068,-.022,1.10),(.209,1.314,.064,.058,-.024,.64),
             (.218,1.255,.061,.053,-.026,.27),(.219,1.180,.059,.050,-.029,.09),
             (.222,1.094,.054,.046,-.027,0.),(.221,1.026,.048,.041,-.024,0.),
-            (.218,.962,.042,.038,-.022,0.),(.216,.913,.038,.035,-.020,0.),
-            (.216,.891,.038,.034,-.019,0.),
+            (.223,.957,.046,.041,-.012,0.),(.224,.921,.045,.040,-.010,0.),
+            (.224,.883,.043,.038,-.008,0.),
         ]
         def point(row,i):
             x,y,rz,rx,z,tilt=row
@@ -632,15 +640,26 @@ def new_knit(fit, far):
                              atlas_uv(cloth,tex[i]),3,*weights[i]) for i in face.vertices))
     bpy.data.meshes.remove(mesh)
     if card and not far:
+        # A folded placket follows the same skinned front seam as the buttons.
+        seam = []
+        for j,row in enumerate(profile):
+            x,y,z = vs[ix(j,0)]
+            seam.append([(dx,y,z+dy) for dx,dy in
+                         [(-.016,-.002),(-.014,.002),(.014,.002),(.016,-.002)]])
+        for a,b in zip(seam,seam[1:]):
+            for i in range(3):
+                corners = [(p,(0.,0.,1.),atlas_uv("fabric",(.3,.35)),6,*torso_weights(p))
+                           for p in (a[i],a[i+1],b[i+1],b[i])]
+                result += [tuple(corners[:3]), (corners[0],corners[2],corners[3])]
         # Discrete small buttons follow the garment surface, not a floating vertical strip.
         for k in range(6):
             y=.970+k*.053
             row0,row1=next((a,b) for a,b in zip(profile,profile[1:]) if a[0]<=y<=b[0])
             t=(y-row0[0])/(row1[0]-row0[0])
             front=(1.-t)*(row0[2]*ease+row0[3])+t*(row1[2]*ease+row1[3])
-            front+=.014*ramp(1.10,1.24,y)*(1.-ramp(1.31,1.41,y))
+            front+=.003+.014*ramp(1.10,1.24,y)*(1.-ramp(1.31,1.41,y))
             rings=[[(.004+math.cos(i*math.tau/8)*rad,y+math.sin(i*math.tau/8)*rad,front+off) for i in range(8)]
-                   for rad,off in [(.0045,-.001),(.004,.002),(.0001,.0028)]]
+                   for rad,off in [(.006,-.001),(.0055,.002),(.0001,.003)]]
             result += strip(rings,8,"fabric",6,lambda p,j:torso_weights(p),True,False)
     return result
 

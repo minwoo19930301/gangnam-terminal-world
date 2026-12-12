@@ -1,3 +1,9 @@
+import { createResponse } from './action/response.js';
+import { createSettings } from './settings.js';
+import { gamePointer } from './game-pointer.js';
+import { createArcade } from './arcade.js';
+import { createShopCounter } from './shopping/counter.js';
+import { createShopGuide } from './shopping/directory.js';
 import * as THREE from 'three';
 import { installElectricLighting } from './night-lighting.js';
 import { createDaylight, timeModes } from './daylight.js';
@@ -428,7 +434,7 @@ async function boot() {
   const coverRing = new Float32Array(8);
   const drive = (!SHOT || Q.has('drive')) && (AREA.id === 'all' || AREA.id.startsWith('out:')) && Q.get('drive') !== '0'
     ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, carry: carCarry, notice: t => toast(t), audio: createEngineSound({ mixer: sound }), walkFov: camera.fov,
-      onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); if (e.tag === 'car') traffic?.hit(e.ref); } })
+      onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); if (e.tag === 'car' && e.ref !== response.car?.ref) traffic?.hit(e.ref); } })
     : null;
   // (a touch's pointerdown is not a user activation in every browser: pointerup and touchend are, so a first tap starts it)
   if (sound) for (const type of ['keydown', 'pointerdown', 'pointerup', 'touchend']) addEventListener(type, () => sound.unlock(), true);
@@ -437,11 +443,46 @@ async function boot() {
   // ---- HUD / input ----
   const keys = {};
   const hudZone = $('zone'), hudSub = $('zone-sub'), hudPrompt = $('prompt'), hudCoord = $('coord'), hudWeather = $('weather');
-  const WEATHER_TEXT = { clear: '맑음', rain: '비', snow: '눈' };
+  function setWeather(name) {
+    if (!weather.state.set(name)) return;
+    try { sessionStorage.setItem('gtw.weather', name); } catch {}
+    if (Q.has('weather')) {
+      Q.delete('weather');
+      const url = new URL(location.href); url.searchParams.delete('weather');
+      history.replaceState(history.state, '', url);
+    }
+  }
   function updateText(node, value) {
     if (node.textContent !== value) node.textContent = value;
   }
-  let menuOpen = false, nearIt = null;
+  let liftMenuOpen = false, nearIt = null;
+  // Walking and driving outside a retail area do not need the indoor merchandise lists.
+  // Explicit sales desks and map product searches can request the same catalog in any area.
+  const shoppingPlaces = new Set(['gotomall','shinsegae','jwmarriott','famille','centralcity','gyeongbu',
+    'banpo_shoppingtown','hangang','gyeongbu_east','newcore','banwon','jamwon_hangang','lebon','onebailey']);
+  let catalog, lookupShop, shoppingRequest, shoppingRetry = 0;
+  function shoppingReady() {
+    if (catalog) return true;
+    if (!shoppingRequest && performance.now() >= shoppingRetry) {
+      shoppingRequest = import('./shopping/catalog.js').then(module => {
+        lookupShop = module.createShopLookup();
+        catalog = module;
+        map.refreshShopSearch();
+      }).catch(error => {
+        shoppingRetry = performance.now() + 15000;
+        console.warn('상품 목록을 불러오지 못했습니다.', error);
+      }).finally(() => { shoppingRequest = null; });
+    }
+    return false;
+  }
+  function shopAt(zone) {
+    if (!zone || zone.shop === false) return null;
+    if (!catalog && (zone.shop === true || shoppingPlaces.has(zone.place))) shoppingReady();
+    return lookupShop?.(zone) ?? null;
+  }
+  const counter = createShopCounter();
+  const guide = createShopGuide(counter);
+  const menuIsOpen = () => liftMenuOpen || counter.active || guide.active || settings.active;
   // ---- leaving the area: reload at the new address with a loading screen ----
   let leaving = false, reloadTimer;
   function reloadAt(key, x, y, z, yawDeg, why, pitchDeg, basementPin) {
@@ -471,38 +512,70 @@ async function boot() {
     reloadAt(key, x, y ?? 0, z, yaw != null ? yaw * 180 / Math.PI : player.yaw * 180 / Math.PI, areaName(id, META), pitchDeg, basementPin);
     return true; // A remote destination cannot be placed on this scene's local floor.
   }
-  const map = createMap({ THREE, K, osm, player, phys, spawns, places: placeInfo, directory: META, container: $('app'), zoneAt: () => currentZone, leaveArea, notice: toast, openLandmark: landmark => route.openLandmark(landmark) });
+  const map = createMap({ THREE, K, osm, player, phys, spawns, places: placeInfo, directory: META, shopAt, prepareShopSearch:shoppingReady, container: $('app'), zoneAt: () => currentZone, leaveArea, notice: toast, openLandmark: landmark => route.openLandmark(landmark) });
   let currentZone = null;
   if (SHOT) document.body.classList.add('shot');
   const canvas = renderer.domElement;
-  const lock = e => {
-    if (e?.pointerType === 'touch' || e?.sourceCapabilities?.firesTouchEvents) return;
-    if (!SHOT && !menuOpen && !map.isOpen() && document.hasFocus() && canvas.isConnected) {
-      canvas.requestPointerLock?.()?.catch(error => {
-        if (!['WrongDocumentError','NotAllowedError','AbortError','SecurityError'].includes(error.name)) console.warn(error);
-      });
-    }
-  };
-  canvas.addEventListener('click', lock);
-  $('start').addEventListener('click', e => { $('start').classList.add('hidden'); lock(e); });
-  document.addEventListener('pointerlockchange', () => document.body.classList.toggle('locked', document.pointerLockElement === canvas));
-  document.addEventListener('mousemove', e => { if (document.pointerLockElement === canvas && drive?.active) { drive.mouseMove(e.movementX, e.movementY); return; } if (document.pointerLockElement === canvas) { player.yaw -= e.movementX * 0.0022; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - e.movementY * 0.0022)); } });
+  const playable = () => !SHOT && !leaving && !menuIsOpen() && !map.isOpen() &&
+    $('start').classList.contains('hidden') && $('loading').classList.contains('hidden');
+  const pointer = gamePointer(canvas, {
+    playable,
+    release: () => arcade.release(),
+    onEscape: () => settings.open(),
+    hint: () => toast('마우스로 시점 이동 · Alt를 누른 채 커서 위치 조절', true),
+    move(dx, dy) {
+      if (drive?.active) return drive.mouseMove(dx, dy);
+      if (arcade.mouseMove(dx, dy)) return;
+      const sensitivity = view === 'gta' ? (arcade.scoped ? .00048 : .0024) : .0022;
+      player.yaw -= dx * sensitivity;
+      player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - dy * sensitivity));
+    },
+  });
+  const settings = createSettings({
+    daylight, weather, sound, setTimeMode, setWeather,
+    pause() {
+      pointer.stop(); response.stopSiren();
+      resetTouch(); releaseKeys();
+      $('help').classList.add('hidden');
+      $('toast').classList.remove('show');
+    },
+    resume(e) {
+      // Exclude the pause from the adaptive resolution sample.
+      frames = 0;
+      fpsT0 = performance.now();
+      pointer.start(e);
+    },
+  });
+  $('start').addEventListener('click', e => { $('start').classList.add('hidden'); pointer.start(e); });
   addEventListener('keydown', e => {
-    if (e.target.matches?.('input, select')) return;
+    const editing = e.target.matches?.('input, select');
+    if (keyIs('settings', e) && (settings.active || (!editing && playable()))) {
+      e.preventDefault();
+      if (!e.repeat) {
+        if (settings.active) settings.close(e);
+        else settings.open();
+      }
+      return;
+    }
+    if (settings.active || editing || counter.active || guide.active) return;
     keys[e.code] = true;
-    if (menuOpen) { if (keyIs('floor', e)) pickFloorByKey(e.code); if (keyIs('menuClose', e)) closeMenu(); return; }
+    if (liftMenuOpen) { if (keyIs('floor', e)) pickFloorByKey(e.code); if (keyIs('menuClose', e)) closeMenu(); return; }
+    if (arcade.press(e)) return;
     // F is only the car (in and out); flying is G (js/keys.js has every key)
     if (keyIs('car', e)) { if (!e.repeat) pressCar(true); return; }
     if (drive?.active && (keyIs('interact', e) || keyIs('respawn', e) || keyIs('fly', e))) return;
     if (keyIs('fly', e) && !e.repeat && !boarding) toggleFly();
-    if (keyIs('interact', e) && nearIt) use(nearIt);
+    if (keyIs('interact', e) && !e.repeat && nearIt) use(nearIt);
     if (keyIs('map', e)) { map.toggle(); if (map.isOpen()) document.exitPointerLock?.(); }
     if (keyIs('live', e) && !e.repeat) setTimeMode('live');
     else if (keyIs('night', e) && !e.repeat) setNight(!daylight.state.night);
     if (keyIs('help', e)) $('help').classList.toggle('hidden');
-    if (keyIs('weather', e) && !e.repeat) { const w = weather.state.next(); try { sessionStorage.setItem('gtw.weather', w); } catch (err) { } toast('날씨 · ' + WEATHER_TEXT[w]); }
+    if (keyIs('weather', e) && !e.repeat) {
+      setWeather(WEATHERS[(WEATHERS.indexOf(weather.state.name) + 1) % WEATHERS.length]);
+      toast('날씨 · ' + weather.state.label);
+    }
     if (keyIs('mute', e) && !e.repeat && sound) toast(sound.toggleMute() ? `소리 끔 (${keyLabel('mute')} 켜기)` : `소리 켬 · 음량 ${Math.round(sound.volume * 100)}%`);
-    if (keyIs('view', e) && !e.repeat) setView(view === 3 ? 1 : 3);
+    if (keyIs('view', e) && !e.repeat) cycleView();
     if ((keyIs('volDown', e) || keyIs('volUp', e)) && sound) toast(`음량 ${Math.round(sound.setVolume(sound.volume + (keyIs('volUp', e) ? 0.1 : -0.1)) * 100)}%`);
     if (keyIs('respawn', e)) { const r = player.respawn; player.teleport(r.x, r.y, r.z, r.yaw); }
   });
@@ -541,7 +614,7 @@ async function boot() {
     touch.mz = distance ? dy / distance * strength : 0;
   }
   addEventListener('touchstart', e => {
-    if (menuOpen || map.isOpen() || !$('start').classList.contains('hidden')) return;
+    if (menuIsOpen() || map.isOpen() || !$('start').classList.contains('hidden')) return;
     for (const t of e.changedTouches) {
       if (t.target.closest?.('#stick')) {
         if (touch.id === null) { touch.id = t.identifier; stick.classList.add('on'); movePad(t); }
@@ -552,7 +625,7 @@ async function boot() {
     }
   }, { passive: true });
   addEventListener('touchmove', e => {
-    if (menuOpen || map.isOpen()) { resetTouch(); return; }
+    if (menuIsOpen() || map.isOpen()) { resetTouch(); return; }
     for (const t of e.changedTouches) {
       if (t.identifier === touch.id) movePad(t);
       if (t.identifier === touch.lookId) { player.yaw -= (t.clientX - touch.lx) * 0.005; player.pitch = Math.max(-1.5, Math.min(1.5, player.pitch - (t.clientY - touch.ly) * 0.005)); touch.lx = t.clientX; touch.ly = t.clientY; }
@@ -575,16 +648,29 @@ async function boot() {
   $('btn-run').addEventListener('click', () => { touch.run = !touch.run; $('btn-run').classList.toggle('on', touch.run); });
   $('btn-fly').addEventListener('click', () => { if (!drive?.active && !boarding) toggleFly(); });
   $('btn-car').addEventListener('click', () => pressCar(false));
-  $('btn-view').addEventListener('click', () => setView(view === 3 ? 1 : 3));   // V: first / third person
+  $('btn-view').addEventListener('click', () => cycleView());   // V: first / third person
 
   // elevator / interact menu
   function use(it) {
+    if (menuIsOpen() || map.isOpen() || drive?.active || boarding) return;
+    if (it.shopDirectory) {
+      resetTouch(); releaseKeys();
+      guide.open(catalog.gotoDirectoryEntries);
+      return;
+    }
+    if (it.shop) {
+      const merchant = it.merchant ?? catalog?.findMerchant(it.shop, it.place, it.floor ?? currentZone?.floor);
+      if (!merchant) return;
+      resetTouch(); releaseKeys();
+      counter.open(merchant, it.zone ?? {name:it.shop, place:it.place, floor:it.floor ?? currentZone?.floor});
+      return;
+    }
     if (it.elevator) return openMenu(it.elevator);
     if (it.onUse) it.onUse(player, K);
   }
   let menuEl = null;
   function openMenu(el) {
-    menuOpen = true; menuEl = el; resetTouch(); document.exitPointerLock?.();
+    liftMenuOpen = true; menuEl = el; resetTouch(); document.exitPointerLock?.();
     const box = $('elev'); box.innerHTML = `<div class="elev-title">${el.name}</div>`;
     const list = document.createElement('div'); list.className = 'elev-list';
     [...el.floors].sort((a, b) => b.y - a.y).forEach((f, i) => {
@@ -597,7 +683,7 @@ async function boot() {
   }
   function goFloor(f) { player.teleport(menuEl.x + (f.dx || 0), f.y + 0.05, menuEl.z + (f.dz || 0), player.yaw); closeMenu(); toast(`${menuEl.name} · ${f.label} ${f.name || ''}`); }
   function pickFloorByKey(code) { const n = code.slice(-1); const f = menuEl.floors.find(f => f.label.replace(/[^0-9B]/g, '') === n || f.label === n + 'F' || f.label === n + '층'); if (f) goFloor(f); }
-  function closeMenu() { menuOpen = false; $('elev').classList.add('hidden'); }
+  function closeMenu() { liftMenuOpen = false; $('elev').classList.add('hidden'); }
 
   // ---- loop ----
   // ---- routes: every room/floor has its own address (#/place/floor?p=x,y,z,yaw) ----
@@ -752,7 +838,7 @@ async function boot() {
     return AREA.id;
   }
   function areaWatch(zn) {
-    if (AREA.id === 'all' || leaving || menuOpen || performance.now() - bootT < 2000) return;
+    if (AREA.id === 'all' || leaving || menuIsOpen() || performance.now() - bootT < 2000) return;
     const id = wantedArea(zn);
     if (id === AREA.id) { areaPending = null; return; }
     if (id !== areaPending) { areaPending = id; areaSince = performance.now(); return; }
@@ -770,41 +856,49 @@ async function boot() {
   // a respawn (R), a map jump or a floor pick on the way to the door calls the walk off (otherwise it would go on
   // from wherever the player was put and end at the door, in the car)
   const cancelBoarding = () => { boarding = null; avatarPin = null; };
-  { const tp = player.teleport; player.teleport = (...a) => { cancelBoarding(); return tp(...a); }; }
+  const response = createResponse({scene, player, camera, sound, phys, relief, osm, traffic, parked: pedCars});
+  document.addEventListener('visibilitychange', () => { if (document.hidden) response.stopSiren(); });
+  { const tp = player.teleport; player.teleport = (...a) => { cancelBoarding(); arcade.release(); response.reset(); return tp(...a); }; }
   async function ensureAvatar() {
     if (avatar?.loaded) return true;
     avatarP ??= import('./character/index.js').then(async ({ createAvatar }) => {
-      avatar = createAvatar({ THREE, scene, relief });
+      avatar = createAvatar({ THREE, scene, relief, floorAt: phys.support });
       return avatar.load();
     }).catch(e => { console.warn('[character]', e); return false; });
     return avatarP;
   }
+  const arcade = createArcade({ canvas, scene, camera, player, sound, pedestrians, traffic, relief, response,
+    parked: pedCars, sweep: tpCC.sweep, mouseActive: pointer.active,
+    available: () => view === 'gta' && !player.fly && !boarding && !drive?.active && !menuIsOpen() && !map.isOpen() && $('start').classList.contains('hidden') && $('help').classList.contains('hidden') });
+  const cycleView = () => setView(view === 1 ? 3 : view === 3 ? 'gta' : 1);
   let viewLoading = false;
   async function setView(v) {
     if (viewLoading) return;   // (a second V while the model loads)
-    if (v === 3 && !avatar?.loaded) {
+    if (v !== 1 && !avatar?.loaded) {
       toast('3인칭 캐릭터 불러오는 중…');
       viewLoading = true;
       const ok = await ensureAvatar(); viewLoading = false;
       if (!ok) { toast('캐릭터를 불러오지 못했어요'); return; }
     }
-    if (v !== 3) cancelBoarding();   // first person: the walk to the door stops where it is
+    if (v === 1) cancelBoarding();   // first person: the walk to the door stops where it is
+    arcade.release();
     view = v;
     try { sessionStorage.setItem('gtw.view', String(view)); } catch (e) { }   // (kept through area reloads in this tab)
     // the walker's sprint (11 m/s) is faster than anyone runs; a third-person character sprints at 7 m/s
-    player.run = view === 3 ? 7 : WALK_RUN;
-    if (view === 3) { avatar.fadeTo(1, 0); tpCC.reset(); camBlend = null; avatarFrame.face = player.yaw + Math.PI; }   // facing the way the view looks
-    toast(view === 3 ? `3인칭 시점 · ${keyLabel('view')} 1인칭` : `1인칭 시점 · ${keyLabel('view')} 3인칭`);
+    player.run = view !== 1 ? 7 : WALK_RUN;
+    if (view !== 1) { avatar.fadeTo(1, 0); tpCC.reset(); camBlend = null; avatarFrame.face = player.yaw + Math.PI; }   // facing the way the view looks
+    toast(view === 'gta' ? `GTA 모드 · ${keyLabel('weapon')} 무기 선택 · ${keyLabel('aim')} 조준 · ${keyLabel('fire')} 발사` : view === 3 ? `3인칭 시점 · ${keyLabel('view')} GTA 모드` : `1인칭 시점 · ${keyLabel('view')} 3인칭`);
   }
   const TP_BOOM = 3.2, TP_SIDE = 0.45, TP_HEAD = 1.55;
   // the camera behind the character's right shoulder, looking where the walker looks; returns the boom length
-  function thirdPersonCamera(dt) {
+  function thirdPersonCamera(dt, rig) {
+    const boom = rig?.distance ?? TP_BOOM, side = rig?.side ?? TP_SIDE;
     const yaw = player.yaw, pitch = Math.max(-1.1, Math.min(0.85, player.pitch));
     const floor = player.y + relief(player.x, player.z);
-    const head = TP_HEAD * (avatar?.scale ?? 1);   // (the pivot at the drawn character's shoulder height)
+    const head = (rig?.up ?? TP_HEAD) * (avatar?.scale ?? 1);   // (the pivot at the drawn character's shoulder height)
     tpPivot.set(player.x, floor + head, player.z);
     // back along the view, up as it pitches down, and a little to the right (right: (cos yaw, -sin yaw))
-    tpDir.set(Math.sin(yaw) * Math.cos(pitch) * TP_BOOM + Math.cos(yaw) * TP_SIDE, -Math.sin(pitch) * TP_BOOM, Math.cos(yaw) * Math.cos(pitch) * TP_BOOM - Math.sin(yaw) * TP_SIDE);
+    tpDir.set(Math.sin(yaw) * Math.cos(pitch) * boom + Math.cos(yaw) * side, -Math.sin(pitch) * boom, Math.cos(yaw) * Math.cos(pitch) * boom - Math.sin(yaw) * side);
     const full = tpDir.length(); tpDir.multiplyScalar(1 / full);
     // looking up, the boom swings under the pivot: shortened so the camera stays 0.3 m above the floor
     const len = Math.min(tpCC.placeOutside(tpPivot, tpDir, full, 0.2, dt), tpDir.y < -1e-3 ? (head - 0.3) / -tpDir.y : Infinity);
@@ -815,13 +909,13 @@ async function boot() {
     camera.position.copy(tpPos);
     // the view goes on up with the mouse past the boom's limit (down it stops with the boom: a view straight down
     // from over the shoulder loses the character at the frame's edge)
-    camera.rotation.set(Math.max(-1.1, player.pitch), yaw, 0, 'YXZ');
+    camera.rotation.set(Math.max(-1.1, player.pitch + (rig?.kick ?? 0)), yaw, 0, 'YXZ');
     avatarFrame.boom = len;
     return len;
   }
   // F beside a car in third person: the character walks to the driver's door first, then gets in (and dissolves)
   function startBoarding() {
-    if (view !== 3 || !avatar?.loaded || !drive || drive.active || !drive.near || player.fly) return false;
+    if (view === 1 || !avatar?.loaded || !drive || drive.active || !drive.near || player.fly) return false;
     const car = drive.near, door = drive.doorSpot(car);
     // round the car, not through it: from the other side or from beyond a bumper, by the corners of the nearer end
     const sh = Math.sin(car.heading), ch = Math.cos(car.heading), hl = car.spec.L / 2 + 0.7, hw = car.spec.W / 2 + 0.6;
@@ -862,7 +956,7 @@ async function boot() {
   let wasDriving = false, driverFigure = null;
   function avatarFrame(dt, driving, input, moveDt = dt) {
     if (!avatar?.loaded) return;
-    if (wasDriving && !driving && view === 3) {   // just got out: appear at the door, facing the way the car faces
+    if (wasDriving && !driving && view !== 1) {   // just got out: appear at the door, facing the way the car faces
       avatarPin = null; avatar.fadeTo(0, 0); avatar.fadeTo(1, 0.4); avatar.still();
       avatarFrame.face = player.yaw + Math.PI; camBlend = { t: 0, from: camera.position.clone() };
       thirdPersonCamera(0);
@@ -877,14 +971,16 @@ async function boot() {
     const mv = !driving && !avatarPin && !boarding && player.grounded && player.surface?.move;
     const carry = mv ? (avatarFrame.carry ??= [0, 0]) : null;
     if (carry) { carry[0] = mv[0] * moveDt; carry[1] = mv[1] * moveDt; }
-    avatar.update(dt, { x: at.x, y: at.y, z: at.z, intent, camera, moveDt, carry, visible: view === 3 && near && !player.fly && (!driving || !!avatarPin),
+    avatar.update(dt, { x: at.x, y: at.y, z: at.z, intent, camera, moveDt, carry, visible: view !== 1 && !arcade.scoped && near && !player.fly && (!driving || !!avatarPin),
+      surface: player.grounded && player.surface,
       face: avatarPin ? avatarPin.face : boarding && boarding.path.length <= 1 && Math.hypot(boarding.to.x - player.x, boarding.to.z - player.z) < 0.3 ? boarding.face : avatarFrame.face, snap: avatarFrame.face !== undefined });
     avatarFrame.face = undefined;
   }
   // the V view is kept through the street districts; a building's own area (narrow shops, stairs, lifts) opens in
   // first person, and the kept choice comes back out on the street (?view=3 still asks for it anywhere)
   { let kept = null; try { kept = sessionStorage.getItem('gtw.view'); } catch (e) { }
-    if (Q.get('view') === '3' || (Q.get('view') !== '1' && kept === '3' && !AREA.id.startsWith('in:'))) setView(3); }
+    if (Q.get('view') === 'gta' || (!Q.has('view') && kept === 'gta' && !AREA.id.startsWith('in:'))) setView('gta');
+    else if (Q.get('view') === '3' || (Q.get('view') !== '1' && kept === '3' && !AREA.id.startsWith('in:'))) setView(3); }
   // ---- the city traffic reacts to the player (js/traffic-react.js): the player's cars, and the walker when
   // standing on the street level, are boxes the cars near the player stop for; the city cars near the player
   // are boxes the driven car collides with (a hit stops that car for a few seconds and it honks)
@@ -901,6 +997,7 @@ async function boot() {
       nearBoxes.push(b);
     }
     if (!drive?.active && !player.fly && Math.abs(player.y) < 1) { walkerBox.x = player.x; walkerBox.z = player.z; nearBoxes.push(walkerBox); }
+    if (response.car) nearBoxes.push(response.car);
     return near;
   }
   // the player's cars for the pedestrians to step out of the way of (fwd: -1 while reversing)
@@ -912,6 +1009,7 @@ async function boot() {
       b.x = v.pos.x; b.z = v.pos.z; b.sh = Math.sin(v.heading); b.ch = Math.cos(v.heading); b.speed = Math.abs(v.speed); b.fwd = v.speed < -0.1 ? -1 : 1;
       pedCarList.push(b);
     }
+    if (response.car && Math.abs(player.y - response.car.ref.pos.y) < 2) pedCarList.push(response.car);
     return pedCarList;
   }
   // Driving: only outdoor districts change (25 m past the edge, after 0.6 s), never into a building.
@@ -925,15 +1023,35 @@ async function boot() {
     if (performance.now() - areaSince < 600) return;
     reloadAt('street', x, player.y, z, player.yaw * 180 / Math.PI, areaName(id, META));
   }
+  function updateEnvironment(dt, driving) {
+    weather.update(dt, { shelter, camera, height: renderer.domElement.height, reach: coverRing });
+    // after the weather: the sky reads this frame's weatherCloudiness / weatherHaze, not last frame's
+    daylight.sync();
+    if (sound) {
+      const W = weather.state;
+      sound.update(dt, { rain: W.rain, snow: W.snow, wet: W.wet, shelter, inCar: driving });
+      if (driving) sound.car(drive.car, { wet: W.wet, cover: W.cover });
+    }
+    updateText(hudWeather, `날씨 ${weather.state.label} · ${keyLabel('weather')}` + (sound?.muted ? ` · 소리 꺼짐 · ${keyLabel('mute')}` : ''));
+  }
   function frame() {
-    const elapsed = clock.getDelta();
-    const dt = Math.min(elapsed, 0.05); t += dt;
+    const elapsed = clock.getDelta() * (arcade.choosing ? .2 : 1);
+    const dt = Math.min(elapsed, 0.05);
+    // Preview the sky and precipitation, but freeze the player, traffic and game events.
+    if (settings.active) {
+      updateEnvironment(dt, !!drive?.active);
+      settings.update();
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+      return;
+    }
+    t += dt;
     const input = {
       f: (keyHeld('forward', keys) ? 1 : 0) - (keyHeld('back', keys) ? 1 : 0) - touch.mz,
       s: (keyHeld('right', keys) ? 1 : 0) - (keyHeld('left', keys) ? 1 : 0) + touch.mx,
       run: keyHeld('run', keys) || touch.run, jump: keyHeld('jump', keys), up: keyHeld('up', keys), down: keyHeld('down', keys),
     };
-    if (menuOpen || map.isOpen()) { resetTouch(); input.f = input.s = 0; }
+    if (menuIsOpen() || map.isOpen()) { resetTouch(); input.f = input.s = 0; input.jump = input.up = input.down = false; }
     // Low frame rates should not shorten every step. Keep collision and gravity
     // substeps small, and discard elapsed time after tab suspension or a long pause.
     const movementTime = elapsed > 0.5 ? dt : Math.min(elapsed, 0.15);
@@ -941,20 +1059,23 @@ async function boot() {
     // Map arrivals and floor changes happen between frames. Only sweep the actual walking step.
     const startX = player.x, startZ = player.z;
     drive?.setGrip(weather.state.gripAt(shelter));   // a wet or snowy road (a roof keeps it dry)
-    drive?.sys.setDynamic(traffic?.near);
+    drive?.sys.setDynamic(response.car ? [...(traffic?.near ?? []), response.car] : traffic?.near);
     if (boarding) { input.f = input.s = 0; input.jump = input.up = false; }
     const driving = drive ? drive.update(movementTime, { f: input.f, s: input.s, hb: keyHeld('handbrake', keys) }) : false;
+    const shoulder = arcade.step(dt, avatar, driving);
     if (!driving) {
       if (boarding) boardStep(dt);
       else for (let i = 0; i < movementSteps; i++) player.update(movementTime / movementSteps, input);
       drive?.keepOut();
-      if (view === 3 && avatar?.loaded) thirdPersonCamera(dt);
+      if (view !== 1 && avatar?.loaded && !arcade.scoped) thirdPersonCamera(dt, shoulder);
       else {
         camera.position.set(player.x, player.y + player.eye + relief(player.x, player.z), player.z);
         camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
       }
     }
     avatarFrame(dt, driving, input, movementTime);
+    arcade.render(avatar);
+    response.update(dt);
     // someone at the wheel once the character has dissolved at the door (js/drive/driver.js)
     if (driving) driverFigure ??= createDriverFigure(THREE);
     driverFigure?.update(driving ? drive.car : null, driving && !avatarPin, camera);
@@ -962,7 +1083,7 @@ async function boot() {
     for (const f of K._.frameFns) { try { f(dt, t, player); } catch (e) { } }
     if (traffic) traffic.update(dt, camera, trafficNear());
     if (crowdMotion) visitorClock.value = t;
-    pedestrians?.update(dt, player, camera, carBoxes.length ? pedCars() : null);
+    pedestrians?.update(dt, player, camera, carBoxes.length || response.car ? pedCars() : null);
     // zone + interactables
     currentZone = phys.zoneAt(player.x, player.y + 0.1, player.z);
     // Keep the destination hash until the scheduled area reload reads it.
@@ -979,15 +1100,7 @@ async function boot() {
     if (shelter === 'cover' && !(coverAt && Math.hypot(player.x - coverAt.x, player.z - coverAt.z) < 1 && Math.abs(player.y - coverAt.y) < 0.5)) {
       coverAt = { x: player.x, y: player.y, z: player.z }; coverReach(phys, player.x, player.y, player.z, coverRing);
     }
-    weather.update(dt, { shelter, camera, height: renderer.domElement.height, reach: coverRing });
-    // after the weather: the sky reads this frame's weatherCloudiness / weatherHaze, not last frame's
-    daylight.sync();
-    if (sound) {
-      const W = weather.state;
-      sound.update(dt, { rain: W.rain, snow: W.snow, wet: W.wet, shelter, inCar: driving });
-      if (driving) sound.car(drive.car, { wet: W.wet, cover: W.cover });
-    }
-    updateText(hudWeather, `날씨 ${WEATHER_TEXT[weather.state.name]} · Y` + (sound?.muted ? ' · 소리 꺼짐 · K' : ''));
+    updateEnvironment(dt, driving);
     reLive?.update(camera, performance.now());
     const zname = currentZone ? currentZone.name : (player.y < -2 ? '지하' : '거리');
     updateText(hudZone, zname + (currentZone?.floor ? ` · ${currentZone.floor}` : ''));
@@ -999,9 +1112,17 @@ async function boot() {
       if (Math.abs(dx) >= it.r || Math.abs(dz) >= it.r) continue;
       const distance = dx*dx + dz*dz;
       if (distance >= it.r*it.r || distance >= closest || (it.y != null && Math.abs(it.y-player.y) >= 2.5)) continue;
+      if ((it.shop || it.shopDirectory) && !shoppingReady()) continue;
+      if (it.shopZone) {
+        const contact = shopAt(it.shopZone);
+        if (contact) { closest = distance; nearIt = contact; }
+        continue;
+      }
+      if (it.shop && !catalog.findMerchant(it.shop, it.place, it.floor ?? currentZone?.floor)) continue;
       if (it.elevator && !it.elevator.floors.some(f => Math.abs(f.y-player.y) < 1.5)) continue;
       closest = distance; nearIt = it;
     }
+    if (!driving && !boarding && !nearIt) nearIt = shopAt(currentZone);
     const carPrompt = drive?.prompt() || '';
     updateText(hudPrompt, carPrompt || (nearIt ? `${keyLabel('interact')} · ${nearIt.label}` : ''));
     hudPrompt.classList.toggle('show', !!(carPrompt || nearIt));
@@ -1025,7 +1146,7 @@ async function boot() {
     $('start').classList.add('hidden');
     // Touch movement resumes on the existing pad. Only a mouse needs to recapture the view.
     if (!matchMedia('(hover: none) and (pointer: coarse)').matches) setTimeout(() => {
-      if (document.pointerLockElement !== canvas && !$('toast').classList.contains('show')) {
+      if (!pointer.active() && !$('toast').classList.contains('show')) {
         toast(`${areaName(AREA.id, META)} · 화면을 클릭하면 계속 걸어요`,true);
       }
     }, 300);
@@ -1050,7 +1171,7 @@ async function boot() {
   mark('ready');
   const reLive = reModels.length ? loadReModels({THREE, scene, models:reModels, stand:reStand, renderer, terrain:exteriorTerrain}) : null;
   Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound, traffic, pedestrians, relief,
-    character: { get avatar() { return avatar; }, get view() { return view; }, get boarding() { return !!boarding; }, setView } });
+    character: { arcade, response, get avatar() { return avatar; }, get view() { return view; }, get boarding() { return !!boarding; }, setView } });
   frame();
 }
 boot().catch(e => { fail('boot', e); status('오류: ' + e.message); });

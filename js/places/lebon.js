@@ -1,4 +1,5 @@
 import { loadFixtureScene, mountFixture } from '../../assets/models/onebailey/load.js';
+import {jewelleryTrays,flowerTrays,placeMarketGoods} from './flower-market-retail.js';
 const jewelry = await loadFixtureScene(new URL('../../assets/models/concourse-jewelry/jewelry-tray.glb',import.meta.url));
 // 르본시티, round 13. OSM shell; photo-relative shop groups, NOT a measured shop plan.
 // s7's terminal/subway frames do not depict this building. Keep its separate 3F–6F flower market.
@@ -58,7 +59,26 @@ export function build(K) {
     g.fillStyle='#eeece5';g.fillRect(0,0,w,h);
     g.strokeStyle='#b4b1a8';g.lineWidth=1.5;g.strokeRect(0,0,w,h);
   },[.6,.6]);
+  K.texture('lebon-forecourt-granite',256,256,(g,w,h)=>{
+    const rnd=K.rand(413281);
+    g.fillStyle='#aeafa9';g.fillRect(0,0,w,h);
+    for(let row=0;row<4;row++){
+      for(let col=-1;col<2;col++){
+        const gray=168+Math.floor(rnd()*9);
+        g.fillStyle='rgb('+[gray,gray+1,gray-1].join(',')+')';
+        g.fillRect(col*128+(row%2)*64+1,row*64+1,127,63);
+      }
+    }
+    for(let i=0;i<5400;i++){
+      g.fillStyle=i%2?'rgba(253,253,243,.11)':'rgba(38,44,44,.09)';
+      g.fillRect(rnd()*w,rnd()*h,1.5,1.5);
+    }
+    g.strokeStyle='rgba(69,74,71,.42)';g.lineWidth=1;
+    for(let row=0;row<4;row++)for(let col=-1;col<2;col++)
+      g.strokeRect(col*128+(row%2)*64,row*64,128,64);
+  },[1.24,1.24]);
   const polish={tex:'lebon-travertine',gloss:.5};
+  K.material('lebon-sash',new K.THREE.MeshLambertMaterial({color:0x527975,vertexColors:true,transparent:true,opacity:.68,depthWrite:false,side:K.THREE.DoubleSide}));
   const floors=[
     {label:'B1',y:K.LEVELS.B1,name:'토다이 반포점 · 영업 종료 / 기전실'},
     {label:'1F',y:0,name:'강남귀금속타운 · 공주방 · 상가관리실'},
@@ -70,6 +90,30 @@ export function build(K) {
     {label:'7F',y:28.8,name:'서초피브로한의원 · 학원 · 사무실'},
     {label:'8F',y:33.4,name:'사무실'},
   ];
+  // The street-facing office/market windows form a continuous recessed band
+  // between two broad end piers. Both cropped end elevations show the narrower
+  // single light beside the sign. The unseen full bay count is fitted to the OSM span.
+  function frontWindows(y,opening) {
+    const lower=y+1.38, height=1.72, bay=(W-15.6)/12, trim={solid:false};
+    for(const u of [5.45,W-5.45])
+      windowBay(u,.90,true);
+    for(let i=0;i<12;i++)
+      windowBay(7.8+bay*(i+.5),bay-.36,false);
+    function windowBay(u,width,slit) {
+      const h=slit?1.46:height;
+      opening(u,0,width,lower,lower+h);
+      box(u,.13,lower,width,.035,h,{tex:'glass',color:0x5d968e},trim);
+      box(u,.08,lower+h-.13,width,.13,.13,0x3b4844,trim);
+      box(u,.09,lower+.37,width,.09,.055,0x667570,trim);
+      // More of the tinted top sash reflects the sky than the inset lower ventilator.
+      K.quad('lebon-sash',[at(u-width/2,.09,lower+.44),at(u+width/2,.09,lower+.44),
+        at(u+width/2,.09,lower+h-.13),at(u-width/2,.09,lower+h-.13)],[-S,0,-C]);
+      if(!slit)box(u,.09,lower,.045,.1,.37,metal,trim);
+    }
+    for(const [dy,d,h,col] of [[-.19,.40,.18,cream],[-.24,.32,.055,0xa9957b],[height,.51,.22,cream],[height+.22,.6,.085,0xd8c4a6]]){
+      box(U,-d/3,lower+dy,W-14.7,d,h,col,trim);
+    }
+  }
   const stairHole=rect(35.25,25,43.95,35.8);
   K.groundHole(stairHole);
   for(let i=0;i<floors.length;i++){
@@ -81,6 +125,7 @@ export function build(K) {
     if(i===2){opening(16,0,2.6,f.y,f.y+3);opening(30.3,0,2.6,f.y,f.y+3);opening(U,0,10.6,f.y,f.y+3.8);}
     // Actual small windows, with real openings through the stone shell.
     if(i>0)for(const edge of ['N','S','W','E']){
+      if(edge==='N'&&i>=3){frontWindows(f.y,opening);continue;}
       const front=edge==='N'||edge==='S', span=front?W:D, n=front?7:6;
       for(let k=0;k<n;k++){
         const t=4+(span-8)*(k+.5)/n;
@@ -137,11 +182,40 @@ export function build(K) {
   for(const f of floors.slice(7))for(const u of [15,31])wall(u,10,u,32,f.y,f.y+4.25,{mat:white,openings:[{at:7,w:2,y0:f.y,y1:f.y+2.7}]});
 
   // Forecourt / entrance bay. All public thresholds remain at street y=0.
-  slab(0,-5.6,W,0,0,{mat:'sidewalk',thick:.08});
+  slab(0,-5.6,W,0,.025,{mat:'lebon-forecourt-granite',thick:.08});
   slab(W,14.9,W+3,20.6,0,{mat:'sidewalk',thick:.08});
   slab(16,-4,30.3,.4,5.5,{mat:polish,thick:.28});
   K.zone({name:'르본시티',floor:'2F',sub:'헬릭스동물메디컬센터 입구',poly:rect(16,-4,30.3,.4),y0:5.5,y1:10.4,priority:36});
-  stairs(3.8,-2.2,16,-2.2,0,5.5,2.4);stairs(42.5,-2.2,30.3,-2.2,0,5.5,2.4);
+  // From across Sinbanpo-ro the shopfront is visible under the two concrete
+  // flights, with a short landing and round supports. Keep a walkable ramp
+  // behind the individual stone treads and leave headroom beneath the upper run.
+  function entryStair(start,end) {
+    const dir=Math.sign(end-start), mid=(start+end)/2;
+    const a=mid-dir*.65,b=mid+dir*.65,v=-2.2,half=1.2;
+    const stairMat=0xbaa98e, iron=0x423f38;
+    function flight(u0,u1,lo,hi) {
+      K.ramp(...P(u0,v),...P(u1,v),{ya:lo,yb:hi,w:2*half,mat:stairMat,under:0xab9980,railMat:iron});
+      const n=Math.round((hi-lo)/.17),run=(u1-u0)/n,rise=(hi-lo)/n;
+      for(let j=0;j<n;j++) {
+        box(u0+(j+.5)*run,v,lo+j*rise,Math.abs(run),half*2-.05,rise+.004,stairMat,{solid:false});
+        for(const side of [-1,1]) if(j%2===0)
+          box(u0+j*run,v+side*half,lo+j*rise,.045,.045,.94,iron,{solid:false});
+      }
+      K.phys.addCeiling(rect(u0,v-half,u1,v+half),lo-.25,{heights:[lo-.25,hi-.25,hi-.25]});
+    }
+    flight(start,a,0,2.72);
+    slab(Math.min(a,b),v-half,Math.max(a,b),v+half,2.72,{thick:.32,mat:stairMat,under:0xab9980});
+    for(const side of [-1,1]){
+      const edge=v+side*half;
+      beam([a,edge,3.67],[b,edge,3.67],.079,iron);
+      for(const u of [a,mid,b]) box(u,edge,2.72,.045,.045,.96,iron,{solid:false});
+      K.phys.addWall(...P(a,edge),...P(b,edge),2.72,3.68,.04,'lebon');
+    }
+    cyl(mid,v,0,.21,2.42,cream,{seg:12});
+    flight(b,end,2.72,5.5);
+    cyl(end-dir*.85,v,0,.23,4.85,cream,{seg:12});
+  }
+  entryStair(3.8,16);entryStair(42.5,30.3);
   for(const u of [17.2,29.1]){
     box(u,-3.1,0,1.65,1.65,.35,0x493b33);cyl(u,-3.1,.35,.65,.33,cream);
     cyl(u,-3.1,.68,.49,8.45,cream,{seg:18});cyl(u,-3.1,9.13,.7,.26,cream);
@@ -151,31 +225,79 @@ export function build(K) {
   }
   box(U,-2.15,9.72,15.6,4.8,.68,cream,{solid:false});
   box(U,-2.18,10.4,16.3,5,.25,cream,{solid:false});
-  sign('르본시티',U,-4.6,10.02,7.2,.55,'N',{fg:'#6d5b38'});
+  for(const [v,y,w,d,h,col] of [[-4.59,9.72,15.7,.18,.12,0xbda88c],[-4.59,10.32,15.9,.24,.08,0xae9577],[-4.66,10.48,16.25,.26,.10,cream]]){
+    box(U,v,y,w,d,h,col,{solid:false});
+  }
+  for(let u=U-7.62;u<U+7.65;u+=.23)box(u,-4.63,10.37,.115,.12,.10,0xc6b192,{solid:false});
+  sign('르본시티',U,-4.73,10.02,7.2,.55,'N',{fg:'#6d5b38'});
+  function scroll(cx,cy,r,start,turn,vAt){
+    // Flat wrought-iron scrolls repeat behind the straight top rail and flank the glass doors.
+    let prev;
+    for(let j=0;j<=13;j++){
+      const t=j/13,theta=start+turn*t,rad=r*(1-t*.87),u=cx+Math.cos(theta)*rad;
+      const q=[u,vAt(u),cy+Math.sin(theta)*rad];
+      if(prev)beam(prev,q,.027,0x343b38);
+      prev=q;
+    }
+  }
   // Bowed glass bay and fascia, segmented around a shallow convex arc.
   for(let k=0;k<12;k++){
     const a=U-5.25+k*10.5/12,b=a+10.5/12;
     const curve=u=>-3.55-.65*Math.sin((u-(U-5.25))/10.5*PI);
     wall(a,curve(a),b,curve(b),5.5,9.65,{mat:'glass',thick:.04});
     beam([a,curve(a),5.5],[a,curve(a),9.65],.065,0x303a35);
-    wall(a,curve(a)-.15,b,curve(b)-.15,4.0,5.5,{mat:0x777b79,thick:.12,solid:false});
+    wall(a,curve(a)-.15,b,curve(b)-.15,4.0,5.5,{mat:0xb0aea6,thick:.12,solid:false});
     beam([a,curve(a)-.18,5.7],[b,curve(b)-.18,5.7],.06,0x222725);
     beam([a,curve(a)-.18,6.65],[b,curve(b)-.18,6.65],.06,0x222725);
-    for(let j=0;j<3;j++){const u=a+j*(b-a)/3;beam([u,curve(u)-.18,5.7],[u,curve(u)-.18,6.65],.025,0x222725);}
+    if(k%2===0)beam([a,curve(a)-.18,5.7],[a,curve(a)-.18,6.65],.045,0x222725);
+    const bow=u=>curve(u)-.18;
+    scroll((a+b)/2,6.38,.25,Math.PI,4.9,bow);
+    scroll((a+b)/2,5.96,.25,0,4.9,bow);
   }
   sign('강남귀금속타운',U,-4.45,4.77,10.5,1.02,'N',{fg:'#fafaf1',bold:true});
   sign('순금 · 예물 · 보석 · 시계수리',U,-4.42,3.85,9.5,.32,'N',{bg:'#171918',fg:'#efa34c'});
   for(const u of [U-3.35,U+3.35])box(u,-.12,0,.12,.16,3.4,metal,{solid:false});
   box(U,-.12,3.15,6.8,.16,.2,metal,{solid:false});
-  // Side glass leaves: open centre is a real doorway, not a glass collision plane.
-  for(const du of [-2.6,2.6])box(U+du,.03,0,1.2,.06,3,'glass');
+  // Dark, glazed sliding leaves stack at the sides; the existing central
+  // approach remains open from the crossing all the way to the sales floor.
+  for(const side of [-1,1]){
+    const leaf=U+side*2.55;
+    box(leaf,.03,0,1.23,.06,3,'glass');
+    for(const du of [-.62,.62])box(leaf+du,-.065,0,.10,.15,3.08,0x333b39,{solid:false});
+    for(const y of [.06,2.90])box(leaf,-.065,y,1.32,.15,.145,0x333b39,{solid:false});
+    for(const du of [-.30,.30]) {
+      scroll(leaf+du,2.08,.30,0,5.9,()=>-.104);
+      scroll(leaf+du,1.47,.28,Math.PI,5.9,()=>-.104);
+    }
+    box(leaf-side*.48,-.16,.94,.05,.09,.50,metal,{solid:false});
+  }
+  box(U,-.08,3.03,6.7,.25,.38,0x303836,{solid:false});
   for(const [u,w] of [[7.9,15.5],[38.2,15.7]]){
     box(u,-.55,9.9,w,1.3,.32,'lebon-cyan',{solid:false});
     sign('헬릭스동물메디컬센터',u,-1.22,10.65,w-.7,.65,'N',{fg:'#dddcd1'});
   }
   sign('24시 동물응급센터',39.8,-.18,9.35,11.8,.82,'N',{bg:'#bd294c',fg:'#fff'});
-  box(W-2,-.1,13,2.7,.2,22,0xc6b08a,{solid:false});
-  ['강','남','귀','금','속','타','운'].forEach((t,i)=>sign(t,W-2,-.22,33.5-i*3,2.3,2.4,'N',{fg:i<5?'#9d2733':'#28386b'}));
+  // Looking south from the pavement, the flower directory is on the left
+  // (east) and the jewellery lettering on the right (west) of the same facade.
+  for(const u of [2.35,W-2.35]) {
+    box(u,-.15,10.34,4.7,.50,27.9,stone,{solid:false});
+    for(const du of [-1.33,1.33]){
+      box(u+du,-.46,11.1,.16,.18,23.8,cream,{solid:false});
+      box(u+du,-.55,11.08,.28,.22,.23,cream,{solid:false});
+    }
+    for(const [y,h,d] of [[34.87,.19,.66],[37.80,.34,.76],[38.14,.18,.92]]){
+      box(u,-.18,y,4.76,d,h,cream,{solid:false});
+    }
+  }
+  for(const [u,text,colors] of [
+    [2.35,'강남귀금속타운도매',['#233e65','#233e65','#a22c36','#a22c36','#a22c36','#263e64','#263e64','#a22c36','#a22c36']],
+    [W-2.35,'강남꽃도매상가',['#526181','#526181','#bb536a','#2e65a0','#2e65a0','#2e65a0','#2e65a0']]]){
+    [...text].forEach((t,i)=>sign(t,u,-.54,33.55-i*(21.5/(text.length-1)),1.9,1.82,'N',{fg:colors[i],bold:true}));
+  }
+  // Projecting cornice on the long front catches a separate shadow over the top row.
+  for(const [y,h,d] of [[37.36,.18,.61],[37.59,.24,.76],[37.83,.17,.94]]){
+    box(U,-.19,y,W-8.7,d,h,cream,{solid:false});
+  }
   sign(['강','남','꽃','도','매','상','가'],W+.2,3.4,23,2.6,22,'E',{fg:'#237c4b',bg:'#cfbb98'});
   sign(['꽃','강남 꽃도매상가','3층·4층 생화 · 소재 · 꽃자재','5층 화환 · 조화','6층 도자기 · 조화','← 상가 입구'],W-2.8,-.2,3.7,4.3,5.9,'N',{bg:'#17683f',fg:'#f2e8ad',box:.12});
   sign('르본시티상가 재개발 대상지 선정',8.8,-.21,8.8,13.2,.65,'N',{bg:'#f0ecdf',fg:'#96434b'});
@@ -237,21 +359,62 @@ export function build(K) {
   for(const [i,num] of numbered)Object.assign(booths[i],{num,name:named.get(num)});
   for(const [i,name] of [[24,'러브스톤'],[12,'삼정보석'],[13,'윤보석'],[14,'비비드'],[15,'금보사'],[17,'실비아쥬얼리'],[19,'코아주얼리'],[2,'라보떼주얼리']])booths[i].name=name;
   booths[18].face='W';
+  const jewelleryName=(b,i)=>b.name??['순금 · 예물','보석 · 귀금속','금 · 은 · 시계'][i%3];
+  booths.forEach((b,i)=>{
+    const {u,v,face,num}=b, name=jewelleryName(b,i);
+    const du=face==='E'?1:face==='W'?-1:0, dv=face==='S'?1:face==='N'?-1:0;
+    const [x,z]=P(u+du*2.1,v+dv*2.1);
+    K.interact({x,y:0,z,r:1.15,yaw:F[face],shop:name,floor:'1F',label:name+' · 상품 문의',
+      zone:{name,place:'lebon',floor:'1F',approximate:true,...(num && {unit:num+'호'})}});
+    const shape=jewelleryTrays[name];
+    if(!shape)return;
+    const pieces=side=>[-.13,.13].map(offset=>[
+      u+du*1.16+dv*(side+offset),v+dv*1.16-du*(side+offset),.835]);
+    const companion=['순금 · 예물','금 · 은 · 시계'].includes(name)?'fishring':
+      name==='쥬얼리예보'?'tennisbracelet':name==='러브스톤'?'bracelet':shape;
+    const first=pieces(-.35);
+    if(companion===shape)first.push(...pieces(.35));
+    else placeMarketGoods(K,P,name,companion,'1F',0,F[face],pieces(.35));
+    placeMarketGoods(K,P,name,shape,'1F',0,F[face],first);
+  });
+  const flowerShops = {
+    '3F':['삼중원예','벧엘원예','에이스플라워'],
+    '4F':[null,'코벤트원예','청목소재'],
+    '5F':['보라미화원'],
+  };
+  const flowerBays = [];
+  for(const u of [4,13.5,29.5,41])for(const v of [10.2,22,33]){
+    if(u <= 34 || v <= 19) flowerBays.push([u,v]);
+  }
+  const flowerName=(floor,i)=>flowerShops[floor]?.[i]??(['3F','4F'].includes(floor)?'생화 · 소재 · 바구니':'조화 · 화병 · 리본');
+  for(const f of floors.slice(3,7))flowerBays.forEach(([u,v],i)=>{
+    const shop=flowerName(f.label,i),[x,z]=P(u,v-3),shape=flowerTrays[shop];
+    K.interact({x,y:f.y,z,r:1.4,yaw:F.N,shop,floor:f.label,label:shop+' · 상품 문의',
+      zone:{name:shop,place:'lebon',floor:f.label,approximate:true}});
+    const shelf=[-1.08,-.58,-.08,.42].map(t=>[u+t,v-1.67,f.y+.7]);
+    placeMarketGoods(K,P,shop,shape,f.label,f.y,F.N,shelf);
+  });
   const booth=(b,i)=>{
     const {u,v,face}=b, ns=face==='E'?1:face==='W'?-1:0, vs=face==='S'?1:face==='N'?-1:0;
     const cu=u+ns*1.15,cv=v+vs*1.15,wide=ns?1.7:2.65;
     const dims=ns?[.78,wide]:[wide,.78], backdims=ns?[.24,wide]:[wide,.24];
     box(cu,cv,0,...dims,.72,wood);box(cu,cv,.72,...dims,.06,metal);
     box(cu,cv,.78,...dims,.4,'glass',{solid:false});
-    const [trayX,trayZ]=P(cu,cv);
-    mountFixture(K,jewelry,'JewelryTray',[trayX,.79,trayZ],F[face],[wide/1.7,1,1]);
+    const nm=jewelleryName(b,i);
+    if(jewelleryTrays[nm]){
+      for(const side of [-.35,.35]){
+        box(cu+vs*side,cv-ns*side,.78,ns?.41:.57,ns?.57:.41,.055,0x3e3841,{solid:false});
+      }
+    }else{
+      const [trayX,trayZ]=P(cu,cv);
+      mountFixture(K,jewelry,'JewelryTray',[trayX,.79,trayZ],F[face],[wide/1.7,1,1]);
+    }
     box(u-ns*.9,v-vs*.9,.25,...backdims,2.15,wood);
     for(let j=0;j<3;j++){
       const du=ns?0:(j-1)*.65,dv=ns?(j-1)*.43:0;
       box(u-ns*.7+du,v-vs*.7+dv,1.1,ns?.05:.44,ns?.36:.05,.9,0xf1eee2,{solid:false});
       for(let k=0;k<2;k++)ring(u-ns*.66+du+(k-.5)*.14,v-vs*.66+dv,1.57,.13,gold,true);
     }
-    const nm=b.name??['순금 · 예물','보석 · 귀금속','금 · 은 · 시계'][i%3];
     sign(nm,cu+ns*.45,cv+vs*.45,2.8,wide+.1,.36,face,{bg:'#e9e7de',fg:'#272726'});
     if(b.num){
       // Photo07: gold number on a navy diamond, not a rectangular numbered label.
@@ -328,20 +491,23 @@ export function build(K) {
         sign('강남귀금속타운',U,6.6,3.2,5,.65,'N',{fg:'#755d2c'});
         for(const [u,v] of [[22.2,12],[24.1,24],[8,18],[30,30]]){const p=P(u,v);K.person(p[0],0,p[1],{rotY:R,shirt:0x6a756e,pants:0x353942});}
       }else if(fi>=3&&fi<=6){
-        const artificial=fi>=5, names=fi===3?['삼중원예','벧엘원예']:fi===4?['에이스플라워','코벤트원예','청목소재']:fi===5?['보라미화원']:[];
+        const artificial=fi>=5;
         let n=0;
-        for(const u of [4,13.5,29.5,41])for(const v of [10.2,22,33]){
-          if(u>34&&v>19)continue;
+        for(const [u,v] of flowerBays){
           const ww=6.5,dd=4.6;
           // Display plinth: drawn only, with a 1.1 m collision edge, so nobody steps up among the pots.
           box(u,v,y,ww,dd,.28,0x6e7569,{solid:false});
           K.phys.addPolyWalls(rect(u-ww/2,v-dd/2,u+ww/2,v+dd/2),y,y+1.1,.02,'lebon');
           box(u,v+1.8,y+.28,ww,.7,.65,0xb4b9a7);
-          sign(names[n]??(artificial?'조화 · 화병 · 리본':'생화 · 소재 · 바구니'),u,v-2.35,y+2.8,ww-.3,.5,'N',{bg:fi===5&&n===0?'#224b9a':artificial?'#e3dacb':'#e8eadd',fg:fi===5&&n===0?'#fff':'#24533b'});
+          sign(flowerName(f.label,n),u,v-2.35,y+2.8,ww-.3,.5,'N',{bg:fi===5&&n===0?'#224b9a':artificial?'#e3dacb':'#e8eadd',fg:fi===5&&n===0?'#fff':'#24533b'});
           box(u,v,y+3.4,ww,dd,.1,{tex:'ceiling',color:0xe0dccb},{solid:false});
           for(const du of [-1.8,1.8])box(u+du,v,y+3.28,.08,2.6,.07,{tex:'emit',color:0xf5f0d7},{solid:false});
           const colors=[0xefdfce,0xe9a2b2,0xc36b94,0xeccb4c,0xc7b3d5,0xf2ebe0];
-          for(let a=0;a<6;a++)for(let b=0;b<3;b++)flower(u-2.6+a*1.03,v-1.4+b*1.2,y+.28+(b===2?.65:0),colors[(a+b+n)%colors.length],artificial);
+          box(u-.33,v-1.63,y+.28,2.15,.63,.42,wood,{solid:false});
+          for(let a=0;a<6;a++)for(let b=0;b<3;b++){
+            if(b===0 && (a===2 || a===3)) continue;
+            flower(u-2.6+a*1.03,v-1.4+b*1.2,y+.28+(b===2?.65:0),colors[(a+b+n)%colors.length],artificial);
+          }
           if(artificial)for(let j=0;j<5;j++){
             cyl(u-2+j,v+1.8,y+1,.18,.55,0xddded4,{seg:8});
             ring(u-2+j,v+1.8,y+1.56,.18,0xc5a979);

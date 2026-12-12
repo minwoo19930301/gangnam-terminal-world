@@ -6,14 +6,17 @@
 // far crowd, with its 25 / 20 m hysteresis); two instanced draws per person model, packed every frame with the
 // walkers in view only.
 // A car the player drives or left in their way: they step aside or stop (carThreat below).
-import { crowdBatch, streetModels, lookOf } from './crowd.js';
+import { crowdBatch, streetModels, lookOf, prepareCrowdRun } from './crowd.js';
+import { placedVisitors } from './visitor-view.js';
 import { visitorScale } from './visitors.js';
 import { heightFor } from './people-look.js';
+import { groundShadows } from './ground-shadows.js';
 
 const CAR = new Set(['motorway','trunk','trunk_link','primary','primary_link','secondary','secondary_link',
   'tertiary','tertiary_link','residential','unclassified','service','busway','living_street']);
 export const WALKER_FAR_LOD = 24; // detailed pedestrians only near the camera
 const CELL = 20, NEAR = 10, FAR = 48, LOSE = 62, RADIUS = .3;
+const HEARING = 32, GUESTS_PER_MODEL = 12;
 
 // Carriageway centre lines with their half widths, in 20 m cells.
 function carriageways(osm) {
@@ -45,7 +48,7 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
   const per = Math.ceil(count/streetModels.length);
   // per model: a near and a far batch, each filled from slot 0 with the walkers in view at that level
   const batches = streetModels.map((m, i) => [false, true].map(far => {
-    const b = crowdBatch(THREE, i, per, { far, street: true });
+    const b = crowdBatch(THREE, i, per + GUESTS_PER_MODEL, { far, street: true });
     b.mesh.name = 'Pedestrians ' + m.name + (far ? ' far' : '');
     b.mesh.frustumCulled = false; b.mesh.count = 0;
     scene.add(b.mesh);
@@ -54,12 +57,28 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
   const matrix = new THREE.Matrix4(), rotation = new THREE.Quaternion(), up = new THREE.Vector3(0,1,0);
   const point = new THREE.Vector3(), scale = new THREE.Vector3();
   const forward = new THREE.Vector3(), frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4(), sphere = new THREE.Sphere(new THREE.Vector3(), 1.2);
-  const walkers = [];
+  const walkers = [], guests = new Uint8Array(streetModels.length);
+  let runClip, preparingRun;
   streetModels.forEach((model, mi) => { for (let j = 0; j < per; j++)
     walkers.push({ mi, model, alive: false, wait: Math.random()*2, far: false, anim: [0, 0, 0, 0], look: 0, top: [0, 0, 0], bottom: [0, 0, 0], m: new Float32Array(16) }); });
-  // the clip a walker plays: as js/crowd.js play(), kept on the walker until it is packed into a batch
-  function play(w, clip, phase, pace = 1) {
-    const c = w.model.clips[clip]; w.anim[0] = c.start * 100 + c.frames; w.anim[2] = phase; w.anim[3] = pace / c.duration;
+  const poolSize = walkers.length;
+  // Advance the captured gait by distance covered, including short steps in
+  // turns and fast steps out of a car's path. Only idle uses the shared clock.
+  function gait(w, distance, clip = 'walk') {
+    const c = clip === 'run' && runClip ? runClip : w.model.clips.walk;
+    w.phase = (w.phase + distance / (c.stride ? c.stride * w.depth : w.stride)) % 1;
+    w.anim[0] = c.start * 100 + c.frames;
+    w.anim[2] = w.phase;
+    w.anim[3] = 0;
+    w.clip = clip;
+  }
+  function idle(w) {
+    if (w.clip === 'idle') return;
+    const c = w.model.clips.idle;
+    w.anim[0] = c.start * 100 + c.frames;
+    w.anim[2] = Math.random();
+    w.anim[3] = 1 / c.duration;
+    w.clip = 'idle';
   }
   const color = new THREE.Color();
   function dress(w, hash) {
@@ -69,6 +88,7 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
     w.lookInfo = look;
   }
   const stat = { near: 0, far: 0, out: 0 };
+  let shadows;
   // every walker in view into its level's batch, from slot 0
   function pack(camera) {
     camera.updateMatrixWorld();
@@ -83,12 +103,23 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
       if (!w.far && d > WALKER_FAR_LOD + 1) w.far = true; else if (w.far && d < WALKER_FAR_LOD - 4) w.far = false;
       sphere.center.set(w.x, w.y + relief(w.x, w.z) + .9, w.z);
       if (d > 3 && !frustum.intersectsSphere(sphere)) { stat.out++; continue; }
+      if (d < WALKER_FAR_LOD) {
+        const floor = phys.support(w.x, w.z, w.y + .2);
+        if (Math.abs(floor.y - w.y) < .2) {
+          if (!shadows) {
+            shadows = groundShadows(THREE, (per + GUESTS_PER_MODEL) * streetModels.length, 'Walker ground shadows');
+            scene.add(shadows.mesh);
+          }
+          shadows.add(w.x, floor.y, w.z, floor.s, w.facing, .32 * Math.min(1, (WALKER_FAR_LOD - d) / 8));
+        }
+      }
       const b = batches[w.mi][w.far ? 1 : 0], k = b.mesh.count++;
       b.mesh.instanceMatrix.array.set(w.m, k * 16);
       b.anim.array.set(w.anim, k * 4); b.look.array[k] = w.look;
       b.tints[0].array.set(w.top, k * 3); b.tints[1].array.set(w.bottom, k * 3);
       w.far ? stat.far++ : stat.near++;
     }
+    shadows?.draw();
     for (const pair of batches) for (const b of pair) {
       b.mesh.visible = b.mesh.count > 0;   // (an empty instanced mesh still costs a draw call's set-up)
       if (!b.mesh.count) continue;
@@ -96,7 +127,10 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
     }
   }
   function place(w) {
-    matrix.compose(point.set(w.x, w.y, w.z), rotation.setFromAxisAngle(up, w.facing), visitorScale(w.hash, w.height, scale, w.model.height));
+    visitorScale(w.hash, w.height, scale, w.model.height);
+    // The fitted soles sit about 2 cm below the walk rig, 7 mm at rest.
+    const sole = (w.clip === 'idle' ? .007 : .020) * scale.y;
+    matrix.compose(point.set(w.x, w.y + sole, w.z), rotation.setFromAxisAngle(up, w.facing), scale);
     matrix.toArray(w.m);
   }
   const probe = { x: 0, z: 0 };
@@ -113,23 +147,42 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
     if (s.y < 1 && s.y > -1 && onRoad(x, z)) return null;
     return s.y;
   }
-  function spawn(w, player, camera) {
+  // Look half a step ahead as well as checking the next footfall. Skip a
+  // neighbour we're already moving away from, e.g. after a car dodge.
+  function neighbour(w, x, y, z, dx = 0, dz = 0) {
+    const gap = 2 * RADIUS;
+    for (const other of walkers) {
+      if (!other.alive || other === w) continue;
+      const ex = other.x - x, ez = other.z - z;
+      if (Math.abs(ex) > 1.25 || Math.abs(ez) > 1.25 || Math.abs(other.y - y) > 1) continue;
+      const ahead = Math.min(.65, ex * dx + ez * dz);
+      if (ahead < 0) continue;
+      const ax = ex - ahead * dx, az = ez - ahead * dz;
+      if (ax * ax + az * az < gap * gap) return other;
+    }
+    return null;
+  }
+  function spawn(w, player, camera, initial = false) {
     camera.getWorldDirection(forward);
     for (let tries = 0; tries < 8; tries++) {
-      const angle = Math.random()*Math.PI*2, r = NEAR + Math.random()*(FAR-NEAR);
+      const angle = initial ? Math.atan2(forward.z, forward.x) + (Math.random() - .5) * 1.5 : Math.random()*Math.PI*2;
+      const r = NEAR + Math.random() * ((initial ? WALKER_FAR_LOD - 4 : FAR) - NEAR);
       const x = player.x + Math.cos(angle)*r, z = player.z + Math.sin(angle)*r;
-      // Close by, people appear only out of sight, as they would round a corner.
-      if (r < 26 && (x-player.x)*forward.x + (z-player.z)*forward.z > 0) continue;
+      // After the first frame, only recycle walkers nearby out of sight.
+      if (!initial && r < 26 && (x-player.x)*forward.x + (z-player.z)*forward.z > 0) continue;
       const y = ground(x, z, player.y);
-      if (y === null || !clear(x, y, z)) continue;
+      if (y === null || !clear(x, y, z) || neighbour(w, x, y, z)) continue;
       const hash = (Math.random()*4294967296) >>> 0;
-      // A city stroll, 1.0 to 1.3 m/s: the clip is baked at the model's speed; pace and height scale it, so the feet stay planted.
+      // The captured stride runs down local Z. Scale its length with the model's depth.
       const pace = .8 + Math.random()*.2, height = heightFor(w.model, hash);
-      Object.assign(w, { alive: true, x, y, z, heading: Math.random()*Math.PI*2, far: false,
-        speed: w.model.speed*pace*height/w.model.height, height, hash, wander: 2 + Math.random()*5 });
+      visitorScale(hash, height, scale, w.model.height);
+      const stride = w.model.speed * scale.z * w.model.clips.walk.duration;
+      Object.assign(w, { alive: true, hp: 100, down: 0, flee: 0, x, y, z, heading: Math.random()*Math.PI*2, far: false,
+        speed: w.model.speed * scale.z * pace, height, hash, stride, depth: scale.z, phase: Math.random(),
+        waitCar: 0, dodged: 0, stopped: 0, passing: 0, wander: 2 + Math.random()*5 });
       w.facing = w.heading;
       dress(w, hash);
-      play(w, 'walk', Math.random(), pace); w.pace = pace; w.clip = 'walk';
+      gait(w, 0);
       return true;
     }
     return false;
@@ -150,53 +203,216 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
     }
     return null;
   }
+  let firstFrame = true;
+  // Temporarily transfer nearby visitors into the moving batches. Keep their
+  // original clothes and stature. Leave people in place if there is no floor
+  // to stand on or no clearance (e.g. a seat inside a fixed restaurant booth).
+  function leaveDisplays(from) {
+    for (const row of placedVisitors(scene)) {
+      const { mesh, matrices, away } = row, mi = mesh.userData.visitorModel;
+      if (!mesh.parent || !mesh.visible || guests[mi] >= GUESTS_PER_MODEL) continue;
+      const ids = mesh.userData.visitorIds, model = streetModels[mi];
+      for (let i = 0; i < ids.length && guests[mi] < GUESTS_PER_MODEL; i++) {
+        const j = 16 * i, x = matrices[j+12], y = matrices[j+13], z = matrices[j+14];
+        if (away.has(i) || Math.abs(y-from.y) > 2 || (x-from.x)**2 + (z-from.z)**2 > HEARING**2) continue;
+        const floor = ground(x, z, y);
+        if (floor === null || !clear(x, floor, z)) continue;
+        const hash = ids[i] * 2654435761 >>> 0, height = matrices[j+5] * model.height;
+        const depth = Math.hypot(matrices[j+8], matrices[j+10]);
+        const facing = Math.atan2(matrices[j+8], matrices[j+10]);
+        const w = { mi, model, hash, height, depth, facing, heading: facing, x, y: floor, z,
+          alive: true, hp: 100, down: 0, flee: 0, far: false, phase: Math.random(),
+          speed: model.speed * depth, stride: model.speed * depth * model.clips.walk.duration,
+          waitCar: 0, stopped: 0, dodged: 0, anim: [0, 0, 0, 0], m: new Float32Array(16),
+          look: row.look[i], top: row.top.subarray(3*i, 3*i+3), bottom: row.bottom.subarray(3*i, 3*i+3),
+          home: { row, i, x, y, z } };
+        idle(w);
+        row.setAway(i, true);
+        guests[mi]++;
+        walkers.push(w);
+      }
+    }
+  }
+  function returnVisitors(player) {
+    for (let i = walkers.length - 1; i >= poolSize; i--) {
+      const w = walkers[i], h = w.home;
+      // Never pop a shopper back beside the player after they run out of sight.
+      if (Math.abs(h.y-player.y) < 3 && (Math.hypot(h.x-player.x, h.z-player.z) < LOSE ||
+          (w.alive && Math.hypot(w.x-player.x, w.z-player.z) < LOSE))) continue;
+      h.row.setAway(h.i, false);
+      guests[w.mi]--;
+      walkers.splice(i, 1);
+    }
+  }
+  let recent = 0;
+  const source = { x: 0, y: 0, z: 0 };
+  function startFlee(w) {
+    if (Math.abs(w.y-source.y) > 2) return Infinity;
+    const dist = Math.hypot(w.x-source.x, w.z-source.z);
+    if (dist > HEARING) return Infinity;
+    if (!w.flee) {
+      w.replan = 0;
+      w.runSpeed = (3.7 + (w.hash % 103) / 103) * w.depth;
+      w.passing = w.waitCar = 0;
+    }
+    w.awayX = source.x; w.awayZ = source.z;
+    w.wander = w.flee = Math.max(w.flee, 6 + Math.random()*3);
+    return dist;
+  }
+  // Adapted from Patrick Sun's src/game/peds.js. Keep a snapshot of the
+  // disturbance. A burst extends the escape, without resetting turns or
+  // interrupting a detour around a corner.
+  function scatter(from) {
+    preparingRun ??= prepareCrowdRun(THREE).then(clip => { runClip = clip; });
+    leaveDisplays(from);
+    source.x = from.x; source.y = from.y; source.z = from.z;
+    recent = 3;
+    let count = 0, nearest = Infinity;
+    for (const w of walkers) {
+      if (!w.alive || w.down) continue;
+      const dist = startFlee(w);
+      if (!Number.isFinite(dist)) continue;
+      nearest = Math.min(nearest, dist);
+      count++;
+    }
+    return { count, nearest };
+  }
+  // Try the outward direction first, then fan out along the corridor.
+  // Prefer the current side at a dead end to avoid oscillating at the wall.
+  function escapeHeading(w) {
+    const away = Math.atan2(w.x - w.awayX, w.z - w.awayZ);
+    const side = Math.sign(Math.sin(w.facing-away)) || (w.hash & 1 ? 1 : -1);
+    for (const angle of [0, .55, -.55, 1.05, -1.05, 1.57, -1.57, 2.1, -2.1, 2.65, -2.65, Math.PI]) {
+      const dir = away + angle * side, dx = Math.sin(dir), dz = Math.cos(dir);
+      if (neighbour(w, w.x, w.y, w.z, dx, dz)) continue;
+      const x = w.x + dx * .94, z = w.z + dz * .94;
+      const y = ground(x, z, w.y);
+      if (y !== null && clear(x, y, z)) return dir;
+    }
+    return w.facing;
+  }
+  function react(w, amount) {
+    if ((w.hp -= amount) <= 0) { w.down = 3; idle(w); }
+  }
+  const tip = new THREE.Quaternion(), right = new THREE.Vector3(1,0,0);
   function update(dt, player, camera, cars = null) {
     dt = Math.min(dt, .1);
+    // The normal 26 m respawn exclusion extends past the entire near LOD.
+    // Populate a few walkers of each style before this view is first drawn.
+    if (firstFrame) {
+      firstFrame = false;
+      const nearby = Math.ceil(per * .12);
+      for (let i = 0; i < poolSize; i += per) {
+        for (let j = 0; j < nearby; j++) spawn(walkers[i + j], player, camera, true);
+      }
+    }
+    returnVisitors(player);
+    recent = Math.max(0, recent - dt);
     let spawned = 0;
     for (const w of walkers) {
       if (!w.alive) {
+        if (w.home) continue;
         if ((w.wait -= dt) > 0 || spawned > 3) continue;
         spawned++;
         if (!spawn(w, player, camera)) { w.wait = .5; continue; }
       } else if (Math.hypot(w.x-player.x, w.z-player.z) > LOSE || Math.abs(w.y-player.y) > 3) {
         w.alive = false; w.wait = Math.random(); continue;
       }
+      if (w.down > 0) {
+        w.down -= dt;
+        if (w.down <= 0) { w.alive = false; w.wait = 2; continue; }
+        const angle = Math.min(1,(3-w.down)/.4)*Math.PI/2;
+        visitorScale(w.hash,w.height,scale,w.model.height);
+        rotation.setFromAxisAngle(up,w.facing).multiply(tip.setFromAxisAngle(right,angle));
+        matrix.compose(point.set(w.x,w.y+.19*Math.sin(angle),w.z),rotation,scale).toArray(w.m);
+        continue;
+      }
+      // Walkers entering the area immediately afterwards react as well.
+      if (recent && !w.flee) startFlee(w);
+      w.flee = Math.max(0,w.flee-dt);
       const threat = cars?.length ? carThreat(w, cars) : null;
       if (threat?.dodge) {
         // a quick step to the side, away from the car's centre line, facing the way they step
-        const o = threat.o, dx = o.ch * threat.side, dz = -o.sh * threat.side;
-        const nx = w.x + dx*DODGE*dt, nz = w.z + dz*DODGE*dt, y = ground(nx, nz, w.y);
-        if (y !== null && clear(nx, y, nz)) { w.x = nx; w.z = nz; w.y += (y - w.y)*Math.min(1, dt*12); }
-        else { const bx = w.x - (o.sh*(o.fwd ?? 1))*DODGE*dt, bz = w.z - (o.ch*(o.fwd ?? 1))*DODGE*dt, by = ground(bx, bz, w.y); if (by !== null && clear(bx, by, bz)) { w.x = bx; w.z = bz; } }
-        w.heading = Math.atan2(dx, dz); w.dodged = (w.dodged || 0) + dt; w.waitCar = .8;
-        if (w.clip !== 'dodge') { play(w, 'walk', Math.random(), 1.35); w.clip = 'dodge'; }
+        const o = threat.o, dir = o.fwd ?? 1, step = DODGE * dt;
+        for (const [dx, dz] of [[o.ch * threat.side, -o.sh * threat.side], [-o.sh * dir, -o.ch * dir]]) {
+          const nx = w.x + dx * step, nz = w.z + dz * step, y = ground(nx, nz, w.y);
+          if (y === null || !clear(nx, y, nz)) continue;
+          w.x = nx; w.z = nz; w.y += (y - w.y)*Math.min(1, dt*12);
+          w.heading = Math.atan2(dx, dz);
+          w.dodged += dt;
+          gait(w, step, 'dodge');
+          break;
+        }
+        w.waitCar = .8;
+        w.passing = 0;
       } else if (threat || (w.waitCar ??= 0) > 0) {
         w.waitCar = threat ? .8 : w.waitCar - dt;   // stand and let it pass
         if (threat) w.stopped = (w.stopped || 0) + dt;
-        if (w.clip !== 'idle') { play(w, 'idle', Math.random(), 1); w.clip = 'idle'; }
+        // Settle to the pavement even if the last stride stopped mid-kerb.
+        const floor = phys.support(w.x, w.z, w.y + .4);
+        if (Math.abs(floor.y - w.y) < .4) w.y = floor.y;
+        idle(w);
       }
       if (threat || w.waitCar > 0) {
         let d = w.heading - w.facing; d = Math.atan2(Math.sin(d), Math.cos(d)); w.facing += d*Math.min(1, dt*8);
         place(w);
         continue;
       }
-      if (w.clip !== 'walk') { play(w, 'walk', Math.random(), w.pace || .9); w.clip = 'walk'; }
-      if ((w.wander -= dt) < 0) { w.heading += (Math.random()-.5)*1.2; w.wander = 3 + Math.random()*6; }
-      const sx = Math.sin(w.heading), sz = Math.cos(w.heading);
+      if (w.flee > 0) {
+        if ((w.replan -= dt) <= 0) {
+          w.heading = escapeHeading(w);
+          w.replan = .25 + (w.hash % 23) / 140;
+        }
+      } else if ((w.wander -= dt) < 0) { w.heading += (Math.random()-.5)*1.2; w.wander = 3 + Math.random()*6; }
+      // Pivot before setting off in a new direction. Moving along the target
+      // heading while the torso was still turning made people slide sideways.
+      w.passing -= dt;
+      const target = w.passing > 0 ? w.passHeading : w.heading;
+      const turn = Math.atan2(Math.sin(target - w.facing), Math.cos(target - w.facing));
+      const maxTurn = (w.flee > 0 ? 10 : 5) * dt;
+      const delta = Math.max(-maxTurn, Math.min(maxTurn, turn));
+      w.facing += delta;
+      if (Math.abs(turn - delta) > .65) {
+        if (w.flee > 0) gait(w, .27 * Math.abs(delta));
+        place(w); continue;
+      }
+      const sx = Math.sin(w.facing), sz = Math.cos(w.facing);
+      const other = neighbour(w, w.x, w.y, w.z, sx, sz);
+      if (other) {
+        // Both parties pass on the same relative side in a head-on meeting.
+        // Keep that choice in a group so two neighbours cannot alternately
+        // make this walker turn left and right on consecutive frames.
+        if (w.passing <= 0) {
+          const side = (other.x - w.x) * sz - (other.z - w.z) * sx;
+          w.passTurn = side > .01 ? -.65 : .65;
+        }
+        w.passHeading = w.facing + w.passTurn;
+        w.passing = .60;
+        place(w);
+        continue;
+      }
       const ahead = ground(w.x + sx*.7, w.z + sz*.7, w.y);
       let moved = false;
       if (ahead !== null && Math.hypot(w.x+sx*.7-player.x, w.z+sz*.7-player.z) > .9) {
-        const nx = w.x + sx*w.speed*dt, nz = w.z + sz*w.speed*dt;
+        const step = (w.flee > 0 ? w.runSpeed : w.speed) * dt * Math.cos(turn - delta);
+        const nx = w.x + sx*step, nz = w.z + sz*step;
         const y = ground(nx, nz, w.y);
-        if (y !== null && clear(nx, y, nz)) { w.x = nx; w.z = nz; w.y += (y - w.y)*Math.min(1, dt*12); moved = true; }
+        if (y !== null && clear(nx, y, nz)) {
+          w.x = nx; w.z = nz; w.y += (y - w.y)*Math.min(1, dt*12);
+          gait(w, step, w.flee > 0 ? 'run' : 'walk');
+          moved = true;
+        }
       }
-      if (!moved) w.heading += (Math.random() < .5 ? -1 : 1)*(.9 + Math.random()*1.8);
-      // Ease the body round instead of snapping to the new heading.
-      let d = w.heading - w.facing; d = Math.atan2(Math.sin(d), Math.cos(d));
-      w.facing += d*Math.min(1, dt*5);
+      if (!moved) {
+        w.passing = 0;
+        if (w.flee > 0) { w.replan = 0; idle(w); }
+        else w.heading = w.facing + (w.hash & 1 ? 1 : -1) * (1.2 + Math.random() * 1.2);
+      }
       place(w);
     }
     pack(camera);
   }
-  return { update, walkers, batches, stats: () => ({ ...stat, alive: walkers.filter(w => w.alive).length }) };
+  return { update, walkers, batches, react, scatter, stats: () => ({ ...stat,
+    alive: walkers.filter(w => w.alive).length,
+    fleeing: walkers.filter(w => w.alive && !w.down && w.flee > 0).length }) };
 }

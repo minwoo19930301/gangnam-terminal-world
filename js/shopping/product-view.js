@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+// Each preview clone shares its original's geometry and textures. Keep only recently
+// viewed originals in memory on a long shopping trip; HTTP still caches the GLBs.
+const models = new Map();
+function disposeModel(model) {
+  const resources = new Set();
+  model.traverse(node => {
+    if (node.geometry) resources.add(node.geometry);
+    for (const material of [].concat(node.material ?? [])) {
+      resources.add(material);
+      for (const value of Object.values(material)) if (value?.isTexture) resources.add(value);
+    }
+  });
+  for (const resource of resources) resource.dispose();
+}
+function getModel(url) {
+  let request = models.get(url);
+  if (request) models.delete(url);
+  else request = loader.loadAsync(url).then(gltf => gltf.scene).catch(error => {
+    if (models.get(url) === request) models.delete(url);
+    throw error;
+  });
+  models.set(url, request);
+  if (models.size > 8) {
+    const oldest = models.keys().next().value;
+    models.get(oldest).then(disposeModel, () => {});
+    models.delete(oldest);
+  }
+  return request;
+}
+
+// Render on selection, rotation or resize. Browsing a shop adds no permanent animation loop.
+export function createProductView(host) {
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0, 0);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(33, 1, .01, 20);
+  camera.position.set(1.2, .82, 2.1);
+  camera.lookAt(0, 0, 0);
+  const stage = new THREE.Group();
+  scene.add(stage, new THREE.HemisphereLight(0xfff6df, 0xd4c5ae, 2.1));
+  const key = new THREE.DirectionalLight(0xfff3dd, 2.4);
+  key.position.set(-2, 4, 3);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xe5f2ff, 1.2);
+  fill.position.set(3, 2, -3);
+  scene.add(fill);
+  host.prepend(renderer.domElement);
+  let version = 0, dragging = null;
+  function draw() {
+    const { clientWidth: w, clientHeight: h } = host;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+  }
+  new ResizeObserver(draw).observe(host);
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', e => { dragging = e.clientX; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', e => {
+    if (dragging === null) return;
+    stage.rotation.y += (e.clientX - dragging) * .014;
+    dragging = e.clientX;
+    draw();
+  });
+  canvas.addEventListener('lostpointercapture', () => { dragging = null; });
+  function clear() { version++; stage.clear(); draw(); }
+  async function show(item) {
+    clear();
+    const ticket = version;
+    const url = item.model ? new URL(item.model.replace(/^\//, ''), document.baseURI).href :
+      new URL('../../assets/models/shopping-goods/' + encodeURIComponent(item.shape) + '.glb', import.meta.url).href;
+    const original = await getModel(url);
+    if (ticket !== version) return;
+    const model = original.clone();
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = bounds.getSize(new THREE.Vector3());
+    if (bounds.isEmpty()) throw new Error('상품 모델에 메시가 없습니다.');
+    const scale = 1.14 / Math.max(size.x, size.y, size.z);
+    const fit = new THREE.Group();
+    fit.add(model);
+    fit.scale.setScalar(scale);
+    fit.position.copy(bounds.getCenter(new THREE.Vector3())).multiplyScalar(-scale);
+    stage.rotation.y = 0;
+    stage.add(fit);
+    draw();
+  }
+  return { show, clear };
+}

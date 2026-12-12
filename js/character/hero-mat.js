@@ -13,7 +13,7 @@
 // Changes for this repo: three.js r160 shader chunks (RE_Direct_Physical lights with BRDF_Lambert( material.diffuseColor ));
 // the source's other leads (lead2, lead3: a scanned head, a fitted jaw, a measured skin chroma) and the screens' night
 // fill are left out; brows, lashes and shoes as parts of their own, and plain values for missing maps (the model of
-// assets/characters/minjun/ has no skin normal or roughness map); the night and indoor light reach these materials through js/night-lighting.js, which patches
+// assets/characters/minjun/ has no skin roughness map); the night and indoor light reach these materials through js/night-lighting.js, which patches
 // three's physical shader for every material.
 import * as THREE from 'three';
 
@@ -100,24 +100,33 @@ export function heroMaterials(T, key, fade) {
     roughness: r ? 1 : SKIN_ROUGH, metalness: 0, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.22, 0.2),
   }), { name })), 'skin', { breath, fade, env: 0.45, sss: [0.32, 0.1, 0.04], amb: 1.5 });
   const cloth = (a, n, orm, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
+    // Blender bakes the folded jacket's visibility and a darker denim dye into Col.
+    vertexColors: name === 'cloth', color: name === 'cloth' ? new THREE.Color(2.55, 2.75, 2.4) : 0xffffff,
     map: tex(a, true), normalMap: tex(n), normalScale: new THREE.Vector2(1, -1), roughnessMap: tex(orm), metalnessMap: orm || null, aoMap: orm || null, aoMapIntensity: 1,
     roughness: orm ? 1 : CLOTH_ROUGH, metalness: orm ? 1 : 0,
     side: THREE.DoubleSide, sheen: 0.12, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.3, 0.3, 0.31),
   }), { name })), 'cloth', { breath, fade, env: 0.25 });
-  // hair cards, brows and lashes: alpha to coverage (a soft edge with the canvas's multisampling and no sorting; the
-  // hashed alpha it replaces made a stippled hairline and thinned the brows to dots), an anisotropic highlight along
-  // the hair's strands; vertex-coloured
+  // Smooth the cards' discontinuous highlights around the head in bind space.
+  // Keep the sign of each card normal so three.js can flip its back faces.
+  const hairNormals = `{
+    vec3 radial = normalize((position - vec3(0., 1.678, -.006)) * vec3(1.45, 1., 1.));
+    if (dot(radial, objectNormal) < 0.) radial = -radial;
+    objectNormal = normalize(mix(objectNormal, radial, .68));
+  }`;
+  // The eyelash and eyebrow cards sit directly against opaque skin. Blending
+  // their edges avoids solid black spikes even without multisampling.
   const strands = (map, name, alphaTest, aniso) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
-    map: tex(map, true), vertexColors: true, alphaTest, alphaToCoverage: true, side: THREE.DoubleSide, roughness: aniso ? 0.42 : 0.6, metalness: 0,
-    anisotropy: aniso ? 0.75 : 0, anisotropyRotation: Math.PI / 2, specularIntensity: aniso ? 0.7 : 0.3,
-  }), { name })), 'hair', { sat: 0.6, env: 0.35, fade, key: aniso ? '' : '_plain' });
+    map: tex(map, true), vertexColors: true, alphaTest, alphaToCoverage: aniso, side: THREE.DoubleSide, roughness: aniso ? 0.54 : 0.73, metalness: 0,
+    transparent: !aniso, depthWrite: aniso, forceSinglePass: true, opacity: aniso ? 1 : .78,
+    anisotropy: aniso ? 0.42 : 0, anisotropyRotation: Math.PI / 2, specularIntensity: aniso ? 0.36 : 0.24,
+  }), { name })), 'hair', { sat: 0.6, env: 0.35, fade, key: aniso ? '' : '_plain', vertNormal: aniso ? hairNormals : '' });
   const mats = {
     body: skin(T.body_albedo, T.body_normal, T.body_rough, 'body'),
     cloth: cloth(T.cloth_albedo, T.cloth_normal, T.cloth_orm, 'cloth'),
     shoes: T.shoes_albedo ? cloth(T.shoes_albedo, T.shoes_normal, T.shoes_orm, 'shoes') : null,
     hair: strands(T.hair, 'hair', 0.42, true),
-    brows: T.brows ? strands(T.brows, 'brows', 0.3, false) : null,
-    lashes: T.lashes ? strands(T.lashes, 'lashes', 0.5, false) : null,
+    brows: T.brows ? strands(T.brows, 'brows', 0.04, false) : null,
+    lashes: T.lashes ? strands(T.lashes, 'lashes', 0.04, false) : null,
   };
   mats.breath = breath;
   return mats;
@@ -132,10 +141,11 @@ export function eyeMaterial(T, key, eyes, fade) {
     uniforms: u, sat: 0.6, env: 0.18, amb: 1.6, fade,   // (more of the sky's light: the eyeball sits deep behind the lids)
     vertPars: 'uniform vec3 uEyeL;\nuniform vec3 uEyeR;\nuniform mat3 uGazeL;\nuniform mat3 uGazeR;\nvarying vec3 vHeroEye;',
     vertNormal: 'objectNormal = ( position.x > 0.0 ? uGazeL : uGazeR ) * objectNormal;',
-    vert: '{ vec3 hEc = position.x > 0.0 ? uEyeL : uEyeR; vHeroEye = position - hEc; transformed = hEc + ( position.x > 0.0 ? uGazeL : uGazeR ) * ( transformed - hEc ); }',
+    // Evaluate lid shading in the head frame as the iris turns underneath it.
+    vert: '{ vec3 hEc = position.x > 0.0 ? uEyeL : uEyeR; vHeroEye = ( position.x > 0.0 ? uGazeL : uGazeR ) * ( transformed - hEc ); transformed = hEc + vHeroEye; }',
     fragPars: 'varying vec3 vHeroEye;\nuniform float uEyeR0;',
     // the lids shade the top of the eye and its corners
-    fragMap: '{ vec3 e = vHeroEye / uEyeR0; diffuseColor.rgb *= 0.85 * ( 1.0 - 0.6 * smoothstep( 0.0, 0.55, e.y ) ) * ( 1.0 - 0.35 * smoothstep( 0.5, 0.85, abs( e.x ) ) ) * ( 1.0 - 0.25 * smoothstep( -0.2, -0.6, e.y ) ); }',
+    fragMap: '{ vec3 e = vHeroEye / uEyeR0; diffuseColor.rgb *= 0.85 * ( 1.0 - 0.6 * smoothstep( 0.0, 0.55, e.y ) ) * ( 1.0 - 0.35 * smoothstep( 0.5, 0.85, abs( e.x ) ) ) * ( 1.0 - 0.25 * smoothstep( 0.2, 0.6, -e.y ) ); }',
     frag: '{ vec3 hR = reflect( -geometryViewDir, normal ); reflectedLight.directSpecular += vec3( 1.6 ) * pow( max( dot( hR, normalize( vec3( 0.28, 0.42, 1.0 ) ) ), 0.0 ), 1400.0 ) * smoothstep( -0.1, 0.4, vHeroEye.z / uEyeR0 ); }',
   });
   m.userData.eye = u;

@@ -67,7 +67,7 @@ export function createMap(opts) {
   const side = el('aside', 'gt-sidebar', '', full); side.id = 'map-sidebar';
   el('h2', '', '어디로 가볼까요?', side); el('p', 'gt-muted', '장소를 찾아 지도를 둘러보세요.', side);
   const searchWrap = el('div', 'gt-search', '', side); searchWrap.appendChild(icon('search'));
-  const search = el('input', '', '', searchWrap); search.id = 'map-search'; search.type = 'search'; search.placeholder = '장소, 매장, 출발 지점 검색'; search.setAttribute('aria-label', '장소 검색'); search.autocomplete = 'off';
+  const search = el('input', '', '', searchWrap); search.id = 'map-search'; search.type = 'search'; search.placeholder = '장소, 매장, 상품 검색'; search.setAttribute('aria-label', '장소 및 상품 검색'); search.autocomplete = 'off';
   const section = el('div', 'gt-panel-section', '', side);
   const sectionTitle = el('div', 'gt-section-title', '바로 가기', section);
   const results = el('div', 'gt-results', '', side); results.id = 'map-results';
@@ -222,9 +222,10 @@ export function createMap(opts) {
   const poiRecords = (osm.pois || []).filter(p => !arrivalPoiIds.has(p.id) && p.name && p.kind !== 'platform' && p.kind !== 'stop_position' && p.kind !== 'subway_entrance').map(p => ({ ...p, color: /cafe|bakery/.test(p.kind) ? '#9b6c43' : /restaurant|food/.test(p.kind) ? '#e38354' : /pharmacy|hospital/.test(p.kind) ? '#418e7a' : '#8b79ac', label: label(p.name, p.x, p.z, 11), type: kindNames[p.kind] || '장소', indoorPlace: placeAt(p.x, p.z)?.id }));
   const elevatorRecords = elevators.map(e => ({ ...e, label: label(e.name, e.x, e.z, 10) }));
   const searchItems = [], searchKeys = new Set(), destinationMarks = [];
+  const searchText = text => text.normalize('NFKC').toLocaleLowerCase().replace(/\s/g, '');
   function addSearch(item) {
     const key = `${item.name}/${item.x}/${item.z}/${item.y}`; if (searchKeys.has(key)) return; searchKeys.add(key);
-    item.match = `${item.name} ${item.aliases?.join(' ') || ''} ${item.group || ''} ${item.floor || ''} ${item.sub || ''}`.normalize('NFKC').toLocaleLowerCase().replace(/\s/g, ''); searchItems.push(item);
+    item.match = searchText([item.name, ...(item.aliases || []), item.group, item.floor, item.sub].filter(Boolean).join(' ')); searchItems.push(item);
   }
   // These public arrivals can be found before the shop's area has been loaded.
   // Use the very same walking position and viewing direction as its local spawn.
@@ -244,6 +245,44 @@ export function createMap(opts) {
   for (const p of poiRecords) addSearch({ basementPin: Number(p.level) < 0, name: p.name, x: p.x, z: p.z, y: p.level == null ? undefined : Number(p.level) < 0 ? (K?.LEVELS?.[`B${Math.abs(Number(p.level))}`] ?? Number(p.level) * 5) : undefined, type: p.type });
   const landmarkBuildings = new Set(LANDMARKS.flatMap(l => l.buildingIds || []));
   for (const b of buildingRecords) if (b.name && !landmarkBuildings.has(b.id)) addSearch({ name: b.name, x: b.x, z: b.z, type: '건물', place: b.place });
+
+  // Index the same purchase point the walking interaction uses. A food counter
+  // in a shared hall may have a staff point and no private shop polygon.
+  let shoppingEntries;
+  function shopSearchEntries() {
+    if (shoppingEntries) return shoppingEntries;
+    if (opts.prepareShopSearch && !opts.prepareShopSearch()) return [];
+    const entries = new Map();
+    function add(target, contact) {
+      if (!contact?.merchant.items.length) return;
+      const {merchant, zone, shop} = contact;
+      const unit = zone.unit || target.sub?.match(/^[A-DGT]-[0-9·,-]+/)?.[0] || '';
+      const key = [target.place, target.floor, shop, unit].join('/');
+      if (entries.has(key)) return;
+      const details = [target.sub];
+      if (unit && !target.sub?.includes(unit)) details.push(unit);
+      if (zone.approximate && !target.sub?.includes('위치 추정')) details.push('위치 추정');
+      details.push(merchant.sourceNote || (merchant.example ? '업종별 진열 예시' : ''));
+      entries.set(key, {target:{...target, name:shop, purchaseAt:shop}, nameKey:searchText(shop),
+        detail:details.filter(Boolean).join(' · '), example:!!merchant.example && !merchant.sourceNote,
+        goods:merchant.items.map(item => ({name:item.name, key:searchText(item.name)}))});
+    }
+    if (opts.shopAt) {
+      for (const staff of K?._?.interactables || []) {
+        if (!staff.shop) continue;
+        const floor = staff.floor ?? phys?.zoneAt?.(staff.x, staff.y + .1, staff.z)?.floor;
+        add({name:staff.shop, place:staff.place, floor, x:staff.x, y:staff.y, z:staff.z,
+          staffRadius:staff.r, yaw:staff.yaw, group:placeIndex.get(staff.place)?.name,
+          type:staff.shopZone ? '점포 앞' : '매장 직원', mapDestination:true},
+          opts.shopAt(staff.shopZone ?? staff.zone ?? {name:staff.shop, place:staff.place, floor}));
+      }
+      for (const item of searchItems) {
+        if (item.zone) add(item, opts.shopAt(item.zone));
+      }
+    }
+    shoppingEntries = [...entries.values()].sort((a,b) => Number(a.example) - Number(b.example));
+    return shoppingEntries;
+  }
 
   const levelLabels = Object.entries(K?.LEVELS || { B1: -6, B2: -11, B3: -16, B4: -21, B5: -26, B6: -31 }).sort((a, b) => b[1] - a[1]);
   let floorLevel = 0;
@@ -487,13 +526,27 @@ export function createMap(opts) {
   function resultButton(parent, item) {
     const b = button(parent, item.name + (item.floor ? ` ${item.floor}` : ''), 'gt-result', () => selectItem(item)); b.replaceChildren();
     const mark = el('span', 'gt-result-icon', '', b); mark.appendChild(icon('pin'));
-    const copy = el('span', 'gt-result-copy', '', b); el('b', '', item.name, copy); el('small', '', [item.floor, item.sub || item.type || '출발 지점'].filter(Boolean).join(' · '), copy);
+    const copy = el('span', 'gt-result-copy', '', b); el('b', '', item.name, copy); el('small', '', [item.purchaseAt && item.group, item.floor, item.sub || item.type || '출발 지점'].filter(Boolean).join(' · '), copy);
     const arrow = el('span', 'gt-result-arrow', '', b); arrow.appendChild(icon('arrow'));
   }
   function renderResults() {
-    const q = search.value.normalize('NFKC').toLocaleLowerCase().replace(/\s/g, ''); results.replaceChildren();
+    const q = searchText(search.value); results.replaceChildren();
     if (q) {
-      const matches = searchItems.filter(s => s.match.includes(q)); sectionTitle.textContent = `검색 결과 ${matches.length}`;
+      const matches = searchItems.filter(s => s.match.includes(q));
+      // Preserve existing public arrivals in name searches. Product queries
+      // show the matching item beside its own store and floor.
+      const existingNames = new Set(matches.map(s => [s.place, s.floor, s.name].join('/')));
+      const existingZones = new Set(matches.map(s => s.zone).filter(Boolean));
+      for (const entry of shopSearchEntries()) {
+        const {target, nameKey, detail, goods} = entry;
+        const names = goods.filter(item => item.key.includes(q)).map(item => item.name);
+        if (!names.length && !nameKey.includes(q)) continue;
+        const key = [target.place, target.floor, target.name].join('/');
+        if (!names.length && existingNames.has(key)) continue;
+        if (existingZones.has(target.zone) && target.name === target.zone.name) continue;
+        matches.push({...target, sub:[names.join(' · '), detail].filter(Boolean).join(' · ')});
+      }
+      sectionTitle.textContent = `검색 결과 ${matches.length}`;
       let shown = 0;
       function appendResults() {
         const previous = shown;
@@ -549,7 +602,7 @@ export function createMap(opts) {
         tries.push(null);
       }
       for (const ty of tries) {
-        destination = findSpot(x, z, ty, selectedZone);
+        destination = findSpot(x, z, ty, selectedZone, target);
         if (destination) break;
       }
     }
@@ -568,7 +621,7 @@ export function createMap(opts) {
     if (surface) opts.notice?.('이 지점의 지하층은 아직 구현되지 않아 인근 지상에 도착했어요.');
     return surface;
   }
-  function findSpot(x, z, ty, selectedZone) {
+  function findSpot(x, z, ty, selectedZone, target) {
     const exactFloor = ty != null;
     function probe(px, pz) {
       if (selectedZone && !pointIn(px, pz, selectedZone.poly)) return null;
@@ -579,10 +632,12 @@ export function createMap(opts) {
       const pos = { x: px, z: pz }; phys?.resolve?.(pos, 0.34, s.y, s.y + 1.75, 0.5);
       const final = phys?.support ? phys.support(pos.x, pos.z, maxY) : s;
       if (!final || !Number.isFinite(final.y) || (Object.hasOwn(final, 's') && !final.s) || (exactFloor && Math.abs(final.y - grade) > 1)) return null;
+      if (target?.staffRadius && Math.hypot(pos.x - x, pos.z - z) >= target.staffRadius) return null;
       if (selectedZone) {
         const landed = phys?.zoneAt?.(pos.x, final.y + .1, pos.z);
         if (final.s?.move || !pointIn(pos.x, pos.z, selectedZone.poly)) return null;
         if (phys?.zoneAt && (!landed || landed.floor !== selectedZone.floor)) return null;
+        if (target?.purchaseAt && opts.shopAt(landed)?.shop !== target.purchaseAt) return null;
         if (landed && landed.place !== selectedZone.place && areaIdAt(landed, pos.x, final.y, pos.z) !== areaIdAt(selectedZone, pos.x, final.y, pos.z)) return null;
       }
       if (phys?.ceilingAbove && phys.ceilingAbove(pos.x, pos.z, final.y + 0.05, final.y + 1.8) < final.y + 1.75) return null;
@@ -663,6 +718,7 @@ export function createMap(opts) {
   canvas.addEventListener('wheel', e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); zoomAt(Math.exp(-clamp(e.deltaY * (e.deltaMode === 1 ? 16 : 1), -200, 200) * 0.002), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   canvas.addEventListener('dblclick', e => { if (pinched || dragDistance > 8) return; const r = canvas.getBoundingClientRect(); teleportTo({ x: view.x + (e.clientX - r.left - view.w / 2) / view.scale, z: view.z + (e.clientY - r.top - view.h / 2) / view.scale }, true); });
   window.addEventListener('keydown', e => {
+    if (document.querySelector('dialog[open]')) return;
     if (e.metaKey || e.ctrlKey) return;
     const typing = e.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
     if (open && keyIs('mapClose', e)) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
@@ -707,5 +763,9 @@ export function createMap(opts) {
     if (liveDirty) drawLive();
   }
   renderResults(); resize();
-  return { update, toggle, isOpen: () => open, teleportTo, basementLanding };
+  function refreshShopSearch() {
+    shoppingEntries = null;
+    if (search.value) renderResults();
+  }
+  return { update, toggle, isOpen: () => open, teleportTo, basementLanding, refreshShopSearch };
 }

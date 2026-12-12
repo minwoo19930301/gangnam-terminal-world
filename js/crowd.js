@@ -14,6 +14,8 @@
 // batched mesh; here every pose is baked once, the GPU skins every instance, and the far level is the same skinned
 // draw on the simplified mesh.
 import { lookFor } from './people-look.js';
+import { addCarry, carryType, gripAdjustment } from './people-carry.js';
+import { BONES, BONE_INDEX, REST, makeRig } from './character/rig.js';
 import { streetLook } from './seoul-wardrobe.js';
 
 const base = new URL('../assets/models/people/', import.meta.url);
@@ -29,12 +31,10 @@ async function read(name) {
   return response.arrayBuffer();
 }
 const decode = new TextDecoder();
-// The photo/visitor-only path does not need to download street models.
-const query = !isFile && typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
-const wantsStreet = !query || query.get('peds') !== '0' && (!query.has('shot') || query.get('peds') === '1');
+// Placed visitors share the walkers' assets, even on photo routes with walking disabled.
 const [manifest, bin, streetFiles] = await Promise.all([
   read('people.json'), read('people.bin'),
-  wantsStreet ? Promise.all([read('street-people.json'), read('street-people.bin')]).catch(() => null) : null,
+  Promise.all([read('street-people.json'), read('street-people.bin')]).catch(() => null),
 ]);
 const MAN = JSON.parse(decode.decode(manifest));
 let STREET = null;
@@ -47,7 +47,7 @@ if (streetFiles) {
       && g.uv + g.vertexCount*4 <= byteLength && g.role + g.vertexCount <= byteLength
       && g.skinIndex + g.vertexCount*4 <= byteLength && g.skinWeight + g.vertexCount*4 <= byteLength
       && g.index + g.indexCount*(g.index32 ? 4 : 2) <= byteLength;
-    if (data.version === 1 && data.models?.length && data.models.every(m => fits(m) && fits(m.far))) STREET = data;
+    if (data.version === 1 && data.models?.length && data.models.every(m => carryType(m) && fits(m) && fits(m.far))) STREET = data;
   } catch {}  // A CDN may briefly leave a mismatched asset during an update.
 }
 // every model shares the rig and the clips: give each the fields the walkers and visitors read
@@ -62,20 +62,22 @@ async function streetAtlas() {
   } catch {}
   return null;
 }
-const streetImage = await streetAtlas();
-const hasStreet = !!STREET && (isFile || !!streetImage);
-export const streetModels = hasStreet ? STREET.models.map(withClips) : fallback.map(i => crowdModels[i]);
-// the painted atlases, decoded before the first frame (in a page only)
-const atlases = isFile ? [] : await Promise.all(crowdModels.map(async (m) => {
+async function paintedAtlas(m) {
   const blob = await (await fetch(new URL(m.atlas, base))).blob();
   return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-}));
+}
+// The stock driver uses slot 0. Load the remaining stock textures only for a failed street bundle.
+const [streetImage, driverImage] = isFile ? [] : await Promise.all([streetAtlas(), paintedAtlas(crowdModels[0])]);
+const hasStreet = !!STREET && (isFile || !!streetImage);
+export const streetModels = hasStreet ? STREET.models.map(withClips) : fallback.map(i => crowdModels[i]);
+const atlases = isFile ? [] : hasStreet ? [driverImage] :
+  await Promise.all(crowdModels.map((m, i) => i ? paintedAtlas(m) : driverImage));
 
 // Seconds since load, shared by every crowd material.
 export const crowdClock = { value: 0 };
 export const tintNames = ['top', 'bottom'];
 export const LOOKS = 256;                       // palette rows per model
-export const FAR_LOD = 45;                      // metres: the simplified mesh beyond this (the source's FAR_IN 46)
+export const FAR_LOD = 24;                      // metres to the simplified visitor mesh
 const PAL = ['skin', 'hair', 'shoes', 'accent', 'bag'];
 
 const libraries = new WeakMap();
@@ -108,14 +110,62 @@ function geometryOf(THREE, g, top, bytes = bin) {
   geo.boundingSphere.radius = Math.max(geo.boundingSphere.radius, 1.1);
   return geo;
 }
-const boneTextures = new WeakMap(), streetLibraries = new WeakMap();
-function bonesOf(THREE) {
-  if (boneTextures.has(THREE)) return boneTextures.get(THREE);
-  const bones = new THREE.DataTexture(new Float32Array(bin, MAN.anim, MAN.frames * MAN.bones * 12), MAN.bones * 3, MAN.frames, THREE.RGBAFormat, THREE.FloatType);
+// The capture shifts the head about 30 cm from side to side. Soften the
+// weight transfer for customers standing in queue. Interpolate around each
+// joint's pivot so a shoulder turn doesn't pull the whole arm off the body.
+function standingPose(THREE, frames) {
+  const { start, frames: count } = MAN.clips.idle;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), identity = new THREE.Quaternion();
+  const pivot = new THREE.Vector3(), rotated = new THREE.Vector3();
+  for (let f = start; f < start + count; f++) {
+    for (let j = 0; j < MAN.bones; j++) {
+      const name = BONES[j][0], rest = REST[name], at = (f * MAN.bones + j) * 12;
+      m.set(...frames.subarray(at, at + 12), 0, 0, 0, 1);
+      pivot.copy(rest).applyMatrix4(m).lerp(rest, .54);
+      // Leave room at the hips for the skirt and the handle in the right hand.
+      if (name.startsWith('hand')) pivot.x += Math.sign(rest.x) * .024;
+      if (name.startsWith('forearm')) pivot.x += Math.sign(rest.x) * .012;
+      q.setFromRotationMatrix(m).slerp(identity, name === 'head' ? .34 : .58);
+      m.makeRotationFromQuaternion(q).setPosition(pivot.sub(rotated.copy(rest).applyQuaternion(q)));
+      frames.set(m.transpose().elements.slice(0, 12), at);
+    }
+  }
+}
+// The driver's baked arms reach forward. For seated visitors start at the baked
+// clavicle and chain joint-local turns, keeping every other part of the clip intact.
+function restingArms(THREE, frames) {
+  const { start, frames: count } = MAN.clips.sit;
+  for (let f = start; f < start + count; f++) {
+    const offset = name => (f * MAN.bones + BONE_INDEX[name]) * 12;
+    for (const side of ['L', 'R']) {
+      const sign = side === 'L' ? 1 : -1;
+      const at = offset('clav' + side);
+      const m = new THREE.Matrix4().set(...frames.subarray(at, at + 12), 0, 0, 0, 1);
+      function turn(joint, x, y, z) {
+        const name = joint + side, p = REST[name];
+        m.multiply(new THREE.Matrix4().makeTranslation(p.x, p.y, p.z))
+          .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z)))
+          .multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
+        frames.set(m.clone().transpose().elements.slice(0, 12), offset(name));
+      }
+      turn('upperarm', -.09, 0, -.025 * sign);
+      turn('forearm', -1.08, 0, -.315 * sign);
+      turn('hand', -.30, -1.00 * sign, .02 * sign);
+    }
+  }
+}
+function bonesOf(THREE, street) {
+  let frames = new Float32Array(bin, MAN.anim, MAN.frames * MAN.bones * 12);
+  if (street) {
+    frames = frames.slice();
+    standingPose(THREE, frames);
+    restingArms(THREE, frames);
+  }
+  const bones = new THREE.DataTexture(frames, MAN.bones * 3, MAN.frames, THREE.RGBAFormat, THREE.FloatType);
   bones.needsUpdate = true;
-  boneTextures.set(THREE, bones);
   return bones;
 }
+const streetLibraries = new WeakMap();
 function atlasOf(THREE, image) {
   if (!image) return null;
   const texture = new THREE.Texture(image);
@@ -143,29 +193,65 @@ function library(THREE, street = false) {
   if (street && !hasStreet) return fallback.map(i => library(THREE)[i]);
   const cache = street ? streetLibraries : libraries;
   if (cache.has(THREE)) return cache.get(THREE);
-  const bones = bonesOf(THREE), sharedMap = street ? atlasOf(THREE, streetImage) : null;
+  const bones = bonesOf(THREE, street), sharedMap = street ? atlasOf(THREE, streetImage) : null;
   const lib = (street ? streetModels : crowdModels).map((m, mi) => {
     const palette = paletteOf(THREE, m, mi, street);
     const map = street ? sharedMap : atlasOf(THREE, atlases[mi]);
     const bytes = street ? streetFiles[1] : bin;
-    const entry = {
-      model: m, geometry: geometryOf(THREE, m, m.top, bytes), far: geometryOf(THREE, m.far, m.top, bytes),
-      material: material(THREE, bones, palette, map, false, street),
+    const build = far => {
+      const geometry = geometryOf(THREE, far ? m.far : m, m.top, bytes);
+      return street ? addCarry(THREE, geometry, m, far) : geometry;
     };
-    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true, street); } });
+    const carry = street && carryType(m);
+    const entry = {
+      model: m, bones, geometry: build(false), far: build(true),
+      material: material(THREE, bones, palette, map, false, carry),
+    };
+    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true, carry); } });
     return entry;
   });
   cache.set(THREE, lib);
   return lib;
 }
 
+// The avatar's CMU run uses this same skeleton. Add its cycle to the shared
+// skin texture once, on the first disturbance, without loading mocap at boot.
+// The existing walk remains usable while the optional clip is loading.
+export function prepareCrowdRun(THREE) {
+  const entry = library(THREE, true)[0];
+  return entry.running ??= import('./character/mocap.js').then(({ CLIPS, BONES: names }) => {
+    const run = CLIPS.run, rig = makeRig(), m = new THREE.Matrix4();
+    const old = entry.bones.image, stride = MAN.bones * 12;
+    const data = new Float32Array((MAN.frames + run.n) * stride);
+    data.set(old.data);
+    for (let f = 0; f < run.n; f++) {
+      rig.root.position.fromArray(run.p, f * 3);
+      for (let j = 0; j < names.length; j++) {
+        rig.bones[names[j]].quaternion.fromArray(run.q, (f * names.length + j) * 4).normalize();
+      }
+      rig.root.updateMatrixWorld(true);
+      for (let j = 0; j < MAN.bones; j++) {
+        m.multiplyMatrices(rig.list[j].matrixWorld, rig.skeleton.boneInverses[j]).transpose();
+        data.set(m.elements.slice(0, 12), (MAN.frames + f) * stride + j * 12);
+      }
+    }
+    // All crowd materials keep the same texture reference. Reallocate GPU
+    // storage for the extra rows before making the new clip selectable.
+    entry.bones.dispose();
+    entry.bones.image = { data, width: old.width, height: MAN.frames + run.n };
+    entry.bones.needsUpdate = true;
+    return { start: MAN.frames, frames: run.n, stride: run.stride };
+  }).catch(error => { console.warn('달리기 동작을 불러오지 못했습니다.', error); });
+}
+
 // rigid: no terrain lift per vertex (js/banpo_relief.js), for a person whose parent already stands on the relief
-function material(THREE, bones, palette, map, rigid = false, street = false) {
+function material(THREE, bones, palette, map, rigid, carry) {
+  const street = !!carry;
   // A cutout only for eyebrows/hair tiles. The body and clothing are opaque in the same instanced draw.
   const m = new THREE.MeshLambertMaterial({ map, ...(street ? { alphaTest: .43 } : {}) });
   m.name = rigid ? 'people (rigid)' : street ? 'street people (midseason)' : 'people';
   m.defines = { STREET_FIGURE: '', ...(rigid ? { BANPO_RIGID: 1 } : {}) };   // lit by the street lamps at night
-  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '') + (street ? 's' : '');
+  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '') + (street ? carry + 's' : '');
   m.onBeforeCompile = shader => {
     shader.uniforms.crowdBones = { value: bones };
     shader.uniforms.crowdTime = crowdClock;
@@ -199,16 +285,36 @@ mat4 crowdSkin(float frame) {
         float crowdBlend = fract(crowdCycle);
         mat4 crowdA = crowdSkin(crowdStart + floor(crowdCycle));
         mat4 crowdB = crowdSkin(crowdStart + mod(floor(crowdCycle) + 1.0, crowdFrames));
-        objectNormal = normalize(mat3(crowdA) * objectNormal * (1.0 - crowdBlend) + mat3(crowdB) * objectNormal * crowdBlend);
+        mat3 limbRotation = mat3(crowdA) * (1.0 - crowdBlend) + mat3(crowdB) * crowdBlend;
+        objectNormal = normalize(limbRotation * objectNormal);
+        int peopleRole = int(role + 0.5);
+        ${carry === 9 ? 'if (peopleRole == 9) objectNormal = normalize(mix(normal, objectNormal, .2));' : ''}
         // Browsing: a slow look along the display, a few seconds each way.
         float crowdYaw = crowdAnim.y * sin(crowdTime * .33 + crowdAnim.z * 6.2832);
+        crowdYaw *= smoothstep(.90, 1.57, position.y);
         mat3 crowdTurn = mat3(cos(crowdYaw), 0.0, -sin(crowdYaw), 0.0, 1.0, 0.0, sin(crowdYaw), 0.0, cos(crowdYaw));
         objectNormal = crowdTurn * objectNormal;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        transformed = crowdTurn * mix((crowdA * vec4(position, 1.0)).xyz, (crowdB * vec4(position, 1.0)).xyz, crowdBlend);
-        // the colour of this vertex's role: skin multiplies the painted skin, the others multiply a grey shade
-        int peopleRole = int(role + 0.5), peopleRow = int(look + 0.5);
+        transformed = mix((crowdA * vec4(position, 1.0)).xyz, (crowdB * vec4(position, 1.0)).xyz, crowdBlend);
+        int peopleRow = int(look + 0.5);
+        ${street ? `
+        // Reserved rows dress staff without luggage. Seated poses always have empty hands.
+        bool hasCarry = peopleRow < ${LOOKS} && peopleRow % 7 >= 5 && crowdStart != ${MAN.clips.sit.start}.0;
+        peopleRow %= ${LOOKS};
+        ${carry === 9 ? `
+        if (hasCarry && peopleRole == 1) { ${gripAdjustment} }
+        if (peopleRole == 9) {
+          vec3 offset = position - vec3(-.202, .785, .012);
+          transformed += .8 * (offset - limbRotation * offset);
+        }` : ''}
+        if (peopleRole >= 8 && !hasCarry) transformed = vec3(0.);
+        ` : ''}
+        transformed = crowdTurn * transformed;
         vPeopleGrey = peopleRole >= 2 ? 1.0 : 0.0;
+        ${street ? `if (peopleRole >= 8) {
+          vPeopleGrey = -1.0;
+          vPeopleTint = texelFetch(peoplePalette, ivec2(4, peopleRow), 0).rgb * (2.0 * uv.x);
+        } else` : ''}
         if (peopleRole == 3) vPeopleTint = topColor;
         else if (peopleRole == 4) vPeopleTint = bottomColor;
         else if (peopleRole == 0) vPeopleTint = vec3(1.0);
@@ -220,7 +326,8 @@ mat4 crowdSkin(float frame) {
     shader.fragmentShader = `varying vec3 vPeopleTint;
 varying float vPeopleGrey;
 ` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * vPeopleTint;`);
+        if (vPeopleGrey < 0.) diffuseColor = vec4(vPeopleTint, 1.);
+        else diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * vPeopleTint;`);
   };
   return m;
 }
@@ -235,7 +342,7 @@ export function lookOf(modelIndex, hash, { street = false } = {}) {
 }
 
 // A shared material and batched near/far meshes. Street indices address only streetModels;
-// visitors and the vehicle's seated driver still use the original stock roster.
+// the seated driver keeps the stock rig and hand placement.
 export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = false, street = false } = {}) {
   const entry = library(THREE, street)[modelIndex], { model, geometry: near, far: farGeo } = entry;
   const material = rigid ? entry.rigid : entry.material;
@@ -258,7 +365,7 @@ export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = fals
   // dress(j, hash, { shirt, pants }): the look of row hash % LOOKS; shirt and pants (hex) override top and legs
   function dress(j, hash, o = {}) {
     const { row, look: L } = lookOf(modelIndex, hash, { street });
-    look.setX(j, row);
+    look.setX(j, row + (street && hasStreet && (o.shirt != null || o.pants != null) ? LOOKS : 0));
     color.setHex(o.shirt ?? L.top); tints[0].setXYZ(j, color.r, color.g, color.b);
     color.setHex(o.pants ?? L.legs); tints[1].setXYZ(j, color.r, color.g, color.b);
     look.needsUpdate = true; for (const t of tints) t.needsUpdate = true;

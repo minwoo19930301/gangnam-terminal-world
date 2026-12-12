@@ -8,7 +8,7 @@ const TAU = 2 * Math.PI;
 const ribs = 16, eave = 13.1;
 const roofRings = roofY => [[18.5,eave],[17.96,eave+.26],[12.1,16.22],[11.93,16.6],[4.65,roofY-2.45]];
 
-function glazedRoof(K, { cx, cz, roofY, entryTubeWorld: beam }) {
+function glazedRoof(K, { cx, cz, roofY, round, entryTubeWorld: beam }) {
   const rings = roofRings(roofY);
   const polar = (i, [r, h]) => [cx + r * Math.cos(i * TAU / ribs), h, cz + r * Math.sin(i * TAU / ribs)];
   const polygon = r => Array.from({ length: ribs }, (_, i) => {
@@ -20,17 +20,22 @@ function glazedRoof(K, { cx, cz, roofY, entryTubeWorld: beam }) {
   const greenGlass = K.material('familleVerdigrisGlazing', new K.THREE.MeshLambertMaterial({
     color: 0x84b6a0, transparent: true, opacity: .48, depthWrite: false, side: K.THREE.DoubleSide
   }));
-  // The physical ceiling follows the stepped roof. The central airspace stays
-  // clear all the way up to the underside of the lantern.
-  for (let k = 1; k < rings.length; k++) {
-    const [r0, y0] = rings[k - 1], [r1, y1] = rings[k];
-    for (let band = 0; band < 3; band++) {
-      const r = t => r0 + (r1 - r0) * t / 3;
-      K.phys.addCeiling(polygon(r(band)), y0 + (y1 - y0) * (band + .5) / 3, { holes: [polygon(r(band + 1))] });
-    }
+  // Each facet forms a plane. Use the same first three vertices for the
+  // physical ceiling, keeping the light well open to the lantern above.
+  const pitchedCeiling=points=>K.phys.addCeiling(points.map(([x,,z])=>[x,z]),points[0][1],
+    {heights:points.slice(0,3).map(p=>p[1])});
+  const soffit=polygon(17.95);
+  K.prism(polygon(18.51), eave - .23, eave, { holes: [soffit], mat: frame, solid: false });
+  // The curtain wall has 19 faces, while the roof has 16. A fitted
+  // underside closes the overhang all the way back to the window heads.
+  K.prism(soffit,eave-.11,eave,{holes:[round],mat:0x476052,bottom:timber,solid:false});
+  const light={tex:'emit',color:0xffe1b7};
+  for(let i=0;i<round.length;i++){
+    const a=round[i],b=round[(i+1)%round.length];
+    K.wall(...a,...b,eave-.12,eave,{mat:frame,thick:.157,solid:false});
+    const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
+    K.cyl({x:cx+(x-cx)*1.041,z:cz+(z-cz)*1.041,y:eave-.13,r:.094,h:.024,seg:10,mat:light,solid:false});
   }
-  K.phys.addCeiling(polygon(rings.at(-1)[0]), roofY - .4, {});
-  K.prism(polygon(18.51), eave - .23, eave, { holes: [polygon(17.95)], mat: frame, solid: false });
   for (let i = 0; i < ribs; i++) {
     const azimuth = (i + .5) * TAU / ribs;
     for (let j = 0; j < rings.length - 1; j++) {
@@ -40,6 +45,7 @@ function glazedRoof(K, { cx, cz, roofY, entryTubeWorld: beam }) {
       const normal = [Math.cos(azimuth) * height / scale, run / scale, Math.sin(azimuth) * height / scale];
       const glazed = j === 1 || j === 3;
       const finish = j === 1 ? greenGlass : { tex: 'glass', color: 0xa2cbbe };
+      pitchedCeiling([a,b,c,d]);
       K.quad(glazed ? finish : 0x547f70, [a, b, c, d], normal);
       if (!glazed) {
         K.quad(0xb6beae,[a,b,c,d],normal.map(n=>-n));
@@ -62,10 +68,17 @@ function glazedRoof(K, { cx, cz, roofY, entryTubeWorld: beam }) {
     }
     const upper = [4.65, roofY - .6];
     const a = polar(i, upper), b = polar(i + 1, upper);
+    pitchedCeiling([a,b,[cx,roofY,cz]]);
     K.quad(0x487c6b, [a, b, [cx, roofY, cz], [cx, roofY, cz]], [0, 1, 0]);
     K.quad(0xb2c3b1, [a, b, [cx, roofY, cz], [cx, roofY, cz]], [0, -1, 0]);
     beam(polar(i, rings.at(-1)), a, .14, frame);
+    // The lantern is visible from the 1F clock and from the café ring.
+    // Radial rafters seat on the mullions and terminate at a brass hub.
+    beam(polar(i,[4.65,roofY-.67]),polar(i,[.54,roofY-.14]),.11,timber);
+    beam(polar(i,[4.47,roofY-.69]),polar(i+1,[4.47,roofY-.69]),.047,light);
   }
+  K.cyl({x:cx,z:cz,y:roofY-.26,r:.59,h:.24,seg:ribs,mat:0x917347,solid:false});
+  K.cyl({x:cx,z:cz,y:roofY-.275,r:.44,h:.024,seg:ribs,mat:light,solid:false});
   K.polyWalls(polygon(4.65), roofY - 2.45, roofY - .60, { mat: { tex: 'glass', color: 0x7aa897 }, thick: .04, solid: false });
   for (const y of [roofY - 2.45, roofY - .66]) {
     K.prism(polygon(4.72), y, y + .10, { holes: [polygon(4.49)], mat: frame, solid: false });
@@ -309,7 +322,7 @@ function furnishStarbucks(K, { cx, cz, y3, entryTubeWorld: beam }) {
   // The glazed upper ring houses the Reserve café. Shelving and banquettes
   // follow its outer edge, leaving the route along the inner balustrade free.
   const forest = coffeeForest(K);
-  for (const [start,end] of [[-150,-110],[52,65],[87,98]]) {
+  for (const [start,end] of [[-158,-118],[52,65],[87,98]]) {
     for (let deg = start; deg < end; deg += 5) {
       const a = deg * Math.PI / 180, b = Math.min(deg + 5, end) * Math.PI / 180;
       const edge = (theta,r) => [cx + r*Math.cos(theta),cz + r*Math.sin(theta)];
@@ -325,13 +338,12 @@ function furnishStarbucks(K, { cx, cz, y3, entryTubeWorld: beam }) {
       if ((deg-start)%15===0) tube(l[0]-cx,y3+.65,l[1]-cz,.043,2.50,walnut);
     }
   }
-  for(const angle of [-144,-126,58,92]){
+  for(const angle of [-152,-134,58,92]){
     const x=11.45*Math.cos(angle*Math.PI/180), z=11.45*Math.sin(angle*Math.PI/180);
     tube(x,y3,z,.075,.72,steel); tube(x,y3+.72,z,.46,.065,walnut);
     K.person(cx+x*1.065,y3,cz+z*1.065,{sit:true,rotY:Math.atan2(-x,-z),shirt:x<0?0xb7a79b:0x515e55});
   }
-  // The espresso counter and service aisle fit between the east guardrail
-  // (world x=-35.9) and the glazed perimeter. Clear the two comb plates.
+  // The espresso counter and service aisle follow the eastern glazing beyond the comb plates.
   box(14.02, y3, -.90, 1.08, .98, 4.80, walnut);
   box(14.02, y3 + .98, -.90, 1.17, .08, 4.90, 0x514d44);
   box(15.58,y3,-.94,.26,2.58,4.95,walnut);

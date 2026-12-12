@@ -2813,7 +2813,7 @@ function buildGardenTerrain(K) {
   };
   // Keep the ground against the back of the parking structure. The north
   // service aisle and the P entrance at station 396, offset 2 stay at 1F.
-  const breaks=[0,104,160,196,291.6,325,347,355.6,367,372,373.5,382.5,390,396.5];
+  const breaks=[0,104,160,196,207.5,291.6,325,347,355.6,367,372,373.5,382.5,390,396.5];
   const outer=gardenTerrainEdge;
   for(let i=1;i<breaks.length;i++){
     const begin=breaks[i-1], end=breaks[i];
@@ -2850,7 +2850,7 @@ function buildGardenTerrain(K) {
         const outline=[[s,v],[t,w],[t,W],[s,V]];
         // Leave the stairwell of the glazed tower (stations 219..223.2,
         // offsets up to -1.5) open so its top flight reaches the garden.
-        if(j===0 && begin===196 && t>219 && s<223.2){
+        if(j===0 && begin===207.5 && t>219 && s<223.2){
           for(const [l,r] of [[s,Math.min(t,219)],[Math.max(s,223.2),t]]){
             if(r-l<.01) continue;
             const part=[[l,v],[r,w],[r,W],[l,V]];
@@ -2863,7 +2863,7 @@ function buildGardenTerrain(K) {
         }
         // 더 바이킹 (gyeongbu_east) begins 2 m west of the wing, at station 289.65, offsets 3.1..19.1: the
         // paving is not drawn inside the room, where it lay 5 cm over the restaurant floor. Support stays.
-        if(j===0 && begin===196 && t>289.65){
+        if(j===0 && begin===207.5 && t>289.65){
           const l=Math.max(s,289.65);
           for(const part of [[[s,v],[l,v],[l,V],[s,V]],[[l,v],[t,w],[t,3.1],[l,3.1]],[[l,19.1],[t,19.1],[t,W],[l,V]]])
             if(part[1][0]-part[0][0]>.01)surface(part,mat);
@@ -2879,14 +2879,29 @@ function buildGardenTerrain(K) {
             worldHeight(s,va),worldHeight(t,vb),{tag:'streets'}));
         }
       }
-      // Where the garage has its own exterior walls the earthwork stops at
-      // the wall. The approach between the two structures has a closed face.
-      // The glazed stair tower (stations 219..223.2) stands in this face.
-      if(begin>=196 && begin<291.6){
-        if(t<=219 || s>=223.2) rim(s,north,t,north);
-        else {
-          if(s<219) rim(s,north,219,north);
-          if(t>223.2) rim(223.2,north,t,north);
+      // The service block has a solid end. Past it the pavement is the
+      // roof of an open-sided car park; a ground-height rim hid both decks.
+      if(begin===196) rim(s,north,t,north);
+      if(begin===207.5){
+        for(const [l,r] of [[s,Math.min(t,219)],[Math.max(s,223.2),t]]){
+          if(l>=r) continue;
+          const a=P(l,north), b=P(r,north), ya=H(l,north), yb=H(r,north);
+          const edge=[[a[0],ya,a[1]],[b[0],yb,b[1]]];
+          const band=(bottom,top,mat)=>{
+            const face=[...edge.map(([x,y,z])=>[x,y+bottom,z]),
+              ...[...edge].reverse().map(([x,y,z])=>[x,y+top,z])];
+            K.quad(mat,face,[-.4448,0,-.89563]);
+            if(bottom>0) K.quad(mat,face.slice().reverse(),[.4448,0,.89563]);
+          };
+          band(-.24,.13,0xbfc1bd);
+          const inner=[P(l,-1.4),P(r,-1.4)];
+          K.quad(0x727979,[[a[0],ya-.24,a[1]],[b[0],yb-.24,b[1]],
+            [inner[1][0],H(r,-1.4)-.24,inner[1][1]],[inner[0][0],H(l,-1.4)-.24,inner[0][1]]],[0,-1,0]);
+          // Open-air roof edge above the long window band. The gap is the
+          // glass stair enclosure; the lower aisles remain clear of rails.
+          for(const y of [.52,.99]) band(y,y+.05,0x969c9c);
+          K.box({x:a[0],z:a[1],y:ya+.12,w:.075,d:.075,h:.94,mat:0x808688,solid:false});
+          K.phys.addWall(...a,...b,Math.min(ya,yb)-.18,Math.max(ya,yb)+1.06,.075,'streets');
         }
       }
     }
@@ -3106,6 +3121,21 @@ function buildGardenTerrain(K) {
 // The blue-girder parking ramp crosses the level bus-yard aisle. Its south
 // landing is on the garden deck. The hotel approach is farther west.
 function buildParkingFlyover(K) {
+  // Rain tracks run down the pale parapet and bare concrete piers. Keep
+  // the painted white plinth separate, as in the view from the bus yard.
+  K.texture('parking-ramp-concrete',128,192,(g,w,h)=>{
+    const random=K.rand(356129692);
+    g.fillStyle='#b0ada6';g.fillRect(0,0,w,h);
+    for(let i=0;i<54;i++){
+      const x=random()*w, run=8+random()*h*.72;
+      const drip=g.createLinearGradient(0,0,0,run);
+      drip.addColorStop(0,'rgba(61,64,60,.14)');drip.addColorStop(1,'rgba(80,82,77,0)');
+      g.fillStyle=drip;g.fillRect(x,0,1+random()*4,run);
+    }
+    for(let i=0;i<1300;i++){
+      g.fillStyle=i%2?'#ded7c924':'#514e4a1c';g.fillRect(random()*w,random()*h,1,1);
+    }
+  },[3.6,3.6]);
   const points=K.osm.roads.find(r=>r.id===356129692).pts.slice();
   // Add the transition to the level final 18 m even where OSM only records
   // the bend endpoints.
@@ -3171,7 +3201,7 @@ function buildParkingFlyover(K) {
         });
         for(let k=1;k+1<out.length;k+=2)K.quad(color,[out[0],out[k],out[k+1],out[Math.min(k+2,out.length-1)]],n);
       };
-      if(!onRoof)below(0x324759,corners.slice().reverse().map(([x,y,z])=>[x,y-.88,z]),[0,-1,0]);
+      if(!onRoof)below(0x697077,corners.slice().reverse().map(([x,y,z])=>[x,y-.23,z]),[0,-1,0]);
       const length=chain[i]-chain[i-1];
       K.phys.addRamp(...a,...b,width/2,y0,y1,{tag:'streets'});
       if(i<points.length-1){
@@ -3181,9 +3211,22 @@ function buildParkingFlyover(K) {
       }
       for(const [side,start,end] of [[1,r,R],[-1,l,L]]){
         const normal=[normals[i-1][0]*side,0,normals[i-1][1]*side];
-        for(const [bottom,top,color] of [[-.9,-.23,0x355f80],[-.23,.47,0xaaa69d],[.79,.87,0xa9abab]]){
-          if(onRoof&&top<0)continue;
-          (top<0?below:K.quad)(color,[v(start,y0+bottom),v(end,y1+bottom),v(end,y1+top),v(start,y0+top)],normal);
+        for(const [bottom,top,color] of [[-.23,.47,'parking-ramp-concrete'],[.79,.87,0xa9abab]]){
+          K.quad(color,[v(start,y0+bottom),v(end,y1+bottom),v(end,y1+top),v(start,y0+top)],normal,
+            [[chain[i-1]/3,1],[chain[i]/3,1],[chain[i]/3,0],[chain[i-1]/3,0]]);
+        }
+        if(!onRoof){
+          // Two recessed plate girders flank the lighter deck soffit.
+          // Derive offsets from the shared bend cross-sections so neither
+          // flange breaks where the ramp curves onto the garage.
+          const inset=(p,c,d)=>p.map((x,j)=>x+(c[j]-x)*d/(width/2));
+          const edge=(d,dy)=>[v(inset(start,a,d),y0+dy),v(inset(end,b,d),y1+dy)];
+          const strip=(lo,hi,mat,n)=>below(mat,[lo[0],lo[1],hi[1],hi[0]],n);
+          strip(edge(.38,-.96),edge(.38,-.23),0x376b91,normal);
+          strip(edge(.49,-.96),edge(.49,-.23),0x254961,normal.map(v=>-v));
+          strip(edge(.19,-.98),edge(.19,-.90),0x335874,normal);
+          strip(edge(.19,-.97),edge(.66,-.97),0x263d50,[0,-1,0]);
+          strip(edge(.19,-.90),edge(.38,-.90),0x64849b,[0,1,0]);
         }
         const pieces=Math.ceil(length/3);
         for(let j=0;j<pieces;j++){
@@ -3202,8 +3245,12 @@ function buildParkingFlyover(K) {
           const foot=relief(x,z)-datum-.1;
           const whiteBase=Math.min(foot+1.15,h-.9);
           if(whiteBase>foot) K.box({x,z,y:foot,w:3.6,d:1.5,h:whiteBase-foot,rotY,mat:0xe2e0db,solid:true});
-          if(h-.88>whiteBase) K.box({x,z,y:whiteBase,w:3.6,d:1.5,h:h-.88-whiteBase,rotY,mat:'concrete',solid:true});
-          K.box({x,z,y:h-1.55,w:width-.15,d:1.65,h:.68,rotY,mat:'concrete',solid:false});
+          if(h-.88>whiteBase) K.box({x,z,y:whiteBase,w:3.6,d:1.5,h:h-.88-whiteBase,rotY,mat:'parking-ramp-concrete',solid:true});
+          K.box({x,z,y:h-1.55,w:width-.15,d:1.65,h:.59,rotY,mat:'parking-ramp-concrete',solid:false});
+          for(const side of [-1,1]){
+            const [nx,nz]=normals[i-1],off=side*(width/2-.43);
+            K.box({x:x+nx*off,z:z+nz*off,y:h-.96,w:.53,d:.62,h:.08,rotY,mat:0x474d51,solid:false});
+          }
         }
       }
     }

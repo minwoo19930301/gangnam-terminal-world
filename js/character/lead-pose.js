@@ -245,7 +245,10 @@ export function leadFeet(ch, s, b, g, dt, legIK) {
     const clear = F.lock || !descending || (F.rt ?? 1) < 0.15 ? 0 : Math.min(0.02, Math.max(0, fv - 0.8) * 0.01) / sc;
     // (eased: near full stretch a centimetre of ankle height is many degrees of knee)
     const dyT = (F.lock ? Math.max(-P.y * F.pin, -P.y) : Math.max(0, clear - P.y)) + lift; F.dy = F.lock ? dyT : (F.dy || 0) + (dyT - (F.dy || 0)) * (1 - Math.exp(-dt * 30));   // (planted: on the ground at once)
-    const ex = (tx - _a.x) * W, ez = (tz - _a.z) * W, ey = F.dy * W; F.e = [ex, ez, ey];
+    // Clear a higher kerb with this foot only. A swinging foot that already
+    // clears the edge keeps its original stride.
+    const curb = (ch.soleRise?.[side] ?? 0) / sc;
+    const ex = (tx - _a.x) * W, ez = (tz - _a.z) * W, ey = (curb ? Math.max(F.dy, curb - P.y) : F.dy) * W; F.e = [ex, ez, ey];
     if (Math.hypot(ex, ez, ey) < 1e-5) continue;   // the clip's own leg
     legSwing(thigh, shin, foot, _v.set(_a.x + ex, _a.y + ey, _a.z + ez), sgn, b, H);
   }

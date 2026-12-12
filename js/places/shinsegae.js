@@ -21,6 +21,8 @@ import {placeGuo} from '../../assets/models/guo-dumpling/model.js';
 import {placeOakberry} from '../../assets/models/oakberry-gangnam/model.js';
 import {bakeCounter} from '../../assets/models/bake-gangnam/model.js';
 import {placeSpringRolls} from '../../assets/models/blue-butterfly/model.js';
+import {displayGoods} from '../../assets/models/shopping-goods/counter.js';
+import {relief} from '../banpo_relief.js';
 import {placeOnimaru} from '../../assets/models/kyoto-onimaru/model.js';
 import {giftConcierge} from '../../assets/models/ssg-market-gift/model.js';
 import {marketEntrance} from '../../assets/models/ssg-market-entrance/model.js';
@@ -383,6 +385,13 @@ export function build(K) {
       retailDetail(opt, () => { for (const build of queue) build(); });
     }
     furnishings.get(floor).push(fn);
+  }
+
+  // A fixture and its close-up stock use the same floor-plan transform and terrain datum.
+  function stockOnFixture(name, floor, shape, positions, angle, height) {
+    const [x,,z]=positions[0];
+    displayGoods(K,{name:name+' · '+shape+' 상품 진열',shape,positions,angle,
+      ground:relief(x,z),floor,floorY:LV[floor],height});
   }
 
   function placeRetailFinish(resource, id, name, poly, draw) {
@@ -2662,6 +2671,38 @@ export function build(K) {
     K.spawn({name:oakCell.name,aliases:['OAKBERRY','OAKBERRY AÇAÍ'],place:'shinsegae',floor:'B1',
       mapDestination:true,y,...oakArrival});
     const counterArrivals=new Map([['교토 오니마루',onimaruArrival],[bakeCell.name,bakeArrival],[oakCell.name,oakArrival]]);
+    // Local coordinates follow the physical counter's right edge and its customer-facing front.
+    // The Kyoto row fills gaps between the baked samples. Godiva's row uses the stone
+    // lip between the griddle and the service window. The skewers sit inside their case.
+    const stockedFits=new Map();
+    const marketStock=[
+      ['교토 오니마루','오니기리','onigiri',RA,.872,[-1.68,-.77,.14,1.05],.238],
+      ['에맥앤볼리오스 / 고디바크레페','초콜릿 크레페','crepe',RA+PI/2,.880,[.59,1.06,1.55],.327],
+      ['야키토리코우키','닭꼬치','yakitori',RA+PI,.890,[-.37,-.12,.13,.38],.13],
+    ];
+    for(const [shop,product,shape,angle,height,offsets,front] of marketStock){
+      const cell=cells.find(c=>c.name===shop);
+      const fit=fitFoodCounter(cell);
+      stockedFits.set(cell,fit);
+      if(!fit.at)continue;
+      const [cx,cz]=P(...fit.at);
+      const co=Math.cos(angle),si=Math.sin(angle);
+      const positions=offsets.map(offset=>{
+        // The skewers are the primary display: space their plates across the fitted kiosk.
+        const right=shape==='yakitori'?offset*fit.w:offset;
+        return [cx+right*co+front*si,y+height,cz-right*si+front*co];
+      });
+      displayGoods(K,{name:shop+' · '+product+' 진열',shape,positions,angle,
+        ground:relief(cx,cz),floor:'B1',floorY:y});
+      // Both kiosks open onto a shared aisle outside the drawn shop polygons.
+      // Godiva serves on the right half; leave the neighbouring ice cream till independent.
+      if(shape!=='yakitori'){
+        const merchant=shape==='crepe'?'고디바크레페':shop;
+        const right=shape==='crepe'?1.22:0;
+        K.interact({place:'shinsegae',floor:'B1',shop:merchant,label:merchant+' · 직원에게 상품 문의',
+          x:cx+right*co+1.24*si,z:cz-right*si+1.24*co,y,r:1.25});
+      }
+    }
     // Five public zones: structural registration is immediate, stock/people lazy.
     const zoneSpecs=[
       // Include the white public aisle between the west counters and the deli.
@@ -3061,7 +3102,7 @@ export function build(K) {
       return {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d};
     }
     function counter(c,index){
-      const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:fitFoodCounter(c);
+      const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:stockedFits.get(c)??fitFoodCounter(c);
       const sU=Math.max(u0+.35,Math.min(u1-.35,preferred[0])),sV=Math.max(v0+.35,Math.min(v1-.35,preferred[1]));
       const signName=c.name==='건강식품 복합셀'?'정관장 · 건강식품':c.name==='기프트 컨시어지'?'GIFT CONCIERGE':c.name==='팝업'&&c.rect[0]>780?'POP-UP':c.name;
       if(!['보앤미','발효곳간','비첸향','교토 오니마루','구오 X 여경래','트웰브 원더바'].includes(c.name)&&!(c.zone==='north_deli'&&c.kind==='deli'))
@@ -3131,27 +3172,28 @@ export function build(K) {
       const base=darkDeli?'ssg_deli_black_glaze':c.name==='카멜커피'?wood:{tex:'wood',color:wood};
       box(u,v,w,d,y,.83,boAndMie?{tex:'marble',color:0xe9d9c4}:base);
       box(u,v,w+.025,d+.025,y+.83,.06,{tex:'marble',color:darkDeli||c.name==='카멜커피'?0x292824:0xe9debf,gloss:.7},{solid:false});
+      const skewers=c.name==='야키토리코우키';
       if(['deli','bakery'].includes(c.kind)){
-        const glass=boAndMie?K.material('ssg_bonmie_case_glass',new K.THREE.MeshLambertMaterial({
+        const glass=boAndMie||skewers?K.material('ssg_bonmie_case_glass',new K.THREE.MeshLambertMaterial({
           color:0xe2e8e0,transparent:true,opacity:.12,depthWrite:false,side:K.THREE.DoubleSide
         })):'glass';
         box(u,v,w-.04,d-.04,y+.9,.42,glass,{solid:false});
         for(const du of [-w/2+.05,w/2-.05])for(const dv of [-d/2+.05,d/2-.05])box(u+du,v+dv,.025,.025,y+.9,.43,BRASS,{solid:false});
-        if(boAndMie){
+        if(boAndMie||skewers){
           // Gangnam's opening photo shows the black wordmark on the pale counter front.
-          sign('BO&MIE',u-w*.33,v-d/2-.014,y+.39,'N',.74,.22,{bg:null,fg:'#332a24',bold:true});
+          if(boAndMie)sign('BO&MIE',u-w*.33,v-d/2-.014,y+.39,'N',.74,.22,{bg:null,fg:'#332a24',bold:true});
           for(const side of [-1,1]){
             box(u,v+side*(d/2-.025),w,.05,y+1.31,.025,BRASS,{solid:false});
             box(u+side*(w/2-.025),v,.05,d-.10,y+1.31,.025,BRASS,{solid:false});
           }
-          const [x,z]=P(u,v);pastryCounter(K,x,y+.90,z,RA,w,d);
+          if(boAndMie){const [x,z]=P(u,v);pastryCounter(K,x,y+.90,z,RA,w,d);}
         }else box(u,v,w,d,y+1.31,.025,BRASS,{solid:false});
       }
       const nx=Math.max(2,Math.floor(w/.28)),nz=Math.max(2,Math.floor(d/.28));
       if(c.name==='발효곳간'){
         const [x,z]=P(u-w*.245,v); // clear the existing column on the till side
         brothWells(K,x,y,z,RA,w*.45,d*.92);
-      }else if(!boAndMie)for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
+      }else if(!boAndMie&&!skewers)for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
         const uu=u-w*.4+(a+.5)*w*.8/nx,vv=v-d*.4+(b+.5)*d*.8/nz;
         if(c.kind==='cafe'&&Math.abs(uu-u)<.36&&Math.abs(vv-v)<.3)continue;
         box(uu,vv,Math.min(.21,w/nx*.8),Math.min(.20,d/nz*.8),y+.90,.08+(a%3)*.035,[0xdbad6a,0xf2d299,0x975c3e,0x93a16b][(a+b+index)%4],{solid:false});
@@ -5613,7 +5655,14 @@ export function build(K) {
           box(back+.14,v,.05,.32,1.00,.43,0xe9ddd3,{solid:false});
         }
       }
+      const jewelShapes={
+        '타사키':['ring','earrings'], '스피넬리킬콜린':['earrings','gemring','ring'],
+        '포멜라토':['gemring'], '키린':['jewelry']
+      }[name];
+      const entrance=poly[faceEdge],entranceEnd=poly[(faceEdge+1)%poly.length];
       for(const [index,[u,v]]of selected.entries()){
+        if(!tapered&&groundPassages.some(r=>intersects([u-.55,v-.29,u+.55,v+.29],r)))continue;
+        const caseStock=new Map();
         caseBox(u,v,1.13,.61,.86,.04,{color:0xe9e3d6,gloss:.7},{solid:false});
         if(!eyewear)caseBox(u,v,1.05,.54,.90,.32,'glass',{solid:false});
         if(name==='타사키'){
@@ -5627,8 +5676,14 @@ export function build(K) {
           const uu=u-.36+j*.24;
           caseBox(uu,v,.16,.15,.92,.035,eyewear?0xc2c4b9:0xf1ead9,{solid:false});
           if(eyewear){for(const du of[-.046,.046])caseBox(uu+du,v,.07,.04,.965,.04,0x20241f,{solid:false});caseBox(uu,v,.03,.04,.975,.02,0x33372f,{solid:false});}
-          else {caseBox(uu,v,.075,.075,.965,.055,index%2?0xb7a16d:0xd8cbbb,{solid:false});}
+          else if(jewelShapes){
+            const shape=jewelShapes[(index+j)%jewelShapes.length],[x,z]=P(uu,v);
+            if(!caseStock.has(shape))caseStock.set(shape,[]);
+            caseStock.get(shape).push([x,.955,z]);
+          }else caseBox(uu,v,.075,.075,.965,.055,index%2?0xb7a16d:0xd8cbbb,{solid:false});
         }
+        const [x,z]=P(u,v),angle=Math.atan2((entrance[0]+entranceEnd[0])/2-x,(entrance[1]+entranceEnd[1])/2-z);
+        for(const [shape,positions] of caseStock)stockOnFixture(name,'1F',shape,positions,angle,.23);
         downlight(u,v,3.06,.065);
       }
       const person=candidates.find(([u,v])=>!selected.some(p=>Math.hypot(p[0]-u,p[1]-v)<1.25));
@@ -10662,6 +10717,14 @@ export function build(K) {
     };
     let rearRail=null; // [depth, length] of the full-width rear rail, when apparel() hangs one
     const sideRails=[]; // [a, b, length] of the side-lane rails apparel() hangs
+    const shelfPoint=(a,b,h)=>{
+      const [x,z]=P(...ST(a,b));
+      return [x,y+h,z];
+    };
+    const registerShelfStock=(shape,positions,height)=>{
+      const start=P(...ST(0,0)),customer=P(...ST(0,-1));
+      stockOnFixture(name,id,shape,positions,Math.atan2(customer[0]-start[0],customer[1]-start[1]),height);
+    };
     const apparel=(small=false,underwear=false)=>{
       // Individual front-facing garments remain readable from the white aisle.
       const len=Math.min(8.8,W-.8);
@@ -10690,7 +10753,14 @@ export function build(K) {
       if(W>4.6&&D>3.3&&!(id==='2F'&&name==='몽클레르')){
         const a=W*.23,b=Math.min(1.35,D*.25),w=Math.min(sideWidth-.2,1.6);
         table(a,b,w,.72,.76,p.dark?walnut:oak);
-        for(const da of[-w*.23,w*.23])folded(a+da,b,.84,stock[(seed+2)%stock.length],Math.min(.34,w*.3));
+        const sample={
+          '4F:쉐르':'handbag','5F:킨더살몬':'handbag','6F:우영미':'hat',
+          '7F:나이키골프':'hat','7F:타이틀리스트':'golfball','8F:글로니':'phonecase',
+          '8F:파타고니아':'backpack','8F:피엘라벤':'backpack','10F:미키하우스':'shoe','10F:봉통':'backpack'
+        }[id+':'+name];
+        if(sample)registerShelfStock(sample,[shelfPoint(a-w*.23,b,.835)],.5);
+        else folded(a-w*.23,b,.84,stock[(seed+2)%stock.length],Math.min(.34,w*.3));
+        folded(a+w*.23,b,.84,stock[(seed+2)%stock.length],Math.min(.34,w*.3));
         if(W>6)mannequin(W*.80,1.05,small);
       }
     };
@@ -14965,8 +15035,28 @@ export function build(K) {
         else if(pans){B(a,b,.27,.27,h,.18,metal);B(a,b,.29,.29,h+.18,.035,metal);B(a+.20,b,.18,.045,h+.13,.045,dark);B(a,b,.065,.065,h+.22,.045,dark);}
         else{for(let j=0;j<3;j++)B(a,b,.27-j*.02,.27-j*.02,h+j*.026,.025,ivory);B(a,b,.16,.16,h+.09,.13,i%3?ivory:stock[seed%6]);B(a+.1,b,.04,.075,h+.12,.06,gold);}
       };
-      eachStock((a,b,h,i)=>dish(a,b,h,i));
-      for(const a of islands){const w=Math.min(1.8,sideWidth-.2),b=D*.42;table(a,b,w,.8,.83,ivory);for(let i=0;i<3;i++)dish(a+(i-1)*w*.28,b,.91,i);}
+      const samples={
+        '웨지우드':['wild-strawberry-peony','mug','bowl'],'베르나르도':['plate','cupandsaucer','bowl'],
+        '빌레로이 앤 보흐':['plate','mug'],'리델':['glass'],
+        '쿠킹스튜디오 (쿠쿠/에피큐리언)':['cuttingboard']
+      }[name];
+      const rearStock=new Map();
+      eachStock((a,b,h,i,row)=>{
+        if(!samples){dish(a,b,h,i);return;}
+        const shape=samples[(i+row)%samples.length];
+        if(!rearStock.has(shape))rearStock.set(shape,[]);
+        rearStock.get(shape).push(shelfPoint(a,b,h-.015));
+      });
+      for(const [shape,positions] of rearStock)registerShelfStock(shape,positions,.27);
+      for(const a of islands){
+        const w=Math.min(1.8,sideWidth-.2),b=D*.42;
+        table(a,b,w,.8,.83,ivory);
+        for(let i=0;i<3;i++){
+          const center=a+(i-1)*w*.28;
+          if(samples)registerShelfStock(samples[i%samples.length],[shelfPoint(center,b,.905)],.27);
+          else dish(center,b,.91,i);
+        }
+      }
     }else if(kind==='elec'){
       if(id==='9F'&&name==='포칼'){
         // This narrow listening room has no centre island. Keep its middle aisle free.
@@ -18266,7 +18356,7 @@ export const upperGuidePlans = {};
   c('제이린드버그',209,639,321,705,'W','golf');c('마크앤로나',209,706,321,769,'W','golf');r([355,424,492,554,624],639,705,'먼싱웨어|캘러웨이|빈폴골프|페어라이어','S','golf');
   c('헨리코튼',658,639,770,707,'E');r([658,715,770],708,770,'타미힐피거|헤지스','E');c('폴로 랄프 로렌',804,568,925,681,'W');r([804,856,966],682,761,'헤리티지 플로스|맨온더분','W');
   c('사우스케이프',209,807,321,900,'W','golf');c('세인트앤드류스',209,901,321,951,'W','golf');r([356,445,534,623],886,951,'람다 골프|왁|데상트 골프','N','golf');
-  c('룰루레몬 남성',658,807,770,900,'E','sport');c('울프',658,901,770,951,'E');c('라코스테',804,820,884,882,'W');c('빈폴',804,883,884,974,'W');c('비이커',885,820,966,916,'E');
+  c('룰루레몬 남성',658,807,770,900,'E','sport');c('욜프',658,901,770,951,'E','golf');c('라코스테',804,820,884,882,'W');c('빈폴',804,883,884,974,'W');c('비이커',885,820,966,916,'E');
   c('던롭',177,983,293,1046,'N','golf');c('골프숍',294,983,575,1125,'N','golf');r([576,674,792],983,1045,'나이키골프|풋조이','N','golf');
   r([1140,1218,1289,1360,1440,1513,1590],445,542,'타임옴므|질 스튜어트 뉴욕|포스트 아카이브 팩션 (파프)|CP컴퍼니|DKNY 남성|알레그리');
   c('A.P.C. 남성',1061,542,1156,614,'E');c('솔리드옴므',1061,615,1156,683,'E');c('띠어리',1061,684,1156,760,'E');

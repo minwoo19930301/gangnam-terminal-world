@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { placeKervanCase, placeKervanLamp, placeKervanMeal, placeKervanWindow } from '../../assets/models/kervan/model.js';
 import { gardenSurface, gardenStation } from './_gardenGrade.js';
 import { relief } from '../banpo_relief.js';
+import { displayGoods } from '../../assets/models/shopping-goods/counter.js';
 
 // Local route tests and the browser share the two meshes exported from gallery.blend.
 const fixtureURL = new URL('../../assets/models/famille/gallery.glb', import.meta.url);
@@ -34,6 +35,7 @@ export const meta = {
 };
 const FR = (a,b,c,d) => [FP(a,b),FP(c,b),FP(c,d),FP(a,d)];
 const FROT = Math.atan2(FB,FA);
+const zinc=0x4e6763, flashing=0x79918a;
 
 export function build(K) {
   familleMaterials(K);
@@ -93,11 +95,20 @@ function buildUpper(K){
   const sa=[70.3,147],sb=[59.5,141.8];
   K.stairs(...sa,...sb,{ya:5,yb:0,w:2.5,mat:{tex:'concrete',color:0xbebdb6},railMat:0x625241});
   K.slab([[57.4,140.1],[60.3,138.8],[63.1,142.5],[59.3,144.1]],0,{mat:'tile',thick:.18});
-  // A narrow matching canopy follows the stair; it never fills station B1.
-  for(let j=0;j<12;j++){
-    const t=(j+.5)/12,x=sa[0]+(sb[0]-sa[0])*t,z=sa[1]+(sb[1]-sa[1])*t;
-    K.box({x,z,y:8.1-5*t,w:2.9,d:1.05,h:.12,rotY:Math.atan2(sb[0]-sa[0],sb[1]-sa[1]),mat:0xe6e4da,solid:false});
+  // The exterior stair canopy has a continuous pitched skin, following the
+  // same two endpoints as the treads. Posts sit beyond the handrails.
+  const dx=sb[0]-sa[0],dz=sb[1]-sa[1],run=Math.hypot(dx,dz);
+  const canopy=(t,side,h)=>[sa[0]+dx*t-dz*side/run,5*(1-t)+h,sa[1]+dz*t+dx*side/run];
+  const sheet=h=>[canopy(0,-1.48,h),canopy(0,1.48,h),canopy(1,1.48,h),canopy(1,-1.48,h)];
+  const pitch=new K.THREE.Vector3(dx*5,run*run,dz*5).normalize();
+  K.quad(zinc,sheet(3.2),pitch.toArray());
+  K.quad(0xe6e4da,sheet(3.1),pitch.negate().toArray());
+  K.phys.addCeiling(sheet(3.1).map(([x,,z])=>[x,z]),8.1,{heights:[8.1,8.1,3.1,3.1]});
+  for(const side of [-1.42,1.42]){
+    fBeam(K,canopy(0,side,3.12),canopy(1,side,3.12),.2,zinc);
+    for(const t of [.08,.5,.92])fBeam(K,canopy(t,side,0),canopy(t,side,3.1),.11,0x4f5654);
   }
+  for(let j=0;j<=12;j++)fBeam(K,canopy(j/12,-1.48,3.15),canopy(j/12,1.48,3.15),.13,flashing);
   // No ground slab below the elevated east street: exits 2/7 and the exit-3
   // stair/canopy retain their own ground holes and headroom under +5 m.
   W(-41,21.1,-27.8,21.1,5,7.85,0xe9e3dc,{openings:[{at:6.4,w:2.5,y0:5,y1:7.5}]});
@@ -112,7 +123,8 @@ function buildUpper(K){
   W(-38.68,16.86,-38.34,16.86,5,6.1,0xbebdb6);
   W(-28.1,17.9,-28.1,21.1,5,7.85,0x1c1b19,{openings:[{at:1.6,w:2.6,y0:5,y1:7.55}]});
   W(-28.1,21.1,-14,21.1,5,8.65,'famille-buff');
-  W(-27,11.8,4.2,11.8,5,9.55,'famille-buff');
+  W(-27,11.8,-14,11.8,5,8.65,'famille-buff');
+  W(-14,11.8,4.2,11.8,5,9.55,'famille-buff');
   W(-14,25.2,14.4,25.2,5,9.6,'famille-buff');
   W(-27,11.8,-27,17.9,5,8.65,'famille-buff');
   W(14.4,19.3,14.4,25.2,5,9.6,'famille-buff');
@@ -120,10 +132,22 @@ function buildUpper(K){
   // northern opening: the photographed slight northward turn remains open.
   W(-13.8,19.9,-13.8,21.15,5,8.5,'famille-buff');
   W(-14,21.1,-14,25.2,5,9.55,'famille-buff');
-  slab(-41,17.9,-28.1,21.1,7.85,{tex:'wood',color:0x3a2a22},{under:{tex:'wood',color:0x3a2a22},walk:false});
-  slab(-28.1,11.8,-14,21.1,8.65,0x171717,{under:0x141414,walk:false});
-  slab(-14,11.8,8.35,25.2,9.55,0x171717,{under:0x141414,walk:false});
-  slab(8.35,20,14.4,25.2,9.55,0x2a201a,{under:0x2a201a,walk:false});
+  // Close the two vertical changes of roof level over the dining corridor.
+  // The original wood and dark slatted soffits remain visible from below.
+  W(-28.1,17.9,-28.1,21.1,7.85,8.65,0x3a2a22,{mat2:zinc,solid:false});
+  W(-14,11.8,-14,21.1,8.65,9.55,0x282624,{mat2:zinc,solid:false});
+  const metalRoof=(a,b,c,d,y,under)=>{
+    slab(a,b,c,d,y,zinc,{under,walk:false,edgeMat:zinc});
+    for(const v of [b,d])B((a+c)/2,v,y-.12,c-a,.32,.16,flashing,{solid:false});
+    for(let u=a+.3;u<c;u+=.9)B(u,(b+d)/2,y,.035,d-b,.045,flashing,{solid:false});
+  };
+  // Cap the battens and twin light panels at the top landing.
+  slab(-40.55,14.3,-36,18.05,8.29,zinc,{under:0xe6e4da,walk:false,thick:.14,edgeMat:flashing});
+  W(-40.55,17.9,-36,17.9,7.85,8.29,zinc,{solid:false});
+  metalRoof(-41,17.9,-28.1,21.1,7.85,{tex:'wood',color:0x3a2a22});
+  metalRoof(-28.1,11.8,-14,21.1,8.65,0x141414);
+  metalRoof(-14,11.8,8.35,25.2,9.55,0x141414);
+  metalRoof(8.35,20,14.4,25.2,9.55,0x2a201a);
   // L6: K.escalator expects low -> high even for the down conveyor.
   K.escalator(22,155.5,25.9,165.8,{ya:0,yb:5,w:1.1,dir:'down'});
   K.escalator(20.2,156.2,24.1,166.5,{ya:0,yb:5,w:1.1,dir:'up'});
@@ -428,6 +452,35 @@ function buildDeck(K) {
       box(s,v,garden,.18,.73,.28,0x493f35);
     }
   }
+  // These hosts are inside their signed restaurant doors on the parking roof.
+  // Both share a floor with the public garden and sit outside the driving lane.
+  const gardenHost=(name,s,v)=>{
+    const [x,z]=P(s,v);
+    K.person(x,garden,z,{shirt:0x454138,pants:0x282a29,rotY:faceSouth});
+    K.interact({x,y:garden,z,r:1.55,shop:name,floor:'4F',label:name+' 직원에게 메뉴 문의'});
+  };
+  // Garden directory unit 6 (BP4-2), between emart24 and the pharmacy.
+  // The branch's Kakao pin 819497603 projects to s55.33/v6.76 on this slab.
+  // Keep the two neighbouring approaches and the 3F stair at s61 clear.
+  const cafe=R(52.4,1.3,58.3,7.1);
+  const cafeStone={tex:'darkstone',color:0x62605a};
+  wall(52.4,1.3,58.3,1.3,garden,garden+3.5,{mat:0x514a43});
+  for (const s of [52.4,58.3]) wall(s,1.3,s,7.1,garden,garden+3.5,{mat:0x695e52});
+  K.slab(cafe,garden+3.5,{mat:0x514a43,under:0x4c443c,thick:.19});
+  for(const s of [53.42,57.28]) box(s,7.06,garden,1.99,2.78,.1,{tex:'glass',color:0x909c9b},true);
+  box(55.35,7.06,garden+2.78,5.9,.62,.17,0x453f39);
+  sign('RENDEJA-VOUS',55.35,7.17,garden+3.09,2.85,.37,faceSouth,'#453f39','#fff3df');
+  box(55.1,4.95,garden,2.35,.94,.62,cafeStone,true);
+  box(52.52,3.9,garden+.48,.12,1.9,3.35,{tex:'grass',color:0x56603d});
+  K.zone({name:'랑데자뷰',floor:'4F',sub:'파미에가든 · 카페',poly:cafe,
+    y0:garden-.08,y1:garden+3.35,priority:60});
+  gardenHost('랑데자뷰',55.35,4.36);
+  for(const [label,shape,s] of [['제주 비자림 라떼','coffee',54.62],['크림치즈 스콘','pastry',54.96]]) {
+    const [x,z]=P(s,5);
+    displayGoods(K,{name:'랑데자뷰 · '+label,shape,angle:faceSouth,ground:relief(x,z),
+      floor:'4F',floorY:garden,positions:[[x,garden+.945,z]]});
+  }
+  gardenHost('텍사스데브라질',81.2,5.9);
   // The walk from the restaurant roof ends at the upper parking apron.
   // The approach across the next block and the hotel canopy is a separate
   // vehicular court, owned by streets, with its own kerbs and crossings.
@@ -479,6 +532,7 @@ function buildDeck(K) {
     }
     box(s,7,garden+2.9,14,.68,.24,0x453c34);
     sign(name,s,7.15,garden+3.25,3.5,.41,faceSouth,'#453c34','#f5e9cf');
+    gardenHost(name,s+1.1,5.8);
   }
   sign('데블스도어 · 더 바이킹 →',283,39,gardenSurface(283,39)+1.65,4.6,.4,faceEast+PI);
   const start=P(72.8,8);
@@ -603,6 +657,12 @@ function buildHall(K) {
   K.slab(rect(-1,3.8,4,17.6),0,{mat:tile,thick:.18});
   K.slab(rect(-1,3.8,4,11.8),5,{mat:'famille-plank',under:'ceiling',thick:.22});
   wall(-1,3.8,-1,17.6,0,4.7);wall(-1,3.8,4,3.8,0,4.7);wall(-1,10.7,4,10.7,0,4.7);wall(-1,17.6,4,17.6,0,4.7);
+  // Shared gallery zones cover these small rooms. Anchor the shop interactions
+  // on the two existing attendants inside the respective storefronts.
+  for(const [name,v] of [['자주',9],['아그라',13]]){
+    const [x,z]=P(1,v);
+    K.interact({x,y:0,z,r:1.55,shop:name,floor:'1F',label:name+' 직원에게 상품 문의'});
+  }
   // Photo-proven Wafille bay, followed by architectural bays with names unassigned.
   wall(22,0,70.56,0,0,8,{openings:[{at:3.2,w:5.6,y0:0,y1:4.1},...Array.from({length:6},(_,i)=>({at:9.7+i*6.5,w:5.3,y0:0,y1:4.1})),...Array.from({length:7},(_,i)=>({at:3.2+i*6.5,w:5.3,y0:5,y1:7.9}))]});
   wall(22,11.5,70.56,11.5,0,8,{openings:[...Array.from({length:7},(_,i)=>({at:3.2+i*6.5,w:5.3,y0:0,y1:4.1})),...Array.from({length:7},(_,i)=>({at:3.2+i*6.5,w:5.3,y0:5,y1:7.9}))]});
@@ -658,16 +718,79 @@ function buildHall(K) {
       }
     }
     placeArchitecture(K,galleryRib,'파미에 갤러리 아치와 벽등',spans,{skylight:true});
-  };roof(22,67.4); // the last 3 m (u 67.4..70.56) lies inside Central City's 2F: no rib or lamp there
-  B(67.46,5.75,8,.12,11.5,3,cream); // end wall closing the barrel above the arch
-  // Hall north shares the white vault; the escalator bay has the photographed luminous black-grid ceiling.
-  // The electric-light volume follows these undersides through the double-height hall.
+  };
+  // The final 3 m of gallery floor run inside Central City's second floor.
+  const vaultStart=22, vaultEnd=67.4;
+  const vaultSpan=vaultEnd-vaultStart,vaultCenter=(vaultStart+vaultEnd)/2;
+  roof(vaultStart,vaultEnd);
+  B(vaultEnd+.06,5.75,8,.12,11.5,3,cream); // end wall closing the barrel above the arch
+  // A shallow continuous plaster vault over the JAJU hall meets the taller
+  // glazed gallery at u=22. Use each rendered plane for the lighting volume.
+  const hallHeight=v=>9.8+.55*Math.sin(v*PI/8);
+  const section=(u,v0,v1,lo0,lo1,hi0,hi1,mat)=>{
+    const points=[[u,v0,lo0],[u,v1,lo1],[u,v1,hi1],[u,v0,hi0]].map(xyz);
+    K.quad(mat,points,[C,0,-S]);
+    K.quad(mat,points,[-C,0,S]);
+  };
+  const skin=(u0,u1,v0,v1,a,b,mat,up)=>{
+    const points=[[u0,v0,a],[u1,v0,a],[u1,v1,b],[u0,v1,b]].map(xyz);
+    const angle=Math.atan2(a-b,v1-v0);
+    K.quad(mat,points,[S*Math.sin(angle)*up,Math.cos(angle)*up,C*Math.sin(angle)*up]);
+  };
+  for(let v=0;v<8;v+=.5){
+    const next=v+.5,a=hallHeight(v),b=hallHeight(next);
+    skin(4,22,v,next,a,b,0xeeeae0,-1);
+    skin(4,22,v,next,a+.22,b+.22,zinc,1);
+    K.phys.addCeiling(rect(4,v,22,next),a,{heights:[a,a,b,b]});
+    section(4,v,next,9.77,9.77,a+.22,b+.22,cream);
+    for(let u=4;u<=22;u+=3){
+      beam([u,v,a-.075],[u,next,b-.075],.16,cream);
+      beam([u,v,a+.22],[u,next,b+.22],.065,flashing);
+    }
+  }
+  // The weather skin and the end trims use the same section as the Blender
+  // gallery. Leave the daylight panes between its two shoulders exposed.
+  const profile=new Map();
+  for(const [east,north,up] of vaultPoints){
+    if(east!==0)continue;
+    const v=5.75-north;
+    profile.set(v,Math.max(profile.get(v)??0,8+up));
+  }
+  const rim=[...profile].sort(([a],[b])=>a-b);
+  const end=(v,y)=>Math.min(y,v<8?hallHeight(v):9.85)-.16;
+  const top=(v,y)=>Math.max(y+.14,v<8?hallHeight(v)+.22:10.12);
+  for(let i=1;i<rim.length;i++){
+    const [v0,a]=rim[i-1],[v1,b]=rim[i];
+    const lo0=end(v0,a),lo1=end(v1,b);
+    section(22,v0,v1,lo0,lo1,top(v0,a),top(v1,b),cream);
+    beam([22,v0,lo0],[22,v1,lo1],.16,0xd8cdb8);
+    if(v0<3.2-.001||v1>8.3+.001){
+      skin(vaultStart,vaultEnd,v0,v1,a+.14,b+.14,zinc,1);
+      for(let u=vaultStart;u<vaultEnd;u+=6.5)beam([u,v0,a+.14],[u,v1,b+.14],.07,flashing);
+    }
+  }
+  for(const v of [3.2,8.3])B(vaultCenter,v,10.67,vaultSpan,.13,.21,zinc);
+  for(const v of [0,11.5]){
+    B(vaultCenter,v,8,vaultSpan,.62,.21,zinc);
+    B(vaultCenter,v,8.16,vaultSpan,.70,.07,flashing);
+  }
+  // The escalator's luminous black grid is a suspended ceiling. A separate
+  // standing-seam roof keeps its light panels inside the building at night.
+  B(13,14,9.97,18.45,12.4,.15,zinc);
+  for(let u=4;u<=22;u+=.75)B(u,14,10.12,.032,12.34,.048,flashing);
+  for(const v of [0,8,20]){
+    B(13,v,9.77,18.45,.45,.35,zinc);
+    B(13,v,9.71,18.52,.5,.09,cream);
+    B(13,v,10.11,18.54,.5,.07,flashing);
+  }
   const ceilingPanel=(u,v,y,w,d,h,mat)=>{
     const outline=B(u,v,y,w,d,h,mat);
     K.phys.addCeiling(outline,y);
   };
-  for(let v=0;v<8;v+=.5){const y=9.8+.55*Math.sin(v*PI/8);ceilingPanel(13,v+.25,y,18,.53,.12,0xeeeae0);}
-  for(let u=4;u<22;u+=3)for(let v=8;v<20;v+=2){ceilingPanel(u+1.5,v+1,9.85,2.92,1.92,.1,{tex:'emit',color:0xf2eddf});}
+  for(let u=4;u<22;u+=3)for(let v=8;v<20;v+=2){
+    ceilingPanel(u+1.5,v+1,9.85,2.92,1.92,.1,{tex:'emit',color:0xf2eddf});
+    B(u+1.5,v+1,9.82,.035,1.92,.055,0x968e7e);
+  }
   for(let u=4;u<=22;u+=3)ceilingPanel(u,14,9.7,.13,12,.25,iron);
   for(let v=8;v<=20;v+=2)ceilingPanel(13,v,9.7,18,.13,.25,iron);
   // Architectural columns are solid in the permanent build and clear of every passage.
