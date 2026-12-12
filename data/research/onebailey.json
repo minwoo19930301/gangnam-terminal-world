@@ -1,4 +1,10 @@
 {
+  "g2_public_court_gallery_lintel": {
+    "photo": "https://mediahub.seoul.go.kr/archives/2011689",
+    "public_route": "https://www.seocho.go.kr/site/seocho/04/10404081200002017101702.jsp",
+    "observed": "G2에서 공개공지를 지난 뒤 반포한강공원 방향 통로 입구 위에 검은 천장과 분홍색 한영 안내판이 붙어 있다. 실제 표지는 고터·세빛 관광안내센터와 피카소 벽화를 함께 안내한다.",
+    "fit": "원래 떠 있던 안내판을 통로 상부 마감으로 교체했다. 치수와 세부 배치는 사진을 기준으로 게임에 맞춘 근사다. 촬영 이미지와 벽화는 복제하지 않았으며 출입구 폭, 바닥, 승강기와 경로 연결은 이 변경에서 수정하지 않았다."
+  },
   "sebit_gallery_media_20261126": {
     "primary": "https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=406540&cbIdx=61",
     "gallery_photo_january": "https://mediahub.seoul.go.kr/archives/2016771",
