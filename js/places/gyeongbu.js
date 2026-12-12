@@ -3227,6 +3227,56 @@ export function build(K) {
         const [x,z]=W(u,v);placeFloristStock(K,x,base,z,direction===1?ROT:ROT+PI,direction===1);
       });
     }
+    // Rose heads have layered cup profiles rather than single-colour disks.
+    // Batch the four buckets into one lit mesh and their wrap into one film mesh.
+    function wrappedRoseLot(stock,u,v,tone,edge,pot,lot){
+      const originY=fy+.25;
+      lcyl(u,v,fy,.135,.25,0x69635a,{seg:10,solid:false});
+      function point(x,y,z){
+        const [wx,wz]=W(u+x,v+z);return [wx,originY+y,wz];
+      }
+      function surface(dst,verts,col){
+        const color=new TH.Color(col);
+        for(const j of (verts.length===3?[0,1,2]:[0,1,2,0,2,3])){
+          dst.p.push(...point(...verts[j]));dst.c.push(color.r,color.g,color.b);
+        }
+      }
+      // Accumulate across all lots via the same lazy detail callback.
+      const p=stock.lit,f=stock.film;
+      const ring=(r,h,a,x=0,z=0)=>[x+r*Math.cos(a),h,z+r*Math.sin(a)];
+      for(let k=0;k<14;k++){
+        const a=k*PI/7,b=(k+1)*PI/7;
+        surface(p,[ring(.116,0,a),ring(.176,.323,a),ring(.176,.323,b),ring(.116,0,b)],pot);
+        surface(p,[ring(.176,.323,a),ring(.180,.331,a),ring(.180,.331,b),ring(.176,.323,b)],pot);
+        surface(p,[ring(.18,.331,a),ring(.166,.331,a),ring(.166,.331,b),ring(.18,.331,b)],pot);
+        surface(p,[ring(.166,.331,a),ring(.143,.254,a),ring(.143,.254,b),ring(.166,.331,b)],0x242823);
+      }
+      for(let k=0;k<8;k++){
+        const a=k*2.39996+.56*lot,r=k?.055+.010*k:0;
+        const x=Math.cos(a)*r-.018,z=Math.sin(a)*r,y=.66+.046*Math.sin(k*2.43+lot);
+        surface(p,[[.013,.277,.008],[-.006,.277,.008],[x-.005,y,z],[x+.005,y,z]],0x597342);
+        for(let leaf=0;leaf<2;leaf++){
+          const h=.42+.091*leaf,dx=Math.cos(a+leaf*2.5),dz=Math.sin(a+leaf*2.5);
+          surface(p,[[x,h,z],[x+dx*.035-dz*.024,h+.028,z+dz*.035+dx*.024],[x+dx*.086,h+.047,z+dz*.086],[x+dx*.036+dz*.018,h+.037,z+dz*.036-dx*.018]],leaf?0x526d43:0x5f7848);
+        }
+        for(let j=0;j<3;j++){
+          const n=j===0?6:5,rr=.055-j*.013,hh=y+.019*j;
+          for(let m=0;m<n;m++){
+            const a0=(m+.45*j)*2*PI/n+.3*k;
+            const tip=j<2?edge:tone;
+            surface(p,[ring(rr*.38,hh-.014,a0-.44,x,z),ring(rr*.96,hh+.016,a0-.52,x,z),ring(rr,hh+.019,a0+.14,x,z),ring(rr*.40,hh-.008,a0+.41,x,z)],tip);
+            surface(p,[ring(rr*.20,hh-.017,a0-.34,x,z),ring(rr*.72,hh+.010,a0-.53,x,z),ring(rr*.76,hh+.012,a0+.17,x,z),ring(rr*.24,hh-.011,a0+.38,x,z)],tone);
+          }
+        }
+      }
+      const clear=0xe8f2ed;
+      for(let k=0;k<8;k++){
+        const a=(k+.19*lot)*PI/4,b=a+PI/4;
+        const h=k%2?.624:.733,hh=k%2?.733:.624;
+        surface(f,[ring(.123,.30,a),ring(.175,h,a),ring(.175,hh,b),ring(.123,.30,b)],clear);
+        surface(f,[ring(.173,h-.013,a),ring(.175,h,a),ring(.175,hh,b),ring(.173,hh-.013,b)],0xffffff);
+      }
+    }
     // A photographed fresh-cut display on the existing eastern stall grid. All
     // three tiers stay inside the old footprint, behind the public aisle.
     const cutFlowerStall=[67.4,72];
@@ -3238,9 +3288,19 @@ export function build(K) {
     ];
     ldetail({floor:'3F',y0:fy,y1:fy+2.3,poly:rect(cutU-1.93,cutV-1.96,cutU+.08,cutV+1.96),name:'생화상가 · 절화 도매 진열'},()=>{
       const lots=[];
+      const wrappedStock={lit:{p:[],c:[]},film:{p:[],c:[]}};
+      // Keep the sampled wrapping and bucket types in this existing bay;
+      // the reference identifies no exact counter or tenant.
+      for(const [index,tone,edge,pot] of [
+        [0,0xe7edef,0x2e52b6,0x252d30],[1,0xf1baaa,0xbd4a63,0x252d30],
+        [2,0xcbb9dd,0xa88cae,0x9d533d],[3,0xf4c8ce,0xe3a5b2,0x9d533d],
+      ]){
+        const u=cutU-1.66,v=cutV-1.68+index*.48;
+        if(!nearColumn(u,v,.65)) wrappedRoseLot(wrappedStock,u,v,tone,edge,pot,index);
+      }
       for(let tier=0;tier<3;tier++)for(let i=0;i<8;i++){
         const u=cutU-[1.66,1.25,.85][tier],v=cutV-1.68+i*.48;
-        if(nearColumn(u,v,.65))continue;
+        if(nearColumn(u,v,.65)||(tier===0&&i<4))continue;
         const [x,z]=W(u,v);
         lots.push({x,z,y:fy+(tier===0?.30:tier*.35),yaw:ROT-PI/2+.12*Math.sin(i*2.4+tier),
           type:flowerLots[tier][i],riser:tier===0,scale:.96+.06*Math.sin(i*1.8+tier)});
@@ -3250,6 +3310,16 @@ export function build(K) {
         lots.push({x,z,y:fy+1.57,yaw:ROT,type:i===1?'WorkPapers':'BlackStack',scale:1});
       }
       placeCutFlowers(K,lots);
+      for(const [name,src] of Object.entries(wrappedStock)){
+        if(!src.p.length)continue;
+        const geometry=new TH.BufferGeometry();
+        geometry.setAttribute('position',new TH.Float32BufferAttribute(src.p,3));
+        geometry.setAttribute('color',new TH.Float32BufferAttribute(src.c,3));geometry.computeVertexNormals();
+        const material=name==='film'?new TH.MeshPhongMaterial({vertexColors:true,side:TH.DoubleSide,
+          transparent:true,opacity:.20,depthWrite:false,specular:0xe5f3f0,shininess:85}):
+          new TH.MeshLambertMaterial({vertexColors:true,side:TH.DoubleSide});
+        const m=new TH.Mesh(geometry,material);m.name='절화 도매 진열 · 포장 장미 '+name;K.addMesh(m);
+      }
     });
     // The operator's 3F photo shows a bank of horizontal cut foliage beside
     // the green sales aisle. It does not identify a tenant.
