@@ -1,4 +1,10 @@
 {
+  "reserve_pavilion_roof_grid": {
+    "day_reference": "https://middleclass.sg/travel/starbucks-famille-park-seoul/",
+    "night_reference": "https://creatrip.com/en/blog/1493",
+    "observation": "낮·밤 외관 사진에서 짙은 차양 띠 두 겹이 유리 면 밖으로 돌출되며, 유리에는 가는 세로 창틀과 여러 줄의 가로 창틀이 보인다.",
+    "model": "기존 돔 실루엣과 천장에 맞춰 돌출 금속 띠와 세분한 창틀을 만들었다. 창틀 간격은 사진 기반 추정이다. 접근부의 두 사진은 같은 문턱 높이를 판독할 만큼 일치하지 않아 도로·계단·창의 층고는 그대로 뒀다."
+  },
   "sweet_park_chefs_stage_curved_case": {
     "floor_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
     "operator_photo": "https://www.shinsegaegroupnewsroom.com/go-field-life-dessert-renewal-2/",
