@@ -109,9 +109,13 @@ async function boot() {
   const AREA = META ? planArea(AREA_ID, META, JUNCTIONS) : { id: 'all', modules: PLACES, keep: null, keepDetail: null };
   const exteriorTerrain = !AREA.id.startsWith('in:');
   // Fetch with the district. Offline and texture-less previews keep the procedural surface.
-  const roadImage = exteriorTerrain ? new Image() : null;
-  if (roadImage) roadImage.src = new URL('../assets/textures/asphalt_02_diff_1k.jpg', import.meta.url).href;
-  const asphaltReady = roadImage?.decode().then(() => roadImage, () => null);
+  function roadImage(file) {
+    if (!exteriorTerrain) return null;
+    const img = new Image();
+    img.src = new URL('../assets/textures/roads/'+file, import.meta.url).href;
+    return img.decode().then(() => img, () => null);
+  }
+  const asphaltReady = roadImage('aggregate.jpg'), repairsReady = roadImage('repairs.jpg');
   const shellMargin = exteriorTerrain ? 180 : 110;
   const shellBounds = AREA.box?.map((v,i) => v + (i < 2 ? -shellMargin : shellMargin));
   const streetBounds = exteriorTerrain ? null : shellBounds;
@@ -144,7 +148,7 @@ async function boot() {
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   const phys = createPhysics();
-  const K = createKit(THREE, scene, { osm, phys, asphalt: await asphaltReady, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, mayKeep: AREA.mayKeep, canSkip: AREA.canSkip, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
+  const K = createKit(THREE, scene, { osm, phys, asphalt: await asphaltReady, repairs: await repairsReady, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, mayKeep: AREA.mayKeep, canSkip: AREA.canSkip, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
   K._.atlas.start(); // sign rects are reserved during the build; text is painted once the fonts are in
   const timeControl = $('sky-mode'), timeLabel = $('sky-clock');
   let storedMode;
@@ -322,7 +326,7 @@ async function boot() {
   // still crowd so pixel probes repeat; ?peds=1 forces it on, ?peds=0 off.
   const crowdMotion = Q.has('peds') ? Q.get('peds') !== '0' : !SHOT && !navigator.webdriver;
   const pickups = createPickups({ THREE, scene, notice: text => toast(text) });
-  const pedestrians = crowdMotion ? createPedestrians({ THREE, scene, phys, osm, onDown: pickups.drop, count: LOW ? 50 : 120, relief }) : null;
+  const pedestrians = crowdMotion ? createPedestrians({ THREE, scene, phys, osm, sun: !LOW && streetShade?.sun, onDown: pickups.drop, count: LOW ? 50 : 120, relief }) : null;
 
   // ---- virtual doors: every way into another page is a visible door with a sign (js/places/_meta.json entrances/junctions) ----
   // Walking through one reloads straight into the page behind it (no waiting). Outdoors: a door at every building entrance
@@ -878,7 +882,7 @@ async function boot() {
   async function ensureAvatar() {
     if (avatar?.loaded) return true;
     avatarP ??= import('./character/index.js').then(async ({ createAvatar }) => {
-      avatar = createAvatar({ THREE, scene, relief, floorAt: phys.support });
+      avatar = createAvatar({ THREE, scene, relief, floorAt: phys.support, sun: streetShade?.sun });
       return avatar.load();
     }).catch(e => { console.warn('[character]', e); return false; });
     return avatarP;
@@ -1055,6 +1059,7 @@ async function boot() {
     // after the weather: the sky reads this frame's weatherCloudiness / weatherHaze, not last frame's
     daylight.sync();
     streetShade?.update(camera.position, daylight.state, scene.userData.weatherCloudiness);
+    if (streetShade && shelter !== 'open') streetShade.sun.strength = 0;
     if (sound) {
       const W = weather.state;
       sound.update(dt, { rain: W.rain, snow: W.snow, wet: W.wet, shelter, inCar: driving });

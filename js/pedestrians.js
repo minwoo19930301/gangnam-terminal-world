@@ -10,7 +10,7 @@ import { crowdBatch, streetModels, lookOf, prepareCrowdRun, footContacts } from 
 import { placedVisitors } from './visitor-view.js';
 import { visitorScale } from './visitors.js';
 import { heightFor } from './people-look.js';
-import { groundShadows } from './ground-shadows.js';
+import { groundShadows, figureCapacity, silhouetteBones } from './ground-shadows.js';
 
 const CAR = new Set(['motorway','trunk','trunk_link','primary','primary_link','secondary','secondary_link',
   'tertiary','tertiary_link','residential','unclassified','service','busway','living_street']);
@@ -43,7 +43,7 @@ function carriageways(osm) {
   };
 }
 
-export function createPedestrians({ THREE, scene, phys, osm, onDown, count = 120, relief = () => 0 }) {
+export function createPedestrians({ THREE, scene, phys, osm, sun, onDown, count = 120, relief = () => 0 }) {
   const onRoad = carriageways(osm);
   const per = Math.ceil(count/streetModels.length);
   // per model: a near and a far batch, each filled from slot 0 with the walkers in view at that level
@@ -89,6 +89,7 @@ export function createPedestrians({ THREE, scene, phys, osm, onDown, count = 120
   }
   const stat = { near: 0, far: 0, out: 0 };
   let shadows;
+  const joints = silhouetteBones.map(() => new THREE.Vector3());
   const feet = [new THREE.Vector3(), new THREE.Vector3()];
   // every walker in view into its level's batch, from slot 0
   function pack(camera) {
@@ -108,13 +109,21 @@ export function createPedestrians({ THREE, scene, phys, osm, onDown, count = 120
         const floor = phys.support(w.x, w.z, w.y + .2);
         if (Math.abs(floor.y - w.y) < .2) {
           if (!shadows) {
-            shadows = groundShadows(THREE, 3 * (per + GUESTS_PER_MODEL) * streetModels.length, 'Walker ground shadows');
+            shadows = groundShadows(THREE, (sun ? figureCapacity : 3) * (per + GUESTS_PER_MODEL) * streetModels.length, 'Walker ground shadows');
             scene.add(shadows.mesh);
           }
           shadows.add(w.x, floor.y, w.z, floor.s, w.facing, .32 * Math.min(1, (WALKER_FAR_LOD - d) / 8));
           if (d < 13 && !w.down && w.model.style) {
-            footContacts(THREE, w.anim, feet[0], feet[1]);
+            const cast = sun?.strength && floor.y >= -2 && floor.s &&
+              phys.ceilingAbove(w.x, w.z, floor.y+.5, floor.y+80) === Infinity;
+            footContacts(THREE, w.anim, feet[0], feet[1], cast ? joints : null);
             const m = w.m;
+            if (cast) {
+              for (const p of joints) {
+                p.set(m[0]*p.x+m[8]*p.z, m[5]*p.y+m[13]-floor.y, m[2]*p.x+m[10]*p.z);
+              }
+              shadows.silhouette(w.x, floor.y, w.z, floor.s, sun, joints, Math.min(1,(13-d)/4));
+            }
             for (const foot of feet) {
               const height = Math.max(0, m[13] + foot.y*m[5] - floor.y);
               const opacity = .58 * Math.max(0, 1-height/.17) * Math.min(1,(13-d)/4);

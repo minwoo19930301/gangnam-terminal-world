@@ -1,3 +1,4 @@
+import { FACADES, cladding } from './facade-finishes.js';
 import { pavers } from './street-materials.js';
 // Shared surface textures + text-sign atlas. Headless geometry tests supply their own canvas.
 // BEGIN Blender suspended ceiling swatch
@@ -131,133 +132,14 @@ const PAINTERS = {
     g.fillStyle = gr; g.fillRect(0, 0, w, h); return [1, 1];
   },
   brick(g, w, h) {
-    masonry(g,w,h,'#91887a',8,13,['#ad7653','#916448','#b47955','#a3735a','#ae7c5f'],true);
+    cladding(g,w,h,{cols:9,rows:14,brick:true,joint:'#a3927e',
+      palette:['#af7357','#945c44','#ae6748','#aa7159','#a57a5d']});
     return [2, 1];
   },
   roofgravel(g, w, h) {
     g.fillStyle = '#8b8a86'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 4000; i++) { const v = 110 + R() * 60 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(R() * w, R() * h, 2, 2); }
     return [6, 6];
-  },
-};
-
-// The courses and edge highlights wrap across the tile. Texture variation
-// is local so loading a distant district first cannot change another finish.
-function masonry(g,w,h,joint,cols,rows,tones,stagger=false) {
-  const dx=w/cols, dy=h/rows, gap=stagger?1.7:1;
-  g.fillStyle=joint; g.fillRect(0,0,w,h);
-  for(let j=0;j<rows;j++) for(let i=0;i<cols;i++) {
-    const seed=(i*37+j*19+i*j*23)%101;
-    const x=(i+(stagger && j%2 ? .5 : 0))*dx, y=j*dy;
-    for(let a=x;a+dx>0;a-=w){
-      g.fillStyle=tones[seed%tones.length]; g.fillRect(a+gap/2,y+gap/2,dx-gap,dy-gap);
-      g.fillStyle='#ffffff32'; g.fillRect(a+gap/2,y+gap/2,dx-gap,1);
-      g.fillStyle='#31262021'; g.fillRect(a+gap/2,y+dy-gap/2-1,dx-gap,1);
-    }
-  }
-  let state=127;
-  const rand=()=> (state=state*16807%2147483647)/2147483647;
-  for(let i=0;i<1200;i++) {
-    g.fillStyle=i%2?'#fff9ee12':'#362c230e';
-    g.fillRect(rand()*w,rand()*h,rand()*2+.4,rand()*1.6+.3);
-  }
-}
-
-function shadeBand(g,x,y,w,h,stops) {
-  const fill=g.createLinearGradient(0,y,0,y+h);
-  for(const [stop,tone] of stops) fill.addColorStop(stop,tone);
-  g.fillStyle=fill; g.fillRect(x,y,w,h);
-}
-
-// Recessed frames, sky reflected in the upper glass, shaded interiors below.
-// Each bay is one repeating tile, with all panes sharing the same horizon.
-function glazing(g,x,y,w,h,count,frame,glass,transom=0) {
-  const pane=w/count, bw=3;
-  g.fillStyle='#343841'; g.fillRect(x-bw,y-bw,w+2*bw,h+2*bw);
-  for(let i=0;i<count;i++){
-    const left=x+i*pane;
-    shadeBand(g,left,y,pane,h,[[0,'#334752'],[.11,glass[0]],[.55,glass[1]],[1,glass[2]]]);
-    g.fillStyle=['#c3d9e311','#16232f17','#eadbc916','#1823281c'][i%4];
-    g.fillRect(left,y,pane,h);
-    // Muted neighbouring blocks and one continuous reflected horizon.
-    // The tile repeats on both axes, so distant shapes stay low contrast.
-    for(let j=0;j<3;j++){
-      const l=left+j*pane/3, top=y+h*(.53+.045*((i*2+j*3)%5));
-      g.fillStyle=['#17263547','#0d223455','#36485351'][j]; g.fillRect(l,top,pane/3,y+h-top);
-      g.fillStyle='#acc2ce2e';
-      for(let a=top+3;a<y+h-2;a+=9) g.fillRect(l+1,a,pane/3-2,1.8);
-    }
-    const drop=h*(.085+.062*(i%3));
-    g.fillStyle='#e6ebee46'; g.fillRect(left+2,y+2,pane-4,drop);
-    g.fillStyle='#1d293741';
-    for(let j=4;j<drop;j+=4) g.fillRect(left+2,y+j,pane-4,1);
-    g.fillRect(left+2,y+drop,pane-4,2);
-    g.fillStyle='#1f2c3842'; g.fillRect(left+1,y,pane*.07,h);
-    g.fillStyle='#d6e5e91a'; g.fillRect(left+pane*.79,y,pane*.16,h);
-    g.fillStyle='#ffffff33'; g.fillRect(left+pane*.79,y,1,h);
-    shadeBand(g,left,y,pane,h*.2,[[0,'#091a29cd'],[1,'#0c182400']]);
-    shadeBand(g,left,y+h*.81,pane,h*.19,[[0,'#0c182400'],[1,'#0d1c2b94']]);
-  }
-  for(let i=0;i<=count;i++){
-    const left=x+i*pane;
-    g.fillStyle='#273844'; g.fillRect(left-2.4,y,5,h);
-    g.fillStyle=frame; g.fillRect(left-1.6,y,3,h);
-    g.fillStyle='#ffffff76'; g.fillRect(left-1.6,y,.8,h);
-  }
-  for(const t of transom ? [0,transom,1] : [0,1]){
-    g.fillStyle='#26353f'; g.fillRect(x,y+h*t-2,w,5);
-    g.fillStyle=frame; g.fillRect(x,y+h*t-1.5,w,2.4);
-  }
-  g.fillStyle='#ffffff59'; g.fillRect(x-3,y+h+2,w+6,1.5);
-  g.fillStyle='#44505b'; g.fillRect(x-4,y+h+4,w+8,2);
-  shadeBand(g,x-3,y+h+6,w+6,11,[[0,'#151f306e'],[1,'#151f3000']]);
-}
-
-// One tile per bay and storey. Keep the apartment glass aligned to the
-// window-lighting mask in apartment-windows.js.
-const FACADES = {
-  apt(g,w,h) {
-    masonry(g,w,h,'#bebeba',2,1,['#e8e6df','#efeee8']);
-    glazing(g,.06*w,.22*h,.88*w,.58*h,4,'#d3d6d2',['#758e9f','#9fb1bc','#465968'],.72);
-    shadeBand(g,0,0,w,22,[[0,'#83899063'],[1,'#94979300']]);
-    g.fillStyle='#d6d3ca'; g.fillRect(0,h*.85,w,6);
-    g.fillStyle='#ffffffe0'; g.fillRect(0,h*.85,w,1);
-    return [6,1];
-  },
-  office(g,w,h) {
-    shadeBand(g,0,0,w,h,[[0,'#455563'],[.12,'#72889a'],[.82,'#567084'],[1,'#394c60']]);
-    glazing(g,6,28,w-12,h-77,2,'#788997',['#92acbf','#acc4d4','#506f86']);
-    shadeBand(g,0,h-41,w,41,[[0,'#20334466'],[.82,'#1b2e406e'],[1,'#0e1b2ec9']]);
-    g.fillStyle='#99adbb'; g.fillRect(0,h-4,w,2);
-    for(const x of [0,w/2,w]) {
-      g.fillStyle='#3c505f'; g.fillRect(x-3,0,6,h);
-      g.fillStyle='#99aebc'; g.fillRect(x-2,0,1,h);
-    }
-    return [3,1];
-  },
-  shop(g,w,h) {
-    masonry(g,w,h,'#897d70',4,6,['#c6bbaa','#d4c8b7','#cdc1ae']);
-    glazing(g,21,46,w-42,h-107,3,'#484f54',['#70828b','#8fa6b5','#344657'],.3);
-    return [4,1];
-  },
-  oldshop(g,w,h) {
-    masonry(g,w,h,'#897462',14,24,['#a38a74','#a58f78','#ab937b','#a89079']);
-    glazing(g,28,59,w-56,h-121,2,'#dadad4',['#596972','#7a8e98','#344454'],.45);
-    return [3.6,1];
-  },
-  hotel(g,w,h) {
-    masonry(g,w,h,'#424d57',2,3,['#64727e','#6e7e88']);
-    glazing(g,18,21,w-36,h-42,2,'#687783',['#96b1c1','#a9bdc4','#586876'],.77);
-    return [3.6,1];
-  },
-  blank(g,w,h) {
-    masonry(g,w,h,'#8e877f',2,4,['#d6d0c6','#d9d3c8','#d3ccc3']);
-    return [3,1];
-  },
-  school(g,w,h) {
-    masonry(g,w,h,'#9c8871',15,38,['#c6ae93','#c8b9a2','#c6b49d'],true);
-    glazing(g,19,61,w-38,h-120,3,'#d8d8d0',['#668396','#95a9b4','#364d5c'],.33);
-    return [3.6,1];
   },
 };
 
@@ -274,9 +156,7 @@ export function createTextures(THREE, { maxAniso = 8, asphalt = null, low = fals
       const size = low ? 512 : 1024;
       c.width = c.height = size;
       g.drawImage(asphalt, 0, 0, size, size);
-      g.fillStyle = 'rgba(14,17,22,.20)';
-      g.fillRect(0, 0, size, size);
-      scale = [3.65, 3.65];
+      scale = [2.56, 2.56];
     }
     const t = tex(THREE, c); t.anisotropy = maxAniso;
     const r = { tex: t, scale, facade: !!FACADES[name] };

@@ -1,5 +1,5 @@
 // Adapted from GTA-Times-Square by Patrick Sun (MIT)
-// Material details for the MakeHuman meshes. See LICENSES/GTA-Times-Square-MIT.txt.
+// Material details for the playable character. See LICENSES/GTA-Times-Square-MIT.txt.
 // Use the original rest positions, in metres, so the shading follows the cloth
 // through skinning and stays continuous at UV seams and at the near/far switch.
 export const surfacePars = `
@@ -67,8 +67,8 @@ export const surfacePars = `
     float ear = smoothstep(.065,.082,f.x) * bell((f.y-1.64)/.036);
     float grainWeight = 1. - smoothstep(.0007,.003,length(fwidth(p)));
     float pore = grain(p.xy*655. + p.z*298.) * grainWeight;
-    color *= 1. + .078*pore - .38*neck - front*(.23*brow + .18*smoothstep(1.687,1.722,p.y));
-    color *= vec3(1.) + (front*cheek + .8*ear) * vec3(.05,-.057,-.046);
+    color *= 1. + .051*pore - .31*neck - front*(.108*brow + .13*smoothstep(1.687,1.722,p.y));
+    color *= vec3(1.) + (front*cheek + .8*ear) * vec3(.06,-.047,-.022);
   }
 
   // A broad reflection of the sky, with the narrower highlights carried by
@@ -81,4 +81,13 @@ export const surfacePars = `
     float sky = dot(reflect(-v,n), mat3(viewMatrix)[1]);
     float shine = smoothstep(-.24,.94,sky) * (.88 + .77*lock + .85*fibre);
     return vec3(.024,.024,.026) * shine * smoothstep(.015,.24,ambientLightColor.r);
+  }
+  vec3 strandSheen(vec3 n, vec3 v, vec2 uv) {
+    // Linear strands follow the section of the groom, including the curls
+    // that sweep across the temples. Filter them out in distant views.
+    float lock = grain(uv*vec2(63.,4.));
+    float fibre = grain(uv*vec2(382.,19.)) * (1.-smoothstep(.002,.014,fwidth(uv.x)));
+    float sky = dot(reflect(-v,n), mat3(viewMatrix)[1]);
+    float shine = smoothstep(-.5,.9,sky) * (.86 + .88*lock + 1.19*fibre);
+    return vec3(.036,.036,.039) * shine * smoothstep(.015,.24,ambientLightColor.r);
   }`;

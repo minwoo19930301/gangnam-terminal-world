@@ -56,7 +56,9 @@ Y를 누르면 날씨가 맑음, 비, 눈 순서로 바뀌고 왼쪽 위 안내�
 
 운전 물리, 추격 카메라, 엔진 소리, 승용차·택시 차체 생성, 비와 눈, 빗소리·도시 소리·타이어·충돌음 합성 코드, 3인칭 캐릭터의 뼈대·동작 합성·재질 코드, 보행자 변환 코드는 Patrick Sun의 GTA-Times-Square(MIT)를 이 저장소에 맞게 옮긴 것입니다. 원본 저작권 표시와 라이선스 전문은 [LICENSES/GTA-Times-Square-MIT.txt](LICENSES/GTA-Times-Square-MIT.txt)에 있습니다. 이 원본에서 코드 말고 가져온 것은 보행자의 3D 모델·텍스처(CC0)와 동작 자료(CMU)뿐입니다. 차량 녹음은 별도의 CC0 출처에서 가져왔습니다. 원본의 로고, 타이틀 그림, 사진, UI 그림은 가져오지 않았습니다.
 
-3인칭 캐릭터 모델(`assets/characters/minjun/`)은 20대 후반 한국 남자입니다. MakeHuman 기본 메시와 CC0 시스템 자산(피부·눈·눈썹·머리카락·옷·신발)으로 MPFB 2.0.18에서 이 저장소가 직접 만들었습니다(`tools/make_hero_mpfb.py`, 방법은 [tools/HERO.md](tools/HERO.md)). 쓴 자산과 라이선스 근거는 [assets/characters/minjun/CREDITS.md](assets/characters/minjun/CREDITS.md)에 있습니다. 보행자 모델(`assets/models/people/`)도 같은 MakeHuman 기본 메시로 원본 저장소가 만든 것이고, 출처는 [assets/models/people/CREDITS.md](assets/models/people/CREDITS.md)에 있습니다. 동작은 CMU Graphics Lab Motion Capture Database(http://mocap.cs.cmu.edu/)의 시험 139_02, 16_15, 16_21, 16_31, 16_33, 16_36, 16_45, 143_01, 143_02, 143_03, 69_14를 원본 저장소가 이 뼈대에 옮긴 것입니다. 이 자료는 그대로 재판매하지 않는 조건으로 제품에 넣을 수 있습니다. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+3인칭 캐릭터 모델(`assets/characters/minjun/`)은 Blender에서 [제작 도구](tools/HERO.md)로 만들었습니다. [모델 출처와 조형 참고 자료](assets/characters/minjun/CREDITS.md)를 확인할 수 있습니다. 거리와 매장의 보행자·직원 여섯 명은 각각 새로 만든 두상에 기존 MPFB 체형, 머리카락과 의상을 맞췄습니다. 기존 보행자 18명을 포함한 [보행자 자산 출처](assets/models/people/CREDITS.md)도 따로 정리했습니다.
+
+동작은 CMU Graphics Lab Motion Capture Database(http://mocap.cs.cmu.edu/)의 시험 139_02, 16_15, 16_21, 16_31, 16_33, 16_36, 16_45, 143_01, 143_02, 143_03, 69_14를 원본 저장소가 이 뼈대에 옮긴 것입니다. 이 자료는 그대로 재판매하지 않는 조건으로 제품에 넣을 수 있습니다. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 지도 데이터 © OpenStreetMap contributors (ODbL). 단지 안 녹지와 수목은 Copernicus Sentinel-2와 Meta·WRI의 수관 높이 자료를 가공했습니다. [녹지·수목 자료 출처와 이용 조건](data/research/parcel-cover.md)
 

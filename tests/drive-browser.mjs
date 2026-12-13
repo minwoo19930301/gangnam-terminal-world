@@ -20,6 +20,7 @@ await page.evaluate(night => window.__world.setTimeMode(night ? 'night' : 'day')
 const W = () => page.evaluate(() => {
   const w = window.__world, d = w.drive, c = d.cars[0], p = w.player;
   return { area: w.area, errors: w.errors, active: d.active, near: !!d.near, prompt: document.getElementById('prompt').textContent,
+    driver: !!c.group.getObjectByName('driver')?.visible, tint: c.group.getObjectByName(c.kind + ' glass')?.material.opacity,
     car: { x: c.pos.x, y: c.pos.y, z: c.pos.z, h: c.heading, kmh: Math.abs(c.speed) * 3.6 }, player: { x: p.x, y: p.y, z: p.z, fly: p.fly, yaw: p.yaw },
     cam: [w.camera.position.x, w.camera.position.y, w.camera.position.z], fov: w.camera.fov };
 });
@@ -28,6 +29,8 @@ const frames = (n = 2) => page.evaluate(n => new Promise(r => { let k = 0; const
 let s = await W();
 assert.equal(s.area, 'out:core'); assert.deepEqual(s.errors, []);
 const car0 = s.car;
+const parkedTint = s.tint;
+assert.ok(parkedTint > 0 && !s.driver, 'the parked car has tinted windows and an empty driver seat');
 // every street-level OSM building within 500 m stops the car: march a car-sized circle into each side
 {
   const r = await page.evaluate(async () => {
@@ -84,6 +87,7 @@ await frames(3); await shot('1-walk-up');
 // 2) F: in. Drive east along the kerb lane, a little steering, with the chase camera
 await page.keyboard.press('KeyF'); await frames(3);
 s = await W(); assert.ok(s.active, 'in the car after F');
+assert.ok(s.driver && s.tint < parkedTint, 'the seated driver is visible through the glass');
 assert.equal(s.prompt, 'F · 내리기');
 // a parked car stands in the kerb lane further on: pull out one lane to the left first
 // waits on the car's state, not the clock: a loaded machine runs the physics in slow motion
@@ -123,6 +127,7 @@ await page.waitForFunction(() => !window.__world.drive.active, null, { timeout: 
 await frames(3);
 s = await W();
 assert.ok(!s.active, 'out of the car after F');
+assert.ok(!s.driver && s.tint === parkedTint, 'leaving the car hides the driver and restores its parked tint');
 assert.ok(!s.player.fly, 'F got out of the car, it did not switch flying on');
 const byCar = Math.hypot(s.player.x - s.car.x, s.player.z - s.car.z);
 assert.ok(byCar > 1 && byCar < 4, 'standing by the car: ' + byCar);

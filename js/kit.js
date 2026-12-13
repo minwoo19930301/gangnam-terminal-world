@@ -20,7 +20,7 @@ import { pointInPoly, polyBBox, polyArea, distanceToPolygonSq } from './physics.
 export const LEVELS = { B1: -6, B2: -11, B3: -16, B4: -21, B5: -26, B6: -31 };
 const TILE = 320;
 
-export function createKit(THREE, scene, { osm, phys, asphalt = null, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, mayKeep = null, canSkip = null, streetView = false, interiorView = false, interiorOwners = null } = {}) {
+export function createKit(THREE, scene, { osm, phys, asphalt = null, repairs = null, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, mayKeep = null, canSkip = null, streetView = false, interiorView = false, interiorOwners = null } = {}) {
   // Area loading (js/areas.js): keep(owner, x, y, z, ny) drops primitives/meshes/trees/people outside the loaded area,
   // keepDetail(group) skips lazy detail groups the area does not show. Both null = build everything.
   // mayKeep(owner, x0, z0, x1, z1, y0, y1, sharedShell) is false only when keep() would drop every face in that box.
@@ -142,20 +142,45 @@ export function createKit(THREE, scene, { osm, phys, asphalt = null, maxAniso = 
     };
     const wet = expr(WET_TEX), cover = expr(COVER_TEX);
     if (wet || cover) m.userData.groundWeather = { wet: wet || '0.0', cover: cover || '0.0',
+      paveMask: expr({sidewalk:1, 'streets-pavers':1, 'streets-arch-pavers':1}) || '0.0',
+      roadMask: expr({asphalt: 1}) || '0.0', paintMask: expr({'streets-paint': 1}) || '0.0',
       road: !!asphalt && (name === 'asphalt' || layers?.asphalt !== undefined) };
   }
-  // Break up straight scan seams with a second, turned sample. The same projection
-  // crosses lane boundaries, sloped aprons and triangulated road junctions.
+  // One greyscale linear texture for broad-scale wear and sealed cuts.
+  // Downscale for phones; all districts and ground layers share the sampler.
+  let repairMap = null;
+  if (asphalt && repairs) {
+    const size = low ? 512 : 1024;
+    const tile = makeCanvas(size,size);
+    tile.getContext('2d').drawImage(repairs,0,0,size,size);
+    repairMap = new THREE.CanvasTexture(tile);
+    repairMap.wrapS = repairMap.wrapT = THREE.RepeatWrapping;
+    repairMap.anisotropy = Math.min(maxAniso,4);
+  }
+  // Both the particle and the resurfacing scales are in world metres. This
+  // also works on roads whose UVs restart at every ramp, bend or junction.
   function roadMap(g, atlas) {
     const sample = uv => atlas ? `texture(uTexArr, vec3(${uv}, vLayer))` : `texture2D(map, ${uv})`;
     return `
-    vec4 roadTexel = ${sample('vMapUv')};
-    if ((${g.wet}) > .98) {
+    vec4 roadTexel;
+    float roadGrain = .0, roadSeal = .0, roadPolish = .0, roadAge = .5;
+    if ((${g.roadMask}) > .5) {
       vec2 road = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz;
-      vec2 second = mat2(.8,.6,-.6,.8) * road * .316 + vec2(.32,.73);
-      float tint = smoothstep(.22, .78, gNoise(.34 * road));
-      roadTexel = mix(roadTexel, ${sample('second')}, .14 + .72 * tint);
-    }
+      roadTexel = ${sample('road / 2.56')};
+      roadGrain = clamp(roadTexel.g * 12. - .53,-.5,1.);
+      // Align milling seams with Sinbanpo-ro, varying the contribution of
+      // each pass over tens of metres so sets of cracks do not repeat.
+      vec2 mill = mat2(.933,.36,-.36,.933)*road;
+      float tide = gNoise(road*.063);
+      #ifdef ROAD_REPAIRS
+        float trench = texture2D(uRoadRepairs,mill / 18.).r;
+        float cut = texture2D(uRoadRepairs,vec2(-mill.y,mill.x) / 27.3 + .247).r;
+        roadAge = mix(trench,cut,smoothstep(.2,.8,tide));
+        roadSeal = 1.-smoothstep(.16,.40,roadAge);
+        roadTexel.rgb *= max(.24, 1. + (roadAge-.5)*2.20);
+      #endif
+      roadTexel.rgb *= vec3(1.40,1.39,1.36) * (.86+.53*tide);
+    } else roadTexel = ${sample('vMapUv')};
     diffuseColor *= roadTexel;`;
   }
   // gN: a world-space value noise (from the view position, no extra varying) for puddles and patchy snow
@@ -169,13 +194,20 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   float gUp = smoothstep(0.75, 0.95, -vDown);
   float gWet = uGroundWet * (${g.wet}) * gUp, gCover = uGroundCover * (${g.cover}) * gUp, gPud = 0.0;
   vec3 gW = cameraPosition - vViewPosition * mat3(viewMatrix);
-  if (gUp * (${g.wet}) > .98) {
-    float stains = .65 * gNoise(gW.xz * .145) + .35 * gNoise(gW.xz * .58);
-    diffuseColor.rgb *= .70 + .60 * stains;
-  }
+  // Mineral tone changes gradually across the slabs and carries across
+  // adjacent strips of pavement independently of the small tile repeat.
+  if (gUp > .5 && (${g.paveMask}) > .5)
+    diffuseColor.rgb *= .82 + .23*gNoise(gW.xz*.22) + .13*gNoise(gW.xz*1.21);
+  float roadMask = gUp * (${g.roadMask});
+  float gShadow = .0;
+  float gPaint = gUp * (${g.paintMask});
   if (gWet + gCover > 0.0) {
     float gN = gNoise(gW.xz * 0.31) * 0.65 + gNoise(gW.xz * 1.9) * 0.35;
-    gPud = smoothstep(0.52, 0.7, gN) * uGroundWet;
+    #ifdef ROAD_SURFACE
+      // Fissures and low repair joints collect more water.
+      gN += roadMask * (.62*(.5-roadAge)+.069*roadSeal-.05*roadGrain+.07*(gNoise(gW.xz*6.4)-.5));
+    #endif
+    gPud = smoothstep(.51+.02*roadMask, .73-.06*roadMask, gN) * uGroundWet;
     gCover *= smoothstep(0.15, 0.55, gN + uGroundCover * 0.45 - 0.2);
     diffuseColor.rgb *= 1.0 - (0.38 + 0.22 * gPud) * gWet;
     vec3 gSnow = vec3(0.86, 0.88, 0.93) * (0.82 + 0.5 * dot(diffuseColor.rgb, vec3(0.333)));
@@ -186,19 +218,51 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     vec2 st = (gW.xz - uShadeArea.xy) * uShadeArea.z;
     float fade = 1. - smoothstep(.40, .49, max(abs(st.x), abs(st.y)));
     vec3 field = texture2D(uStreetShade, st + .5).rgb * fade;
-    float shadow = field.r * uShadeArea.w;
-    if (gUp * (${g.wet}) > .98) {
-      float rubber = field.g * (.16 + .28*gNoise(gW.xz * .44));
-      diffuseColor.rgb *= 1. - (rubber + .42*field.b)*(1. - gCover);
+    gShadow = field.r * uShadeArea.w;
+    if (gPaint > .5) {
+      float scuffed = .03 + .16*gNoise(gW.xz*.73) + .39*field.g + .11*field.b;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.06,.058,.055), scuffed*(1.-gCover));
     }
-    diffuseColor.rgb *= mix(vec3(1.), vec3(.53,.60,.71), shadow);
+    #ifdef ROAD_SURFACE
+      if (roadMask > .5) {
+        roadPolish = field.g;
+        float rubber = field.g * (.27 + .32*gNoise(gW.xz * .54));
+        diffuseColor.rgb *= 1. - min(.75,rubber + .40*field.b)*(1.-gCover);
+        diffuseColor.rgb += vec3(.012,.008,.004)*field.b*(1.-gWet);
+      }
+    #endif
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.53,.60,.71), gShadow);
   }
 #endif
   `;
+  // Screen derivatives of the mineral field provide the shallow surface
+  // slope without a resident normal map. Water smooths the exposed grains.
+  const ROAD_NORMAL = `
+    vec2 slope = vec2(dFdx(roadGrain),dFdy(roadGrain));
+    float roughnessRoad = roadMask * (1.-.82*gPud) * (1.-.6*roadSeal);
+    normal = normalize(normal - .22*roughnessRoad*vec3(slope,.0));`;
   const GROUND_SHEEN = `
-  if (gWet > 0.0) { vec3 gV = normalize(vViewPosition); float gF = 0.03 + 0.97 * pow(1.0 - clamp(dot(normal, gV), 0.0, 1.0), 5.0);
-    outgoingLight += uGroundSky * gF * gWet * (0.45 + 0.6 * gPud); }
-`;
+  if (gWet > 0.0 || roadMask > .0) {
+    vec3 gV = normalize(vViewPosition);
+    float gF = 0.03 + 0.97 * pow(1.0 - clamp(dot(normal, gV), 0.0, 1.0), 5.0);
+    float sheen = gWet * (.45 + .6*gPud);
+    #ifdef ROAD_SURFACE
+      if (roadMask > .5) {
+        float shine = .029 + .019*roadPolish + .04*roadSeal;
+        // Grazing sky reflections strengthen over oil-polished tracks and water.
+        sheen = mix(shine, .180+.68*gPud+.065*roadPolish, gWet);
+        #if NUM_DIR_LIGHTS > 0
+          // Broad rough reflection in direct sun, tighter on pooled water.
+          vec3 L = directionalLights[0].direction;
+          float lobe = pow(max(dot(reflect(-gV,normal),L),.0),mix(9.,48.,gPud));
+          outgoingLight += lobe * directionalLights[0].color * max(dot(L,normal),0.) *
+              (.007+.025*gPud) * (1.-gShadow) * (1.-gCover);
+        #endif
+        sheen *= (1.-gCover) * (1.-.45*gShadow);
+      }
+    #endif
+    outgoingLight += uGroundSky * gF * sheen;
+  }`;
   // The gloss reflection is a picture of a lit interior. After dark it stays only where the room light is on:
   // a glass front or wet paving under the night sky must not shine like a mall floor. By day nothing changes.
   // The room light fades over a cell of its grid at the edge of a room: the reflection stays full well into that fade.
@@ -216,7 +280,15 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       if (withEnvmap()) sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_fragment>', envmap);
       sh.uniforms.uBounce = bounce;
       if (gw) {
-        if (gw.road) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', roadMap(gw, isAtlas));
+        if (gw.road) {
+          sh.fragmentShader = '#define ROAD_SURFACE\n' + sh.fragmentShader
+            .replace('#include <map_fragment>', roadMap(gw, isAtlas))
+            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>'+ROAD_NORMAL);
+          if (repairMap) {
+            sh.uniforms.uRoadRepairs = {value:repairMap};
+            sh.fragmentShader = '#define ROAD_REPAIRS\nuniform sampler2D uRoadRepairs;\n'+sh.fragmentShader;
+          }
+        }
         if (ground.shade) {
           Object.assign(sh.uniforms, ground.shade);
           sh.fragmentShader = '#define STREET_SHADE\nuniform sampler2D uStreetShade;\nuniform vec4 uShadeArea;\n' + sh.fragmentShader;
@@ -236,7 +308,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDown;\nuniform float uBounce;')
         .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uBounce * smoothstep(0.35, 0.95, vDown);\n' + extra + '#include <opaque_fragment>');
     };
-    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? (ground.shade ? 'shade' : 'w') + (gw.road ? 'scan' : '') + gw.wet + '|' + gw.cover : '') + (withEnvmap() ? (envmap === GLOSS_NIGHT ? 'n' : 'f') : '');
+    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? (ground.shade ? 'shade' : 'w') + (gw.road ? (repairMap ? 'surfaced' : 'aggregate') : '') + gw.wet + '|' + gw.cover + '|' + gw.roadMask + '|' + gw.paintMask + '|' + gw.paveMask : '') + (withEnvmap() ? (envmap === GLOSS_NIGHT ? 'n' : 'f') : '');
   }
   const customTex = new Map();
   const customMats = new Map();

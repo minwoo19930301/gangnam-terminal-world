@@ -1,4 +1,4 @@
-// The six-model cast is shared by walkers and visitors. Drivers keep the original stock assets.
+// The six-model cast is shared by walkers, visitors and drivers.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import * as THREE from 'three';
@@ -9,7 +9,8 @@ const payload = await fs.readFile(new URL('../assets/models/people/street-people
 const texture = await fs.readFile(new URL('../assets/models/people/street-people.png', import.meta.url));
 assert.ok(payload.byteLength + texture.byteLength < 2.2 * 1024 * 1024);
 assert.equal(crowdModels.length,18);
-assert.equal(crowdModels[0].name,'p56','the seated driver keeps its existing ID');
+assert.equal(crowdModels[0].name,'p56','the original driver remains available as fallback');
+assert.equal(streetModels[0].name,'seoul-m01','the seated driver uses the Seoul cast');
 assert.equal(streetModels.length,6);
 assert.equal(streetModels.filter(m=>m.fem).length,3);
 assert.deepEqual(streetModels.map(m=>m.style), ['shirt','cardigan','knit','blouse','suit','stripe']);
@@ -21,7 +22,7 @@ for (const [mi,m] of streetModels.entries()) {
   assert.equal(b.model.name,m.name);
   assert.ok(b.mesh.isInstancedMesh && b.mesh.count===5);
   assert.equal(b.mesh.material,far.mesh.material,'the same texture and palette survive the LOD switch');
-  assert.equal(b.mesh.material.alphaTest,.43,'only transparent hair/brow texture tiles are clipped');
+  assert.equal(b.mesh.material.alphaTest,.43,'only transparent hair texture tiles are clipped');
   const looks=Array.from({length:9},(_,i)=>lookOf(mi,i,{street:true}).look);
   assert.equal(new Set(looks.map(x=>x.topKind)).size,5);
   assert.ok(new Set(looks.map(x=>x.bag)).size>=3, 'luggage varies independently of the outfit');
@@ -29,7 +30,13 @@ for (const [mi,m] of streetModels.entries()) {
   const {clips}=m; assert.ok(clips.walk.frames>20 && clips.idle.frames>20);
   for (const [lod,g] of b.levels.entries()) {
     const P=g.attributes.position,N=g.attributes.normal,J=g.attributes.skinIndex,W=g.attributes.skinWeight,R=g.attributes.role;
-    assert.ok(g.index.count/3 < (lod ? 2500 : 7100), 'near and far budget');
+    assert.ok(g.index.count/3 < (lod ? 2500 : 9200), 'near and far budget');
+    let body = 0;
+    for (let j=0; j<g.index.count; j+=3) {
+      const region = R.getX(g.index.getX(j));
+      if (region !== 0 && region !== 7) body++;
+    }
+    assert.ok(body < (lod ? 1900 : 5050), 'higher resolution is reserved for the face');
     const positions=new Set(),roles=new Set(), bones=new Set();
     for(let i=0;i<P.count;i++) {
       const vals=[P.getX(i),P.getY(i),P.getZ(i),N.getX(i),N.getY(i),N.getZ(i)];
