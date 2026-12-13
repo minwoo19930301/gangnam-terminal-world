@@ -2856,6 +2856,11 @@ export function build(K) {
       vase:new TH.LatheGeometry([[.16,0],[.42,.12],[.5,.55],[.33,.9],[.34,1],[.28,1],[.27,.88],[.43,.55],[.36,.17]].map(p=>new TH.Vector2(...p)),8),
       bowl:new TH.LatheGeometry([[.16,0],[.38,.16],[.5,.62],[.5,.7],[.44,.7],[.42,.59],[.32,.2],[.16,.08]].map(p=>new TH.Vector2(...p)),8)
     };
+    // Three hollow ceramic profiles share the market's existing stock batcher.
+    for(const [id,profile] of [
+      ['vaseBud',[[.23,0],[.37,.09],[.48,.36],[.43,.59],[.21,.82],[.20,.96],[.23,1],[.16,1],[.14,.95],[.16,.82],[.35,.55],[.40,.36],[.30,.09],[0,.07]]],
+      ['vaseBell',[[.29,0],[.32,.04],[.29,.43],[.35,.66],[.47,.92],[.5,.98],[.49,1],[.42,1],[.41,.93],[.29,.66],[.23,.43],[.25,.07],[0,.05]]]
+    ])geometries[id]=new TH.LatheGeometry(profile.map(p=>new TH.Vector2(...p)),10);
     geometries.glassTube=new TH.LatheGeometry([[.46,0],[.5,1],[.45,1],[.41,.06],[0,.06]].map(p=>new TH.Vector2(...p)),8);
     geometries.handle=new TH.TorusGeometry(.5,.035,3,10,PI).rotateY(PI/2);
     geometries.wreath=new TH.TorusGeometry(.4,.13,4,10).rotateY(PI/2);
@@ -3536,7 +3541,14 @@ export function build(K) {
           for(let j=0;j<8;j++){
             if(wicker&&s===1&&k>=2)continue;
             const z=v-1.57+j*.45;if(n%2)basket(u+s*.25,z,y+.03);
-            else deco(j%3?'vase':'bowl',u+s*.25,z,y+.03,.3,.3,.33,j%3?0xf0f0e5:0x292e2e);
+            else if(u===31.6&&v===142.8&&s===1&&k>=1&&k<=3){
+              // Match the ceramic/glass mix in photo 08 without moving the shelving.
+              const shape=['bowl','vaseBell','vaseBud','vase','vaseBud','vaseBell','bowl','vase'][(j+k)%8];
+              const w={bowl:.31,vaseBell:.24,vaseBud:.27,vase:.24}[shape];
+              const h={bowl:.22,vaseBell:.337,vaseBud:.287,vase:.345}[shape];
+              const tint=[0xf0eee5,0xd7d8ce,0xf4f0df,0xe4ddca,0xf4f2e9,0xdfe1d5,0x2d302e,0xe7e5db][j];
+              deco(shape,u+s*.25,z,y+.03,w,w,h,tint);
+            }else deco(j%3?'vase':'bowl',u+s*.25,z,y+.03,.3,.3,.33,j%3?0xf0f0e5:0x292e2e);
           }
         }
         for(let dv=-1.85;dv<1.9;dv+=.925)db(u+s*.48,v+dv,fy,.04,.04,2.02,0xf1f0eb);

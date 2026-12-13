@@ -1,4 +1,9 @@
 {
+  "flower_market_ceramic_shelf_20261214": {
+    "market": "https://mediahub.seoul.go.kr/archives/1139258",
+    "reference": "refs/interior/gb_flower/08_vase_supplies_shelves.jpg",
+    "model": "경부선 꽃도매상가 3층 기존 부자재 선반 한 면에서 반복 화기를 목이 가는 화병, 위가 벌어진 화병, 낮은 볼로 나눴다. 현장 기록으로 도자 화기와 유리 화기가 함께 놓이는 것을 확인했다. 각 기물의 형태·유약·수량·선반 위치는 게임용 재구성이며 실측·현재 재고가 아니다. 기존 선반·유리 화병과 보행 경계는 유지했다."
+  },
   "flower_market_laid_cut_stock_20261213": {
     "source": "https://mediahub.seoul.go.kr/archives/1078560",
     "photo": "https://mediahub.seoul.go.kr/wp-content/uploads/2017/04/637c00add48ecc71d4cc3e99b60c8648.jpg",
