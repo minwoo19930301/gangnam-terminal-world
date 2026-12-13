@@ -2873,6 +2873,14 @@ export function build(K) {
       K.slab(patch,CY+.3,{mat:'concrete',under:M.ceil,thick:.3,walk:false,edge:false});
       wallV(pu0,pv1,westEnd,FL,CY,{mat:M.wall,thick:.2});
     }
+    if (X.id === 'G1') {
+      // The diagonal OSM edge leaves a floorless triangle west of the landing: floor it and carry the stair's
+      // west side wall straight on to the solid envelope, so the opening no longer looks out onto nothing.
+      const uw = X.uc - 1.75, vw = vS(uw), patch = [P(uw - .1, vS(uw - .1)), P(X.uc, pv0), P(uw - .1, pv0)];
+      K.slab(patch, FL, { mat: M.floor, under: false, edge: false });
+      K.slab(patch, CY + .3, { mat: 'concrete', under: M.ceil, thick: .3, walk: false, edge: false });
+      wallV(uw, vw, pv1, FL, CY, { mat: M.wall, thick: .2 });
+    }
     K.slab(R(pu0 - 0.1, pv0, pu1 + 0.1, pv1), CY + 0.3, { mat: 'concrete', under: M.ceil, thick: 0.3, walk: false, edge: false });
     if (pv1 - pv0 > 0.7) {
       if (X.id === 'G2') {
