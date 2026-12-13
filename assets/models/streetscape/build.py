@@ -14,10 +14,11 @@ HERE = Path(__file__).resolve().parent
 SPECIES = {
     # crown width at an 8 m tree; the game's narrow roadside pine/ginkgo keep a fixed spread.
     "zelkova": (2.62, "느티나무", 0x65824A, 0x574C40),
-    "ginkgo": (1.53, "은행나무", 0x94A944, 0x635745),
+    "ginkgo": (1.53, "은행나무", 0x819F4B, 0x635745),
     "pine": (1.60, "소나무", 0x436744, 0x765240),
     "cherry": (2.58, "벚나무", 0x799853, 0x675244),
     "maple": (2.49, "단풍나무", 0x9B7943, 0x5F5147),
+    "plane": (3.09, "양버즘나무", 0x557745, 0xAA9F82),
 }
 MATERIALS = {}
 
@@ -141,19 +142,21 @@ def tree(group, kind, far):
     width, label, leaf, bark = SPECIES[kind]
     narrow = kind in ("ginkgo", "pine")
     if far:
-        tube(group, label+" 줄기", [(0,0,0),(.06,3.7,0)], [.17,.085], 3, bark)
+        tube(group, label+" 줄기", [(0,0,0),(.06,4.9,0)], [.17,.064], 3, bark)
         crown = {"ginkgo":[(2.9,.30),(4.6,.96),(7.96,.12)],
                  "pine":[(3.5,.85),(4.05,.99),(7.94,.10)],
                  "cherry":[(3.0,.48),(4.65,1.0),(7.6,.39)],
                  "maple":[(3.05,.40),(4.8,1.0),(7.86,.36)],
+                 "plane":[(3.35,.54),(5.6,1.0),(7.96,.57)],
                  "zelkova":[(3.4,.38),(5.65,1.0),(7.82,.56)]}[kind]
         foliage(group,label+" 먼 수관",0,0,[(y,w*width,w*width*.91) for y,w in crown],5,.24,leaf,81)
         return
     fork = 2.65 if not narrow else 3.02
-    tube(group,label+" 주간",[(0,0,0),(.075,1.15,.035),(-.04,fork,0),(.09,5.1,.08),(-.025,6.78,.04)],
-         [.18,.14,.11,.063,.025],5,bark)
+    tube(group,label+" 주간",[(0,0,0),(.022,.27,.018),(.055,1.15,.035),(-.04,fork,0),(.09,5.1,.08),(-.025,6.78,.04)],
+         [.234,.162,.14,.11,.063,.025],6,bark)
     # Height, distance from the trunk, radius and thickness of each branch's crown.
     whorls = {
+        "plane":[(5.52,.61,.56,1.42),(5.70,.59,.57,1.32),(5.3,.54,.55,1.38),(5.76,.63,.52,1.28)],
         "zelkova":[(5.7,.57,.49,1.20),(5.3,.55,.48,1.13),(5.65,.60,.46,1.2),(5.78,.57,.43,1.1)],
         "cherry":[(4.8,.58,.50,1.22),(5.14,.56,.52,1.21),(5.4,.58,.47,1.17),(5.15,.54,.49,1.23)],
         "maple":[(5.4,.53,.54,1.25),(5.0,.50,.54,1.21),(5.53,.55,.53,1.28),(5.4,.54,.52,1.21)],
@@ -164,12 +167,18 @@ def tree(group, kind, far):
         a=(.42 if kind=="zelkova" else 1.15)+math.tau*i/len(whorls)+[0,.12,-.09,.19][i]; x=math.cos(a)*width*offset; z=math.sin(a)*width*offset
         tube(group,label+f" 곁가지 {i+1}",[(.01,fork+.19*i,0),(.52*x,h-depth*.76,.52*z),(x,h,z)],
              [.105 if i<2 else .09,.063,.035],3,bark,i)
+        # A smaller angled fork breaks off below the outside crown, reaching
+        # across the negative space between the branch and central leader.
+        dx,dz=(-z,x) if i%2 else (z,-x)
+        tube(group,label+f" 잔가지 {i+1}",[(.52*x,h-depth*.76,.52*z),
+             (.62*x+.27*dx,h-depth*.36,.62*z+.27*dz),
+             (.78*x+.45*dx,h+.25*depth,.78*z+.45*dz)],[.045,.028,.009],3,bark,i)
         # Off-centre crowns keep sky visible around each branch rather than making a solid ball.
         foliage(group,label+f" 가지 잎 {i+1}",x,z,
                 [(h-depth,.35*size*width,.37*size*width),
                  (h-.07,size*width,.93*size*width),
                  (h+depth,.34*size*width,.41*size*width)],5,a+.2,tinted(leaf,[.94,1.01,1.06,.98][i]),31+i,True)
-    top = {"pine":(6.85,.64,.99),"ginkgo":(6.17,.81,1.67),
+    top = {"plane":(6.42,.83,1.57),"pine":(6.85,.64,.99),"ginkgo":(6.17,.81,1.67),
            "cherry":(6.28,.76,1.36),"maple":(6.46,.74,1.39),"zelkova":(6.46,.76,1.45)}[kind]
     h,w,d=top
     foliage(group,label+" 정수리",.1,-.08,[(h-d,.27*w*width,.23*w*width),
@@ -277,8 +286,8 @@ if "--export-current" not in sys.argv:
         tree(group(kind, (i-2)*7,0),kind,False)
         tree(group(kind+"Far",(i-2)*7,8),kind,True)
     for g in bpy.data.collections: author_uvs(g,image)
-    light=group("roadLamp",18,0); lamp(light)
-    lens=group("roadLampLens",18,0)
+    light=group("roadLamp",26,0); lamp(light)
+    lens=group("roadLampLens",26,0)
     for o in list(light.objects):
         if o.get("role")=="lens": light.objects.unlink(o); lens.objects.link(o)
     bpy.context.preferences.filepaths.save_version=0

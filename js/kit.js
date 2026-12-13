@@ -123,7 +123,15 @@ export function createKit(THREE, scene, { osm, phys, asphalt = null, maxAniso = 
   // angles, snow lies on up-facing outdoor surfaces. Only the materials (or texture-array layers) named in
   // WET_TEX / COVER_TEX, and only faces that look up; at wet 0 and cover 0 the output is unchanged.
   const ground = { wet: { value: 0 }, cover: { value: 0 }, sky: { value: new THREE.Color() } };
-  const WET_TEX = { asphalt: 1, sidewalk: 0.85, 'streets-pavers': 0.85, concrete: 0.7 }, COVER_TEX = { asphalt: 0.55, sidewalk: 0.9, 'streets-pavers': 0.9, concrete: 0.85, grass: 0.95, roofgravel: 1 };
+  const WET_TEX = {
+    asphalt: 1, sidewalk: .85, concrete: .7, 'streets-pavers': .85, 'streets-arch-pavers': .85,
+    'streets-granite': .8, 'streets-tactile': .75, 'streets-grate': .78, 'streets-paint': .87, 'streets-iron': .9
+  };
+  const COVER_TEX = {
+    asphalt: .55, sidewalk: .9, concrete: .85, grass: .95, roofgravel: 1,
+    'streets-pavers': .9, 'streets-arch-pavers': .9, 'streets-granite': .88, 'streets-tactile': .85,
+    'streets-grate': .82, 'streets-paint': .55, 'streets-iron': .55
+  };
   const groundName = key => key.replace(/^c?tex:/, '');
   function groundMask(m, key, layers) {
     const name = key ? groundName(key) : null;
@@ -174,10 +182,15 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     diffuseColor.rgb = mix(diffuseColor.rgb, gSnow, gCover * (1.0 - 0.5 * gWet));
   }
 #ifdef STREET_SHADE
-  if (gUp > .5 && (${g.cover}) > .0 && uShadeArea.w > .0 && gW.y > -2.) {
+  if (gUp > .5 && (${g.cover}) > .0 && gW.y > -2.) {
     vec2 st = (gW.xz - uShadeArea.xy) * uShadeArea.z;
     float fade = 1. - smoothstep(.40, .49, max(abs(st.x), abs(st.y)));
-    float shadow = texture2D(uStreetShade, st + .5).r * fade * uShadeArea.w;
+    vec3 field = texture2D(uStreetShade, st + .5).rgb * fade;
+    float shadow = field.r * uShadeArea.w;
+    if (gUp * (${g.wet}) > .98) {
+      float rubber = field.g * (.16 + .28*gNoise(gW.xz * .44));
+      diffuseColor.rgb *= 1. - (rubber + .42*field.b)*(1. - gCover);
+    }
     diffuseColor.rgb *= mix(vec3(1.), vec3(.53,.60,.71), shadow);
   }
 #endif

@@ -6,7 +6,7 @@
 // far crowd, with its 25 / 20 m hysteresis); two instanced draws per person model, packed every frame with the
 // walkers in view only.
 // A car the player drives or left in their way: they step aside or stop (carThreat below).
-import { crowdBatch, streetModels, lookOf, prepareCrowdRun } from './crowd.js';
+import { crowdBatch, streetModels, lookOf, prepareCrowdRun, footContacts } from './crowd.js';
 import { placedVisitors } from './visitor-view.js';
 import { visitorScale } from './visitors.js';
 import { heightFor } from './people-look.js';
@@ -89,6 +89,7 @@ export function createPedestrians({ THREE, scene, phys, osm, onDown, count = 120
   }
   const stat = { near: 0, far: 0, out: 0 };
   let shadows;
+  const feet = [new THREE.Vector3(), new THREE.Vector3()];
   // every walker in view into its level's batch, from slot 0
   function pack(camera) {
     camera.updateMatrixWorld();
@@ -107,10 +108,20 @@ export function createPedestrians({ THREE, scene, phys, osm, onDown, count = 120
         const floor = phys.support(w.x, w.z, w.y + .2);
         if (Math.abs(floor.y - w.y) < .2) {
           if (!shadows) {
-            shadows = groundShadows(THREE, (per + GUESTS_PER_MODEL) * streetModels.length, 'Walker ground shadows');
+            shadows = groundShadows(THREE, 3 * (per + GUESTS_PER_MODEL) * streetModels.length, 'Walker ground shadows');
             scene.add(shadows.mesh);
           }
           shadows.add(w.x, floor.y, w.z, floor.s, w.facing, .32 * Math.min(1, (WALKER_FAR_LOD - d) / 8));
+          if (d < 13 && !w.down && w.model.style) {
+            footContacts(THREE, w.anim, feet[0], feet[1]);
+            const m = w.m;
+            for (const foot of feet) {
+              const height = Math.max(0, m[13] + foot.y*m[5] - floor.y);
+              const opacity = .58 * Math.max(0, 1-height/.17) * Math.min(1,(13-d)/4);
+              if (opacity > .01) shadows.add(w.x, floor.y, w.z, floor.s, w.facing, opacity,
+                .12 + height*.4, .205, m[0]*foot.x+m[8]*foot.z, m[2]*foot.x+m[10]*foot.z);
+            }
+          }
         }
       }
       const b = batches[w.mi][w.far ? 1 : 0], k = b.mesh.count++;

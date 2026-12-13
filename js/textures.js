@@ -1,3 +1,4 @@
+import { pavers } from './street-materials.js';
 // Shared surface textures + text-sign atlas. Headless geometry tests supply their own canvas.
 // BEGIN Blender suspended ceiling swatch
 // Rebuild with assets/models/shared-ceiling/export.py. Units are pixels in a 256px tile.
@@ -58,14 +59,8 @@ const PAINTERS = {
     for (let i = 0; i < 4000; i++) { const v = 45 + R() * 30 | 0; g.fillStyle = `rgb(${v},${v},${v + 2})`; g.fillRect(R() * w, R() * h, 1.5, 1.5); }
     return [6, 6];
   },
-  sidewalk(g, w, h) { // 보도블럭 (grey/pink interlocking)
-    g.fillStyle = '#9d9790'; g.fillRect(0, 0, w, h);
-    const n = 8, s = w / n;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const v = 150 + R() * 25 | 0; g.fillStyle = (x + y) % 5 === 0 ? `rgb(${v},${v - 30},${v - 30})` : `rgb(${v},${v - 4},${v - 10})`;
-      g.fillRect(x * s + 1, y * s + 1, s - 2, s - 2);
-    }
-    return [2.4, 2.4];
+  sidewalk(g, w, h) {
+    return pavers(g, w, h, 'rose', R);
   },
   tile(g, w, h) { // light porcelain floor tile 60cm
     g.fillStyle = '#d9d6cf'; g.fillRect(0, 0, w, h);
@@ -184,10 +179,24 @@ function glazing(g,x,y,w,h,count,frame,glass,transom=0) {
     shadeBand(g,left,y,pane,h,[[0,'#334752'],[.11,glass[0]],[.55,glass[1]],[1,glass[2]]]);
     g.fillStyle=['#c3d9e311','#16232f17','#eadbc916','#1823281c'][i%4];
     g.fillRect(left,y,pane,h);
-    // Behind-glass shade and reveal on the sunward jamb.
-    g.fillStyle='#e1e6e922'; g.fillRect(left+2,y+2,pane-3,h*(.09+.078*(i%3)));
+    // Muted neighbouring blocks and one continuous reflected horizon.
+    // The tile repeats on both axes, so distant shapes stay low contrast.
+    for(let j=0;j<3;j++){
+      const l=left+j*pane/3, top=y+h*(.53+.045*((i*2+j*3)%5));
+      g.fillStyle=['#17263547','#0d223455','#36485351'][j]; g.fillRect(l,top,pane/3,y+h-top);
+      g.fillStyle='#acc2ce2e';
+      for(let a=top+3;a<y+h-2;a+=9) g.fillRect(l+1,a,pane/3-2,1.8);
+    }
+    const drop=h*(.085+.062*(i%3));
+    g.fillStyle='#e6ebee46'; g.fillRect(left+2,y+2,pane-4,drop);
+    g.fillStyle='#1d293741';
+    for(let j=4;j<drop;j+=4) g.fillRect(left+2,y+j,pane-4,1);
+    g.fillRect(left+2,y+drop,pane-4,2);
     g.fillStyle='#1f2c3842'; g.fillRect(left+1,y,pane*.07,h);
     g.fillStyle='#d6e5e91a'; g.fillRect(left+pane*.79,y,pane*.16,h);
+    g.fillStyle='#ffffff33'; g.fillRect(left+pane*.79,y,1,h);
+    shadeBand(g,left,y,pane,h*.2,[[0,'#091a29cd'],[1,'#0c182400']]);
+    shadeBand(g,left,y+h*.81,pane,h*.19,[[0,'#0c182400'],[1,'#0d1c2b94']]);
   }
   for(let i=0;i<=count;i++){
     const left=x+i*pane;
@@ -200,7 +209,8 @@ function glazing(g,x,y,w,h,count,frame,glass,transom=0) {
     g.fillStyle=frame; g.fillRect(x,y+h*t-1.5,w,2.4);
   }
   g.fillStyle='#ffffff59'; g.fillRect(x-3,y+h+2,w+6,1.5);
-  shadeBand(g,x-3,y+h+4,w+6,7,[[0,'#151f3044'],[1,'#151f3000']]);
+  g.fillStyle='#44505b'; g.fillRect(x-4,y+h+4,w+8,2);
+  shadeBand(g,x-3,y+h+6,w+6,11,[[0,'#151f306e'],[1,'#151f3000']]);
 }
 
 // One tile per bay and storey. Keep the apartment glass aligned to the
@@ -217,6 +227,8 @@ const FACADES = {
   office(g,w,h) {
     shadeBand(g,0,0,w,h,[[0,'#455563'],[.12,'#72889a'],[.82,'#567084'],[1,'#394c60']]);
     glazing(g,6,28,w-12,h-77,2,'#788997',['#92acbf','#acc4d4','#506f86']);
+    shadeBand(g,0,h-41,w,41,[[0,'#20334466'],[.82,'#1b2e406e'],[1,'#0e1b2ec9']]);
+    g.fillStyle='#99adbb'; g.fillRect(0,h-4,w,2);
     for(const x of [0,w/2,w]) {
       g.fillStyle='#3c505f'; g.fillRect(x-3,0,6,h);
       g.fillStyle='#99aebc'; g.fillRect(x-2,0,1,h);

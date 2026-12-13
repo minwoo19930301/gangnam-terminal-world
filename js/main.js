@@ -315,7 +315,7 @@ async function boot() {
   // Phones and small-memory devices keep the room light volume at its former size.
   installElectricLighting(THREE,K,phys,streetLuminaires,gl.getParameter(gl.MAX_3D_TEXTURE_SIZE),LOW ? 10e6 : 24e6);
   K._.cull(6, 1.6, -125, true);
-  const streetShade = exteriorTerrain && roadsInfo ? createStreetShade(THREE, K._, osm.buildings, LOW) : null;
+  const streetShade = exteriorTerrain && roadsInfo ? createStreetShade(THREE, K._, osm.buildings, LOW, osm.roads) : null;
   const reStand = reModels.length ? reModelStandIns({ THREE, K, osm, scene, models: reModels, terrain: exteriorTerrain }) : new Map();
   const traffic = roadsInfo && Q.get('traffic') !== '0' ? createTraffic(K, roadsInfo, exteriorTerrain ? (LOW ? 400 : 560) : 180, AREA.box) : null;
   // People walk and shift their weight. Screenshots and automated test pages keep a

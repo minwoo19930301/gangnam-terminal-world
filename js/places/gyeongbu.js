@@ -1,3 +1,4 @@
+import { plantStreetTree } from '../streetscape.js';
 import {detailModule} from '../detail-module.js';
 import {placeYukgakRestaurant} from '../../assets/models/gyeongbu-yukgak/model.js';
 import {placeHyodoShop} from '../../assets/models/gyeongbu-hyodo/model.js';
@@ -4644,24 +4645,12 @@ export function build(K) {
         tube(xyz(u+1.6*a,-2,.76-.22*Math.sin(PI*a)),xyz(u+1.6*b,-2,.76-.22*Math.sin(PI*b)),.014,0x636967,4);
       }
     }
-    // Plane trees have broad, high crowns and branching pale trunks, not the kit's
-    // narrow ginkgo silhouette. Exact branch forms are intentionally schematic.
-    K.texture('gb_plane_bark',64,128,(g,w,h)=>{
-      g.fillStyle='#9d9d83';g.fillRect(0,0,w,h);
-      for(let i=0;i<36;i++){g.fillStyle=['#b7b59d','#7f8871','#d1c8ad'][i%3];g.fillRect((i*23)%w,(i*37)%h,8+i%8,13+i%19);}
-    },[1.3,3.5]);
+    // Broad London planes lining the forecourt, with high forks and pale bark.
     for(const u of [224,232,240,248,256,264,272,280,296,304,312]){
       const v=-43;
       const[x,z]=W(u,v);
       lbox(u,v,-.02,2.8,2.8,.08,0x777a60,{solid:false});
-      lcyl(u,v,0,.25,7.2,'gb_plane_bark',{seg:9});
-      for(let i=0;i<4;i++){
-        const a=i*PI/2+.4,du=Math.cos(a)*2.4,dv=Math.sin(a)*2.4;
-        tube(xyz(u,v,4.8),xyz(u+du,v+dv,9.5),.15,'gb_plane_bark',7);
-        const[cx,cz]=W(u+du,v+dv);
-        K.dome({x:cx,z:cz,y:10.8,rx:3.4,ry:3.6,rz:3.3,mat:i%2?0x355c29:0x3f6b2e,hemi:false,seg:10,rings:5});
-      }
-      K.dome({x,z,y:11.7,rx:5.3,ry:3.6,rz:5,mat:0x3f6b2e,hemi:false,seg:12,rings:5});
+      plantStreetTree(K,'gyeongbu',x,z,0,'plane',15.3+.62*Math.sin(u*.54),.25,7.2,9);
     }
     lsign(['서울고속버스터미널','광장주차장'],245,-42,2.8,3.7,.9,'-v',{bg:'#e2ddd1',fg:'#444f45'});
     lbox(245,-41.7,0,.1,.1,3.4,0x7d857b,{solid:false});
@@ -4980,8 +4969,7 @@ export function build(K) {
     for(let i=0;i<lawn.length;i++)K.wall(...lawn[i],...lawn[(i+1)%lawn.length],0,.15,{mat:0xb2b0a7,thick:.18});
     for(const [x,z] of [[100,-115],[106,-120],[112,-115],[108,-126],[98,-121],[113,-119],[104,-112]]){
       if(!K.pointInPoly(x,z,lawn))continue;
-      K.cyl({x,z,y:0,r:.18,h:4.6,mat:0x77715b,seg:8});
-      K.dome({x,z,y:6.1,rx:3.5,ry:3.4,rz:3.3,mat:0x44683b,hemi:false,seg:10,rings:6});
+      plantStreetTree(K,'gyeongbu',x,z,0,'zelkova',9.6+.61*Math.sin(x+z*.17),.18,4.6,8);
     }
     // The west half of north lot1173096051 is cars in the aerial, with coaches farther east.
     const northSurface=area(1173096051);lquadH(230.8,-36,274,-32,.032,aisle);

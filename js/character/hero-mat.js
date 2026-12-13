@@ -215,12 +215,12 @@ export function eyeMaterial(T, key, eyes, fade) {
     fragPars: 'varying vec3 vHeroEye;\nvarying vec2 vIris;\nuniform float uEyeR0;',
     fragMap: `{
       vec3 e = vHeroEye / uEyeR0;
-      float r = length(vIris) / uEyeR0;
+      float r = length(vIris) / (.94*uEyeR0);
       float edge = max(.015, fwidth(r)*.56);
-      vec3 brown = vec3(.022,.011,.005) + .49*diffuseColor.rgb;
+      vec3 brown = vec3(.049,.024,.011) + .56*diffuseColor.rgb;
       brown *= 1.-.76*smoothstep(.31,.418,r);
       vec3 iris = mix(vec3(.004,.003,.002), brown, smoothstep(.184-edge,.184+edge,r));
-      vec3 white = mix(vec3(.47,.43,.395), diffuseColor.rgb, smoothstep(.44,.66,r)*.27);
+      vec3 white = mix(vec3(.38,.345,.325), diffuseColor.rgb, smoothstep(.44,.66,r)*.27);
       diffuseColor.rgb = mix(iris, white, smoothstep(.435-edge,.435+edge,r));
       diffuseColor.rgb *= (1.-.69*smoothstep(-.19,.326,e.y)) *
           (1.-.61*smoothstep(.27,.91,abs(e.x))) * (1.-.43*smoothstep(.05,.35,-e.y));

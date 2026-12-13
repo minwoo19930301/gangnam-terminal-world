@@ -516,6 +516,20 @@ def tailor_jacket(me):
     for _ in range(4):
         bmesh.ops.smooth_vert(bm, verts=seam, factor=.55,
                               use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    # Compress the cloth on the inside of the elbow. Displace in the fitted
+    # normal direction so the folds turn around the sleeve as the arm swings.
+    bm.normal_update()
+    for v in bm.verts:
+        x,y,z = v.co
+        if not .89 < z < 1.48: continue
+        arm = min(1., max(0., (abs(x)-.168)/.038))
+        t = z + .22*y + .15*abs(x) + .004*math.sin(36*y)
+        elbow = math.exp(-((z-1.156)/.086)**2)
+        wrist = math.exp(-((z-.992)/.039)**2)
+        hem = math.exp(-((z-1.04)/.057)**2)
+        fold = arm * (.0042*elbow + .0028*wrist)*math.sin(143*t + 9*x)
+        fold += (1.-arm)*.0028*hem*math.sin(116*z + 2*math.sin(x*21)+y*18)
+        v.co += v.normal*fold
     bm.to_mesh(me)
     bm.free()
     me.update()
@@ -570,6 +584,20 @@ def refine_face(objs, closed):
     edges = [e for e in bm.edges if all(contour(v.co) for v in e.verts)]
     bmesh.ops.subdivide_edges(bm, edges=edges, cuts=1, smooth=.76, use_grid_fill=True)
     bm.verts.index_update()
+    # Rest expression in metres. Move both poses together so the blink
+    # interpolates only the eyelids. Keep the lips ordered at their seam.
+    for v in bm.verts:
+        x,y,z = v.co
+        if y > -.028 or not 1.53 < z < 1.65: continue
+        jaw = math.exp(-((z-1.574)/.036)**2 - ((y+.061)/.045)**2)
+        v.co.x *= 1. - .043*jaw*min(1.,(-y-.028)/.02)
+        if y > -.083 or abs(x) > .038: continue
+        front = min(1.,(-y-.083)/.01)
+        dz = z - 1.58855 - .00145*(1.-math.exp(-(x/.007)**2))
+        seam = math.exp(-(dz/.006)**2 - (x/.017)**4)
+        corner = math.exp(-((abs(x)-.019)/.008)**2 - (dz/.009)**2)
+        v.co.z += front*(.00175*corner - .00115*math.tanh(dz/.0014)*seam)
+        v.co.y -= front*.0007*math.exp(-((dz+.003)/.004)**2 - (x/.014)**2)
     closed['body'] = np.array([v.co + v[delta] for v in bm.verts], np.float32)
     # Curve the straight lower rim in the open pose only. The closed lids meet
     # at the original MPFB target, so no gaps appear during the blink.
@@ -596,6 +624,24 @@ def refine_face(objs, closed):
         if hit is not None: p.y = hit.y - .00115
     objs['brows'].data.update()
 
+def sweep_fringe(x):
+    # Off-centre part, with a shorter lock at the right temple.
+    return (.003*math.exp(-((x+.020)/.009)**2)
+            - .012*math.exp(-((x-.012)/.03)**2)
+            - .006*math.exp(-((x+.041)/.014)**2))
+
+def style_hair(me):
+    for v in me.vertices:
+        x,y,z = v.co
+        front = min(1., max(0.,(-y-.03)/.046))
+        edge = front*math.exp(-((z-1.716)/.029)**2)
+        crown = math.exp(-((z-1.78)/.034)**2 - ((x-.018)/.052)**2)
+        wave = math.sin(x*220 + z*98 + y*25)
+        v.co.z += edge*sweep_fringe(x) + crown*(.0055+.0014*wave)
+        v.co.y -= edge*(.004+.0015*wave)
+        v.co.x += .006*crown + .003*edge*math.tanh((x+.019)*150)
+    me.update()
+
 def fringe(hair):
     # A few tapered groups of loose hair break up the low edge of the cap.
     # Trace the fitted fringe so every group begins inside a hair card.
@@ -613,15 +659,15 @@ def fringe(hair):
     # Follow its visible edge in the short02 hairstyle (millimetres).
     fringe_x = [-58,-50,-41,-35,-29,-22,-15,-7,2,11,24,33,45,51,58]
     fringe_z = [1702,1706,1710,1719,1717,1720,1722,1722,1718,1714,1711,1707,1710,1703,1701]
-    for x in np.linspace(-.058, .058, 45):
-        z = np.interp(1000*x, fringe_x, fringe_z) / 1000
+    for x in np.linspace(-.058, .058, 63):
+        z = np.interp(1000*x, fringe_x, fringe_z) / 1000 + sweep_fringe(x)
         root = surface.ray_cast(Vector((x, -.14, z)), Vector((0, 1, 0)), .08)[0]
         if root is None: continue
         sweep = rng.uniform(.003,.01) * (1 if x > -.019 else -1)
-        length = rng.uniform(.001, .006) + .006 * math.exp(-((x+.009)/.007)**2)
-        for _ in range(6):
-            base = root + Vector((rng.uniform(-.0016,.0016), .006, .011))
-            tip = root + Vector((sweep + rng.uniform(-.002,.002), .001, -length*rng.uniform(.72,1.38)))
+        length = rng.uniform(.004, .011) + .004 * math.exp(-((x+.009)/.007)**2)
+        for _ in range(7):
+            base = root + Vector((rng.uniform(-.0016,.0016), .003, .010))
+            tip = root + Vector((sweep + rng.uniform(-.002,.002), .0002, -length*rng.uniform(.72,1.38)))
             radius = rng.uniform(.00068,.00125)
             value = rng.uniform(.56,1.)
             def point(p):
@@ -654,6 +700,12 @@ def fringe(hair):
 def export(ro, objs, closed, report, tex):
     sc = bpy.context.scene
     refine_face(objs, closed)
+    # A relaxed upper lid follows the same trajectory as the blink, including
+    # the lash strip. Apply it before the LODs are made so the gaze stays put.
+    for part in ('body','lashes'):
+        for v in objs[part].data.vertices:
+            v.co = v.co.lerp(Vector(closed[part][v.index]), .135)
+    style_hair(objs['hair'].data)
     tailor_jacket(objs['cloth'].data)
     fabric_light(objs['cloth'].data)
     # vertex colours for the hair cards (the hair material multiplies them)
@@ -670,7 +722,11 @@ def export(ro, objs, closed, report, tex):
     for v in me.vertices:
         if v.co.z < top - 0.06: continue
         hit = bvh.ray_cast(v.co + v.normal * 0.0005, v.normal, 0.03)
-        if hit[0] is not None: wgt[v.index] = 1.0
+        if hit[0] is not None:
+            # At the swept fringe, let the skin show through the tips.
+            fringe_base = 1.718 + sweep_fringe(v.co.x)
+            wgt[v.index] = (min(1.,max(.06,(v.co.z-fringe_base+.003)/.012))
+                            if v.co.y < -.061 and abs(v.co.x) < .06 else 1.)
     # the mouth's inside (skin faces turned backwards round the lips) dark too: once smoothed, the line where the lips
     # meet is drawn, so the closed mouth does not read as one swollen pad
     # (in the mouth's box near the lips' front, Blender's -y forward: the faces where the closed lips meet, turned up or

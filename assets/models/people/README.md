@@ -23,19 +23,23 @@
 
 `js/seoul-wardrobe.js`에 모델별로 다섯 가지 색 조합을 지정합니다. 배낭과 쇼핑백은 `js/people-carry.js`에서 만들어 인물 메시와 한 번에 그립니다. 손이 움직일 때 쇼핑백은 손잡이를 중심으로 약하게 기울어집니다. 유니폼 색을 지정한 직원과 좌석에 앉은 손님에게는 소지품이 표시되지 않습니다. 좌석에는 바지 차림을 배치하고 손을 허벅지 쪽으로 내립니다. 운전자는 원래 `people.bin`의 p56과 운전 자세를 유지합니다.
 
-[편집용 Blender 원본](seoul-midseason.blend)은 게임에 쓰이는 여섯 명의 근거리·원거리 메시와 22개 가중치 그룹을 담습니다. Blender 4.3 이상과 해당 Python 환경의 Pillow, [MPFB 2.0.18 및 시스템 자산](../../../tools/HERO.md)을 설치한 뒤 아래 두 단계를 순서대로 실행합니다. 첫 단계만 실행하면 교체 전 중간본이므로 배포하지 않습니다.
+[편집용 Blender 원본](seoul-midseason.blend)은 게임에 쓰이는 여섯 명의 근거리·원거리 메시와 22개 가중치 그룹을 담습니다. Blender 4.3 이상과 해당 Python 환경의 Pillow, [MPFB 2.0.18 및 시스템 자산](../../../tools/HERO.md)을 설치한 뒤 아래 세 단계를 순서대로 실행합니다. 첫 단계만 실행하면 교체 전 중간본이므로 배포하지 않습니다.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tools/blender_seoul_midseason.py
 blender -b --factory-startup --python-exit-code 1 -P tools/blender_banpo_commuters.py
+blender -b --factory-startup --python-exit-code 1 -P tools/blender_commuter_detail.py
 ```
 
-웹에 쓰는 파일은 `street-people.{bin,json,png}`입니다. 보행자는 25m 밖에서 원거리 모델로, 20m 안에서 근거리 모델로 전환합니다. 고정 방문객은 묶음별로 24m에서 전환합니다. 모델 파일이나 텍스처를 읽지 못하면 기존 모델을 대신 불러옵니다.
+마지막 단계는 기존 MPFB의 CC0 피부 텍스처 세 종류에서 얼굴 부분을 따로 모아 `street-portraits.jpg`로 저장하고, 근거리·원거리 메시를 대상으로 정점마다 48개 방향의 주변 가림을 계산해 `street-occlusion.bin`에 굽습니다. MPFB 데이터 경로가 다르면 `MPFB_DATA` 환경 변수로 `skins` 폴더를 포함하는 상위 경로를 지정하세요. 메시나 UV를 바꾸면 이 파일들도 다시 생성하고 `js/crowd.js`의 `faceTiles`가 일치하는지 확인합니다.
+
+웹에서는 이 두 파일과 `street-people.{bin,json,png}`를 읽습니다. 보행자는 25m 밖에서 원거리 모델로, 20m 안에서 근거리 모델로 전환합니다. 고정 방문객은 묶음별로 24m에서 전환합니다. 모델 파일이나 텍스처를 읽지 못하면 기존 모델을 대신 불러옵니다.
 
 ## 검증
 
 ```sh
 node tests/seoul-wardrobe.mjs
+node tests/commuter-detail.mjs
 node tests/people-look.mjs
 node tests/visitor-view.mjs
 node tests/people-browser.mjs

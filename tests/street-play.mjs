@@ -44,10 +44,20 @@ try {
     const strength = ground.shade.uShadeArea.value.w;
     let texture = false;
     __world.scene.traverse(obj => { if (obj.material?.userData?.groundWeather?.road) texture = true; });
-    return {version, strength, texture};
+    // Projected sunlight, wheel tracks and gutters must all survive
+    // compositing into one map. Sample a 128 m square around the camera.
+    const {width} = mask.image;
+    const size = width/4;
+    const data = mask.image.getContext('2d').getImageData((width-size)/2,(width-size)/2,size,size).data;
+    const samples = [0,0,0];
+    for(let i=0;i<data.length;i+=4) {
+      for(let c=0;c<3;c++) if(data[i+c]>40) samples[c]++;
+    }
+    return {version, strength, texture, samples};
   });
   console.log('outdoor materials',roadScan,surface);
   assert.ok(roadScan && surface.texture && surface.strength > 0 && surface.version > 1,'daylit outdoor materials');
+  assert.ok(surface.samples.every(n=>n>100),'tree/building shade, tyre wear and road edges');
   await photo('street');
   await key('Digit5');
   await page.waitForFunction(() => __world.character.arcade.id==='launcher' && document.querySelector('#arcade b').textContent.includes('런처'));
