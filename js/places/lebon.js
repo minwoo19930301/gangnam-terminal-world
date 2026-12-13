@@ -1,6 +1,5 @@
-import { loadFixtureScene, mountFixture } from '../../assets/models/onebailey/load.js';
+import {displayRows} from '../../assets/models/concourse-jewelry/model.js';
 import {jewelleryTrays,flowerTrays,placeMarketGoods} from './flower-market-retail.js';
-const jewelry = await loadFixtureScene(new URL('../../assets/models/concourse-jewelry/jewelry-tray.glb',import.meta.url));
 // 르본시티, round 13. OSM shell; photo-relative shop groups, NOT a measured shop plan.
 // s7's terminal/subway frames do not depict this building. Keep its separate 3F–6F flower market.
 // Local u runs east along the 신반포로 frontage, v runs into the building (south).
@@ -368,14 +367,15 @@ export function build(K) {
       zone:{name,place:'lebon',floor:'1F',approximate:true,...(num && {unit:num+'호'})}});
     const shape=jewelleryTrays[name];
     if(!shape)return;
-    const pieces=side=>[-.13,.13].map(offset=>[
-      u+du*1.16+dv*(side+offset),v+dv*1.16-du*(side+offset),.835]);
+    const width=du?1:2.65/1.7;
+    const pieces=side=>[-.12,.12].map(offset=>[
+      u+du*1.335+dv*(side+offset)*width,v+dv*1.335-du*(side+offset)*width,.835]);
     const companion=['순금 · 예물','금 · 은 · 시계'].includes(name)?'fishring':
       name==='쥬얼리예보'?'tennisbracelet':name==='러브스톤'?'bracelet':shape;
-    const first=pieces(-.35);
-    if(companion===shape)first.push(...pieces(.35));
-    else placeMarketGoods(K,P,name,companion,'1F',0,F[face],pieces(.35));
-    placeMarketGoods(K,P,name,shape,'1F',0,F[face],first);
+    const first=pieces(-.318);
+    if(companion===shape)first.push(...pieces(.318));
+    else placeMarketGoods(K,P,name,companion,'1F',0,F[face],pieces(.318),1.5);
+    placeMarketGoods(K,P,name,shape,'1F',0,F[face],first,1.5);
   });
   const flowerShops = {
     '3F':['삼중원예','벧엘원예','에이스플라워'],
@@ -394,27 +394,47 @@ export function build(K) {
     const shelf=[-1.08,-.58,-.08,.42].map(t=>[u+t,v-1.67,f.y+.7]);
     placeMarketGoods(K,P,shop,shape,f.label,f.y,F.N,shelf);
   });
+  const cases=[];
+  const shopGlass=K.material('lebonDisplayGlass',new K.THREE.MeshPhongMaterial({
+    color:0xe2f6fc,transparent:true,opacity:.11,depthWrite:false,specular:0xffffff,shininess:72
+  }));
   const booth=(b,i)=>{
     const {u,v,face}=b, ns=face==='E'?1:face==='W'?-1:0, vs=face==='S'?1:face==='N'?-1:0;
     const cu=u+ns*1.15,cv=v+vs*1.15,wide=ns?1.7:2.65;
     const dims=ns?[.78,wide]:[wide,.78], backdims=ns?[.24,wide]:[wide,.24];
-    box(cu,cv,0,...dims,.72,wood);box(cu,cv,.72,...dims,.06,metal);
-    box(cu,cv,.78,...dims,.4,'glass',{solid:false});
     const nm=jewelleryName(b,i);
-    if(jewelleryTrays[nm]){
-      for(const side of [-.35,.35]){
-        box(cu+vs*side,cv-ns*side,.78,ns?.41:.57,ns?.57:.41,.055,0x3e3841,{solid:false});
-      }
-    }else{
-      const [trayX,trayZ]=P(cu,cv);
-      mountFixture(K,jewelry,'JewelryTray',[trayX,.79,trayZ],F[face],[wide/1.7,1,1]);
-    }
+    // The walkable top and rear partition keep the same collision envelopes.
+    box(cu,cv,0,...dims,.72,wood);box(cu,cv,.72,...dims,.06,metal);
+    box(cu,cv,.78,...dims,.4,shopGlass,{solid:false});
     box(u-ns*.9,v-vs*.9,.25,...backdims,2.15,wood);
-    for(let j=0;j<3;j++){
-      const du=ns?0:(j-1)*.65,dv=ns?(j-1)*.43:0;
-      box(u-ns*.7+du,v-vs*.7+dv,1.1,ns?.05:.44,ns?.36:.05,.9,0xf1eee2,{solid:false});
-      for(let k=0;k<2;k++)ring(u-ns*.66+du+(k-.5)*.14,v-vs*.66+dv,1.57,.13,gold,true);
+    const trim=(a,d,y,w,depth,h,mat)=>box(cu+vs*a+ns*d,cv-ns*a+vs*d,y,
+      ns?depth:w,ns?w:depth,h,mat,{solid:false});
+    const frame=[0x9f7445,0x8b7251,0x957354,0xac8349][i%4], light={tex:'emit',color:0xfff2d0};
+    for(const side of [-1,1]){
+      trim(side*(wide/2-.014),.38,.78,.028,.024,.4,frame);
+      trim(side*(wide/2-.035),-.356,1.15,.03,.036,1.53,frame);
+      trim(side*(wide/2-.035),.39,.07,.05,.018,.61,frame);
     }
+    trim(0,.385,1.16,wide,.026,.026,frame);
+    trim(0,.379,1.148,wide-.05,.01,.012,light);
+    trim(0,0,2.588,wide+.07,.84,.052,wood);
+    trim(0,.123,2.573,wide-.09,.07,.016,light);
+    trim(0,.394,.09,wide,.02,.025,frame);
+    trim(0,-1.885,1.01,wide-.045,.109,1.18,0x46342d);
+    for(let j=0;j<3;j++)trim(0,-1.817,1.352+j*.385,wide-.085,.025,.014,light);
+    // Behind the detailed necklaces the card silhouettes stay lit down the aisle.
+    const rear=(a,h)=>at(cu+vs*a-ns*1.835,cv-ns*a-vs*1.835,h);
+    for(let j=0;j<3;j++)for(let k=0;k<12;k++){
+      const a=(k-5.5)*wide*.077,b=wide*.035,h=1.02+.385*j;
+      K.quad({tex:'emit',color:(i+j+k)%5?0xd1bc98:0xad9475},
+        [rear(a-b,h),rear(a+b,h),rear(a+b,h+.324),rear(a-b,h+.324)],[ns*C+vs*S,0,-ns*S+vs*C]);
+    }
+    const [x,z]=P(cu,cv);
+    let row=cases.at(-1);
+    if(!row||row.length>=4||row[0].angle!==F[face]||Math.hypot(row.at(-1).x-x,row.at(-1).z-z)>3.2){
+      row=[];cases.push(row);
+    }
+    row.push({x,z,width:wide,angle:F[face]});
     sign(nm,cu+ns*.45,cv+vs*.45,2.8,wide+.1,.36,face,{bg:'#e9e7de',fg:'#272726'});
     if(b.num){
       // Photo07: gold number on a navy diamond, not a rectangular numbered label.
@@ -424,7 +444,10 @@ export function build(K) {
     }else sign('귀금속',cu+ns*.46,cv+vs*.46,2.47,.5,.25,face,{bg:'#273445',fg:'#dec377'});
     for(const t of [-.43,.43]){
       const su=cu+ns*.84+(ns?0:t),sv=cv+vs*.84+(ns?t:0);
-      cyl(su,sv,.72,.25,.1,0x965e4c);cyl(su,sv,0,.035,.72,0x2c2926);
+      cyl(su,sv,.72,.25,.1,0x804332,{seg:18});cyl(su,sv,0,.035,.72,0x2c2926);
+      cyl(su,sv,.817,.234,.009,0x985945,{solid:false,seg:18});
+      cyl(su,sv,.706,.23,.015,metal,{solid:false,seg:16});
+      cyl(su,sv,.008,.205,.026,metal,{solid:false,seg:16});
       ring(su,sv,.26,.19,metal);
     }
     lamp(cu,cv,3.12);
@@ -455,7 +478,9 @@ export function build(K) {
       }
       if(fi===1){
         directory(9.15,4.4,0,'S',1.18);
+        cases.length=0;
         booths.forEach(booth);
+        displayRows(K,cases);
         // Photo07's white square tiles belong to the wider shop-group aisle;
         // photo06's beige main aisle and both black inlay lines remain intact.
         K.hpoly({tex:'lebon-white-tile',gloss:.5},rect(5.7,7,10.3,16.8),.006,true);
