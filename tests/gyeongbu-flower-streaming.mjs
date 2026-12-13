@@ -19,7 +19,7 @@ try{
   await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?fixedres=1#/gyeongbu/3F?p='+[x,11,z,20.8].join(','));
   await page.waitForFunction(()=>window.__world?.ready,null,{timeout:130000});await page.locator('#start').click();
   await page.waitForTimeout(850);const arrival=await state();assert.ok(arrival.every(s=>!s.built));
-  const cases=[[20,88.1,12.65],[23.8,83.1,12.65],[36,50,12.65],[42,55,12.65],[11.4,104,12.65],[56,34,7.66],[50.12,103.02,12.65]];
+  const cases=[[37,71,12.65],[47.5,76,12.65],[36,50,12.65],[42,55,12.65],[11.4,104,12.65],[56,34,7.66],[50.12,103.02,12.65]];
   const aperture=await page.evaluate(({names,at})=>at.map(([x,z,eye])=>names.every(name=>__world.K._.details.find(d=>d.name===name).visibleFrom(x,eye,z))),{names,at:cases.map(([u,v,y])=>[...point(u,v),y])});
   assert.deepEqual(aperture,[true,true,true,true,true,true,false]);
   await at(57.7,31.8,0,.34);await page.waitForFunction(names=>names.every(n=>__world.K._.details.find(d=>d.name===n).built),names);
