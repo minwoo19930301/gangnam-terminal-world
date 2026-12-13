@@ -48,6 +48,8 @@ const sources = [
   ['gotomall','B1','gotomall-anytime/anytime.blend','고투몰 진열 · 애니타임','AnytimeApparel'],
   ['gotomall','B1','gotomall-myeong/myeong.blend','고투몰 진열 · 명플라워','MyeongFlower'],
   ['gyeongbu','B1','daiso-homewear/homewear.blend','다이소 · 홈웨어 옷걸이와 잠옷 견본','다이소 · 홈웨어 옷걸이와 잠옷 견본'],
+  ...[1,2,3].map(gate=>['gyeongbu','B1','daiso-aisle-directory/directory.blend',
+    `다이소 · GATE ${gate} 매장 안내도`,`DaisoGate${gate}Directory`]),
   ['gyeongbu','B1','daiso-checkout/checkout.blend','다이소 · 셀프계산과 포장 봉투','DaisoPackingCheckout'],
   ['gotomall','1F','goto-exit81-lift/lift.blend','고투몰 8-1 · 보도 승강기','GotoExit81Lift'],
   ['gotomall','지상','g12-window-print/print.blend','고투몰 G12 · 지상 유리 점인쇄','G12 유리창 점인쇄'],

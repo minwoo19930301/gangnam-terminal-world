@@ -80,6 +80,29 @@ def frame(parent,width):
 
 hair=native('머리띠와 집게핀·헤어롤 진열',(0,0,0))
 frame(hair,1.54)
+child('상단 걸이 · 삼각 집게핀과 진주 장식핀',hair)
+for i,tone in enumerate(['cream','tortoise','lavender','black','mint','brown','rose','tan']):
+    x=(i-3.5)*.178
+    z=1.69
+    peg(x,1.777,d1=-.074)
+    for d in [-.025,-.072]:
+        title_card(x,1.620,.139,.147,d=d)
+    d=-.092
+    if i%3!=2:
+        outer=[(x-.050,z-.044),(x+.047,z-.030),(x+.055,z-.017),(x+.009,z+.049),(x-.006,z+.050),(x-.056,z-.030)]
+        inner=[(x-.032,z-.028),(x+.029,z-.020),(x+.034,z-.015),(x+.004,z+.028),(x-.002,z+.030),(x-.036,z-.019)]
+        for depth in [d-.011,d+.008]:
+            rim('삼각 집게핀의 열린 턱',outer,inner,depth,.008,tone)
+        for j in range(6):
+            xx=x-.04+j*.015
+            T('집게 안쪽 빗살',[(xx,d-.011,z-.034),(xx+.003,d+.005,z-.044)],.0027,tone,5)
+        T('집게 핀 황동 축',[(x-.014,d,z+.032),(x+.017,d,z+.032)],.003,'gold',6)
+    else:
+        rim('가느다란 금속 타원 핀',ellipse(x,z,.052,.018),ellipse(x,z,.046,.012),d,.006,'gold')
+        T('핀 뒷면의 잠금 바늘',[(x-.043,d+.006,z),(x+.046,d+.006,z)],.002,'bright',5)
+        for j in range(7):
+            xx=x+(j-3)*.0125
+            C('핀 윗변의 장식 구슬',xx,d-.003,z+.008,[(.003,0),(.007,.004),(.007,.009),(.003,.013)],'cream',8)
 child('원형 진열봉 · 쿠션 머리띠와 얇은 밴드',hair)
 def headband(x,d,z,thick,tone,pattern=None):
     # A cushioned horseshoe sits over the long horizontal rod. The two open tips hang below.

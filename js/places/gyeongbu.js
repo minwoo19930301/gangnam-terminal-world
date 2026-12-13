@@ -36,6 +36,7 @@ import {placeTerrarium} from '../../assets/models/gyeongbu-terrarium/model.js';
 import {placePlantedColumn} from '../../assets/models/gyeongbu-planted-columns/model.js';
 import { placeWaitingBenches } from '../../assets/models/gyeongbu-seating/model.js';
 import {placeCushionBay} from '../../assets/models/concourse-fixtures/cushions.js';
+import {placeAisleDirectory} from '../../assets/models/daiso-aisle-directory/place.js';
 import {placePackingCheckout} from '../../assets/models/daiso-checkout/place.js';
 import {registerCeramics} from '../../assets/models/daiso-ceramics/model.js';
 import {homewearRail} from '../../assets/models/daiso-homewear/shelf.js';
@@ -925,6 +926,8 @@ export function build(K) {
   lspawn('지하 1층 다이소 1번 출입구',171,6.5,-4,1,0);
   lspawn('다이소 4번 출입구 · 셀프계산대',246.05,-13.14,-4,.05,1.94,{floor:'B1',mapDestination:true,pitchDeg:-10,arrivalType:'매장 내부',aliases:['다이소 계산대','다이소 셀프계산대','포장용 신문지']});
   lspawn('다이소 홈웨어 · 잠옷 매대',193.3,7.95,-4,0,-1,{floor:'B1',mapDestination:true,pitchDeg:-9,arrivalType:'매장 내부',aliases:['다이소 잠옷','홈웨어']});
+  lspawn('다이소 헤어소품 · 집게핀 매대',241,6.25,-4,0,1,{floor:'B1',mapDestination:true,pitchDeg:-10,arrivalType:'매장 내부',aliases:['다이소 집게핀','다이소 머리띠','다이소 헤어롤']});
+  lspawn('다이소 문구 · 사무용품 매대',179.4,6.75,-4,0,-1,{floor:'B1',mapDestination:true,pitchDeg:-10,arrivalType:'매장 내부',aliases:['다이소 문구','다이소 사무용품','다이소 볼펜','다이소 메모보드','다이소 화이트보드']});
   lspawn('다이소 생활용품 매장',230,6.5,-4,-1,0);
   lspawn('다이소 고투몰 쪽 4번 출입구',250,-13,-4,0,1);
   lspawn('경부선 주차장',174,110,6,0,-1);
@@ -4223,37 +4226,20 @@ export function build(K) {
         for(const dv of [-.155,.155])lbox(u,10.2+dv,y+.07+n*.055,.43,.02,.13,0xd22a42,{solid:false});
       }
     });
-    ldetail({floor:'B1',y0:y,y1:y+3.1,poly:rect(170,-18,284,30),name:'다이소 실제 노선도 · 가을 행사'},()=>{
-      K.texture('gb20_daiso_route',1280,440,(g,w,h)=>{
-        g.fillStyle='#fffefa';g.fillRect(0,0,w,h);g.strokeStyle='#c8102e';g.lineWidth=14;g.strokeRect(7,7,w-14,h-14);
-        const labels=['GATE3','뷰티용품','여행용품','패션','스포츠','원예','반려동물용품','인테리어','GATE2','식품','파티','선물·포장','완구','문구','계산하는 곳'];
-        g.strokeStyle='#68716f';g.lineWidth=3;g.beginPath();g.moveTo(190,195);g.lineTo(1190,195);g.stroke();
-        g.fillStyle='#24332f';g.font='19px sans-serif';
-        labels.forEach((t,i)=>{const x=190+i*71.4;g.beginPath();g.arc(x,195,5,0,PI*2);g.fill();g.save();g.translate(x,175);g.rotate(-PI/3);g.fillText(t,0,0);g.restore();});
-        g.beginPath();g.moveTo(190,195);g.lineTo(190,325);g.moveTo(40,115);g.lineTo(190,115);g.lineTo(190,195);g.moveTo(38,255);g.lineTo(190,255);g.stroke();
-        g.font='20px sans-serif';g.fillText('주방 · 도자기 · 일회용품',38,85);g.fillText('홈데코 · 욕실 · 청소 · 수납',36,285);
-        g.fillText('디즈니',204,232);g.fillText('계산하는 곳',204,267);g.fillStyle='#c8102e';g.fillText('GATE4 출구',204,312);
-        g.fillStyle='#bd263a';g.beginPath();g.arc(762,195,10,0,PI*2);g.fill();g.font='21px sans-serif';g.fillText('현위치',729,234);
-        g.fillStyle='#24332f';g.font='bold 25px sans-serif';g.fillText('← 고투몰방면',40,364);g.font='20px sans-serif';g.fillText('뉴코아백화점 방면',40,395);
-        g.font='bold 24px sans-serif';g.fillText('GATE1 출구',1060,262);g.fillText('경부선방면',1020,343);g.font='18px sans-serif';g.fillText('고속터미널역 ③⑦⑨',970,375);
-        g.fillStyle='#c8102e';g.beginPath();g.arc(1195,361,35,0,PI*2);g.fill();g.fillStyle='#fff';g.font='bold 45px sans-serif';g.fillText('↓',1174,377);
-      },[2.6,.9]);
-      for(const u of [201,246]){
-        for(const v of [5.3,7.7])lbox(u,v,y+2.62,.018,.018,.37,0xa9b0ac,{solid:false});
-        lbox(u,6.5,y+1.75,.065,2.6,.9,0xf6f4ed,{solid:false});
-        for(const s of [-1,1]){
-          const q=(v,h)=>{const[x,z]=W(u+s*.04,v);return[x,h,z];};
-          const left=s<0?5.2:7.8,right=s<0?7.8:5.2;
-          K.quad('gb20_daiso_route',[q(left,y+1.75),q(right,y+1.75),q(right,y+2.65),q(left,y+2.65)],[s*A[0],0,s*A[1]]);
-        }
-      }
-      for(const [u,v] of [[173,6.5],[251,-8.5]]){
+    // The public face points toward an arriving visitor at Gate 1. Opposite
+    // faces reverse the travel arrows and retain the same gate on the diagram.
+    for(const [gate,u] of [[1,175.7],[2,201],[3,246]]){
+      const [x,z]=W(u,6.5);
+      ldetail({floor:'B1',y0:y,y1:y+3,poly:rect(u-.10,5.32,u+.10,7.68),name:'다이소 안내도 '+gate},
+        ()=>placeAisleDirectory(K,gate,[x,y,z],FACE['-u']));
+    }
+    for(const [u,v] of [[173,6.5],[251,-8.5]]){
+      ldetail({floor:'B1',y0:y,y1:y+3,poly:rect(u-.25,v-.95,u+.25,v+.95),name:'다이소 가을 행사 '+u},()=>{
         lsign(['가을이 왔어요','가을맞이'],u,v,y+2.3,1.1,.72,'-u',{bg:'#d77a32',fg:'#fff',twoSided:true});
         lbox(u,v,y+2.66,.02,.02,.33,0xa7b0a9,{solid:false});
         for(const d of [-.7,.7]){const[x,z]=W(u,v+d);K.dome({x,z,y:y+2.5,rx:.18,ry:.045,rz:.22,mat:d<0?0xc8562c:0xe2a443,seg:5,rings:2,hemi:false});}
-      }
-
-    });
+      });
+    }
   }
 
   function buildWalk15Public(){
