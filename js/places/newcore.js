@@ -941,14 +941,41 @@ function marketStall(F, u, y, v, i) {
   B(u, y, v, w, 1.12, 1.4, wood ? 'newcore-ash' : 0xb8322c);
   B(u, y + 1.12, v, w + .08, .08, 1.48, { color: 0xc4c4b8, gloss: .5 }, { solid: false });
   S(['즉석조리', '맛있는 반찬', '신선식품', '오늘의 요리', '간편한 한 끼'][i], u, y + .65, v - .715, 4.5, .36, null);
-  for (let k = 0; k < 9; k++) {
+  if (i === 2) {
+    // Operator photograph shows loose, irregular apples beneath suspended
+    // red-header cards. Interpret it on the existing fresh-produce counter.
+    const stock = [[], []], reds = [0xbf382e, 0xcf5540, 0xda713a, 0xf09556, 0xad4d30, 0xdd9d60];
+    for (let bay = 0; bay < 3; bay++) {
+      const uu = u + (bay - 1) * 1.78;
+      B(uu, y + 1.198, v, 1.67, .038, 1.04, 0x2c332c, { solid: false });
+      for (const dv of [-.51,.51]) B(uu, y + 1.23, v + dv, 1.67, .068, .035, 0x4f5549, { solid: false });
+      for (const du of [-.82,.82]) B(uu + du, y + 1.23, v, .035, .068, 1.04, 0x4f5549, { solid: false });
+      for (let row = 0; row < 4; row++) for (let col = 0; col < 7; col++) {
+        const n = bay * 29 + row * 7 + col, size = (n * 11 % 7) < 3 ? 0 : 1;
+        const au = uu + (col - 3) * .212 + ((n * 17 % 9) - 4) * .007,
+              av = v + (row - 1.5) * .194 + ((n * 13 % 7) - 3) * .008;
+        const [x,z] = F.P(au,av), ay = y + 1.305 + (size ? .012 : 0) + (row % 2) * .009;
+        stock[size].push([x,ay,z,reds[(n * 7 + row) % reds.length]]);
+        if (n % 4 === 0) B(au, ay + (size ? .080 : .067), av, .017, .026, .017, 0x65432d, { solid: false });
+      }
+      const h = y + 2.23;
+      for(const du of [-.24,.24]) F.cyl(uu + du,h + .17,v + .36,.008,.96,0x6f7069,6);
+      B(uu,h - .18,v + .36,.64,.40,.033,0xf7f2e7,{solid:false});
+      S('산지 직송',uu,h + .145,v + .336,.61,.110,'#ad332e',{fg:'#fff3e1',padding:.03,pxPerM:225});
+      S('못난이 왕사과',uu,h - .035,v + .334,.61,.18,null,{fg:'#3d2823',padding:.03,pxPerM:225});
+    }
+    for(const [j,parts] of stock.entries()) F.K.stockEllipsoids('킴스클럽 · 못난이 왕사과',
+      j ? {rx:.097,ry:.094,rz:.095,seg:8,rings:5} : {rx:.084,ry:.078,rz:.089,seg:8,rings:5},parts);
+  } else for (let k = 0; k < 9; k++) {
     const uu = u - 2.35 + k * .58;
     B(uu, y + 1.205, v, .52, .045, .9, 0x303a34, { solid: false });
     for (const dv of [-.24, 0, .24]) for (const du of [-.12, .12]) B(uu + du, y + 1.25, v + dv, .2, .08, .18, [0x9b4a2d, 0x72914a, 0xd4ad55, 0xc5aa7b][(i + k) % 4], { solid: false });
     panel(F, uu, y + 1.12, v - .755, .4, .095, 'newcore-shelf-label', Math.PI);
   }
-  B(u, y + 1.23, v - .66, w - .16, .37, .028, 'glass', { solid: false });
-  for (const du of [-2.7, 2.7]) B(u + du, y + 1.2, v - .62, .035, .43, .035, 0x929f99, { solid: false });
+  if (i !== 2) {
+    B(u, y + 1.23, v - .66, w - .16, .37, .028, 'glass', { solid: false });
+    for (const du of [-2.7, 2.7]) B(u + du, y + 1.2, v - .62, .035, .43, .035, 0x929f99, { solid: false });
+  }
   if (i % 2 === 1 || i === 4) {
     for (const du of [-2.74, 2.74]) B(u + du, y + 1.2, v + .45, .07, 1.55, .07, C.black, { solid: false });
     B(u, y + 2.55, v + .42, w, .48, .3, wood ? 0x755b3d : 0x8f2f28, { solid: false });
