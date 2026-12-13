@@ -635,7 +635,9 @@ export function build(K) {
   // resume at once (rattan shop first); only the door bay itself stays open.
   addKeep(RUV(350, -3.6, G13_DROW_U0, 14.1), 'G13-east-hall');
   addKeep(RUV(300.8, lay(301).fD, 302.8, vS(301)), 'mai-neighbour-shutter');
-  { const [x, z] = P(355, vS(355)); envOpen.push({ x, z, w: 13, y0: FL, y1: CY }); }
+  // The door bay starts at u 350 (the last south-row shop's side, see G13-east-hall): the envelope stays shut behind
+  // that shop, which is open to walk into again, so its back corner no longer leads out of the mall.
+  { const [x, z] = P(355.75, vS(355.75)); envOpen.push({ x, z, w: 11.5, y0: FL, y1: CY }); }
   // Walk _5/_20/_40: the east food street opens into the Banpo (Line 7)
   // approach, not the separate Express Bus Terminal Line 7 hall to the south.
   // Only the mall-side vestibule is in this module; the unbuilt station continuation
