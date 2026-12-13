@@ -105,6 +105,21 @@ def cabinet(cx,cd,width,cols,a):
         o.location=(px,-pd,z);o.rotation_euler.z=-a;return o
     panel('Oak cupboard behind the service counter',0,0,.055,width,.38,.735,'end')
     panel('Shadowed back of the ceramic cubbies',0,-.178,.79,width,.028,1.29,'shadow')
+    # The cabinet back faces another public aisle. Match the restrained oak
+    # palette of the front; rear panel widths and the recessed plinth are inferred.
+    board_width=.082
+    count=round(width/board_width)
+    for j in range(count):
+        px=width*((j+.5)/count-.5)
+        tone=['wood','end','wood','edge','wood','end','wood'][j%7]
+        panel('Quartered oak veneer',px,-.199,.135,width/count-.0014,.014,1.888,tone)
+    divisions=3 if cols==5 else 2
+    for j in range(divisions+1):
+        px=(width-.040)*(j/divisions-.5)
+        panel('Oak rear-panel stile',px,-.210,.13,.040,.019,1.912,'wood')
+    for z,h,tone in [(.046,.085,'dark'),(.132,.041,'end'),(.783,.032,'end'),
+                      (2.013,.054,'wood'),(2.068,.015,'edge')]:
+        panel('Rear cabinet edge and base',0,-.211,z,width,.024,h,tone)
     for j in range(4):
         panel('Shelf with a pale oak edge',0,.002,.786+j*.417,width,.38,.044,'wood')
         panel('Oak edge strip',0,.194,.786+j*.417,width,.009,.044,'edge')

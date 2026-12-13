@@ -1196,7 +1196,10 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
         const h = relief(matrices[16*i+12], matrices[16*i+14]);
         low = Math.min(low,h); high = Math.max(high,h);
       }
-      if (m.count) {
+      // Parked cars already carry their world height in each instance matrix (wheels are levelled one by one),
+      // so their bounds must not be raised by the grade again: on a raised deck that lifted the bounds off the
+      // car and it was culled from close up.
+      if (m.count && !m.userData.parkedFleet) {
         m.boundingSphere.center.y += (low+high)/2;
         m.boundingSphere.radius += (high-low)/2;
         bb.min.y += low; bb.max.y += high;

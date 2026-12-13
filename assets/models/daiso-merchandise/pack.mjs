@@ -9,7 +9,9 @@ await Promise.all([MeshoptDecoder.ready,MeshoptEncoder.ready,MeshoptSimplifier.r
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.decoder':MeshoptDecoder, 'meshopt.encoder':MeshoptEncoder,
 });
-for (const key of ['kitchen','stationery']) {
+const bundles = process.argv.length > 2 ? process.argv.slice(2) : ['kitchen','stationery'];
+for (const key of bundles) {
+  if (!['kitchen','stationery'].includes(key)) throw new Error('Unknown bundle '+key);
   const path = fileURLToPath(new URL(key+'.glb',import.meta.url));
   const doc = await io.read(path);
   await doc.transform(weld(),simplify({simplifier:MeshoptSimplifier,ratio:.72,error:.0006}),

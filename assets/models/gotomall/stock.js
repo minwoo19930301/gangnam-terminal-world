@@ -75,14 +75,33 @@ export function placeShopStock(K, key, position, yaw, scale, asset) {
   display.addLevel(item,0);
   display.addLevel(new T.Mesh(coarse,material),39,.08);
   const eye = new T.Vector3();
-  loadOnView(item,file,key,camera=>{
-    eye.copy(camera.position);
+  function seesOpening(camera) {
+    camera.getWorldPosition(eye);
     eye.y -= relief(eye.x,eye.z);
     display.worldToLocal(eye);
     const depth = eye.z*depthSign;
     // Side and back walls are full height. The public opening faces negative depth.
-    return eye.y >= -.18 && eye.y <= 3.3 && depth <= 3.1 && (depth <= .12 || Math.abs(eye.x) <= 1.86);
-  },part=>{
+    if (eye.y < -.18 || eye.y > 3.3 || depth > 3.1) return false;
+    if (Math.abs(eye.x) <= 1.86) return true;
+    if (!asset) return depth <= .12;
+    // At a grazing angle the near jamb hides the display beyond the threshold.
+    const pastJamb = (Math.abs(eye.x)-1.86)*Math.abs(scale[0]);
+    return depth <= 0 && pastJamb <= .45 - depth*Math.abs(scale[2])*2.5;
+  }
+  if (asset) {
+    const proxy = display.levels[1].object;
+    // LOD selection precedes frustum culling and draw-list construction.
+    // Keep the decoded near mesh intact and reuse the distance proxy for walls.
+    display.update = function(camera) {
+      proxy.visible = this.getCurrentLevel() === 1; // retain distance hysteresis across occlusion
+      T.LOD.prototype.update.call(this,camera);
+      if (item.visible && !seesOpening(camera)) {
+        item.visible = false;
+        proxy.visible = true;
+      }
+    };
+  }
+  loadOnView(item,file,key,seesOpening,part=>{
     item.geometry = part.geometry;
     item.matrix.copy(part.matrixWorld); // quantized glTF position decoder
     item.matrixAutoUpdate = false;

@@ -105,16 +105,6 @@ def word(text,width,height,z):
 word('ASHLEY',1.09,.19,3.005)
 word('QUEENS',1.81,.30,2.679)
 
-# Short patterned threshold, up to the first row of restaurant furniture.
-stone=('AC9E89','B9B09D','B0A493','C9BAA0','9D9990')
-for row in range(4):
-    for col in range(12):
-        x=(col-5.5)*.399;y=.13+row*.399
-        box('현관 포세린 타일',x,y,.019,.397,.397,.012,stone[(col*7+row*3+col*row)%5])
-        if (row+col)%3:continue
-        for a,b in [(-1,-1),(-1,1),(1,-1),(1,1)]:
-            ox=x+a*.067;oy=y+b*.067
-            mesh('타일 네 잎 무늬',[(ox,oy,.032),(ox+a*.063,oy,.032),(ox+a*.08,oy+b*.06,.032),(ox,oy+b*.047,.032)],[(0,1,2,3)],'737D79')
 box('대기 안내대 단',2.04,.83,0,.67,.49,.085,shadow)
 box('검푸른 안내대 몸통',2.04,.83,.085,.60,.42,.91,green)
 box('안내대 상판',2.04,.83,.995,.71,.50,.052,edge)
@@ -150,5 +140,7 @@ tablet_rect('태블릿 검정 외함',0,1.02,.32,.205,'202426',0)
 tablet_rect('태블릿 안내 화면',0,1.038,.289,.172,'6593B7',.003)
 for j,ww in enumerate([.19,.13,.165]):
     tablet_rect('체크인 안내 줄',-.017,1.154-j*.026,ww,.008,'D9E8E9',.005)
+import runpy
+runpy.run_path(str(here/'reception.py'))['furnish'](bank,mesh,box,moulding,material,here)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(here/'entrance.blend'),compress=True)

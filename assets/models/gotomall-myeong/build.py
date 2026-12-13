@@ -73,6 +73,65 @@ def bloom(p,x,d,h,tone,r):
                     point(.30,1,.67),point(.64,.68,.36)],tone if layer==0 else 'fff1cc' if tone=='fcf1cb' else tone)
     p.face(circle(x,d,h+.38*r,.23*r,5),'e3b458')
 
+def mesh_wrap(p,x,d,h,tone):
+    # Crossing narrow paper strips follow the conical sleeve, open between strips.
+    def point(a,t):
+        r=.071+t*.135
+        return (x+r*cos(a),d+r*sin(a),h+.19+t*.39)
+    for n in range(9):
+        for twist in [-1,1]:
+            for k in range(4):
+                t=k/4; u=(k+1)/4
+                a=tau*n/9+twist*t*1.16
+                b=tau*n/9+twist*u*1.16
+                p.face([point(a-.027,t),point(a+.027,t),
+                        point(b+.027,u),point(b-.027,u)],tone)
+
+def gift_bag(p,x,d,h,index):
+    # Folded paper bags with two arched white cord handles around the bouquet.
+    shade=['799ab6','e4bbcf','afb6c9'][index%3]
+    def corners(w,depth,z):
+        return [(x-w,d-depth,z),(x+w,d-depth,z),(x+w,d+depth,z),(x-w,d+depth,z)]
+    p.rings([corners(.115,.091,h),corners(.144,.12,h+.27)],
+            [shade,'b3b6bd',shade,'b3b6bd'])
+    for side in [-1,1]:
+        def cord_point(i,offset):
+            a=pi*i/12
+            return (x+(.103+offset)*cos(a),d+side*.119,h+.235+(.54+offset)*sin(a))
+        for i in range(12):
+            face=[cord_point(i,-.006),cord_point(i,.006),
+                  cord_point(i+1,.006),cord_point(i+1,-.006)]
+            p.face(face,'f4eee0')
+            p.face(face[::-1],'e2dbcb')
+
+def tulip(p,x,d,h,r,index):
+    # Tall yellow cups and upright blade leaves, behind the short tied bouquets.
+    for j in range(5):
+        a=tau*j/5+index
+        def petal(k,rad,z):
+            return (x+cos(a+k)*r*rad,d+sin(a+k)*r*rad,h+r*z)
+        p.face([petal(-.4,.33,-.67),petal(-.72,.86,.24),petal(-.34,1,.95),
+                petal(.26,.97,.83),petal(.68,.76,.27),petal(.43,.32,-.67)],
+               ['f9c535','f3ab25','ffdc55'][j%3])
+    for j in range(2):
+        a=index+j*2.6
+        def blade(k,rad,z):
+            return (x+cos(a+k)*rad,d+sin(a+k)*rad,h+z)
+        p.face([blade(0,0,-.38),blade(-.25,.068,-.22),blade(0,.12,-.055),
+                blade(.25,.068,-.19)],greens[(index+j)%4])
+
+def filler_spray(p,x,d,h,index):
+    # Small clusters of white filler visible through the fronts of the sleeves.
+    for j in range(5):
+        a=j*2.4+index
+        fx=x+.055*cos(a); fd=d+.055*sin(a)
+        tip=h+.075+.038*sin(j)
+        p.rings([circle(x,d,h,.003,3),circle(fx,fd,tip,.003,3)],['918e62'])
+        for k in range(3):
+            ring=circle(fx+.016*cos(k*2.1),fd+.016*sin(k*2.1),tip,.014,4)
+            for v in range(4):
+                p.face([ring[v],ring[(v+1)%4],(fx,fd,tip+.019)],'fff6dc' if v%2 else 'e9e5cd')
+
 def bunch(x,d,h,wrapped,index):
     p=Piece()
     if wrapped:
@@ -87,6 +146,12 @@ def bunch(x,d,h,wrapped,index):
             a=(x,d-.065,h+.18)
             p.face([a,(x+.09*side,d-.092,h+.228),(x+.11*side,d-.09,h+.162)],'855f77')
             p.face([a,(x+.032*side,d-.09,h+.172),(x+.078*side,d-.097,h+.052)],'956d86')
+        if index in (3,4,5,6,7):
+            mesh_wrap(p,x,d,h,['e2c6dc','cdd4a3','e7d9eb'][index%3])
+        if index in (0,1,2,9,10,11):
+            gift_bag(p,x,d,h,index)
+        if index in (0,3,4,6,7):
+            filler_spray(p,x,d-.11,h+.50,index)
         base=.35
     else:
         bucket(p,x,d,h,.17,.27,['70b7b9','edc6cd','e6dfcf','677d8e'][index%4])
@@ -97,12 +162,17 @@ def bunch(x,d,h,wrapped,index):
         radial=.055*(j**.5)
         dx,dd=cos(angle)*radial,sin(angle)*radial
         head=h+base+.19+rng.uniform(-.045,.09)
+        if index==8:
+            head+=.40
         fx,fd=x+dx,d+dd
         p.rings([circle(x+dx*.35,d+dd*.35,h+base-.025,.006,3),circle(fx,fd,head,.006,3)],[greens[j%4]])
         for side in [-1,1]:
             a=angle+side*.8; ox,od=cos(a),sin(a)
             p.face([(fx,fd,head-.10),(fx+.045*ox-.019*od,fd+.045*od+.019*ox,head-.072),
                     (fx+.088*ox,fd+.088*od,head-.02),(fx+.045*ox+.019*od,fd+.045*od-.019*ox,head-.067)],greens[(j+side)%4])
+        if index==8:
+            tulip(p,fx,fd,head,.074,j)
+            continue
         bloom(p,fx,fd,head,petals[(index+2)%7] if wrapped and j%4==1 else tone,rng.uniform(.051,.073))
     p.finish(('포장 꽃다발' if wrapped else '절화 양동이')+f' {index:02}')
 

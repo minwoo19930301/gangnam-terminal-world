@@ -13,3 +13,9 @@ blender -b assets/models/gotomall/shop-interiors.blend --python-exit-code 1 -P a
 `node tests/gotomall-streaming.mjs`는 실제 게임에서 가로통로를 건너고 돌아온 뒤 6개 업종, 서편 원단 매장 2곳, 모자와 천장 조명이 불러와지는지 검사합니다. 다음 화면은 같은 카메라 위치의 변경 전후 모습입니다.
 
 ![남쪽 통로, 북쪽이 보이는 교차통로, 고려주방의 변경 전후 같은 시점](streaming.jpg)
+
+저장소 루트에서 다음 명령을 실행하면 애니타임과 명플라워 입구에서 상세 모델을 받은 뒤 옆벽 너머에서 간략 모델로 전환되는지 검사합니다. 입구로 돌아왔을 때 같은 상세 메시를 재사용하고 GLB 요청이 한 번인지도 확인합니다.
+
+```sh
+node assets/models/gotomall/check-branded-stock.mjs
+```
