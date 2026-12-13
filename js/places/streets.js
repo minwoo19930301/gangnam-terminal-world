@@ -956,6 +956,23 @@ export function build(K) {
   // A signal head searches 32 m for pavement and dedupes within 1.4 m: a zebra whose
   // 36 m surround is hidden can neither draw nor block a kept head.
   for(const c of crosswalks)if(polyMay([c.a,c.b],0,3.2,36))zebra(c.a,c.b,c.w,c.wayId);
+  // The completion aerial shows a five-bar zebra and paired triangles
+  // across the curved G14 slip lane, separate from the main junction zebras.
+  // Fit only the paint to the existing OSM link; no new traffic controls.
+  const g14Slip=byId.get(715692644);
+  if(g14Slip){
+    const lane=path(g14Slip.pts),s=lane.L*.548,q=at(lane,s);
+    if(nearMay(q.x,q.z,5,ROAD,ROAD+.08)){
+      const xy=(along,across)=>[q.x+q.u*along-q.v*across,q.z+q.v*along+q.u*across];
+      const paintY=ROAD+.036;
+      for(let i=-2;i<=2;i++){
+        const across=i*.704;
+        flat(xy(-1.28,across),xy(1.28,across),.385,paintY,C.white);
+      }
+      for(const across of [-.79,.79])
+        K.hpoly(C.white,[xy(-2.03,across),xy(-2.93,across+.32),xy(-2.93,across-.32)],paintY,true);
+    }
+  }
   function signal(a){
     const far=a.j.arms.filter(b=>b!==a&&b.u*a.u+b.v*a.v<-.55&&(!a.r.oneway||!b.incoming))
       .sort((b,c)=>Number(c.r.name===a.r.name)-Number(b.r.name===a.r.name))[0];

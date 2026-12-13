@@ -1,4 +1,9 @@
 {
+  "g14_slip_lane_zebra_20251210": {
+    "source": "https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=406159&cbIdx=61",
+    "observation": "서초구 준공 항공사진에서 고투몰 G14 쪽 북서측 우회전차로에 흰색 막대 다섯 개와 인접한 작은 흰 삼각형 두 개가 보인다.",
+    "model": "기존 OSM 715692644 연결 도로 위에 사진 대비 상대 위치로 도색을 배치했다. 입구·보도·차도 좌표, 충돌과 교통 제어를 바꾸지 않았다. 실측 좌표 또는 현재 도색 상태는 아니다."
+  },
   "goter_keep_clear_border_20251210": {
     "source": "https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=406159&cbIdx=61",
     "observation": "서초구 보도자료 HWP 첨부의 횡단보도 설치 후 항공사진에서 네 방향 횡단보도 안쪽에 노란 사각 실선과 안쪽을 향한 짧은 사선 해칭이 보인다. 사각형 중앙에는 노란 격자 없이 흰색 점선과 별도 분홍 유도선이 지난다.",
