@@ -4700,9 +4700,14 @@ export function build(K) {
       }
       // Photo02: full-height express coaches, high dark glazing, luggage holds and round wheels.
       // Aerial roof colours and the round3 brief support white/red/blue variants, not fleet assignments.
-      const [x,z]=W(u,v),c=Math.cos(rot),s=Math.sin(rot),red=appearance.red??idx%6===0;
+      const [x,z]=W(u,v),red=appearance.red??idx%6===0;
       const body=appearance.gold?0xc3ad77:red?0xb72831:appearance.silver?0xc6cacb:idx%6===4?0xe5dfcd:0xeeede6;
       const stripe=appearance.stripe??(red?0xecece5:idx%3===1?0x28639a:idx%3===2?0xb53c42:0x9c967e);
+      const coach={x,y,z,rotY:rot,kind,color:body};
+      K.parkedModel(coach,()=>drawCoach(coach,stripe,red,appearance,label));
+    }
+    function drawCoach({x,y,z,rotY:rot,color:body},stripe,red,appearance,label){
+      const c=Math.cos(rot),s=Math.sin(rot);
       const p=(a,h,b)=>[x+a*c+b*s,y+h,z-a*s+b*c];
       const part=(a,h,b,w,d,hh,mat)=>{const q=p(a,h,b);K.box({x:q[0],y:q[1],z:q[2],w,d,h:hh,rotY:rot,mat,solid:false});};
       // Keep the kit coach's original 12 × 2.5 × 3.4 m collision envelope and roof support.

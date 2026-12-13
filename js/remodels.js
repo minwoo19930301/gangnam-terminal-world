@@ -171,15 +171,60 @@ function skylineGeometry(THREE, model) {
   return geometry;
 }
 
+// A single orthographic Cycles bake covers eight bays by eight floors. Keep a
+// plain wall until the local image is ready, even if a browser declines it.
+function loadFacade(THREE) {
+  const facade = { value:null };
+  if (typeof document !== 'undefined') {
+    const url = new URL('../assets/re/distant-facade.jpg',import.meta.url);
+    new THREE.TextureLoader().load(url.href, texture => {
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      facade.value = texture;
+    });
+  }
+  return facade;
+}
+
+// Encode the bay and storey coordinates plus the full wall extent. ExtrudeGeometry
+// has a separate six-vertex quad per edge, so windows end neatly at each corner.
+// Thin returns stay solid. Simplified free-form skyline triangles use the same
+// planar projection as their lights, without assuming a quad layout.
+function facadeGrid(THREE, geometry, height, levels) {
+  const { position:p, normal:n } = geometry.attributes;
+  const grid = new THREE.BufferAttribute(new Float32Array(p.count*4),4);
+  const floors = Math.max(1,levels || Math.round(height/3));
+  const sides = geometry.groups.find(g=>g.materialIndex===1);
+  if (sides) {
+    for (let i=sides.start; i<sides.start+sides.count; i+=6) {
+      const width = Math.hypot(p.getX(i+1)-p.getX(i),p.getZ(i+1)-p.getZ(i));
+      if (width<2.1) continue;
+      const bays = Math.round(width/3.5);
+      for(let j=0;j<6;j++) {
+        grid.setXYZW(i+j,j===1||j===3||j===4 ? bays : 0,j>=2&&j!==3 ? floors : 0,bays,floors);
+      }
+    }
+  } else {
+    for (let i=0;i<p.count;i++) {
+      const x = p.getX(i)*n.getZ(i)-p.getZ(i)*n.getX(i);
+      grid.setXYZW(i,x/3.5,p.getY(i)*floors/height,-1,floors);
+    }
+  }
+  geometry.deleteAttribute('uv');
+  geometry.setAttribute('facadeGrid',grid);
+}
+
 // stand-ins (one merged mesh per model) and solid outlines; call before the first frame
 export function reModelStandIns({ THREE, K, osm, scene, models, terrain = true }) {
   const byId = new Map(osm.buildings.map(b => [b.id, b]));
-  const mat = new THREE.MeshLambertMaterial({ color: 0xd9d3c8 });
+  const mat = new THREE.MeshLambertMaterial({ color: 0xf4f4f0 });
   if (terrain) facadeMaterial(mat);
   const apartmentMat=mat.clone();
   if(terrain)facadeMaterial(apartmentMat);
-  const night=apartmentNight(K);
-  lightApartmentWindows(apartmentMat,night,'silhouette');
+  const night=apartmentNight(K), facade=loadFacade(THREE);
+  lightApartmentWindows(apartmentMat,night,'silhouette',undefined,facade);
+  lightApartmentWindows(mat,{value:0},'silhouette',undefined,facade);
   const stand = new Map();
   for (const m of models) {
     const geos = [];
@@ -192,6 +237,7 @@ export function reModelStandIns({ THREE, K, osm, scene, models, terrain = true }
       const shape = new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, -z)));
       const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
       g.rotateX(-Math.PI / 2);
+      facadeGrid(THREE,g,h,b.levels);
       if (terrain) {
         const level = footprintLevel(P);
         sites.push({poly:P, level});
@@ -201,6 +247,7 @@ export function reModelStandIns({ THREE, K, osm, scene, models, terrain = true }
     }
     if (!geos.length && m.silhouette) {
       const g = skylineGeometry(THREE,m);
+      facadeGrid(THREE,g,m.height);
       if (terrain) g.setAttribute('foundationLevel',new THREE.BufferAttribute(
         new Float32Array(g.attributes.position.count).fill(relief(m.x,m.z)),1));
       geos.push(g);

@@ -163,7 +163,9 @@ export function buildGardenArrival(K) {
 // The same rounded sedan silhouette is visible on the private aisles and
 // inside the garage. Keep the body, wheel contact and collision hull together.
 export function gardenParkedCar(K, x, z, y, rot, color, owner, grade=0) {
-  K.withParkedVehicle(x,y,z,rot,.945,1.47,grade,atWheel => drawGardenCar(K,x,y,z,rot,color,owner,grade,atWheel));
+  K.withParkedVehicle(x,y,z,rot,.945,1.47,grade,atWheel =>
+    K.parkedModel({x,y,z,rotY:rot,color,kind:'car',size:[1.88,1.48,4.65]},
+      () => drawGardenCar(K,x,y,z,rot,color,owner,grade,atWheel)));
 }
 function drawGardenCar(K,x,y,z,rot,color,owner,grade,atWheel) {
   const c=Math.cos(rot),s=Math.sin(rot);

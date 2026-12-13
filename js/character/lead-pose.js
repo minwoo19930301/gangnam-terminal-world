@@ -69,14 +69,15 @@ export function leadPose(ch, s, b, ctx) {
   if (v <= L0.speed) { wIdle = 1 - v / L0.speed; wIdle = wIdle * wIdle * (3 - 2 * wIdle); stride = L0.stride; i = 0; w = 0; }
   else if (i >= L.length - 1) { i = L.length - 2; w = 1; stride = L[i + 1].stride; }   // (beyond the fastest clip the cadence rises, the stride does not)
   else { w = (v - L[i].speed) / (L[i + 1].speed - L[i].speed); stride = L[i].stride + (L[i + 1].stride - L[i].stride) * w; }
-  s.phase += dt * v / stride * (back ? -1 : 1);
+  const advance = dt * v / stride;
+  s.phase += advance * (back ? -1 : 1);
   const ph = frac(s.phase);
   sample(L[i], ph * L[i].n, pA); sample(L[i + 1], ph * L[i + 1].n, pB); blend(pA, pB, w, pL);
   sample(CLIPS.idle, M.idleT / CLIPS.idle.dur * CLIPS.idle.n, pI);
   if (wIdle > 0) blend(pL, pI, wIdle, pL);
   // ---- transitions ----
   let T = M.tr;
-  const stillYaw = !moving && g;
+  const stillYaw = !moving && g && intent < 0.05;   // A moving start already turns with the body.
   // a turn on the spot is asked for when the way he should face jumps (a key pressed in a new direction while he stands);
   // a heading set from outside (a respawn, a car door) moves the body with it and asks for nothing
   const face = ch.faceYaw ?? ch.heading, jump = Math.abs(wrap(face - (M.prevFace ?? face))) > 0.3; M.prevFace = face;
@@ -110,7 +111,12 @@ export function leadPose(ch, s, b, ctx) {
       T.dist = (T.dist || 0) + v * dt;
       const remain = ch.stopRemain != null ? ch.stopRemain / sc : null;
       let x2 = Math.floor(T.x);
-      if (T.kind === 'start') while (x2 < c.n - 1 && R[x2 * 3 + 1] - z0 < T.dist) x2++;
+      if (T.kind === 'start') {
+        while (x2 < c.n - 1 && R[x2 * 3 + 1] - z0 < T.dist) x2++;
+        // The capture is 30 Hz. Interpolate between root samples for a smooth first step.
+        const dz = x2 > 0 ? R[x2 * 3 + 1] - R[x2 * 3 - 2] : 0;
+        if (dz > 0) x2 -= clamp((R[x2 * 3 + 1] - z0 - T.dist) / dz, 0, 1);
+      }
       else if (remain != null) while (x2 < c.n - 1 && zEnd - R[x2 * 3 + 1] > remain) x2++;
       else while (x2 < c.n - 1 && c.speedCurve[x2] > v) x2++;
       T.x = clamp(Math.max(T.x + dt * fps * (T.kind === 'stop' ? 0.5 : 0), x2), T.x, T.x + dt * fps * 2.5);
@@ -119,7 +125,12 @@ export function leadPose(ch, s, b, ctx) {
       if (T.kind === 'stop' && intent > 0.3) T.want = 0;
       // the loops follow the clip's stride (its phase), so the hand-over is in step
       const cp = T.want ? c.phase[Math.min(c.n - 1, Math.round(T.x))] : -1;
-      if (cp >= 0) s.phase += wrap((cp - frac(s.phase)) * TAU) / TAU * Math.min(1, T.w * 1.5);
+      // A stop clip can have a noisy or reversing phase near its last step.
+      // Match it gradually, without snapping a foot through half a stride.
+      if (cp >= 0) {
+        const correction = wrap((cp - frac(s.phase)) * TAU) / TAU * Math.min(1, T.w * 1.5);
+        s.phase += clamp(correction, -advance * 0.5, advance * 0.5);
+      }
     }
     T.w += ((T.want ? 1 : 0) - T.w) * (1 - Math.exp(-dt * (T.want ? 9 : 7)));
     sample(c, T.x, pT);
@@ -194,7 +205,7 @@ export function plantFoot(s, side, x, z, h, sc = 1) {
   F.wx = x - 0.07 * sc * Math.sin(h); F.wz = z - 0.07 * sc * Math.cos(h);
 }
 // Holds planted feet in the world (called after the hips have been finally placed).
-export function leadFeet(ch, s, b, g, dt, legIK) {
+export function leadFeet(ch, s, b, g, dt, legIK, carry) {
   const M = s.mo; if (!M) return;
   const sc = ch.spec && ch.spec.build ? ch.spec.build.height : 1, on = legIK > 0.02 && g && !ch.jump && dt > 2e-4 && !s.tread;
   // how much the feet are held at all: eased in and out (a fall, a car seat, a jump take the legs over gradually)
@@ -202,6 +213,13 @@ export function leadFeet(ch, s, b, g, dt, legIK) {
   const ry = g ? g.rotation.y : 0, cy = Math.cos(ry), sy = Math.sin(ry);
   for (let side = 0; side < 2; side++) {
     const F = M.feet[side], sgn = side ? -1 : 1, thigh = side ? b.thighR : b.thighL, shin = side ? b.shinR : b.shinL, foot = side ? b.footR : b.footL;
+    // The planted sole and the start of a corrective step travel with an
+    // escalator. Measure ankle velocity in that same moving frame.
+    if (carry) {
+      F.wx += carry[0]; F.wz += carry[1];
+      if (F.step >= 0) { F.sx += carry[0]; F.sz += carry[1]; }
+      if (F.ppx !== undefined) { F.ppx += carry[0]; F.ppz += carry[1]; }
+    }
     if (!on && W < 0.02) { F.lock = false; F.step = -1; F.ox = F.oz = 0; F.dy = 0; continue; }
     if (!g) continue;
     H.fk(foot, _a, _qf); H.fk(side ? b.toeR : b.toeL, _t, _qt);   // the clip's ankle, foot and toes, in character space
@@ -261,7 +279,11 @@ const _qp = new THREE.Quaternion(), _qth = new THREE.Quaternion(), _qsh = new TH
 function legSwing(thigh, shin, foot, T, sgn, b, H) {
   H.fk(thigh, _H, _qth); H.fk(shin, _K0, _qsh); H.fk(foot, _A0, _qft); _qp.copy(_qth).multiply(_qtmp.copy(thigh.quaternion).invert());   // (the hips' orientation)
   const a = _K0.distanceTo(_H), c = _A0.distanceTo(_K0);
-  _u.copy(T).sub(_H); let L = _u.length(); _u.multiplyScalar(1 / Math.max(L, 1e-6)); L = clamp(L, Math.abs(a - c) + 1e-3, (a + c) * 0.9995);
+  _u.copy(T).sub(_H); let L = _u.length(); _u.multiplyScalar(1 / Math.max(L, 1e-6));
+  // Ease the knee into full extension as the trailing foot releases.
+  const reach = a + c, soft = reach * 0.035;
+  L = Math.max(L, Math.abs(a - c) + 1e-3);
+  if (L > reach - soft) L = reach - soft * Math.exp((reach - soft - L) / soft);
   // the knee's side: off the clip's own hip-ankle line (and a little forward, so a straight leg has one), then off the new line
   _d1.copy(_A0).sub(_H).normalize(); _pole.copy(_K0).sub(_H); _pole.addScaledVector(_d1, -_pole.dot(_d1));
   _d2.set(sgn * 0.14, 0, 1).applyQuaternion(_qp).normalize(); _pole.addScaledVector(_d2, 0.02);

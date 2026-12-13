@@ -67,9 +67,18 @@ const HAND_M = gunMatrixForHand();
 // avatar scale, local relief and floor elevation when passed back to the world effects.
 export function createActionPose(b, fingers) {
   const cache = new Map();
+  let bare = false;
   let model = null, def = null, focused = false;
   let aimW = 0, gripW = 0, age = Infinity, progress = 0;
   function set(id, focus, flashTime = 0, reloadT = 0) {
+    bare = id === 'fist';
+    if (bare) {
+      if (model) { model.visible = false; aimW = gripW = 0; }
+      model = def = null;
+      focused = focus;
+      age = reloadT;
+      return;
+    }
     if (!id || !Object.hasOwn(HOLDS, id)) {
       if (model) model.visible = false;
       model = def = null; focused = false;
@@ -96,6 +105,21 @@ export function createActionPose(b, fingers) {
   }
 
   function pose(dt, pitch, speed, phase) {
+    if (bare) {
+      const u = Math.min(1,age/.41);
+      const swing = Math.sin(Math.PI*u)**2;
+      const w = Math.max(swing,aimW += ((focused ? 1 : 0)-aimW)*(1-Math.exp(-dt*14)));
+      addE(b.spine2,0,.22*swing,0);
+      blendE(b.upperarmR,-.55-1.04*swing,0,-.13,w);
+      blendE(b.forearmR,-1.62+1.5*swing,0,0,w);
+      blendE(b.upperarmL,-.58+.27*swing,0,.15,w);
+      blendE(b.forearmL,-1.72,0,0,w);
+      for (let i=0; i<15; i++) {
+        fingers.R[i].quaternion.slerp(grip[i],w);
+        fingers.L[i].quaternion.slerp(support[i],w);
+      }
+      return;
+    }
     // The source keeps the arms raised briefly after the animation event, even on a tap.
     const up = focused || age < .7 || (!def.two && progress > 0);
     aimW += ((up ? 1 : 0) - aimW) * (1 - Math.exp(-dt * 8.5));
@@ -111,7 +135,7 @@ export function createActionPose(b, fingers) {
 
   return {
     set, pose,
-    get visible() { return !!model; },
+    get visible() { return bare || !!model; },
     get focused() { return focused; },
     origin(out) { return model ? model.localToWorld(out.fromArray(def.muzzle)) : null; }
   };

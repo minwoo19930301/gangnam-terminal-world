@@ -4,22 +4,32 @@ import * as THREE from 'three';
 import { createPhysics } from '../js/physics.js';
 import { relief } from '../js/banpo_relief.js';
 import { createPatrol } from '../js/action/patrol.js';
+import { createDriveWorld } from '../js/drive/world.js';
+import { prepareCrowdRun } from '../js/crowd.js';
+import { boxDist } from '../js/traffic-react.js';
 
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
 const phys = createPhysics(), player = {x:0,y:.05,z:0,yaw:Math.PI/2};
 const street = (a,b) => ({hw:'secondary',width:7,lanes:2,oneway:true,pts:[[a,-6],[b,-6]]});
 const osm = {roads:[street(-80,-10),street(-10,80)]};
 const traffic = {near:[]};
-const patrol = createPatrol({scene,camera,phys,relief,player,osm,traffic,parked:()=>[patrol.car].filter(Boolean)});
+const driveSys = createDriveWorld(phys);
+let steps = 0;
+const originalStep = driveSys.step;
+driveSys.step = v => { steps++; originalStep(v); };
+const patrol = createPatrol({scene,camera,phys,relief,player,osm,traffic,driveSys,parked:()=>[patrol.car].filter(Boolean)});
 function advance(seconds) {
   for (let i=0;i<seconds*60;i++) patrol.update(1/60);
 }
 function officer() { return scene.getObjectByName('현장 경찰관'); }
+const gap = () => Math.hypot(player.x-patrol.officer.x,player.z-patrol.officer.z);
 
 assert.equal(patrol.state,'idle');
 patrol.notify();
 const first = patrol.car;
 assert.equal(patrol.state,'approaching');
+assert.equal(patrol.availableCar,null);
+assert.equal(patrol.takeCar(first.ref),false,'a moving car cannot be boarded');
 assert.ok(first && first.x < -30,'the previous OSM segment is included');
 advance(2);
 assert.ok(first.x > -26 && first.x < -10 && first.speed>0);
@@ -28,7 +38,8 @@ patrol.notify();
 assert.equal(patrol.car,first);
 assert.equal(first.x,middle,'a repeat does not restart the approach');
 advance(4);
-assert.equal(patrol.state,'arrived');
+assert.equal(patrol.state,'pursuing');
+assert.equal(patrol.availableCar,first.ref);
 assert.ok(first.x > -10 && first.x < -4 && first.speed === 0);
 assert.ok(officer()?.visible);
 assert.equal(officer().material.defines.BANPO_RIGID,1,'apply terrain only once to officer');
@@ -37,31 +48,92 @@ advance(3);
 const pose = new THREE.Matrix4();
 officer().getMatrixAt(0,pose);
 assert.ok(Math.hypot(pose.elements[12],pose.elements[14]) < 2.3);
-advance(18);
+const clip = await prepareCrowdRun(THREE);
+player.x += 12;
+advance(.9);
+assert.equal(patrol.officer.clip,'run');
+assert.equal(officer().geometry.attributes.crowdAnim.getX(0),clip.start*100+clip.frames);
+const phase = patrol.officer.phase;
+advance(.1);
+assert.notEqual(patrol.officer.phase,phase);
+advance(3);
+assert.ok(gap()<1.5,'pursues the new position after arrival');
+assert.equal(patrol.officer.clip,'idle');
+for (let i=0;i<15*60;i++) {
+  player.z += 4/60;
+  patrol.update(1/60);
+}
+assert.ok(gap()<3,'ongoing pursuit outlives the old incident timeout');
+player.z += 120;
+advance(6);
 assert.equal(patrol.state,'idle');
 assert.equal(patrol.car,null);
 assert.equal(patrol.position,null);
 assert.equal(officer().visible,false);
 assert.equal(first.ref.group.visible,false);
 
+Object.assign(player,{x:0,z:0});
 patrol.notify();
 assert.equal(patrol.car.ref,first.ref,'the car is reused');
 traffic.near.push({x:-24,z:-4.25,hw:1,hl:2.5,sh:1,ch:0});
-advance(5);
+for (let i=0;i<5*60 && !patrol.availableCar;i++) patrol.update(1/60);
 assert.ok(patrol.car.x < -29,'a stopped car blocks the lane');
+const stopped = patrol.availableCar;
+assert.equal(stopped,first.ref);
+assert.equal(stopped.group.getObjectByName('driver'),undefined,'driver has exited');
+const paint = stopped.group.children[0].material;
+const position = {...stopped.pos};
+assert.equal(patrol.takeCar(stopped),true);
+assert.equal(patrol.takeCar(stopped),false,'only one handoff');
+assert.equal(patrol.car,null);
+assert.equal(patrol.availableCar,null);
+assert.equal(stopped.group.parent,scene);
+assert.equal(stopped.patrol,true);
+assert.equal(stopped.group.children[0].material,paint);
+assert.deepEqual(stopped.pos,position);
+assert.equal(steps,0);
+Object.assign(stopped.controls,{throttle:1,brake:0,handbrake:false});
+stopped.update(.1,true);
+stopped.render();
+stopped.patrolLights(1,camera);
+assert.ok(steps>0 && stopped.speed>0,'vehicle uses the live driving physics after handoff');
+const before = gap();
+for (let i=0;i<7*60;i++) {
+  patrol.update(1/60);
+  assert.ok(boxDist(patrol.officer.x,patrol.officer.z,traffic.near[0])>.4,'path respects other cars');
+}
+assert.ok(gap()<before-18,'officer continues pursuit after takeover');
 patrol.reset();
+assert.ok(stopped.group.visible && stopped.group.parent===scene,'reset leaves the claimed car alone');
 traffic.near.length = 0;
+patrol.notify();
+assert.notEqual(patrol.car.ref,stopped,'next incident has a separate vehicle');
+patrol.reset();
 
 const floor = [[-25,-20],[-25,20],[25,20],[25,-20]];
 phys.addCeiling(floor,3);
 phys.addWall(-2,-20,-2,20,0,3);
 patrol.notify();
-assert.equal(patrol.state,'approaching');
+assert.equal(patrol.state,'pursuing');
 assert.equal(patrol.car,null,'no vehicle inside');
 assert.ok(patrol.position.x > -2 && patrol.position.length()>6,'a clear corridor on this side of the wall');
 advance(5);
-assert.equal(patrol.state,'arrived');
+assert.equal(patrol.state,'pursuing');
 assert.ok(Math.hypot(patrol.position.x,patrol.position.z)<2.25);
+phys.addWall(3,-4,3,4,0,3);
+player.x = 11;
+let detoured = false;
+for (let i=0;i<6*60;i++) {
+  const previous = patrol.position.clone();
+  patrol.update(1/60);
+  const {x,z} = patrol.officer;
+  assert.ok(Math.hypot(previous.x-x,previous.z-z)<=5.61/60,'no teleporting around a wall');
+  if (Math.abs(x-3)<.35) {
+    assert.ok(Math.abs(z)>4,'walked around the wall end');
+    detoured = true;
+  }
+}
+assert.ok(detoured && gap()<1.5,'finds a route even when the first steps lead away from the target');
 patrol.reset();
 
 phys.addSurface(floor,-5);
@@ -72,4 +144,4 @@ assert.ok(officer().visible);
 assert.ok(Math.abs(patrol.position.y-relief(patrol.position.x,patrol.position.z)+5)<.01);
 patrol.reset();
 assert.equal(patrol.state,'idle');
-console.log('OK: connected road, repeated response, nearby traffic, arrival, reuse, indoor walls and basement');
+console.log('OK: road approach, sustained running pursuit, traffic and wall detours, car transfer, reset and basement');

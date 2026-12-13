@@ -43,7 +43,7 @@ function carriageways(osm) {
   };
 }
 
-export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief = () => 0 }) {
+export function createPedestrians({ THREE, scene, phys, osm, onDown, count = 120, relief = () => 0 }) {
   const onRoad = carriageways(osm);
   const per = Math.ceil(count/streetModels.length);
   // per model: a near and a far batch, each filled from slot 0 with the walkers in view at that level
@@ -292,7 +292,12 @@ export function createPedestrians({ THREE, scene, phys, osm, count = 120, relief
     return w.facing;
   }
   function react(w, amount) {
-    if ((w.hp -= amount) <= 0) { w.down = 3; idle(w); }
+    if (!w.alive || w.down > 0) return;
+    if ((w.hp -= amount) <= 0) {
+      w.down = 3;
+      idle(w);
+      onDown?.(w);
+    }
   }
   const tip = new THREE.Quaternion(), right = new THREE.Vector3(1,0,0);
   function update(dt, player, camera, cars = null) {

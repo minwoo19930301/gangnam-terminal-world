@@ -1,3 +1,4 @@
+import { createPickups } from './shopping/pickups.js';
 import { createResponse } from './action/response.js';
 import { createSettings } from './settings.js';
 import { gamePointer } from './game-pointer.js';
@@ -5,6 +6,7 @@ import { createArcade } from './arcade.js';
 import { createShopCounter } from './shopping/counter.js';
 import { createShopGuide } from './shopping/directory.js';
 import * as THREE from 'three';
+import { createStreetShade } from './street-shade.js';
 import { installElectricLighting } from './night-lighting.js';
 import { createDaylight, timeModes } from './daylight.js';
 import { createPhysics, createPlayer } from './physics.js';
@@ -42,9 +44,12 @@ const SHOT = Q.has('shot');
 const DEBUG = Q.has('debug');
 const $ = id => document.getElementById(id);
 // the help panel (H) and the start card's line come from the one key table (js/keys.js)
-$('help-keys').innerHTML = helpHTML();
-$('start-keys').textContent = startKeysText();
-$('btn-use').textContent = keyLabel('interact');
+function refreshKeys() {
+  $('help-keys').innerHTML = helpHTML();
+  $('start-keys').textContent = startKeysText();
+  $('btn-use').textContent = keyLabel('interact');
+}
+refreshKeys();
 const status = t => { const el = $('loading-text'); if (el) el.textContent = t; };
 // The loading screen names the area once and fills a bar, instead of listing every building it builds.
 const progress = f => { const el = $('loading-bar')?.firstElementChild; if (el) el.style.width = Math.round(Math.min(1, Math.max(0, f)) * 100) + '%'; };
@@ -103,6 +108,10 @@ async function boot() {
   const AREA_ID = (!META || SHOT || Q.get('places') || Q.get('area') === 'all') ? 'all' : (Q.get('area') || areaIdForKey(hashKey, start??hashPos, META));
   const AREA = META ? planArea(AREA_ID, META, JUNCTIONS) : { id: 'all', modules: PLACES, keep: null, keepDetail: null };
   const exteriorTerrain = !AREA.id.startsWith('in:');
+  // Fetch with the district. Offline and texture-less previews keep the procedural surface.
+  const roadImage = exteriorTerrain ? new Image() : null;
+  if (roadImage) roadImage.src = new URL('../assets/textures/asphalt_02_diff_1k.jpg', import.meta.url).href;
+  const asphaltReady = roadImage?.decode().then(() => roadImage, () => null);
   const shellMargin = exteriorTerrain ? 180 : 110;
   const shellBounds = AREA.box?.map((v,i) => v + (i < 2 ? -shellMargin : shellMargin));
   const streetBounds = exteriorTerrain ? null : shellBounds;
@@ -135,7 +144,7 @@ async function boot() {
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   const phys = createPhysics();
-  const K = createKit(THREE, scene, { osm, phys, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, mayKeep: AREA.mayKeep, canSkip: AREA.canSkip, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
+  const K = createKit(THREE, scene, { osm, phys, asphalt: await asphaltReady, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, mayKeep: AREA.mayKeep, canSkip: AREA.canSkip, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
   K._.atlas.start(); // sign rects are reserved during the build; text is painted once the fonts are in
   const timeControl = $('sky-mode'), timeLabel = $('sky-clock');
   let storedMode;
@@ -306,12 +315,14 @@ async function boot() {
   // Phones and small-memory devices keep the room light volume at its former size.
   installElectricLighting(THREE,K,phys,streetLuminaires,gl.getParameter(gl.MAX_3D_TEXTURE_SIZE),LOW ? 10e6 : 24e6);
   K._.cull(6, 1.6, -125, true);
+  const streetShade = exteriorTerrain && roadsInfo ? createStreetShade(THREE, K._, osm.buildings, LOW) : null;
   const reStand = reModels.length ? reModelStandIns({ THREE, K, osm, scene, models: reModels, terrain: exteriorTerrain }) : new Map();
-  const traffic = roadsInfo && Q.get('traffic') !== '0' ? createTraffic(K, roadsInfo, 180) : null;
+  const traffic = roadsInfo && Q.get('traffic') !== '0' ? createTraffic(K, roadsInfo, exteriorTerrain ? (LOW ? 400 : 560) : 180, AREA.box) : null;
   // People walk and shift their weight. Screenshots and automated test pages keep a
   // still crowd so pixel probes repeat; ?peds=1 forces it on, ?peds=0 off.
   const crowdMotion = Q.has('peds') ? Q.get('peds') !== '0' : !SHOT && !navigator.webdriver;
-  const pedestrians = crowdMotion ? createPedestrians({ THREE, scene, phys, osm, count: LOW ? 50 : 120, relief }) : null;
+  const pickups = createPickups({ THREE, scene, notice: text => toast(text) });
+  const pedestrians = crowdMotion ? createPedestrians({ THREE, scene, phys, osm, onDown: pickups.drop, count: LOW ? 50 : 120, relief }) : null;
 
   // ---- virtual doors: every way into another page is a visible door with a sign (js/places/_meta.json entrances/junctions) ----
   // Walking through one reloads straight into the page behind it (no waiting). Outdoors: a door at every building entrance
@@ -432,13 +443,17 @@ async function boot() {
   const sound = SHOT ? null : createCitySound();
   let shelter = 'open', coverAt = null;
   const coverRing = new Float32Array(8);
-  const drive = (!SHOT || Q.has('drive')) && (AREA.id === 'all' || AREA.id.startsWith('out:')) && Q.get('drive') !== '0'
-    ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, carry: carCarry, notice: t => toast(t), audio: createEngineSound({ mixer: sound }), walkFov: camera.fov,
-      onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); if (e.tag === 'car' && e.ref !== response.car?.ref) traffic?.hit(e.ref); } })
+  const drive = (!SHOT || Q.has('drive')) && Q.get('drive') !== '0'
+    ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, areaId: AREA.id, parked: K._.parked, getResponse: () => response, carry: carCarry, notice: t => toast(t), audio: createEngineSound({ mixer: sound }), walkFov: camera.fov,
+      onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); if (e.tag === 'car' && e.ref !== response.car?.ref && !drive.cars.includes(e.ref)) traffic?.hit(e.ref); } })
     : null;
   // (a touch's pointerdown is not a user activation in every browser: pointerup and touchend are, so a first tap starts it)
   if (sound) for (const type of ['keydown', 'pointerdown', 'pointerup', 'touchend']) addEventListener(type, () => sound.unlock(), true);
-  if (drive) addEventListener('pagehide', saveCar);
+  if (drive) addEventListener('pagehide', () => {
+    // Boarding and leaving save immediately. Respect an explicit session reset
+    // between that save and navigation instead of resurrecting a cleared car.
+    try { if (sessionStorage.getItem('gtw.car') !== null) saveCar(); } catch {}
+  });
 
   // ---- HUD / input ----
   const keys = {};
@@ -508,11 +523,12 @@ async function boot() {
     const zn = destination ?? phys.zoneAt(x, (y ?? 0) + 0.1, z);
     const id = areaIdAt(zn, x, y ?? 0, z);
     if (id === AREA.id) return false;
+    if (drive?.active) drive.leave();
     const key = zn && zn.place ? `${zn.place}/${zn.floor || '1F'}` : 'street';
     reloadAt(key, x, y ?? 0, z, yaw != null ? yaw * 180 / Math.PI : player.yaw * 180 / Math.PI, areaName(id, META), pitchDeg, basementPin);
     return true; // A remote destination cannot be placed on this scene's local floor.
   }
-  const map = createMap({ THREE, K, osm, player, phys, spawns, places: placeInfo, directory: META, shopAt, prepareShopSearch:shoppingReady, container: $('app'), zoneAt: () => currentZone, leaveArea, notice: toast, openLandmark: landmark => route.openLandmark(landmark) });
+  const map = createMap({ THREE, K, osm, onClose: moved => settings.mapClosed(moved), player, phys, spawns, places: placeInfo, directory: META, shopAt, prepareShopSearch:shoppingReady, container: $('app'), zoneAt: () => currentZone, leaveArea, notice: toast, openLandmark: landmark => route.openLandmark(landmark) });
   let currentZone = null;
   if (SHOT) document.body.classList.add('shot');
   const canvas = renderer.domElement;
@@ -532,7 +548,7 @@ async function boot() {
     },
   });
   const settings = createSettings({
-    daylight, weather, sound, setTimeMode, setWeather,
+    daylight, weather, sound, setTimeMode, setWeather, map, refreshKeys,
     pause() {
       pointer.stop(); response.stopSiren();
       resetTouch(); releaseKeys();
@@ -856,7 +872,7 @@ async function boot() {
   // a respawn (R), a map jump or a floor pick on the way to the door calls the walk off (otherwise it would go on
   // from wherever the player was put and end at the door, in the car)
   const cancelBoarding = () => { boarding = null; avatarPin = null; };
-  const response = createResponse({scene, player, camera, sound, phys, relief, osm, traffic, parked: pedCars});
+  const response = createResponse({scene, driveSys: drive?.sys, player, camera, sound, phys, relief, osm, traffic, parked: pedCars});
   document.addEventListener('visibilitychange', () => { if (document.hidden) response.stopSiren(); });
   { const tp = player.teleport; player.teleport = (...a) => { cancelBoarding(); arcade.release(); response.reset(); return tp(...a); }; }
   async function ensureAvatar() {
@@ -915,8 +931,11 @@ async function boot() {
   }
   // F beside a car in third person: the character walks to the driver's door first, then gets in (and dissolves)
   function startBoarding() {
-    if (view === 1 || !avatar?.loaded || !drive || drive.active || !drive.near || player.fly) return false;
-    const car = drive.near, door = drive.doorSpot(car);
+    if (view === 1 || !avatar?.loaded || !drive || drive.active || player.fly) return false;
+    const car = drive.closest();
+    if (!car) return false;
+    const door = drive.doorSpot(car);
+    if (!door) return false;
     // round the car, not through it: from the other side or from beyond a bumper, by the corners of the nearer end
     const sh = Math.sin(car.heading), ch = Math.cos(car.heading), hl = car.spec.L / 2 + 0.7, hw = car.spec.W / 2 + 0.6;
     const local = (x, z) => { const dx = x - car.pos.x, dz = z - car.pos.z; return [dx * sh + dz * ch, dx * ch - dz * sh]; };
@@ -947,11 +966,11 @@ async function boot() {
       }
       player.x = w.x; player.z = w.z; b.at.x = w.x; b.at.z = w.z; step -= d; b.path.shift();
     }
-    player.x = b.to.x; player.z = b.to.z;
+
     // at the door: in, and the character dissolves where it stood
     avatarPin = { x: player.x, y: player.y, z: player.z, face: b.face };
     boarding = null;
-    if (drive.pressF()) avatar.fadeTo(0, 0.35); else avatarPin = null;
+    if (drive.pressF(b.car)) avatar.fadeTo(0, 0.35); else avatarPin = null;
   }
   let wasDriving = false, driverFigure = null;
   function avatarFrame(dt, driving, input, moveDt = dt) {
@@ -985,10 +1004,17 @@ async function boot() {
   // standing on the street level, are boxes the cars near the player stop for; the city cars near the player
   // are boxes the driven car collides with (a hit stops that car for a few seconds and it honks)
   const walkerBox = { x: 0, z: 0, sh: 0, ch: 1, hl: 0.35, hw: 0.35, speed: 0, ref: 'walker' }, nearBoxes = [];
-  const carBoxes = (drive?.cars || []).map(v => ({ ref: v, x: 0, z: 0, sh: 0, ch: 1, hl: v.spec.L / 2, hw: v.spec.W / 2, speed: 0 }));
+  const carBoxes = [];
+  function syncCarBoxes() {
+    while (drive && carBoxes.length < drive.cars.length) {
+      const ref = drive.cars[carBoxes.length];
+      carBoxes.push({ ref, hl:ref.spec.L / 2, hw:ref.spec.W / 2 });
+    }
+  }
   const near = { x: 0, z: 0, boxes: nearBoxes };
   if (traffic) traffic.onHonk = (x, z) => sound?.horn(Math.hypot(x - camera.position.x, z - camera.position.z));
   function trafficNear() {
+    syncCarBoxes();
     nearBoxes.length = 0; near.x = player.x; near.z = player.z;
     for (const b of carBoxes) {
       const v = b.ref; if (Math.abs(v.pos.y) > 2) continue;
@@ -1003,6 +1029,7 @@ async function boot() {
   // the player's cars for the pedestrians to step out of the way of (fwd: -1 while reversing)
   const pedCarList = [];
   function pedCars() {
+    syncCarBoxes();
     pedCarList.length = 0;
     for (const b of carBoxes) {
       const v = b.ref; if (Math.abs(v.pos.y - player.y) > 2) continue;
@@ -1015,7 +1042,7 @@ async function boot() {
   // Driving: only outdoor districts change (25 m past the edge, after 0.6 s), never into a building.
   let carWasActive = !!drive?.active;
   function driveAreaWatch() {
-    if (AREA.id === 'all' || leaving || performance.now() - bootT < 2000) return;
+    if (!exteriorTerrain || AREA.id === 'all' || leaving || performance.now() - bootT < 2000) return;
     const x = player.x, z = player.z, d = districtAt(x, z), id = 'out:' + d.id;
     const clear = id !== AREA.id && [[25, 0], [-25, 0], [0, 25], [0, -25]].every(([a, b]) => districtAt(x + a, z + b).id === d.id);
     if (!clear) { areaPending = null; return; }
@@ -1027,6 +1054,7 @@ async function boot() {
     weather.update(dt, { shelter, camera, height: renderer.domElement.height, reach: coverRing });
     // after the weather: the sky reads this frame's weatherCloudiness / weatherHaze, not last frame's
     daylight.sync();
+    streetShade?.update(camera.position, daylight.state, scene.userData.weatherCloudiness);
     if (sound) {
       const W = weather.state;
       sound.update(dt, { rain: W.rain, snow: W.snow, wet: W.wet, shelter, inCar: driving });
@@ -1040,7 +1068,7 @@ async function boot() {
     // Preview the sky and precipitation, but freeze the player, traffic and game events.
     if (settings.active) {
       updateEnvironment(dt, !!drive?.active);
-      settings.update();
+      settings.update(dt);
       renderer.render(scene, camera);
       requestAnimationFrame(frame);
       return;
@@ -1059,7 +1087,11 @@ async function boot() {
     // Map arrivals and floor changes happen between frames. Only sweep the actual walking step.
     const startX = player.x, startZ = player.z;
     drive?.setGrip(weather.state.gripAt(shelter));   // a wet or snowy road (a roof keeps it dry)
-    drive?.sys.setDynamic(response.car ? [...(traffic?.near ?? []), response.car] : traffic?.near);
+    if (drive?.active) {
+      const obstacles = pedCars().filter(box => box.ref !== drive.car);
+      if (Math.abs(player.y) < 3 && traffic?.near) obstacles.push(...traffic.near);
+      drive.sys.setDynamic(obstacles);
+    } else drive?.sys.setDynamic(null);
     if (boarding) { input.f = input.s = 0; input.jump = input.up = false; }
     const driving = drive ? drive.update(movementTime, { f: input.f, s: input.s, hb: keyHeld('handbrake', keys) }) : false;
     const shoulder = arcade.step(dt, avatar, driving);
@@ -1073,7 +1105,7 @@ async function boot() {
         camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
       }
     }
-    avatarFrame(dt, driving, input, movementTime);
+    avatarFrame(dt, driving, input, boarding ? dt : movementTime);
     arcade.render(avatar);
     response.update(dt);
     // someone at the wheel once the character has dissolved at the door (js/drive/driver.js)
@@ -1084,6 +1116,7 @@ async function boot() {
     if (traffic) traffic.update(dt, camera, trafficNear());
     if (crowdMotion) visitorClock.value = t;
     pedestrians?.update(dt, player, camera, carBoxes.length || response.car ? pedCars() : null);
+    pickups.update(dt, player);
     // zone + interactables
     currentZone = phys.zoneAt(player.x, player.y + 0.1, player.z);
     // Keep the destination hash until the scheduled area reload reads it.
@@ -1170,7 +1203,7 @@ async function boot() {
   $('loading').classList.add('hidden');
   mark('ready');
   const reLive = reModels.length ? loadReModels({THREE, scene, models:reModels, stand:reStand, renderer, terrain:exteriorTerrain}) : null;
-  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound, traffic, pedestrians, relief,
+  Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound, traffic, pedestrians, pickups, relief,
     character: { arcade, response, get avatar() { return avatar; }, get view() { return view; }, get boarding() { return !!boarding; }, setView } });
   frame();
 }

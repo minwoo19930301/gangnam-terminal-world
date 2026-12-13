@@ -49,19 +49,20 @@ MACRO = {"gender": 1.0, "age": 0.5 + (29 - 25) / (90 - 25) * 0.5, "muscle": 0.6,
 # face targets (MakeHuman modifier targets, symmetric pairs as l-/r-): small values on top of the Asian macro
 FACE = json.loads(arg('face')) if arg('face') else {   # (--face '{}' renders the macros alone)
     # a broad, soft-jawed face: the cheekbones out, the cheeks a little lean, a short chin that is not pointed
-    'head-fat-decr': 0.45, 'head-round': 0.15, 'head-oval': 0.1,
-    'l-cheek-bones-incr': 0.35, 'r-cheek-bones-incr': 0.35, 'l-cheek-volume-decr': 0.3, 'r-cheek-volume-decr': 0.3,
-    'chin-width-incr': 0.1, 'chin-height-decr': 0.1, 'chin-prominent-incr': 0.2, 'chin-bones-incr': 0.15,
+    'head-fat-decr': 0.36, 'head-round': 0.16,
+    'l-cheek-bones-incr': 0.20, 'r-cheek-bones-incr': 0.20, 'l-cheek-volume-decr': 0.24, 'r-cheek-volume-decr': 0.24,
+    'chin-width-incr': 0.44, 'chin-height-decr': 0.18, 'chin-prominent-incr': 0.1,
+    'chin-jaw-drop-incr': 0.12,
     # a low, soft bridge and a rounder tip that does not turn up
-    'nose-scale-depth-decr': 0.3, 'nose-hump-decr': 0.3, 'nose-point-width-incr': 0.15, 'nose-point-down': 0.15,
+    'nose-scale-depth-decr': 0.12, 'nose-hump-decr': 0.15, 'nose-point-width-incr': 0.08, 'nose-point-down': 0.11,
     # the Asian macro's full lips thinned and set back, the corners a touch up; thinned lips part, so their middles are
     # brought together again (a closed, neutral mouth)
-    'mouth-upperlip-volume-decr': 0.7, 'mouth-lowerlip-volume-decr': 0.8, 'mouth-scale-horiz-incr': 0.2, 'mouth-lowerlip-height-decr': 0.3, 'mouth-upperlip-height-decr': 0.2, 'mouth-scale-vert-decr': 0.15,
+    'mouth-upperlip-volume-decr': 0.7, 'mouth-lowerlip-volume-decr': 0.8, 'mouth-scale-horiz-incr': 0.34, 'mouth-lowerlip-height-decr': 0.3, 'mouth-upperlip-height-decr': 0.2, 'mouth-scale-vert-decr': 0.29,
     'mouth-scale-depth-decr': 0.5, 'mouth-trans-backward': 0.25, 'mouth-upperlip-middle-down': 0.35, 'mouth-lowerlip-middle-up': 0.35, 'mouth-cupidsbow-incr': 0.3, 'mouth-angles-up': 0.2,
-    # fuller upper lids over a slightly more open eye, no bags
-    'l-eye-eyefold-down': 0.1, 'r-eye-eyefold-down': 0.1, 'l-eye-height2-incr': 0.3, 'r-eye-height2-incr': 0.3,
-    'l-eye-bag-decr': 0.2, 'r-eye-bag-decr': 0.2,
-    'neck-double-decr': 0.5, 'measure-neck-circ-decr': 0.3,
+    # Relaxed lids with a small difference in height between the two sides.
+    'l-eye-eyefold-down': 0.14, 'r-eye-eyefold-down': 0.14, 'l-eye-height2-incr': 0.10, 'r-eye-height2-incr': 0.05,
+    'l-eye-bag-incr': 0.12, 'r-eye-bag-incr': 0.12,
+    'neck-double-decr': 0.4, 'measure-neck-circ-decr': 0.45,
 }
 ASSETS = {
     'skin': ('skins', 'young_asian_male/young_asian_male.mhmat'),
@@ -501,7 +502,7 @@ def build():
     return bm, ro, objs, closed, report
 
 LOD_RATIO = {   # part: (level 1, level 2) of the full mesh's triangles; None leaves the part out of that level
-    'body': (0.16, 0.045), 'cloth': (0.40, 0.15), 'shoes': (0.20, 0.065), 'hair': (0.22, 0.08), 'eyes': (0.24, 0.10),
+    'body': (0.13, 0.04), 'cloth': (0.40, 0.15), 'shoes': (0.20, 0.065), 'hair': (0.22, 0.08), 'eyes': (0.24, 0.10),
     'brows': (1.0, None), 'lashes': (None, None)}
 
 def tailor_jacket(me):
@@ -519,9 +520,8 @@ def tailor_jacket(me):
     bm.free()
     me.update()
 
-def fabric_light(me):
-    # Short-range, cosine-weighted visibility on the fitted coat. The asset's
-    # flat AO texture misses the shadow where the sleeves meet the back.
+def visibility(me, radius, min_height=0.):
+    # Cosine-weighted visibility at the fitted surface, in the rest pose.
     from mathutils.bvhtree import BVHTree
     surface = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
     samples = []
@@ -529,6 +529,22 @@ def fabric_light(me):
         radial = (i + .5) / 48
         angle = math.pi * (3 - math.sqrt(5)) * i
         samples.append(Vector((math.sqrt(radial) * math.cos(angle), math.sqrt(radial) * math.sin(angle), math.sqrt(1 - radial))))
+    light = np.ones(len(me.vertices), np.float32)
+    for v in me.vertices:
+        if v.co.z < min_height: continue
+        direction = v.normal.to_track_quat('Z', 'Y')
+        start = v.co + .001 * v.normal
+        shade = 0
+        for ray in samples:
+            distance = surface.ray_cast(start, direction @ ray, radius)[3]
+            if distance is not None:
+                shade += 1 - distance / radius
+        light[v.index] -= .76 * shade / len(samples)
+    return light
+
+def fabric_light(me):
+    # The asset's flat AO texture misses the shadow where the sleeves meet the back.
+    light = visibility(me, .07)
     # The two denim islands are on the bottom left of the source atlas.
     # Keep denim indigo while giving the jacket a lighter blue-grey weave.
     uv = me.uv_layers.active.data
@@ -536,19 +552,108 @@ def fabric_light(me):
              if uv[loop.index].uv.x < .599 and uv[loop.index].uv.y < .444}
     colors = me.color_attributes.new('Col', 'BYTE_COLOR', 'POINT')
     for v in me.vertices:
-        direction = v.normal.to_track_quat('Z', 'Y')
-        start = v.co + .001 * v.normal
-        shade = 0
-        for ray in samples:
-            distance = surface.ray_cast(start, direction @ ray, .07)[3]
-            if distance is not None:
-                shade += 1 - distance / .07
-        light = 1 - .76 * shade / len(samples)
         dye = (.67, .59, .62) if v.index in denim else (.89, 1, .9)
-        colors.data[v.index].color = (*[light * channel for channel in dye], 1)
+        colors.data[v.index].color = (*[light[v.index] * channel for channel in dye], 1)
+
+def refine_face(objs, closed):
+    # Round the silhouette selectively so the new loops cost nothing on the hands,
+    # lips and eyelids. Store the blink as a delta when interpolating the skin.
+    me = objs['body'].data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    delta = bm.verts.layers.float_vector.new('lid_delta')
+    for v in bm.verts:
+        v[delta] = Vector(closed['body'][v.index]) - v.co
+    def contour(p):
+        return (1.452 < p.z < 1.645 and p.y < .046 and
+                (abs(p.x) > .035 or p.z < 1.573 or p.y > -.068))
+    edges = [e for e in bm.edges if all(contour(v.co) for v in e.verts)]
+    bmesh.ops.subdivide_edges(bm, edges=edges, cuts=1, smooth=.76, use_grid_fill=True)
+    bm.verts.index_update()
+    closed['body'] = np.array([v.co + v[delta] for v in bm.verts], np.float32)
+    # Curve the straight lower rim in the open pose only. The closed lids meet
+    # at the original MPFB target, so no gaps appear during the blink.
+    for v in bm.verts:
+        x, depth, z = v.co
+        if depth > -.08 or abs(z-1.661) > .011: continue
+        t = (abs(x)-.0308) / .0105
+        rim = math.exp(-((z-1.661)/.0032)**2)
+        v.co.z += rim * (.00124 * math.exp(-((abs(t)-.93)/.47)**2) - .00042*math.exp(-t*t))
+    bm.verts.layers.float_vector.remove(delta)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+    # Relax the brow arches and follow the ridges of the forehead. Project
+    # each card onto the actual fitted face, with a little space for the hairs.
+    from mathutils.bvhtree import BVHTree
+    skin = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    for v in objs['brows'].data.vertices:
+        p = v.co
+        arch = math.exp(-((abs(p.x) - .036) / .016)**2)
+        p.z += .0011 - .0038 * arch + .0004 * (1 if p.x > 0 else -1)
+        hit = skin.ray_cast(Vector((p.x, -.13, p.z)), Vector((0, 1, 0)))[0]
+        if hit is not None: p.y = hit.y - .00115
+    objs['brows'].data.update()
+
+def fringe(hair):
+    # A few tapered groups of loose hair break up the low edge of the cap.
+    # Trace the fitted fringe so every group begins inside a hair card.
+    from mathutils.bvhtree import BVHTree
+    me = hair.data
+    surface = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    skin = bm.verts.layers.deform.active
+    colors = bm.verts.layers.color['Col']
+    uv = bm.loops.layers.uv.active
+    head = hair.vertex_groups['head'].index
+    rng = np.random.default_rng(47)
+    # The alpha map leaves a transparent margin at the bottom of each card.
+    # Follow its visible edge in the short02 hairstyle (millimetres).
+    fringe_x = [-58,-50,-41,-35,-29,-22,-15,-7,2,11,24,33,45,51,58]
+    fringe_z = [1702,1706,1710,1719,1717,1720,1722,1722,1718,1714,1711,1707,1710,1703,1701]
+    for x in np.linspace(-.058, .058, 45):
+        z = np.interp(1000*x, fringe_x, fringe_z) / 1000
+        root = surface.ray_cast(Vector((x, -.14, z)), Vector((0, 1, 0)), .08)[0]
+        if root is None: continue
+        sweep = rng.uniform(.003,.01) * (1 if x > -.019 else -1)
+        length = rng.uniform(.001, .006) + .006 * math.exp(-((x+.009)/.007)**2)
+        for _ in range(6):
+            base = root + Vector((rng.uniform(-.0016,.0016), .006, .011))
+            tip = root + Vector((sweep + rng.uniform(-.002,.002), .001, -length*rng.uniform(.72,1.38)))
+            radius = rng.uniform(.00068,.00125)
+            value = rng.uniform(.56,1.)
+            def point(p):
+                v = bm.verts.new(p)
+                v[skin][head] = 1.
+                v[colors] = (value,value,value,1.)
+                return v
+            def face(vertices, bottom, top):
+                f = bm.faces.new(vertices)
+                f.smooth = True
+                # The second UV tile encodes width and length for the soft,
+                # tapered ends in the hero's material (hero-mat.js).
+                coords = [(2., bottom), (1., bottom), (1., top), (2., top)]
+                if len(vertices) == 3: coords[2] = (1.5,top)
+                for l, t in zip(f.loops, coords): l[uv].uv = t
+            prev = None
+            for t in (0., .32, .69):
+                bend = math.sin(math.pi*t)
+                p = base.lerp(tip, t) + Vector((-.43*sweep*bend,-.003*bend,0))
+                w = Vector((radius*(1.-.46*t),0.,0.))
+                row = (point(p-w), point(p+w))
+                if prev: face((prev[1],prev[0],*row), prev_t,t)
+                prev = row
+                prev_t = t
+            face((prev[1],prev[0],point(tip)),prev_t,1.)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
 
 def export(ro, objs, closed, report, tex):
     sc = bpy.context.scene
+    refine_face(objs, closed)
     tailor_jacket(objs['cloth'].data)
     fabric_light(objs['cloth'].data)
     # vertex colours for the hair cards (the hair material multiplies them)
@@ -584,6 +689,8 @@ def export(ro, objs, closed, report, tex):
     coords = np.array([v.co for v in me.vertices])
     roots = smooth(.025, .075, coords[:, 1]) * smooth(top - .025, top + .012, coords[:, 2])
     col[:, :3] *= 1 - .93 * roots[:, None]
+    # Contact shadows under the jaw, between the lips and around the ears.
+    col[:, :3] *= visibility(me, .046, 1.45)[:, None]
     me.color_attributes.new('Col', 'BYTE_COLOR', 'POINT').data.foreach_set('color', col.ravel())
     report['scalp_verts'] = int((wgt > 0.5).sum())
     for ob in objs.values():
@@ -598,6 +705,7 @@ def export(ro, objs, closed, report, tex):
             c = ob.copy(); c.data = ob.data.copy(); c.name = f'{KEY}_{part}_{li}'; c.data.name = c.name; sc.collection.objects.link(c)
             if r < 1: decimate(c, r)
             lods[li][part] = c
+    fringe(objs['hair'])  # sub-millimetre tips on the nearest level only
     # the blink on the full skin and lashes
     for part in ('body', 'lashes'):
         ob = objs[part]; ob.shape_key_add(name='Basis'); k = ob.shape_key_add(name='blink')
@@ -634,8 +742,12 @@ def export(ro, objs, closed, report, tex):
 if STAGE == 'tex':
     print('TEX', make_textures(OUT))
 
-if STAGE == 'build':
+if STAGE in ('build', 'mesh'):
     _, ro, objs, closed, report = build()
-    tex = make_textures(OUT)
+    if STAGE == 'mesh':
+        with open(os.path.join(OUT, 'hero.json')) as manifest:
+            tex = json.load(manifest)[KEY]['tex']
+    else:
+        tex = make_textures(OUT)
     info = export(ro, objs, closed, report, tex)
     print('INFO', json.dumps(info))

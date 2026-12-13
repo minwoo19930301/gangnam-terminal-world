@@ -3,12 +3,14 @@
 import { keyLabel } from '../keys.js';
 import { weaponGeometry } from './props.js';
 
-const STEP = Math.PI / 2, DEAD = 34, MAXV = 130;
+const DEAD = 34, MAXV = 130;
 const pt = (r, a) => [(Math.sin(a) * r).toFixed(1), (-Math.cos(a) * r).toFixed(1)];
 
 // Project the side of each game mesh into a small mask just once. All the
 // triangles wind in the same direction so the overlapping faces fill as one.
 function silhouette(id) {
+  if (id === 'fist') return 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="#f4f1ea"><rect x="9" y="18" width="13" height="25" rx="6"/><rect x="25" y="10" width="13" height="29" rx="6"/><rect x="41" y="13" width="13" height="26" rx="6"/><rect x="57" y="19" width="13" height="20" rx="6"/><path d="M10 45h18l-1 5q-1 9 14 9h9v-4H39q-11 0-6-9l4-4h34v9L57 68H24Z"/></svg>');
   const nodes = weaponGeometry(id).nodes;
   const parts = Object.values(nodes).flat().map(p => p.geometry.attributes.position.array);
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
@@ -36,13 +38,13 @@ function silhouette(id) {
   return cv.toDataURL();
 }
 
-// Each of the four directions owns two half-sides and one full side of the octagon.
-function edge(r, a, order = 1) {
+function edge(r, a, STEP, order = 1) {
   const half = STEP * .5 - .016, corner = STEP * .25, inset = r * Math.cos(corner) / Math.cos(half - corner);
   return [pt(inset, a - order*half), pt(r, a - order*corner), pt(r, a + order*corner), pt(inset, a + order*half)].join(' L');
 }
 
 export function createWheel(items, canvas) {
+  const STEP = Math.PI * 2 / items.length;
   let root, segments, pip, name, ammo, label, opened = false, index = 0, vx = 0, vy = 0;
   // A brand-new model is more work than repainting its plate. Prepare one
   // per idle frame on entering this mode and reuse the same image on the HUD.
@@ -58,14 +60,14 @@ export function createWheel(items, canvas) {
   function build() {
     root = document.createElement('div');
     root.id = 'action-wheel';
-    const hub = Array.from({length: 8}, (_, i) => pt(128, (i+.5) * STEP / 2)).join(' ');
+    const hub = Array.from({length: items.length*2}, (_, i) => pt(128, (i+.5) * STEP / 2)).join(' ');
     const plates = items.map((item, i) => {
-      const a = i * STEP, [x,y] = pt(192, a).map(Number), width = i % 2 ? 119 : 150;
+      const a = i * STEP, [x,y] = pt(192, a).map(Number), width = i % 2 ? 113 : 130;
       return `<g class="segment">
-        <path class="plate" d="M${edge(276,a)} L${edge(138,a,-1)} Z"/>
-        <path class="rim" d="M${edge(278,a)}"/>
+        <path class="plate" d="M${edge(276,a,STEP)} L${edge(138,a,STEP,-1)} Z"/>
+        <path class="rim" d="M${edge(278,a,STEP)}"/>
         <image ${icons[i] ? `href="${icons[i]}"` : ''} x="${x-width/2}" y="${y-width/4-10}" width="${width}" height="${width/2}"/>
-        <text class="key" x="${x-24}" y="${y+42}">${keyLabel('weapon'+(i+1))}</text>
+        <text class="key" x="${x-24}" y="${y+42}"></text>
         <text class="count" x="${x+21}" y="${y+42}"></text>
       </g>`;
     }).join('');
@@ -86,12 +88,13 @@ export function createWheel(items, canvas) {
       segment.classList.toggle('on', i === index);
       const [x, y] = pt(9, i * STEP);
       segment.style.transform = i === index ? `translate(${x}px,${y}px)` : '';
-      segment.querySelector('.count').textContent = items[i].ammo;
+      segment.querySelector('.key').textContent = keyLabel(i ? 'weapon'+i : 'unarmed');
+      segment.querySelector('.count').textContent = items[i].melee ? '' : items[i].ammo;
     });
     const item = items[index];
-    label.textContent = '무기 ' + (index + 1);
+    label.textContent = item.melee ? '맨손' : '무기 ' + index;
     name.textContent = item.name;
-    ammo.textContent = item.ammo + ' / ' + item.mag;
+    ammo.textContent = item.melee ? '' : item.ammo + ' / ' + item.mag;
   }
   function point(angle) {
     pip.setAttribute('transform', `rotate(${angle * 180 / Math.PI}) translate(0 -106)`);
@@ -108,6 +111,7 @@ export function createWheel(items, canvas) {
     show(i) {
       if (opened) return;
       if (!root) build();
+      root.querySelector('.hint').textContent = keyLabel('weapon') + ' 놓아 선택';
       opened = true; select(i);
       root.classList.add('open');
       canvas.classList.add('wheel-backdrop');

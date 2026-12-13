@@ -1,5 +1,6 @@
 import {drawStreamBridge} from '../assets/models/banpo-stream-bridge/model.js';
 import { REACT_R, STUN, reactCar, relaxCar } from './traffic-react.js';
+import { throughTraffic, replaceLaneStandIns } from './traffic-lanes.js';
 import {streamDeckIds,streamWalk,streamWaterBase} from './banpo_stream_profile.js';
 import { applyRoadEdits } from './blender-roads.js';
 import { drawHardware } from '../assets/models/street-and-lift/draw.js';
@@ -8,7 +9,7 @@ import { drawBlenderBuilding } from './blender-buildings.js';
 import { addStreetLamps } from './streetscape.js';
 import { withJamwonInlet } from './river-water.js';
 import { height as perstigeHeight, panels as perstigePanels } from '../assets/models/perstige/panels.js';
-import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty } from './fleet.js';
+import { fleetInstances, vehicleContacts, vehicleSize, vehicleShadows, isCarBody, plateColor, seoulPaint, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty } from './fleet.js';
 import { CAR_SPECS, banpoTrafficBody, banpoParkedBody } from './cars/specs.js';
 // Generic city layer from OpenStreetMap: everything not claimed by a detailed place module.
 import { pointInPoly, polyBBox, polyArea } from './physics.js';
@@ -1343,7 +1344,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
   // OSM trees
   for (const [x, z] of osm.trees) streetscape.tree(x, z, { kind: 'zelkova' });
   log(`city: ${nb} buildings, ${roads.length} roads; ${roadStats.junctions} junctions, ${roadStats.signalised} signalised (${roadStats.renderedSignalised} unclaimed), ${roadStats.quads} road-detail quads`);
-  return { buildingAt, onRoad, roads, roadStats, junctions: layout.junctions, poleSites, crossingSites };
+  return { buildingAt, onRoad, roads, trafficRoads: osm.roads, roadStats, junctions: layout.junctions, poleSites, crossingSites };
 }
 
 function norm(x, z) { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; }
@@ -1354,14 +1355,19 @@ function segDist(x, z, a, b) {
 }
 
 // moving traffic on major ground roads (instanced)
-export function createTraffic(K, roadsInfo, n = 160) {
+export function createTraffic(K, roadsInfo, n = 160, areaBox = null) {
   const { THREE } = K, rnd = K.rand(7);
   n = Math.max(0, Math.floor(n));
   if (!n) return null;
-  const major = r => MAJOR.has(r.hw) && !r.tunnel && !r.bridge && !(r.layer > 0);
-  const lanes = r => r.lanes || (r.oneway ? Math.max(1, Math.round(r.width / 3.3)) : Math.max(2, Math.round(r.width / 6.6) * 2));
-  const cars = [], routes = [];
-  const counts = { cars: 0, taxis: 0, cityBuses: 0, villageBuses: 0, junctions: 0, junctionVehicles: 0 };
+  // Only give traffic to streets on this page, including the lanes drawn by
+  // place modules. Leave a margin inside areas.js's 220 m outdoor apron.
+  const margin = K._?.deckVisibility ? 30 : 190;
+  const bounds = areaBox?.map((v,i) => v + (i<2 ? -margin : margin));
+  const inside = (x,z) => !bounds || (x>=bounds[0] && z>=bounds[1] && x<=bounds[2] && z<=bounds[3]);
+  const major = r => MAJOR.has(r.hw) && !r.tunnel && !r.bridge && !r.layer && !K._?.separateCarriageways?.has(r.id);
+  const lanes = r => r.lanes || (r.oneway ? Math.min(4, Math.max(1, Math.round(r.width / 3.4))) : Math.min(6, Math.max(2, Math.round(r.width / 6.8) * 2)));
+  const cars = [];
+  const counts = { cars: 0, taxis: 0, cityBuses: 0, villageBuses: 0, junctions: 0, junctionVehicles: 0, moving: 0, visibleMoving: 0 };
   function path(pts) {
     const cum = [0];
     for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -1393,13 +1399,13 @@ export function createTraffic(K, roadsInfo, n = 160) {
   const look = K.rand(4111);
   function add(route, t, speed, kind, junction = false) {
     if (cars.length >= n) return;
-    const body = kind === 'bus' ? 'cityBus' : kind === 'minibus' ? 'minibus' : kind === 'taxi' ? (look() < 0.4 ? 'taxi' : 'taxiPrivate') : banpoTrafficBody(look());
+    const body = kind === 'bus' ? 'cityBus' : kind === 'minibus' ? 'minibus' : kind === 'taxi' ? (look() < 0.4 ? 'taxi' : 'taxiPrivate') : route.streamDeck ? 'car' : banpoTrafficBody(look());
     const color = kind === 'bus' ? 0x146dc0 : kind === 'minibus' ? 0x65b82e : kind === 'taxi' ? CAR_SPECS[body === 'taxi' ? 'taxi' : 'taxiPrivate'].fixedColor : seoulPaint(look());
     // Use the drawn bounds before seeding the red-light queues, not only during physics.
     const [width, , length] = vehicleSize(body), hw = width / 2, hl = length / 2;
     const at = typeof t === 'function' ? t(hl) : t;
     if (at === null) return null;
-    const car = { route, t: at, speed, v: speed, cruise: speed, kind, body, color, hl, hw, lat: 0, latT: 0, stun: 0, wait: 0 };
+    const car = { route, t: at, speed, v: speed, cruise: speed, kind, body, color, hl, hw, lat: 0, latT: 0, stun: 0, wait: 0, plateSeed: cars.length + 1 };
     cars.push(car);
     counts[kind === 'bus' ? 'cityBuses' : kind === 'minibus' ? 'villageBuses' : kind === 'taxi' ? 'taxis' : 'cars']++;
     if (junction) counts.junctionVehicles++;
@@ -1407,7 +1413,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
   }
   // Module-owned asphalt still carries city traffic. Trace the actual approach
   // legs across OSM way splits, then join the corresponding receiving lane.
-  const junctions = (roadsInfo.junctions || []).filter(j => j.signal && !j.midblock && j.arms.filter(a => major(a.r)).length >= 3)
+  const junctions = (roadsInfo.junctions || []).filter(j => j.signal && !j.midblock && inside(j.x,j.z) && j.arms.filter(a => major(a.r)).length >= 3)
     .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
   for (const j of junctions) {
     const arms = j.arms.filter(a => major(a.r) && a.length >= 25), main = j.arms.find(a => SIGNAL_ROADS.has(a.r.hw));
@@ -1417,9 +1423,9 @@ export function createTraffic(K, roadsInfo, n = 160) {
       const b = arms.filter(b => b !== a && (!b.r.oneway || !b.incoming))
         .map(b => ({ b, dot: a.dx * b.dx + a.dz * b.dz })).filter(v => v.dot < -0.75)
         .sort((u, v) => u.dot - v.dot)[0]?.b;
-      if (!b || cars.length >= Math.floor(n * 0.7)) continue;
+      if (!b || cars.length >= Math.floor(n * 0.2)) continue;
       const green = Math.abs(main.dx * a.dx + main.dz * a.dz) > 0.72;
-      const route = junctionRoute(a, b, 0); routes.push(route);
+      const route = junctionRoute(a, b, 0);
       const kind = seeded === 0 ? 'bus' : seeded === 1 ? 'taxi' : seeded === 2 ? 'minibus' : 'car';
       const stopAt = hl => Math.max(0, route.entry - a.stopS - hl - 1.5);
       const lead = add(route, green ? route.entry + (route.exit - route.entry) * 0.48 : stopAt, green ? 7 : 0, kind, true);
@@ -1434,34 +1440,19 @@ export function createTraffic(K, roadsInfo, n = 160) {
   }
   // One ordinary car follows the local crossing and its connected street.
   const streamWays=[230071181,604527964,1569146467,604527965].map(id=>roadsInfo.roads.find(r=>r.id===id));
-  if(streamWays.every(Boolean) && cars.length<n){
+  if(streamWays.every(Boolean) && inside(...streamWays[1].pts[0]) && cars.length<n){
     const axis=streamWays.flatMap((r,i)=>i?r.pts.slice(1):r.pts);
     const lane=axis.map(([x,z],i)=>{
       const a=axis[Math.max(0,i-1)],b=axis[Math.min(axis.length-1,i+1)],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       return [x-2*(b[1]-a[1])/length,z+2*(b[0]-a[0])/length];
     });
-    const route=path(lane);route.streamDeck=true;routes.push(route);
+    const route=path(lane);route.streamDeck=true;
     add(route,route.cum[1]+4,5.5,'car');
   }
-  // Background traffic uses unclaimed major ways; the dense junction routes
-  // above are independent of which place module owns the road surface.
-  const ways = roadsInfo.roads.filter(r => major(r) && r.pts.length >= 2)
-    .map(r => ({ r, ...path(r.pts) })).filter(r => r.L > 60);
-  const total = ways.reduce((sum, r) => sum + r.L, 0);
-  while (cars.length < n && total > 0) {
-    let pick = rnd() * total, source = ways[0];
-    for (const r of ways) { if (pick < r.L) { source = r; break; } pick -= r.L; }
-    const r = source.r, count = lanes(r), lane = Math.floor(rnd() * count), dir = r.oneway || lane >= Math.floor(count / 2) ? 1 : -1;
-    const off = -r.width / 2 + (lane + 0.5) * r.width / count;
-    const pts = r.pts.map((p, i) => {
-      const a = r.pts[Math.max(0, i - 1)], b = r.pts[Math.min(r.pts.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      return [p[0] - (b[1] - a[1]) / L * off, p[1] + (b[0] - a[0]) / L * off];
-    });
-    if (dir < 0) pts.reverse();
-    const route = path(pts); routes.push(route);
-    add(route, rnd() * route.L, 9 + rnd() * 5, cars.length % 9 === 0 ? 'taxi' : 'car');
-  }
+  const ways = (roadsInfo.trafficRoads || roadsInfo.roads).filter(r => major(r) && r.pts.length >= 2);
+  throughTraffic(ways, lanes, path, bounds, n-cars.length, rnd, add);
   if (!cars.length) return null;
+  replaceLaneStandIns(K._?.parked || [], [...new Set(cars.map(c => c.route))]);
 
   const fleets = [], deck = K._?.deckVisibility;
   for (const model of [...new Set(cars.map(c => c.body))]) {
@@ -1497,7 +1488,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
     list.forEach((c, i) => {
       c.fleet = meshes; c.halfWheelbase = halfWheelbase; c.halfTrack = halfTrack; c.hl = length / 2; c.hw = width / 2;
       c.radius = radius; c.paint = new THREE.Color(c.color);
-      c.plate = isCarBody(model) ? plateColor(model, cars.indexOf(c) + 1, new THREE.Color()) : null;
+      c.plate = plateColor(model,c.plateSeed,new THREE.Color());
       c.bodyBounds = body; c.wheelRadius = wheelRadius; c.wheelLod = meshes[2].userData.lodDistance ?? 65;
     });
     meshes.forEach((mesh, i) => {
@@ -1509,6 +1500,12 @@ export function createTraffic(K, roadsInfo, n = 160) {
     });
     fleets.push(meshes);
   }
+  const shadows = vehicleShadows(THREE,cars.length);
+  shadows.userData.dynamic = true;
+  shadows.frustumCulled = false;
+  shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  K.scene.add(shadows);
+  const shadowSize = new THREE.Vector3();
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), yaw = new THREE.Quaternion();
   const V = new THREE.Vector3(), up = new THREE.Vector3(0,1,0), S = new THREE.Vector3(1,1,1);
   const leftWheel = new THREE.Quaternion(), flipWheel = new THREE.Quaternion().setFromAxisAngle(up, Math.PI);
@@ -1536,6 +1533,8 @@ export function createTraffic(K, roadsInfo, n = 160) {
   const api = { update, counts, onHonk: null, get near() { return lastNear; }, cars };
   function update(dt, camera, near) {
     deck?.update(camera);
+    counts.moving = counts.visibleMoving = 0;
+    shadows.count = 0;
     const react = near && Number.isFinite(near.x), R2 = REACT_R * REACT_R;
     let boxes = null;
     if (react) { boxes = allNear; boxes.length = 0; for (const o of near.boxes || []) boxes.push(o); for (const o of lastNear) boxes.push(o); }
@@ -1558,6 +1557,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
         nearBoxes.push(box);
         if (reactCar(c, boxes, dt) === 'honk') api.onHonk?.(x, z, c);
       } else if (c.v !== c.cruise || c.lat) relaxCar(c, dt);
+      if (c.v>.1) counts.moving++;
       if (camera) {
         box.min.set(x-c.radius,-gradeLimit-c.radius,z-c.radius);
         box.max.set(x+c.radius,gradeLimit+c.radius,z+c.radius);
@@ -1568,6 +1568,13 @@ export function createTraffic(K, roadsInfo, n = 160) {
       const rx = dz * c.halfTrack, rz = -dx * c.halfTrack;
       wheelContacts(K.phys,x,z,dx,dz,c.halfTrack,c.halfWheelbase,r.streamDeck?streamAsphalt:asphalt,contacts,road);
       const {forward,right,height} = contacts;
+      if (camera) {
+        // The survey limits above were deliberately conservative. Now the
+        // measured height can reject cars below a bridge or raised view.
+        box.min.y = height-c.radius;
+        box.max.y = height+c.radius;
+        if (!frustum.intersectsBox(box)) continue;
+      }
       Q.setFromUnitVectors(up,V.set(-forward*dx-right*dz,1,-forward*dz+right*dx).normalize());
       Q.multiply(yaw.setFromAxisAngle(up,Math.atan2(dx,dz)));
       M.compose(V.set(x,height,z),Q,S);
@@ -1577,6 +1584,7 @@ export function createTraffic(K, roadsInfo, n = 160) {
         box.max.y = Math.max(bodyInWorld.max.y,Math.max(...contacts)+c.wheelRadius);
         if (deck.hides(box)) continue;
       }
+      if (c.v>.1) counts.visibleMoving++;
       const [nearPaint,nearTrim,nearWheels,farWheels,farPaint,farTrim,far2Paint,far2Trim] = c.fleet;
       const eye = camera?.matrixWorld.elements, d2 = eye ? (x-eye[12])**2 + (z-eye[14])**2 : 0;
       // (a little hysteresis, so a car pacing the player at a step does not flip between levels every frame)
@@ -1584,8 +1592,10 @@ export function createTraffic(K, roadsInfo, n = 160) {
       const lod = c.lod = !farPaint || !eye || d2 <= near1**2 ? 0 : d2 <= near2**2 ? 1 : 2;
       const paint = lod === 0 ? nearPaint : lod === 1 ? farPaint : far2Paint, trim = lod === 0 ? nearTrim : lod === 1 ? farTrim : far2Trim;
       paint.setColorAt(paint.count,c.paint);
-      if (c.plate) trim.setColorAt(trim.count,c.plate);
+      c.plate.b = c.v < .1 || c.v < c.cruise - .5 ? 1 : 0;
+      trim.setColorAt(trim.count,c.plate);
       paint.setMatrixAt(paint.count++,M); trim.setMatrixAt(trim.count++,M);
+      if (d2<110**2) shadows.setMatrixAt(shadows.count++,M.scale(shadowSize.set(2*c.hw,1,2*c.hl)));
       if (lod === 2) continue;   // (the far body carries its own wheels)
       const distant = farPaint ? lod > 0 : d2 > c.wheelLod**2;
       const wheels = distant ? farWheels : nearWheels;
@@ -1596,9 +1606,15 @@ export function createTraffic(K, roadsInfo, n = 160) {
         wheels.setMatrixAt(wheels.count++, M);
       }
     }
+    if (shadows.count) {
+      shadows.instanceMatrix.clearUpdateRanges();
+      shadows.instanceMatrix.addUpdateRange(0,16*shadows.count);
+      shadows.instanceMatrix.needsUpdate = true;
+    }
     for (const meshes of fleets) for (const mesh of meshes) {
+      if (!mesh.count) continue;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      if (mesh.count) mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = true;
     }
     const swap = lastNear; lastNear = nearBoxes; nearBoxes = swap;
   }

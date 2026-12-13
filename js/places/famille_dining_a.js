@@ -23,6 +23,9 @@ export function registerFourbCounter(K,s,angle,ground) {
   // The barista stands behind the machine. The player speaks from the open aisle.
   const [x,z]=s.point(1.02,cz-1.03);
   K.interact({place:'famille',shop:'포비',floor:'1F',x,y:0,z,r:1.8,label:'포비 · 직원에게 상품 문의'});
+  // Keep the arrival within speaking distance as the counter moves.
+  const [ax,az] = s.point(1.02,cz-1.6);
+  return { x:ax, y:0, z:az, yaw:Math.atan2(ax-x,az-z) };
 }
 
 export function buildFourb(s) {

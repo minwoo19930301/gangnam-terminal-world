@@ -6,6 +6,9 @@
 // player sits in a car does this module take over: it steps the car, pins the walker to it (so streaming,
 // culling and the address bar follow the car) and places the camera behind it. F gets in near a car and
 // gets out again (F is only the car; flying is G: js/keys.js has every key).
+import { parkingIndex, gap } from './parking.js';
+import { markCar } from '../action/patrol-models.js';
+import { CAR_SPECS } from '../cars/specs.js';
 import { createDriveWorld, carBlockers } from './world.js';
 import { keyLabel } from '../keys.js';
 import { createDriveCar } from './vehicle.js';
@@ -19,22 +22,40 @@ export const DRIVE_SPOTS = [
 ];
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const ENTER_R = 3.4;           // from the car's centre, metres
+const ENTER_R = 2.4;           // from the side or bumper, metres
 const EXIT_KMH = 15;           // getting out above this asks to slow down first
 
 // onHit({vehicle, speed, nx, nz, x, z, tag}): the driven or a parked car hit a wall (speed: m/s into it).
 // carry: the player's car as js/main.js saved it ({x, y, z, heading, kind, color, speed, driving}). It stands in
 // for the parked car of DRIVE_SPOTS when it is in this district; with driving set the player is put straight
 // back in it at that speed (the page was reloaded at a district edge while driving).
-export function createDriving({ THREE, scene, camera, phys, relief, player, osm = null, bounds = null, areaBox = null, spots = DRIVE_SPOTS, carry = null, notice = () => { }, audio = null, walkFov = camera.fov, onHit = null }) {
+export function createDriving({ THREE, scene, camera, phys, relief, player, osm = null, bounds = null, areaBox = null, spots = DRIVE_SPOTS, parked = [], getResponse = () => null, areaId = 'all', carry = null, notice = () => { }, audio = null, walkFov = camera.fov, onHit = null }) {
   const sys = createDriveWorld(phys, { bounds, blockers: osm ? carBlockers(osm) : [], onHit });
   // only the cars whose spot lies inside the loaded district ([west, north, east, south])
   const here = s => !areaBox || (s.x > areaBox[0] && s.x < areaBox[2] && s.z > areaBox[1] && s.z < areaBox[3]);
-  const carried = carry && Number.isFinite(carry.x) && Number.isFinite(carry.z) && here(carry) ? carry : null;
-  // (kind and colour only as the spots have them: the saved values come from the tab's storage)
-  const kinds = new Set(spots.map(s => s.kind)), okColor = c => Number.isFinite(c) || (typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c));
-  const list = carried ? [{ x: carried.x, y: +carried.y || 0, z: carried.z, heading: +carried.heading || 0, kind: kinds.has(carried.kind) ? carried.kind : spots[0].kind, color: okColor(carried.color) ? carried.color : spots[0].color }, ...spots.slice(1)] : spots;
-  const cars = list.filter(here).map((s, i) => createDriveCar({ THREE, scene, phys, relief, sys, ...s, name: '차 ' + (i + 1) }));
+  const indoor = areaId.startsWith('in:') ? areaId : null;
+  const saved = [carry, ...(Array.isArray(carry?.others) ? carry.others : [])]
+    .filter(s => s && Number.isFinite(s.x) && Number.isFinite(s.z));
+  const local = saved.filter(s => (s.indoor ?? null) === indoor && here(s));
+  const carried = local[0] === carry ? carry : null;
+  const away = saved.filter(s => !local.includes(s)).map(({others, t, ...s}) => ({...s, driving:false, speed:0}));
+  const index = parkingIndex(parked, new Set(saved.map(s => s.sourceId).filter(Boolean)));
+  const cars = [];
+  function addCar(s) {
+    const kind = Object.hasOwn(CAR_SPECS,s.kind) || ['van','truck','bus','cityBus','minibus'].includes(s.kind) ? s.kind : 'car';
+    const color = Number.isFinite(s.color) || /^#[0-9a-f]{3,8}$/i.test(s.color) ? s.color : 0xb0202a;
+    const v = createDriveCar({ THREE, scene, phys, relief, sys, kind, color, plateSeed:Number.isFinite(s.plateSeed) ? s.plateSeed : undefined,
+      x:s.x, y:+s.y || 0, z:s.z, heading:+s.heading || 0, name:'차 ' + (cars.length+1) });
+    v.sourceId = s.sourceId;
+    if (s.patrol) markCar(v);
+    cars.push(v);
+    return v;
+  }
+  for (const s of local) addCar(s);
+  spots.forEach((s,i) => {
+    const sourceId = 'street:' + i;
+    if (!indoor && here(s) && !saved.some(c => (c.sourceId ?? 'street:0') === sourceId)) addCar({...s, sourceId});
+  });
   const chase = makeChaseCam(), CC = makeCamCollide(phys, relief);
   const mouse = { orbit: 0, pitch: 0, orbitIdle: 9 };
   const st = { car: null, near: null, steer: 0, autoStop: false, carOff: null };
@@ -48,20 +69,46 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
   }
   function nearest() {
     if (player.fly) return null;
-    let best = null, bd = ENTER_R;
-    for (const v of cars) {
-      const d = Math.hypot(v.pos.x - player.x, v.pos.z - player.z);
-      if (d < bd && Math.abs(v.pos.y - player.y) < 1.2) { bd = d; best = v; }
+    let best = null, score = Infinity;
+    function consider(v) {
+      if (Math.abs(v.pos.y - player.y) >= 1.2) return;
+      const d = gap(v, player);
+      if (d > ENTER_R) return;
+      const dx = player.x-v.pos.x, dz = player.z-v.pos.z;
+      const facing = (dx*Math.sin(player.yaw) + dz*Math.cos(player.yaw)) / (Math.hypot(dx,dz) || 1);
+      const rank = d - .45*(facing || 0);
+      if (rank < score) { score = rank; best = v; }
     }
+    for (const v of cars) consider(v);
+    const patrol = getResponse()?.availableCar;
+    if (patrol) consider(patrol);
+    index.nearby(player, consider);
     return best;
   }
-  let touched = false;   // driven in this page (see snapshot)
+  function promote(v) {
+    if (cars.includes(v)) return v;
+    if (v.setPromoted) {
+      if (v.promoted) return null;
+      v.setPromoted(true);
+      try {
+        return addCar({ ...v.pos, heading:v.heading, kind:v.kind, color:v.color, sourceId:v.id });
+      } catch (e) { v.setPromoted(false); throw e; }
+    }
+    if (!getResponse()?.takeCar(v)) return null;
+    v.sourceId = 'patrol:' + v.group.uuid;
+    cars.push(v);
+    return v;
+  }
+  let lastCar = null, time = 0;
   function enter(v, quiet = false) {
-    st.car = v; touched = true; st.steer = 0; st.autoStop = false; st.carOff = null;
+    st.car = lastCar = v; st.steer = 0; st.autoStop = false; st.carOff = null;
+    st.blend = quiet ? null : { from:camera.position.clone(), rot:camera.quaternion.clone(), t:0 };
     Object.assign(v.controls, { throttle: 0, brake: 0, steer: 0, handbrake: false });
     mouse.orbit = 0; mouse.pitch = 0; mouse.orbitIdle = 9;
     // the boom starts where the walker's eye was, and swings round behind the car
-    const camYaw = quiet ? v.heading : Math.atan2(v.pos.x - player.x, v.pos.z - player.z);
+    // The front door of a bus is almost a full vehicle length from the
+    // chase view. Start the boom at the rear and blend the walker's view once.
+    const camYaw = quiet || v.spec.L > 6 ? v.heading : Math.atan2(v.pos.x - player.x, v.pos.z - player.z);
     chase.reset(syncView(v), camYaw); CC.reset();
     audio?.start();
     if (!quiet) notice(`운전 · ${keyLabel('forward')} 가속 · ${keyLabel('back')} 브레이크/후진 · ${keyLabel('left')}/${keyLabel('right')} 핸들 · ${keyLabel('handbrake')} 핸드브레이크 · ${keyLabel('car')} 내리기`);
@@ -69,7 +116,12 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
   // the walker's spot beside the car: the driver's door (left, +x in the car), else the other side, behind, ahead
   function exitSpot(v) {
     const sh = Math.sin(v.heading), ch = Math.cos(v.heading), side = v.spec.W / 2 + 0.55, end = v.spec.L / 2 + 0.6;
-    const tries = [[side, 0.3], [-side, 0.3], [0, -end], [0, end], [side, -1.2], [-side, -1.2]];
+    const bus = v.kind === 'bus' || v.kind === 'cityBus' || v.kind === 'minibus';
+    const door = bus ? -side : side, front = bus ? end - 2 : .3;
+    const tries = [[door,front],[-door,front],[door,.3],[-door,.3],[0,-end],[0,end]];
+    for (let offset = .9; offset < end; offset += .85) {
+      for (const a of [side,-side]) tries.push([a,-offset],[a,offset]);
+    }
     const pos = { x: 0, z: 0 };
     for (const [a, b] of tries) {
       const x = v.pos.x + a * ch + b * sh, z = v.pos.z - a * sh + b * ch;
@@ -78,16 +130,22 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
       pos.x = x; pos.z = z;
       phys.resolve(pos, player.r, s.y, s.y + player.height, player.step);
       if (Math.hypot(pos.x - x, pos.z - z) > 0.05) continue;
+      if (cars.some(c => c !== v && Math.abs(c.pos.y-s.y)<1.5 && gap(c,pos)<player.r)) continue;
       return { x, y: s.y, z };
     }
-    return { x: v.pos.x, y: v.pos.y + 1.5, z: v.pos.z };   // nowhere to stand: on the roof, then it falls off
+    return null;
   }
-  function leave() {
+  function leave(force = true) {
     const v = st.car; if (!v) return;
+    const p = exitSpot(v);
+    if (!p && !force) {
+      st.autoStop = false;
+      notice('내릴 공간이 없어요. 차를 조금 옮겨 주세요.');
+      return;
+    }
     Object.assign(v.controls, { throttle: 0, brake: 1, steer: 0, handbrake: true });
     st.car = null; st.autoStop = false;
-    const p = exitSpot(v);
-    origTeleport(p.x, p.y, p.z, v.heading + Math.PI);   // the walker looks the way the car faces
+    if (p) origTeleport(p.x, p.y, p.z, v.heading + Math.PI);   // the walker looks the way the car faces
     player.pitch = 0; player.vy = 0; player.fly = false;
     camera.fov = walkFov; camera.updateProjectionMatrix();
     audio?.stop();
@@ -100,13 +158,15 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
   };
 
   // F: returns true when it was used for a car (got in, got out, or the car is stopping to let the player out)
-  function pressF() {
+  function pressF(target) {
     if (st.car) {
       if (Math.abs(st.car.speed) * 3.6 > EXIT_KMH && !st.autoStop) { st.autoStop = true; notice('멈춘 뒤에 내려요 (W/S 누르면 취소)'); return true; }
-      if (Math.abs(st.car.speed) < 0.35) leave(); else st.autoStop = true;
+      if (Math.abs(st.car.speed) < 0.35) leave(false); else st.autoStop = true;
       return true;
     }
-    const v = nearest();
+    const candidate = target || nearest();
+    if (!candidate || player.fly || Math.abs(candidate.pos.y-player.y) > 1.2 || gap(candidate,player) > ENTER_R + .3) return false;
+    const v = promote(candidate);
     if (v) { enter(v); return true; }
     return false;
   }
@@ -122,7 +182,7 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     if (st.autoStop && (w || s)) st.autoStop = false;
     if (st.autoStop) {
       c.brake = 1; c.steer = st.steer = 0; c.handbrake = false;
-      if (Math.abs(v.speed) < 0.35) { leave(); return false; }
+      if (Math.abs(v.speed) < 0.35) { leave(false); return false; }
       return true;
     }
     if (w) { if (v.speed < -1.5) c.brake = w; else c.throttle = w; }
@@ -151,11 +211,21 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     camera.position.set(V.pos.x + st.carOff.x + C.sx, V.pos.y + st.carOff.y + C.sy, V.pos.z + st.carOff.z + C.sz);
     look.set(C.lx, C.ly, C.lz);
     camera.lookAt(look);
+    if (st.blend) {
+      const b = st.blend;
+      b.t = Math.min(1, b.t + dt / .44);
+      const alpha = 1 - b.t*b.t*(3-2*b.t);
+      camera.position.lerp(b.from,alpha);
+      camera.quaternion.slerp(b.rot,alpha);
+      if (b.t === 1) st.blend = null;
+    }
     if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); }
   }
 
   // every frame. Returns true while driving (the caller then skips the walking step and its camera).
   function update(dt, input) {
+    time += dt;
+    index.sync();
     const v = st.car;
     if (v) {
       mouse.orbitIdle += dt;
@@ -168,7 +238,15 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
         audio?.update(v);
       }
     }
-    for (const c of cars) { if (c !== st.car) c.update(dt, false); c.render(); }
+    for (const c of cars) {
+      if (c !== st.car) {
+        const wasDriven = c.driven;
+        // No wheel resampling on vehicles already parked at rest. Draw
+        // their last step even if braking brought the velocity to zero.
+        if (c.update(dt, false) || wasDriven) c.render();
+      } else c.render();
+      c.patrolLights?.(time,camera);
+    }
     if (st.car) { placeCamera(st.car, dt); st.near = null; return true; }
     st.near = nearest();
     return false;
@@ -207,17 +285,18 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     if (Math.abs(sp) > 0.3) v.controls.brake = 0, v.controls.handbrake = false;
     return true;
   }
-  // the player's car (the one of DRIVE_SPOTS[0], wherever it was driven) for js/main.js to keep across reloads
   function snapshot() {
-    const v = st.car || cars[0]; if (!v) return null;
-    // the player's car was left in another district and this page shows the parked one by the terminal: keep the
-    // other one's pose until this one is driven
-    if (carry && !carried && !touched) return null;
-    return { x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2), heading: +v.heading.toFixed(4), kind: v.kind, color: v.color,
-      speed: st.car ? +v.speed.toFixed(2) : 0, driving: !!st.car };
+    const current = st.car || lastCar || (carried && cars[0]);
+    if (!current) return null;
+    const save = v => ({
+      x:+v.pos.x.toFixed(2), y:+v.pos.y.toFixed(2), z:+v.pos.z.toFixed(2), heading:+v.heading.toFixed(4),
+      kind:v.kind, color:v.color, plateSeed:v.plateSeed, sourceId:v.sourceId, patrol:!!v.patrol, indoor,
+      speed:v === st.car ? +v.speed.toFixed(2) : 0, driving:v === st.car,
+    });
+    return { ...save(current), others:[...away, ...cars.filter(v => v !== current).map(save)] };
   }
   return {
-    cars, update, keepOut, prompt, pressF, mouseMove, leave, snapshot, resume, sys,
+    cars, closest:nearest, update, keepOut, prompt, pressF, mouseMove, leave, snapshot, resume, sys,
     doorSpot: exitSpot,   // where the walker stands beside a car's driver's door (js/main.js walks the character there)
     get active() { return !!st.car; },
     get car() { return st.car; },

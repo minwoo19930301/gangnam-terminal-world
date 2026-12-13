@@ -23,6 +23,17 @@ try {
       running:p.walkers.filter(w=>w.flee>0 && w.clip==='run').length};
   });
   assert.equal((await read()).state,'idle');
+  await page.keyboard.press('Digit1');
+  await page.evaluate(() => new Promise(resolve => {
+    const fns = __world.K._.frameFns;
+    let elapsed = 0;
+    const ready = dt => {
+      if ((elapsed += dt) < .3) return;
+      fns.splice(fns.indexOf(ready),1);
+      resolve();
+    };
+    fns.push(ready);
+  }));
   await page.mouse.click(560,340);
   await page.waitForSelector('#response:visible');
   const first = await read();
@@ -39,18 +50,31 @@ try {
   assert.deepEqual(await read(),paused);
   await page.locator('#settings .resume').click();
   await page.waitForFunction(() => __world.character.response.audible);
-  await page.waitForFunction(() => __world.character.response.state==='arrived');
+  await page.waitForFunction(() => __world.character.response.state==='pursuing');
   const arrival = await read();
   console.log('arrival',arrival);
   assert.equal(!!arrival.siren,false);
   assert.ok(arrival.distance<first.distance);
-  assert.equal(await page.locator('#response span').innerText(),'경찰 도착');
+  assert.equal(await page.locator('#response span').innerText(),'경찰 추격 중');
+  await page.waitForFunction(() => __world.character.response.officer?.clip==='run');
   if (process.argv[2]) await page.screenshot({path:process.argv[2]});
+  const id = await page.evaluate(() => {
+    const {drive, player, character:{response}} = __world;
+    const vehicle = response.availableCar;
+    Object.assign(player,drive.doorSpot(vehicle));
+    return vehicle.group.uuid;
+  });
+  await page.waitForFunction(() => __world.drive.near === __world.character.response.availableCar);
+  await page.keyboard.press('KeyF');
+  await page.waitForFunction(() => __world.drive.active);
+  assert.equal(await page.evaluate(() => __world.drive.car.group.uuid),id);
+  assert.ok(await page.evaluate(() => __world.drive.car.patrol && !__world.character.response.car));
+  assert.equal((await read()).state,'pursuing');
   await page.evaluate(()=>{const p=__world.player;p.teleport(p.x,p.y,p.z,p.yaw);});
   await page.locator('#response').waitFor({state:'hidden'});
   assert.equal((await read()).state,'idle');
   assert.deepEqual(errors,[]);
-  console.log('OK: street reactions, patrol and audio, pause, resume, arrival and reset');
+  console.log('OK: street reactions, patrol and audio, pause, resume, running pursuit, car handoff and reset');
 } finally {
   await browser?.close();
   server.close();

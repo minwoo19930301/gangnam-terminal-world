@@ -145,14 +145,28 @@ export function carBuilder(THREE) {
     }
     const pyF = clamp((gy0 + iy1) / 2, f.yBot + 0.14, gy0 - 0.085);
     const [pw, ph] = plateSize(s), px = pw / 2, py = ph / 2;
-    k.capPatch(parts.get('plate'), 1, -px, px, pyF - py, pyF + py, 2, 1, 0.014, W, [0, 0, 1, 1]);
+    // Two separate patches keep texture derivatives local to their atlas cells.
+    // Commercial numbers stack the suffix under the letters.
+    function numberPlate(end,y,off) {
+      const prefix = parts.get(end===1 ? 'plate' : 'plate_r'), digits = parts.get('plate_digits');
+      if (s.taxiPlate) {
+        const v = .56, split = y-py+v*ph;
+        k.capPatch(prefix,end,-px,px,split,y+py,2,1,off,W,[0,v,1,1]);
+        k.capPatch(digits,end,-px,px,y-py,split,2,1,off,W,[0,0,1,v]);
+      } else {
+        const u = 134/256, split = end*(u*pw-px);
+        k.capPatch(prefix,end,end>0 ? -px : split,end>0 ? split : px,y-py,y+py,2,1,off,W,[0,0,u,1]);
+        k.capPatch(digits,end,end>0 ? split : -px,end>0 ? px : split,y-py,y+py,2,1,off,W,[u,0,1,1]);
+      }
+    }
+    numberPlate(1,pyF,.014);
     if (hi) k.capPatch(trim, 1, -px - 0.01, px + 0.01, pyF - py - 0.01, pyF + py + 0.01, 2, 1, 0.009, W);
     // rear: plate in a recess, black lower valance, exhausts, reflectors
     const [ty0, ty1] = anchors.tailY;
     const pyR = s.bed ? r.yBot + 0.2 : lerp(ty0, ty1, 0.25) - 0.13;
-    if (hi) k.capPatch(trim, -1, -px - 0.1, px + 0.1, pyR - py - 0.024, pyR + py + 0.024, 3, 1, 0.003, W);
+    if (hi) k.capPatch(trim, -1, -px - 0.009, px + 0.009, pyR - py - 0.006, pyR + py + 0.006, 3, 1, 0.009, W);
     // the rear plate is its own part: a driven car lights it (the licence-plate lamp)
-    k.capPatch(parts.get('plate_r'), -1, -px, px, pyR - py, pyR + py, 2, 1, 0.012, W, [0, 0, 1, 1]);
+    numberPlate(-1,pyR,.012);
     // the licence-plate lamp: a short lit bar under the lip above the plate
     k.capPatch(parts.get('lamp_plate'), -1, -0.11, 0.11, pyR + py + 0.008, pyR + py + 0.021, 2, 1, 0.013, W);
     if (hi && s.bed) {

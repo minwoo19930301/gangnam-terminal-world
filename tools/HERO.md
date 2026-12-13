@@ -22,6 +22,8 @@
 blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage face --out /tmp/hero-face
 # 모델 만들기
 blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage build --out assets/characters/minjun
+# 기존 텍스처를 유지하면서 메시와 hero.json만 다시 만들기
+blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage mesh --out assets/characters/minjun
 # 텍스처만 다시 만들기
 blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage tex --out assets/characters/minjun
 ```
@@ -36,9 +38,11 @@ blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage tex --o
   - 얼굴을 넓고 턱을 부드럽게 했습니다. 광대를 넓히고, 볼살을 조금 빼고, 턱끝을 짧게 했습니다.
   - 콧대를 낮추고 코끝을 둥글게, 아래로 조금 내렸습니다.
   - 아시아 macro의 두꺼운 입술을 얇게 하고 뒤로 넣었습니다. 얇아진 입술이 벌어지지 않게 가운데를 다시 붙였습니다.
-  - 윗눈꺼풀을 조금 두껍게 하고 눈을 조금 더 뜨게 했습니다. 눈 밑 지방은 줄였습니다.
+  - 양쪽 윗눈꺼풀의 높이에 미세한 차이를 주고 눈 밑의 볼륨을 살렸습니다.
   - `--face '{}'`로 돌리면 macro만 씁니다. 바꿔 볼 때 비교 기준으로 씁니다.
-- 피부 정점 색: 머리카락 아래 두피와 입술이 맞닿는 선을 어둡게 칠합니다. 머리카락 카드의 틈으로 맨살이 보이지 않고, 입이 닫힌 선으로 보입니다.
+- `refine_face`에서 턱과 목, 볼의 윤곽에 면을 추가하고 눈썹을 이마 곡면에 맞춥니다. 눈을 뜬 자세의 아래 눈꺼풀만 둥글게 다듬어 눈을 감았을 때 원래처럼 위아래가 맞닿습니다.
+- 피부 정점 색에는 머리카락 아래 두피와 입술이 맞닿는 선, 턱과 귀 주변의 그림자를 담습니다. 턱과 귀 주변은 표면에서 반경 46 mm 안에서 빛을 가리는 정도를 계산합니다.
+- `fringe`는 가장 가까운 단계에만 앞머리 잔가닥을 추가합니다. 두 번째 UV 타일에 가닥의 너비와 길이 방향을 기록해 `hero-mat.js`에서 끝을 부드럽게 처리합니다. 이 단계는 게임용 메시를 만들 때 적용되므로 정면과 옆모습은 `hero_shots.mjs`로 확인합니다.
 - 텍스처: 입술은 피부보다 조금 짙은 장밋빛 갈색, 입 안은 짙은 적갈색, 홍채는 붉은 기 없는 짙은 갈색입니다.
 - 자산: `young_asian_male` 피부, `high-poly` 눈(`brown`), `eyebrow010`, `eyelashes01`, `short02`, `male_casualsuit05`, `shoes05`. 옷의 delete group이 옷 아래 몸을 지웁니다.
 
@@ -61,8 +65,8 @@ blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage tex --o
 ## 상세도와 크기
 
 - 상세도 1·2는 Decimate로 줄입니다. 비율은 `LOD_RATIO`에 있습니다.
-- 삼각형 수: 29,676 / 6,718 / 2,182.
-- 내려받는 크기: 모두 약 3.3 MB(glb 1.54 MB). 이전 모델은 6.1 MB였습니다.
+- 거리별 삼각형 수는 38,424개, 7,205개, 2,399개입니다.
+- 텍스처를 포함한 파일 크기는 약 3.81 MB이며 이 중 GLB가 2.01 MB입니다.
 
 ## 확인
 

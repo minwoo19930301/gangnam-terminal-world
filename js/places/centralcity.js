@@ -590,13 +590,14 @@ function buildPlace(K,facadeGround=relief) {
     const op=OPS[index%OPS.length], variant=index%20, premium=variant===16||variant===17, tour=variant>=18;
     const body=premium?0x2e3135:op.c, stripe=tour?0xd2232a:op.stripe;
     const [x,z]=P(s,t);
-    K.vehicle({x,z,rotY:face,kind:'bus',color:body,label});
-    for(const side of [-1,1]) {
-      lbox(s+side*1.263,t,0.026,11.65,tour?0.72:0.96,tour?0.7:0.4,premium?0xaaa69b:stripe,{solid:false});
-      lsign(tour?'은하수고속관광':op.n,s+side*1.29,t,0.69,4.3,0.26,side<0?'N':'S',
-        {bg:null,fg:premium?'#efeee8':'#373d3e',pxPerM:70});
-    }
-    lbox(s,t,2.46,11.7,3.16,0.25,body,{solid:false});
+    K.vehicle({x,z,rotY:face,kind:'bus',color:body,label,decorate(){
+      for(const side of [-1,1]) {
+        lbox(s+side*1.263,t,0.026,11.65,tour?0.72:0.96,tour?0.7:0.4,premium?0xaaa69b:stripe,{solid:false});
+        lsign(tour?'은하수고속관광':op.n,s+side*1.29,t,0.69,4.3,0.26,side<0?'N':'S',
+          {bg:null,fg:premium?'#efeee8':'#373d3e',pxPerM:70});
+      }
+      lbox(s,t,2.46,11.7,3.16,0.25,body,{solid:false});
+    }});
   };
   const PITCH = 3.6;
   const bays = BOARDING_DOORS;

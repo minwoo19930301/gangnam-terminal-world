@@ -1,5 +1,5 @@
 // Run: node tests/apartment-windows.mjs
-// Compare the normal street framebuffer with just apartment emission switched off.
+// Compare the street framebuffer with the distant wall bake or just emission switched off.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {serve} from './serve.mjs';
@@ -25,7 +25,12 @@ try {
       const {apartmentNight}=await import('/js/apartment-windows.js');
       const uniform=apartmentNight(w.K), saved=uniform.value, gl=w.renderer.getContext();
       const overrides=[];
-      if(select)w.scene.traverse(o=>{
+      const facade=select==='daylight', grids=[];
+      if(facade)w.scene.traverse(o=>{
+        const grid=o.geometry?.attributes?.facadeGrid;
+        if(grid)grids.push([grid,grid.array.slice()]);
+      });
+      else if(select)w.scene.traverse(o=>{
         if(!o.isMesh)return;
         const previous=o.onBeforeRender;
         overrides.push([o,previous]);
@@ -35,7 +40,14 @@ try {
         };
       });
       let level=saved;
-      function snapshot(amount){
+      function snapshot(amount,flat=false){
+        // Zero-width returns use solid render. Compare these with the
+        // daytime bake on identical geometry while GLBs are held back.
+        for(const [grid,original] of grids){
+          if(flat)grid.array.fill(0);
+          else grid.array.set(original);
+          grid.needsUpdate=true;
+        }
         level=amount;
         uniform.value=level;
         w.renderer.render(w.scene,w.camera);
@@ -48,16 +60,24 @@ try {
         // its geometry inside onBeforeRender, which shows one frame later. Draw that frame first
         // so the stability check compares two renders of the same settled scene.
         snapshot(saved);
-        const normal=snapshot(saved), baseline=snapshot(0), repeated=snapshot(saved);
+        const normal=snapshot(saved), baseline=snapshot(0,true), repeated=snapshot(saved);
         let lit=0, unstable=0;
         for(let i=0;i<normal.length;i+=4){
-          if(normal[i]-baseline[i]>12)lit++;
+          if((facade?baseline[i]-normal[i]:normal[i]-baseline[i])>12)lit++;
           if(Math.abs(repeated[i]-normal[i])>2)unstable++;
         }
         return {intensity:saved,lit,unstable};
-      }finally{for(const [o,previous] of overrides)o.onBeforeRender=previous;uniform.value=saved;}
+      }finally{
+        for(const [grid,original] of grids){grid.array.set(original);grid.needsUpdate=true;}
+        for(const [o,previous] of overrides)o.onBeforeRender=previous;
+        uniform.value=saved;
+      }
     },[mode,select]);
   }
+  const bake=await difference('day','daylight');
+  assert.equal(bake.intensity,0);
+  assert.ok(bake.lit>1000,JSON.stringify(bake));
+  assert.equal(bake.unstable,0);
   const distant=await difference('night','silhouette');
   release();
   await page.waitForFunction(()=>__world.scene.children.some(o=>o.visible&&o.userData.re?.id==='apt-a10023673'),
@@ -92,7 +112,7 @@ try {
   assert.ok(painted.lit>250,JSON.stringify(painted));
   assert.equal(painted.unstable,0);
   assert.deepEqual([...errors,...await page.evaluate(()=>__world.errors)],[]);
-  console.log(JSON.stringify({standIns:distant,streamed:near,batched,painted,day}));
+  console.log(JSON.stringify({bake,standIns:distant,streamed:near,batched,painted,day}));
 }finally{
   await browser.close();await new Promise(resolve=>server.close(resolve));
 }

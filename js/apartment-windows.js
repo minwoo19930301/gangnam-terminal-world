@@ -12,10 +12,54 @@ export function apartmentNight(K) {
   return nightLevels.get(K);
 }
 
+// Replace only the albedo of the temporary walls. Use the same grid as the
+// night pass, including the phase of the window mullions. Leave roofs solid.
+const distantFacade = `
+  float bayLight = 1.;
+  if (abs(vAptNormal.y)>.25) {
+    diffuseColor.rgb *= vec3(.50,.54,.54);
+  } else if (facadeReady && abs(vFacadeGrid.z)>.5) {
+    vec2 bay = vFacadeGrid.xy;
+    float wall = floor(dot(vAptPoint.xz,normalize(vAptNormal.xz))*.5);
+    vec2 shift = mod(vec2(wall, floor(wall*.37)),8.);
+    vec3 tile = texture2D(facadeMap,(bay+shift)/8.).rgb;
+    // Cool glazing catches more sky in an oblique view. Muted stone or
+    // warm render and different positions of the piers distinguish wings.
+    float sky = 1. - abs(dot(normalize(cameraPosition-vAptPoint),vAptNormal));
+    float blue = smoothstep(.01,.12,tile.b-tile.r);
+    tile += blue*(.055 + .15*sky*sky)*vec3(.61,.81,1.);
+    float finish = fract(wall*.38197);
+    tile *= mix(vec3(.82,.95,1.14),vec3(1.15,1.05,.91),finish);
+    float edge = min(bay.x,vFacadeGrid.z-bay.x);
+    float cap = vFacadeGrid.w-bay.y;
+    if (vFacadeGrid.z>0.) {
+      // Give taller wings a vertical stair core with a narrow light. Keep
+      // light out of its cladding in the evening pass, too.
+      if (vFacadeGrid.w>14. && vFacadeGrid.z>=3. && finish<.81) {
+        float centre = floor(vFacadeGrid.z*(finish<.4?.3:.68))+.5;
+        float d = abs(bay.x-centre);
+        float pane = 1.-smoothstep(.11,.16,d);
+        float core = 1.-smoothstep(.49,.55,d);
+        vec3 render = mix(vec3(.44,.41,.36),vec3(.73,.74,.75),finish);
+        render *= .78+.22*smoothstep(.16,.21,d);
+        tile = mix(tile,render,core*(1.-pane));
+        bayLight = 1.-core*(1.-pane);
+      }
+      // A paired stone band frames the uppermost storey.
+      if (cap<1.14 && cap>.85) tile *= mix(vec3(.5,.57,.66),vec3(.89,.78,.63),finish);
+      // Slim, continuous returns on both corners and a coping at the top.
+      tile = mix(vec3(.76,.74,.70),tile,smoothstep(0.,.12,edge));
+      tile *= .87+.13*smoothstep(.12,.23,edge);
+      tile = mix(vec3(.69,.70,.69),tile,smoothstep(.09,.16,cap));
+    }
+    diffuseColor.rgb *= tile * (.74+.26*smoothstep(0.,2.,bay.y));
+  }
+`;
+
 // Reuse the existing facade draw. "paint" uses the apartment texture's authored
 // glazing rectangles; "glass" follows native glazing; "silhouette" supplies
 // matching scale to otherwise blank low-detail tower walls.
-export function lightApartmentWindows(material, night, mode, atlasLayer) {
+export function lightApartmentWindows(material, night, mode, atlasLayer, facade) {
   const compile = material.onBeforeCompile, priorKey = material.customProgramCacheKey();
   const mapped = mode==='paint', mixed = mode==='batch', shell = mode==='silhouette';
   material.customProgramCacheKey = () => priorKey+'|apartment:'+mode+':'+(atlasLayer??'');
@@ -23,19 +67,26 @@ export function lightApartmentWindows(material, night, mode, atlasLayer) {
     compile.call(this,shader,renderer);
     shader.uniforms.apartmentNight = night;
     const varying = 'varying vec3 vAptPoint;\nvarying vec3 vAptNormal;\n'+
+      (shell?'varying vec4 vFacadeGrid;\n':'')+
       (mixed?'varying float vAptGlass;\n':'');
-    shader.vertexShader = varying+(mixed?'attribute float apartmentGlass;\n':'')+shader.vertexShader;
+    shader.vertexShader = varying+(mixed?'attribute float apartmentGlass;\n':shell?'attribute vec4 facadeGrid;\n':'')+shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       vAptPoint = (modelMatrix * vec4(transformed,1.)).xyz;
       vAptNormal = normalize(mat3(modelMatrix) * normal);
-      ${mixed?'vAptGlass = apartmentGlass;':''}`);
+      ${mixed?'vAptGlass = apartmentGlass;':shell?'vFacadeGrid = facadeGrid;':''}`);
     shader.fragmentShader = varying+'uniform float apartmentNight;\n'+shader.fragmentShader;
-    const active = atlasLayer!==undefined ? ' && abs(vLayer-'+Number(atlasLayer).toFixed(1)+')<.25' : mixed ? ' && vAptGlass>.99' : shell ? ' && vAptPoint.y>2.4' : '';
+    if (shell) {
+      shader.uniforms.facadeMap = facade;
+      shader.uniforms.facadeReady = {get value(){return Boolean(facade.value);}};
+      shader.fragmentShader = 'uniform sampler2D facadeMap;\nuniform bool facadeReady;\n' +
+        shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n'+distantFacade);
+    }
+    const active = atlasLayer!==undefined ? ' && abs(vLayer-'+Number(atlasLayer).toFixed(1)+')<.25' : mixed ? ' && vAptGlass>.99' : shell ? ' && vAptPoint.y>2.4 && abs(vFacadeGrid.z)>.5' : '';
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
       if (apartmentNight>0. && abs(vAptNormal.y)<.25${active}) {
         vec2 n=normalize(vAptNormal.xz);
         float face=floor(dot(vAptPoint.xz,n)*.5);
-        vec2 unit=${mapped?'vMapUv':'vec2(dot(vAptPoint.xz,vec2(n.y,-n.x))/3.5,(vAptPoint.y+.15)/3.0)'};
+        vec2 unit=${mapped?'vMapUv':shell?'vFacadeGrid.xy':'vec2(dot(vAptPoint.xz,vec2(n.y,-n.x))/3.5,(vAptPoint.y+.15)/3.0)'};
         vec2 f=fract(unit), edge=max(fwidth(unit),vec2(.003));
         vec2 cell=floor(unit)+vec2(face*3.,face);
         // Small-integer modular hashing keeps identical frames stable across GPUs.
@@ -56,7 +107,7 @@ export function lightApartmentWindows(material, night, mode, atlasLayer) {
         shade*=mix(1.,.57,step(22.,seed)*smoothstep(.43,.50,f.x));
         vec3 lamp=seed<19.?vec3(1.,.81,.59):seed<31.?vec3(.85,.85,.77):vec3(1.,.65,.36);
         float lit=step(seed,45.)*(.33+.40*fract(seed*.137));
-        outgoingLight+=lamp*(apartmentNight*lit*mask*shade);
+        outgoingLight+=lamp*(apartmentNight*lit*mask*shade${shell?'*bayLight':''});
       }
       #include <opaque_fragment>`);
   };

@@ -135,6 +135,7 @@ export const HOLDS = {
   pistol: { id: 'pistol', firearm: true, two: false, left: LEFT_IN_GUN, muzzle: [0, 0.0292, 0.119], aim: [0.5, -0.048, 0], kick: 1, slide: [0, 0.09, 0.03], mag: [0.03, -0.16, -0.06] },
   shotgun: { id: 'shotgun', firearm: true, two: true, bladed: 0.8, left: underGrip(0.272, -0.0142, 0.012), muzzle: [0, 0.04, 0.62], aim: [0.25, -0.105, -0.1], kick: 2.4, slide: [0.2, 0.42, 0.07], pump: true, mag: [0.045, -0.07, 0.05] },
   rifle: { id: 'rifle', firearm: true, two: true, bladed: 0.72, left: underGrip(0.275, 0.0128, 0.015), muzzle: [0, 0.034, 0.641], aim: [0.225, -0.125, -0.1], kick: 0.6, slide: [0, 0.06, 0.03], mag: [0.045, -0.2, 0.1] },
+  launcher: { id: 'launcher', firearm: true, two: true, bladed: .7, left: underGrip(.14, -.004, .025), muzzle: [0, .074, .79], butt: [0, -.024, -.17], aim: [.22, -.10, -.12], kick: 1.65, mag: [.025, .075, .34] },
   sniper: { id: 'sniper', firearm: true, two: true, bladed: 0.75, left: underGrip(0.25, -0.037, 0.022), muzzle: [0, 0.028, 0.862], aim: [0.27, -0.125, -0.1], kick: 2.8, slide: [0.3, 0.6, 0.06], scopeY: 0.092, mag: [0.045, -0.11, 0.09] },
 };
 // The middle of a gun's butt plate in the gun frame, read off the model: the rearmost 12 mm of it.

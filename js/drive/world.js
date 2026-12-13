@@ -147,8 +147,8 @@ export function createDriveWorld(phys, { bounds = null, grip = 1, onHit = null, 
     resolveCircle(q, r, y) {
       pos.x = q.x; pos.z = q.z;
       phys.resolve(pos, r, y, y + BODY_H, CLIMB);
-      if (y < 3) pushOffOutlines(pos, r);
-      const wx = pos.x, wz = pos.z, ref = dynamic.length && y < 3 ? pushOffBoxes(pos, r) : null;
+      if (Math.abs(y) < 3) pushOffOutlines(pos, r);
+      const wx = pos.x, wz = pos.z, ref = dynamic.length ? pushOffBoxes(pos, r) : null;
       const dx = pos.x - q.x, dz = pos.z - q.z, d = Math.hypot(dx, dz);
       out.hit = d > 1e-6; out.tag = !out.hit ? null : ref && Math.hypot(pos.x - wx, pos.z - wz) > 1e-6 ? 'car' : 'wall';
       out.ref = out.tag === 'car' ? ref : null;

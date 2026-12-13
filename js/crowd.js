@@ -17,6 +17,7 @@ import { lookFor } from './people-look.js';
 import { addCarry, carryType, gripAdjustment } from './people-carry.js';
 import { BONES, BONE_INDEX, REST, makeRig } from './character/rig.js';
 import { streetLook } from './seoul-wardrobe.js';
+import { surfacePars } from './character/surface.js';
 
 const base = new URL('../assets/models/people/', import.meta.url);
 const isFile = base.protocol === 'file:';
@@ -205,9 +206,9 @@ function library(THREE, street = false) {
     const carry = street && carryType(m);
     const entry = {
       model: m, bones, geometry: build(false), far: build(true),
-      material: material(THREE, bones, palette, map, false, carry),
+      material: material(THREE, bones, palette, map, false, carry, m.style),
     };
-    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true, carry); } });
+    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true, carry, m.style); } });
     return entry;
   });
   cache.set(THREE, lib);
@@ -245,7 +246,7 @@ export function prepareCrowdRun(THREE) {
 }
 
 // rigid: no terrain lift per vertex (js/banpo_relief.js), for a person whose parent already stands on the relief
-function material(THREE, bones, palette, map, rigid, carry) {
+function material(THREE, bones, palette, map, rigid, carry, style) {
   const street = !!carry;
   // A cutout only for eyebrows/hair tiles. The body and clothing are opaque in the same instanced draw.
   const m = new THREE.MeshLambertMaterial({ map, ...(street ? { alphaTest: .43 } : {}) });
@@ -256,9 +257,12 @@ function material(THREE, bones, palette, map, rigid, carry) {
     shader.uniforms.crowdBones = { value: bones };
     shader.uniforms.crowdTime = crowdClock;
     shader.uniforms.peoplePalette = { value: palette };
+    if (street) shader.uniforms.buttonFront = { value: style === 'shirt' || style === 'blouse' };
     shader.vertexShader = `attribute vec4 skinIndex;
 attribute vec4 skinWeight;
 attribute float role;
+varying float vPeopleRole;
+varying vec3 vFigureRest;
 attribute float look;
 // x first frame * 100 + frames, y browsing sway (radians), z phase (cycles), w cycles per second.
 // Packed: a vertex shader has 16 attribute slots and the instance matrix takes four.
@@ -288,6 +292,8 @@ mat4 crowdSkin(float frame) {
         mat3 limbRotation = mat3(crowdA) * (1.0 - crowdBlend) + mat3(crowdB) * crowdBlend;
         objectNormal = normalize(limbRotation * objectNormal);
         int peopleRole = int(role + 0.5);
+        vFigureRest = position;
+        vPeopleRole = role;
         ${carry === 9 ? 'if (peopleRole == 9) objectNormal = normalize(mix(normal, objectNormal, .2));' : ''}
         // Browsing: a slow look along the display, a few seconds each way.
         float crowdYaw = crowdAnim.y * sin(crowdTime * .33 + crowdAnim.z * 6.2832);
@@ -323,11 +329,32 @@ mat4 crowdSkin(float frame) {
           vPeopleTint = texelFetch(peoplePalette, ivec2(col, peopleRow), 0).rgb;
         }
         `);
-    shader.fragmentShader = `varying vec3 vPeopleTint;
+    shader.fragmentShader = `varying float vPeopleRole;
+varying vec3 vPeopleTint;
 varying float vPeopleGrey;
 ` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         if (vPeopleGrey < 0.) diffuseColor = vec4(vPeopleTint, 1.);
         else diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * vPeopleTint;`);
+    if (street) shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', surfacePars + '\nuniform bool buttonFront;\nvoid main() {')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (vViewPosition.z < 15.) {
+          int part = int(vPeopleRole + .5);
+          if (part == 1) complexion(diffuseColor.rgb);
+          if (part == 2) totalEmissiveRadiance += .72 * strandSheen(normal, normalize(vViewPosition));
+          if (part == 3 || part == 4) fabricDetail(diffuseColor.rgb,normal);
+          // Stitching and buttons on the front of the shirt. Fade to the atlas
+          // as the diameter of a button drops below a pixel.
+          if (buttonFront && part == 3) {
+            vec3 p = vFigureRest;
+            float front = smoothstep(.052,.097,p.z) * smoothstep(.94,.98,p.y) * (1. - smoothstep(1.316,1.329,p.y));
+            float fade = 1. - smoothstep(.005,.012,fwidth(p.x));
+            float d = length(vec2(p.x, mod(p.y-.947,.08)-.04));
+            float button = 1. - smoothstep(.003,.006,d);
+            diffuseColor.rgb *= 1. + front*fade*(.33*fold((p.x+.013)/.0035) - .38*bell((d-.006)/.002));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.38,.35,.29), front*fade*button);
+          }
+        }`);
   };
   return m;
 }

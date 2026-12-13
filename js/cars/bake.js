@@ -14,7 +14,7 @@ import { WHITE_UV, ATLAS, plateCell } from './materials.js';
 
 // slot -> [colour (sRGB hex of the source material, times the vertex colour), roughness, metalness]
 const SLOT = {
-  trim: [0x0b0b0c, 0.32, 0], matte: [0xffffff, 0.82, 0], metal: [0xffffff, 0.28, 1], glass: [0x0b1115, 0.05, 0],
+  trim: [0x0b0b0c, 0.32, 0], matte: [0xffffff, 0.82, 0], metal: [0xffffff, 0.24, 1], glass: [0x12252c, 0.055, 0],
   lens: [0xffffff, 0.12, 0], plate: [0xffffff, 0.42, 0.05], plate_r: [0xffffff, 0.42, 0.05], decal: [0xffffff, 0.4, 0],
 };
 // lamps: [unlit colour (linear), lamp kind, light when on (linear, can exceed 1)]
@@ -50,13 +50,25 @@ function bake(THREE, type, lvl) {
     if (name === 'glass' && glass) { glass.add(geo, shift); continue; }
     if (LAMP[name]) { const [col, kind, rad] = LAMP[name]; trim.add(geo, shift, { tint: col, replace: true, mat: [0.14, 0, kind, 0], lamp: rad }); continue; }
     if (name === 'taxi_sign') { trim.add(geo, shift, { tint: [0.92, 0.86, 0.68], replace: true, mat: [0.3, 0, 1, 0], lamp: spec.sign?.glow || [1, 0.8, 0.5] }); counts.sign += geo.count; continue; }
-    const [hex, rough, metal] = SLOT[name] || SLOT.matte;
-    const plate = name === 'plate' || name === 'plate_r', decal = name === 'decal';
-    const opts = { tint: lin(hex), mat: [rough, metal, decal ? 1 : 0, plate ? 1 : decal ? 2 : 0], lamp: decal ? [0.9, 0.85, 0.7] : null };
+    const digits = name === 'plate_digits';
+    const [hex, rough, metal] = SLOT[digits ? 'plate' : name] || SLOT.matte;
+    const plate = digits || name === 'plate' || name === 'plate_r', decal = name === 'decal';
+    const slot = digits ? 3 : plate ? 1 : decal ? 2 : name === 'glass' ? -1 : name === 'lens' ? -2 : 0;
+    const opts = { tint: lin(hex), mat: [rough, metal, decal ? 1 : 0, slot], lamp: decal ? [0.9, 0.85, 0.7] : null };
     // plates: their 0..1 uv goes to the first plate cell of their kind; the shader moves it to the instance's own cell
     if (plate) { opts.uv = plateCell(0, spec.taxiPlate ? ATLAS.taxiRow : 0); counts.plate += geo.count; }
     else if (!decal) opts.uv = WHITE_UV;
     trim.add(geo, shift, opts);
+  }
+  // The loft's body panels have no image UVs. Project the lacquer in the
+  // car's local frame so its grain follows every panel as the car moves.
+  for (let i=0; i<paint.count; i++) {
+    const x=paint.p[3*i], y=paint.p[3*i+1], z=paint.p[3*i+2];
+    paint.uv[2*i] = (z+.6*x)*2;
+    paint.uv[2*i+1] = (y-.8*x)*2;
+    // Less sky reaches the rocker panels and lower bumper returns.
+    const occlusion = .72+.28*Math.min(1,Math.max(0,(y-.12)/.6));
+    for (let j=0;j<3;j++) paint.c[3*i+j] *= occlusion;
   }
   // the wheel: tyre (matte) and rim (metal), raised by its radius so the origin is the tread contact
   const up = new THREE.Matrix4().makeTranslation(0, spec.wr, 0);
