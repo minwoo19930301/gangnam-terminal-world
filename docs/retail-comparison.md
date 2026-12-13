@@ -38,7 +38,7 @@
 
 ![정문 전후](../assets/models/newcore-mamas/hall-one-comparison.jpg)
 
-[5층 접수대](../assets/models/newcore-ashley-entry/lobby-comparison.jpg) · [1관 정문 현장 사진](../assets/models/newcore-mamas/README.md) · [5층 지점 사진](../assets/models/newcore-ashley-entry/README.md)
+[밤 10시 정문 비교](../assets/models/newcore-mamas/hall-one-night.jpg) · [5층 접수대](../assets/models/newcore-ashley-entry/lobby-comparison.jpg) · [1관 정문 현장 사진](../assets/models/newcore-mamas/README.md) · [5층 지점 사진](../assets/models/newcore-ashley-entry/README.md)
 
 ## 자료의 범위
 
