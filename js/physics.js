@@ -39,9 +39,14 @@ class Grid {
   insert(item, x0, z0, x1, z1) {
     const c = this.cell;
     const i0 = Math.floor(x0 / c), i1 = Math.floor(x1 / c), j0 = Math.floor(z0 / c), j1 = Math.floor(z1 / c);
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 40000) { (this.big ||= []).push(item); return; }
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 40000) {
+      (this.big ||= []).push(item);
+      this.record?.push(this.big, item);
+      return;
+    }
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const k = this.key(i, j); let a = this.m.get(k); if (!a) this.m.set(k, a = []); a.push(item);
+      this.record?.push(a, item);
     }
   }
   at(x, z) { const a = this.m.get(this.key(Math.floor(x / this.cell), Math.floor(z / this.cell))); return this.big ? (a ? a.concat(this.big) : this.big) : (a || EMPTY); }
@@ -63,6 +68,24 @@ export function createPhysics() {
   let heightOffset = null;
   const P = {
     stats,
+    // Record just the affected cells during construction. A parked vehicle
+    // leaves and rejoins the grids without adding work to collision queries.
+    collisionGroup(build) {
+      const cells = [], previous = walls.record;
+      walls.record = surfs.record = ceilings.record = cells;
+      try { build(); }
+      finally { walls.record = surfs.record = ceilings.record = previous; }
+      let enabled = true;
+      return active => {
+        if (enabled === active) return;
+        enabled = active;
+        for (let i = 0; i < cells.length; i += 2) {
+          const cell = cells[i], item = cells[i + 1];
+          if (active) cell.push(item);
+          else cell.splice(cell.indexOf(item), 1);
+        }
+      };
+    },
     withHeightOffset(offset, build) {
       const previous = heightOffset;
       heightOffset = offset;

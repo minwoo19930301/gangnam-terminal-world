@@ -578,7 +578,7 @@ export function createMap(opts) {
   // Raw double clicks follow the world's highest walkable support at maxY=200.
   function teleportTo(target, ground) {
     if (!ground && target.arrival && opts.openLandmark?.(target.arrival)) {
-      if (open) toggle();
+      if (open) toggle('teleport');
       return;
     }
     const exterior = !ground && target.exteriorView;
@@ -589,7 +589,7 @@ export function createMap(opts) {
     const pitchDeg = view?.pitch ?? address?.pitchDeg;
     const selectedZone = ground ? null : target.zone;
     const basementPin = !ground && target.basementPin;
-    if (!selectedZone && opts.leaveArea && opts.leaveArea(x, Number.isFinite(target.y) && !ground ? target.y : null, z, yaw, address, pitchDeg, basementPin)) { if (open) toggle(); return; }
+    if (!selectedZone && opts.leaveArea && opts.leaveArea(x, Number.isFinite(target.y) && !ground ? target.y : null, z, yaw, address, pitchDeg, basementPin)) { if (open) toggle('teleport'); return; }
     let destination = null;
     if (basementPin) {
       destination = basementLanding(x, target.y, z);
@@ -607,12 +607,12 @@ export function createMap(opts) {
       }
     }
     if (!destination) { announce('이 위치에는 걸을 수 있는 바닥이 없어요. 가까운 출발 지점을 선택하세요.'); return; }
-    if (selectedZone && opts.leaveArea?.(destination.x, destination.y, destination.z, yaw, target)) { if (open) toggle(); return; }
+    if (selectedZone && opts.leaveArea?.(destination.x, destination.y, destination.z, yaw, target)) { if (open) toggle('teleport'); return; }
     // The engine's teleport snaps again within +1m; compensate to retain the checked floor.
     player.teleport(destination.x, destination.y, destination.z, yaw ?? player.yaw);
     if (Number.isFinite(pitchDeg)) player.pitch = clamp(pitchDeg * Math.PI / 180, -1.5, 1.5);
     player.y = destination.y; player.vy = 0;
-    toggle(); miniClock = 1;
+    toggle('teleport'); miniClock = 1;
   }
   function basementLanding(x, y, z) {
     const basement = findSpot(x, z, y);
@@ -667,7 +667,7 @@ export function createMap(opts) {
     }
     return destination;
   }
-  function toggle() {
+  function toggle(reason) {
     open = !open; full.hidden = !open; document.body.classList.toggle('gt-map-open', open);
     if (open) {
       previousFocus = document.activeElement; document.exitPointerLock?.();
@@ -676,7 +676,8 @@ export function createMap(opts) {
       setLayer(player.y < -1 ? 'underground' : 'surface');
       if (player.y >= -1) { const p = placeAt(player.x, player.z); if (p?.floors.length > 1 && player.y > 1) { chooseFloorPlace(p); const r = p.zones.find(r => r.y0 <= player.y && player.y < r.y1); if (r) { floorLabel = r.floor; floorSelect.value = floorLabel; updateFloorLevel(); } setLayer('floor'); } }
       resize(); closeButton.focus({ preventScroll: true });
-    } else { flight.active = false; pointerA.id = pointerB.id = null; velocityX = velocityZ = 0; previousFocus?.focus?.({ preventScroll: true }); miniClock = 1; }
+    } else { flight.active = false; pointerA.id = pointerB.id = null; velocityX = velocityZ = 0; previousFocus?.focus?.({ preventScroll: true }); miniClock = 1;
+      opts.onClose?.(reason === 'teleport'); }
   }
   const pointerA = { id: null, x: 0, y: 0 }, pointerB = { id: null, x: 0, y: 0 };
   let lastPointerTime = 0, dragDistance = 0, pinched = false;

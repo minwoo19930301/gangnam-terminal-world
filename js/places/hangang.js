@@ -1547,9 +1547,10 @@ export function build(K) {
     }
     for(let j=0;j<8;j++){
       const s=270+j*24,p=lowerAt(s,-6.8),rot=Math.atan2(p.ux,p.uz);
-      K.vehicle({x:p.x,y:p.y,z:p.z,kind:'truck',rotY:rot,color:[0xe3cf9e,0x688c86,0xd29c79][j%3],solid:false});
-      sign('먹거리',p.x,p.y+3.2,p.z,2.4,.5,rot+Math.PI/2,'#42413a','#ffe6a6');
-      box(p.x+p.nx*1.1,p.y+1.15,p.z+p.nz*1.1,.16,1.15,3.7,0xe7d5aa,false,rot);
+      K.vehicle({x:p.x,y:p.y,z:p.z,kind:'truck',rotY:rot,color:[0xe3cf9e,0x688c86,0xd29c79][j%3],solid:false,decorate(){
+        sign('먹거리',p.x,p.y+3.2,p.z,2.4,.5,rot+Math.PI/2,'#42413a','#ffe6a6');
+        box(p.x+p.nx*1.1,p.y+1.15,p.z+p.nz*1.1,.16,1.15,3.7,0xe7d5aa,false,rot);
+      }});
       for(let n=0;n<4;n++){
         const q=lowerAt(s-1+n*.9,-4.7+n%2*.35);visitor(q.x,q.y,q.z,j+n,Math.atan2(-p.nx,-p.nz));
       }

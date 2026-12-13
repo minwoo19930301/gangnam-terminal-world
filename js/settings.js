@@ -1,3 +1,5 @@
+import { createKeyEditor } from './key-editor.js';
+import { createInventory } from './shopping/inventory.js';
 import { keyLabel } from './keys.js';
 import { timeModes } from './daylight.js';
 import { WEATHERS, WEATHER_LABEL } from './weather/state.js';
@@ -18,7 +20,7 @@ const icons = {
 const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[id]}</svg>`;
 const timeLabels = { live:'실시간', sunrise:'아침', day:'낮', sunset:'노을', night:'밤' };
 
-export function createSettings({ daylight, weather, sound, setTimeMode, setWeather, pause, resume }) {
+export function createSettings({ daylight, weather, sound, setTimeMode, setWeather, pause, resume, map, refreshKeys }) {
   const dialog = document.getElementById('settings');
   const volume = dialog.querySelector('input[type=range]');
   const mute = dialog.querySelector('#settings-mute');
@@ -45,14 +47,46 @@ export function createSettings({ daylight, weather, sound, setTimeMode, setWeath
   }
   mute.onclick = () => { sound.toggleMute(); sync(); };
   volume.oninput = () => { sound.setVolume(volume.valueAsNumber / 100); sync(); };
+  const editor = createKeyEditor(dialog.querySelector('#settings-keys'), refreshKeys);
+  const inventory = createInventory(dialog.querySelector('#settings-inventory'));
+  const tabs = dialog.querySelectorAll('[data-panel]');
+  const mapTile = dialog.querySelector('#settings-map');
+  let inMap = false;
+  function panel(id) {
+    editor.cancel();
+    inventory.close();
+    for (const tab of tabs) {
+      const current = tab.dataset.panel === id;
+      tab.setAttribute('aria-pressed', String(current));
+      dialog.querySelector('#settings-' + tab.dataset.panel).hidden = !current;
+    }
+    dialog.scrollTop = 0;
+    if (id === 'inventory') inventory.open();
+    if (id === 'general') {
+      mapTile.querySelector('small').textContent = document.getElementById('zone').textContent;
+      const src = document.getElementById('minimap'), dst = mapTile.querySelector('canvas');
+      if (src?.width && src.height) {
+        const scale = Math.max(dst.width/src.width, dst.height/src.height);
+        dst.getContext('2d').drawImage(src, (dst.width-src.width*scale)/2, (dst.height-src.height*scale)/2, src.width*scale, src.height*scale);
+      }
+    }
+  }
+  for (const tab of tabs) tab.onclick = () => panel(tab.dataset.panel);
+  mapTile.onclick = () => {
+    inMap = true;
+    dialog.close();
+    map.toggle();
+  };
   const open = () => {
-    if (dialog.open) return;
+    if (dialog.open || inMap) return;
+    panel('general');
     pause();
     sync();
     dialog.showModal();
   };
   function close(e) {
     if (!dialog.open) return;
+    editor.cancel(); inventory.close();
     dialog.close();
     resume(e);
   }
@@ -64,7 +98,13 @@ export function createSettings({ daylight, weather, sound, setTimeMode, setWeath
   document.getElementById('open-settings').onclick = open;
   return {
     open, close,
-    get active() { return dialog.open; },
-    update() { if (clock.textContent !== daylight.state.clock) clock.textContent = daylight.state.clock; },
+    mapClosed(moved) {
+      if (!inMap) return;
+      inMap = false;
+      if (moved) resume({});
+      else open();
+    },
+    get active() { return dialog.open || inMap; },
+    update(dt) { if (inMap) map.update(dt); if (clock.textContent !== daylight.state.clock) clock.textContent = daylight.state.clock; },
   };
 }

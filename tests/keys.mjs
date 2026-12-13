@@ -1,6 +1,6 @@
 // The key table (js/keys.js), headless:
 //  1) no two actions share a key in one situation (on foot, flying, driving, weapon drawn, lift menu, shop open, map)
-//  2) F is only the car, G flies, E interacts, R respawns on foot and reloads with a weapon drawn, Q / 1-4 / the mouse
+//  2) F is only the car, G flies, E interacts, R respawns on foot and reloads with a weapon drawn, Q / 0-5 / the mouse
 //     buttons are kept for the weapon mode
 //  3) no key code is written outside js/keys.js in the files that read keys (main, map, drive, sound, weather,
 //     character), and no key letter is written into their prompts and toasts
@@ -32,20 +32,21 @@ assert.deepEqual(inCtx('KeyE', 'walk'), ['interact'], 'E interacts on foot (lift
 assert.deepEqual(inCtx('KeyR', 'walk'), ['respawn'], 'R respawns on foot');
 assert.deepEqual(inCtx('KeyR', 'weapon'), ['reload'], 'R reloads with a weapon drawn');
 assert.deepEqual(by('weapon').codes, ['KeyQ'], 'Q draws and puts away the weapon');
-assert.deepEqual(['weapon1', 'weapon2', 'weapon3', 'weapon4'].map(id => by(id).codes[0]), ['Digit1', 'Digit2', 'Digit3', 'Digit4'], '1 to 4 pick a weapon');
+assert.deepEqual(by('unarmed').codes, ['Digit0'], '0 selects the unarmed slot');
+assert.deepEqual(['weapon1', 'weapon2', 'weapon3', 'weapon4', 'weapon5'].map(id => by(id).codes[0]), ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'], '1 to 5 pick a weapon');
 assert.deepEqual([by('fire').codes[0], by('aim').codes[0]], ['Mouse0', 'Mouse2'], 'left button fires, right aims');
-for (const ctx of ['drive', 'menu', 'shop', 'map']) assert.deepEqual(KEYS.filter(k => k.ctx.includes(ctx) && /^weapon|^fire$|^aim$|^reload$/.test(k.id)).map(k => k.id), [], `no weapon key in ${ctx}`);
+for (const ctx of ['drive', 'menu', 'shop', 'map']) assert.deepEqual(KEYS.filter(k => k.ctx.includes(ctx) && /^weapon|^unarmed$|^fire$|^aim$|^reload$/.test(k.id)).map(k => k.id), [], `no weapon key in ${ctx}`);
 // keyIs: Shift+N is not N, N is not Shift+N
 const ev = (code, shiftKey = false) => ({ code, shiftKey });
 assert.ok(keyIs('night', ev('KeyN')) && !keyIs('night', ev('KeyN', true)) && keyIs('live', ev('KeyN', true)) && !keyIs('live', ev('KeyN')), 'N and Shift+N');
 assert.ok(keyIs('car', ev('KeyF')) && !keyIs('fly', ev('KeyF')) && keyIs('fly', ev('KeyG')), 'F car, G fly');
 assert.ok(keyIs('run', ev('ShiftLeft', true)), 'Shift held runs');
-for (const c of ['KeyG', 'KeyF', 'KeyQ', 'Digit1', 'KeyW', 'Space']) assert.ok(MAP_SWALLOWS.has(c), 'the open map swallows ' + c);
+for (const c of ['KeyG', 'KeyF', 'KeyQ', 'Digit0', 'Digit1', 'Digit5', 'KeyW', 'Space']) assert.ok(MAP_SWALLOWS.has(c), 'the open map swallows ' + c);
 
 // 3) no key codes or key letters outside js/keys.js
 const CODE = /['"`](Key[A-Z]|Digit\d|Numpad\w+|Arrow(Up|Down|Left|Right)|Space|Escape|Enter|Tab|Shift(Left|Right)|Control(Left|Right)|Bracket(Left|Right)|Equal|Minus|Mouse\d)['"`]/;
 const HELD = /\bkeys\.(Key|Arrow|Space|Shift|Control|Digit)\w*/;
-const files = ['js/main.js', 'js/map.js', ...['js/drive', 'js/sound', 'js/weather', 'js/character'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => d + '/' + f))];
+const files = ['js/main.js', 'js/map.js', 'js/key-editor.js', ...['js/drive', 'js/sound', 'js/weather', 'js/character'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => d + '/' + f))];
 const bad = [];
 for (const f of files) {
   const lines = fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n');

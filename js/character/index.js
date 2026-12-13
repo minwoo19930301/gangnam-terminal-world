@@ -80,14 +80,16 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt }) {
     const last = st.last ??= { x: p.x, z: p.z };
     let dx = p.x - last.x, dz = p.z - last.z; last.x = p.x; last.z = p.z;
     const jump = Math.hypot(dx, dz);
-    if (jump > 3) ch.speed = 0;   // (a teleport: no run carried over into a skid)
+    if (jump > 3) { ch.speed = 0; s.mo = null; }   // A teleport invalidates the planted feet as well as the speed.
     if (dt <= 0 || jump > 3) { dx = dz = 0; }
     else if (p.carry) { dx -= p.carry[0]; dz -= p.carry[1]; }   // (the escalator's part: riding is standing)
-    const mt = p.moveDt ?? dt, v = mt > 0 ? Math.hypot(dx, dz) / mt : 0;   // (the walker moves by the frame's own time, which dt caps)
+    // Animation follows the same clock as the walker. At low frame rates physics
+    // advances several substeps even though the render clock is capped at 50 ms.
+    const mt = p.moveDt ?? dt, v = mt > 0 ? Math.hypot(dx, dz) / mt : 0;
     // the walker starts and stops dead (js/physics.js has no acceleration); the clips are eased into a little slower,
     // so a start clip plays from standing and a stop clip when the keys are let go
     const was = ch.speed, intent = p.intent ?? (p.moving ? 1.5 : 0);
-    ch.speed += (v - ch.speed) * (1 - Math.exp(-dt * (v > ch.speed ? 5 : 6)));
+    ch.speed += (v - ch.speed) * (1 - Math.exp(-mt * (v > ch.speed ? 5 : 10)));
     // the first frame of a walk from standing (whatever the frame time): slow enough for the start clip to be chosen
     if (intent > 0.3 && st.intent < 0.05 && was < 0.2) ch.speed = Math.min(ch.speed, 0.1);
     if (v > 0.3) st.face = Math.atan2(dx, dz);
@@ -103,18 +105,32 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt }) {
     }
     // the body turns toward the way it walks
     let dh = st.face - group.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    const turn = jump > 3 || p.snap ? dh : Math.max(-TURN * dt, Math.min(TURN * dt, dh));
+    // Ease into the final angle, especially on the last step to a car door.
+    const turn = jump > 3 || p.snap ? dh : Math.sign(dh) * Math.min(TURN * mt, Math.abs(dh) * (1 - Math.exp(-18 * mt)));
     group.rotation.y += turn;
     // the way he should face: a jump of it while he stands asks lead-pose.js for a turn on the spot (the clip turns the
     // body; the group's own turn is taken out of the hips meanwhile)
     ch.heading = ch.faceYaw = st.face;
     group.position.set(p.x, p.y + relief(p.x, p.z), p.z);
     st.intent = intent;
-    if (!show) return;
+    if (!show) { s.mo = null; return; }
     // the pose: the clips by speed, relaxed hands, the feet held on the ground
     ch.moveIntent = intent;
     restPose(rig.list);
-    if (MOCAP_READY) leadPose(ch, s, rig.bones, { dt, g: group, sc: HERO_SCALE, spd: ch.speed, dirA, intent });
+    if (MOCAP_READY) leadPose(ch, s, rig.bones, { dt: mt, g: group, sc: HERO_SCALE, spd: ch.speed, dirA, intent });
+    // At the door, lower the hips and duck into the seat while the walk fades.
+    // Plant the feet after this bend so both shoes stay on the pavement.
+    if (fade.value < 1) {
+      const t = 1 - fade.value, bend = t * t * (3 - 2 * t), b = rig.bones;
+      b.hips.position.y -= .085 * bend;
+      b.spine1.rotateX(.18 * bend);
+      b.spine2.rotateX(.14 * bend);
+      b.neck.rotateX(.13 * bend);
+      if (st.fadeTo === 0) {
+        b.upperarmR.rotateX(-.52 * bend);
+        b.forearmR.rotateX(-.23 * bend);
+      }
+    }
     if (s.mo?.tr) seen[s.mo.tr.kind] = (seen[s.mo.tr.kind] || 0) + 1;
     for (const n of ['L', 'R']) for (let i = 0; i < 15; i++) fingers[n][i].quaternion.copy(relaxed[n][i]);
     if (action?.visible) action.pose(dt, p.camera.rotation.x, ch.speed, s.phase);
@@ -128,7 +144,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt }) {
       const floor = floorAt((a[12] + b[12]) / 2, (a[14] + b[14]) / 2, p.y + .18);
       if (floor.s?.kind === 'poly' && !floor.s.move && floor.y > p.y) ch.soleRise[i] = floor.y - p.y;
     }
-    leadFeet(ch, s, rig.bones, group, dt, 1);
+    leadFeet(ch, s, rig.bones, group, mt, 1, p.carry);
     group.updateMatrixWorld(true);
     const cam = p.camera.position;
     st.hero.update(dt, cam, cam.distanceTo(group.position), p.surface, p.y);

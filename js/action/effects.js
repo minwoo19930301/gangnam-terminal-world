@@ -56,7 +56,42 @@ export function createEffects(scene) {
       s.mesh.scale.setScalar(.028);
     }
   }
+  // One animated game prop with a short, expanding colour burst.
+  const orb = part(light,0xffb037);
+  const bloom = part(new THREE.IcosahedronGeometry(1,1),0xff8831);
+  const heading = new THREE.Vector3();
+  let travel = 0, distance = 0, burstAge = 0, contact;
+  function launch(from, dir, range, callback) {
+    orb.position.copy(from);
+    orb.scale.set(.14,.14,.36);
+    heading.copy(dir);
+    orb.lookAt(from.clone().add(dir));
+    orb.visible = true;
+    contact = callback;
+    distance = range;
+    travel = 0;
+  }
   function step(dt) {
+    if (orb.visible) {
+      const len = Math.min(48*dt,distance-travel);
+      const end = contact(orb.position,heading,len);
+      orb.position.copy(end.point);
+      travel += len;
+      if (end.hit || travel >= distance) {
+        orb.visible = false;
+        bloom.visible = true;
+        bloom.position.copy(end.point);
+        impact(end.point);
+        burstAge = 0;
+      }
+    }
+    if (bloom.visible) {
+      burstAge += dt;
+      const t = Math.min(1,burstAge/.48);
+      bloom.material.opacity = .9*(1-t)**2;
+      bloom.scale.setScalar(.3+2.1*Math.sqrt(t));
+      bloom.visible = t < 1;
+    }
     if (flash.visible) {
       glow -= dt;
       flash.visible = glow > 0;
@@ -77,5 +112,5 @@ export function createEffects(scene) {
       s.mesh.material.opacity = Math.max(0,Math.min(1,s.life*9));
     }
   }
-  return { start, tracer, impact, step, clear: () => { for(const m of group.children) m.visible=false; } };
+  return { start, tracer, impact, launch, step, clear: () => { for(const m of group.children) m.visible=false; } };
 }

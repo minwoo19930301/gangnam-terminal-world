@@ -4,8 +4,8 @@
 // The player character at modern detail: a MakeHuman-based model (CC0: MakeHuman's base mesh and system assets through
 // MPFB 2.0.18, posed onto this skeleton, dressed and reduced in Blender by tools/make_hero_mpfb.py;
 // assets/characters/minjun/). Several skinned meshes bound to the skeleton of ./rig.js: the skin (a blink morph), the
-// clothes, the shoes, hair cards, brows, lashes (a blink morph), the eyes; at three levels of detail (about 30k, 7k and
-// 2.2k triangles). Parts without a material (hero-mat.js) are not built.
+// clothes, the shoes, hair cards, brows, lashes (a blink morph), the eyes; at three levels of detail (about 38k, 7k and
+// 2.4k triangles). Parts without a material (hero-mat.js) are not built.
 // Life: blinks at irregular intervals, eyes that look at the camera when it is near and in front (with small saccades)
 // or straight ahead, and breathing that quickens after a run.
 // Changes for this repo: loaded from assets/characters/minjun/ with the r160 GLTFLoader of the importmap; the source's

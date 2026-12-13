@@ -56,6 +56,9 @@ export function createResponse(options) {
     },
     reset, stopSiren,
     get car() { return patrol?.car; },
+    get availableCar() { return patrol?.availableCar ?? null; },
+    takeCar(v) { return patrol?.takeCar(v) ?? false; },
+    get officer() { return patrol?.officer ?? null; },
     get state() { return patrol?.state ?? 'idle'; },
     get position() { return patrol?.position; },
     get audible() { return !!siren; },
@@ -77,7 +80,7 @@ export function createResponse(options) {
         siren.update(range, Math.sin(angle));
       } else stopSiren();
       if (status.hidden) status.hidden = false;
-      const text = approaching ? '경찰 출동 중' : '경찰 도착';
+      const text = approaching ? '경찰 출동 중' : '경찰 추격 중';
       if (label.textContent !== text) label.textContent = text;
       arrow.style.transform = 'rotate('+Math.round(angle*180/Math.PI)+'deg)';
     },

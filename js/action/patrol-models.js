@@ -1,7 +1,7 @@
 // Shared Seoul fleet body and animated pedestrian rig. The livery, light bar
 // and uniform are local variants, never edits to the shared meshes or atlas.
 import * as THREE from 'three';
-import { crowdBatch } from '../crowd.js';
+import { crowdBatch, prepareCrowdRun } from '../crowd.js';
 import { createDriverFigure } from '../drive/driver.js';
 
 function lamp(parent, shape, color, x, y, z, opt={}) {
@@ -24,9 +24,11 @@ function canvasMap(width,height,paint) {
 }
 
 export function markCar(car) {
+  if (car.patrolLights) return car.patrolLights;
   const {group} = car;
-  group.name = '순찰차';
-  const driver = createDriverFigure(THREE);
+  car.patrol = true;
+  car.name = group.name = '순찰차';
+  let driver;
   const paint = group.children[0];
   const label = canvasMap(512,128,g => {
     g.fillStyle = 'white';
@@ -79,9 +81,13 @@ export function markCar(car) {
     return {lens, halo, pool, tint};
   });
   const inv = new THREE.Quaternion();
-  return (time,camera,seated) => {
+  car.patrolLights = (time,camera,seated=false) => {
     paint.material.envMapIntensity = shared.envMapIntensity;
-    if (camera) driver.update(car,seated,camera);
+    if (camera && seated) {
+      driver ??= createDriverFigure(THREE);
+      if (!driver.mesh.parent) group.add(driver.mesh);
+      driver.update(car,true,camera);
+    } else if (driver?.mesh.parent) driver.mesh.removeFromParent();
     for (let i=0;i<lights.length;i++) {
       const {lens, halo, pool, tint} = lights[i];
       const strength = .5+.48*Math.sin(2*Math.PI*1.65*time + i*Math.PI);
@@ -91,10 +97,11 @@ export function markCar(car) {
       if (camera) halo.quaternion.copy(inv.copy(group.quaternion).invert()).multiply(camera.quaternion);
     }
   };
+  return car.patrolLights;
 }
 
 // Add a peaked cap to this batch only. It follows the existing head bone in
-// both clips, including the bob of the walk and the idle turn.
+// every clip, including the run and the idle turn.
 function addCap(geometry) {
   const pieces = [
     new THREE.CylinderGeometry(.098,.113,.084,16).scale(1,1,1.22).translate(0,1.747,-.006),
@@ -170,13 +177,21 @@ export function createOfficer(group) {
         }`);
   };
   group.add(mesh);
-  const matrix = new THREE.Matrix4();
-  return { mesh, draw(p,rise,walking) {
-    const stride = batch.model.speed*batch.model.clips.walk.duration;
-    if (walking) batch.play(0,'walk',p.walked/stride%1,0);
+  const matrix = new THREE.Matrix4(), stride = batch.model.speed * batch.model.clips.walk.duration;
+  let run;
+  prepareCrowdRun(THREE).then(clip => { run = clip; });
+  return { mesh, draw(p,rise,travel) {
+    // Keep the footfalls tied to actual travel, even around a tight corner.
+    const running = run && p.speed > 2.6;
+    p.phase = (p.phase + travel / (running ? run.stride : stride)) % 1;
+    p.clip = !travel ? 'idle' : running ? 'run' : 'walk';
+    if (p.clip === 'run') {
+      batch.anim.setXYZW(0,run.start * 100 + run.frames,0,p.phase,0);
+      batch.anim.needsUpdate = true;
+    } else if (travel) batch.play(0,'walk',p.phase,0);
     else batch.play(0,'idle',.23);
     mesh.visible = true;
-    matrix.makeRotationY(p.yaw).setPosition(p.x,p.y+rise+(walking ? .02 : .007),p.z);
+    matrix.makeRotationY(p.yaw).setPosition(p.x,p.y+rise+(travel ? .02 : .007),p.z);
     mesh.setMatrixAt(0,matrix);
     mesh.instanceMatrix.needsUpdate = true;
   }};

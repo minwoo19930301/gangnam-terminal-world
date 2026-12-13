@@ -91,3 +91,23 @@ function replay(list){
   return {distance:Math.round(distance),maxStepDown:+fall.toFixed(3)};
 }
 console.log('Hotel → brewery and return',replay(route),replay([...route].reverse()));
+
+// Follow the rising road past the east garage and the footway on the
+// inside of its bend. A folded lawn used to cover the lane, and the
+// tapering ramp strips left a drop to the lower yard below the footway.
+const turn = kit.osm.roads.find(road=>road.id===907930149).pts.slice(0,12);
+for(const offset of [0,2,4.2,4.4,4.6]) {
+  let previous;
+  for(let i=1;i<turn.length;i++) {
+    const [x,z]=turn[i-1], [xx,zz]=turn[i];
+    const length=Math.hypot(xx-x,zz-z), dx=(xx-x)/length, dz=(zz-z)/length;
+    for(let d=0; d<length; d+=.15) {
+      const px=x+dx*d-dz*offset, pz=z+dz*d+dx*offset;
+      const y=support(px,pz,14), world=y+relief(px,pz);
+      assert.ok(Number.isFinite(world) && free(px,pz,y),'blocked near garage at '+[px,pz]);
+      if(previous!==undefined) assert.ok(Math.abs(world-previous)<.15,'abrupt change in grade at '+[px,pz]);
+      previous=world;
+    }
+  }
+}
+console.log('East garage road and inner footway stay clear through the turn.');

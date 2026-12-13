@@ -47,7 +47,8 @@ try {
   await page.locator('#settings .resume').click();
   await settings.waitFor({ state:'hidden' });
   await page.waitForFunction(() => document.pointerLockElement);
-  assert.equal((await state())[4],12);
+  assert.equal((await state())[4],0);
+  assert.equal(await page.evaluate(() => __world.character.arcade.id),'fist');
   // Browsers can intercept Esc and send the game just pointerlockchange.
   await page.evaluate(() => document.exitPointerLock());
   await settings.waitFor();

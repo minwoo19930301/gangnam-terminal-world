@@ -1,3 +1,5 @@
+import { plantStreetTree } from '../streetscape.js';
+import { registerStreetMaterials, kerbDetail, roadCover } from '../street-materials.js';
 import {placeXiPortal} from '../../assets/models/banpo-xi-portal/model.js';
 import {crossingWay as gyeseongCrossing,northLanding as gyeseongNorthLanding} from '../../assets/models/gyeseong-crossing/layout.js';
 import {placePedestrianHead} from '../../assets/models/sinbanpo-crossing/model.js';
@@ -9,7 +11,7 @@ import {placeExit8Lamp} from '../../assets/models/exit8-sidewalk-lamp/model.js';
 import {placeGoterCrossing} from '../../assets/models/goter-crossing/model.js';
 import {placeSeoulCityBus} from '../../assets/models/seoul-city-bus/model.js';
 import {placeMedianShelters} from '../../assets/models/sinbanpo-bus-shelters/model.js';
-import { gardenPoint, gardenStation, gardenSurface, gardenKerb, gardenTerrainEdge, gardenSurveyY, hotelCourtDatum } from './_gardenGrade.js';
+import { gardenPoint, gardenStation, gardenSurface, gardenKerb, gardenBend, gardenTerrainEdge, gardenSurveyY, hotelCourtDatum } from './_gardenGrade.js';
 import { relief, exteriorReliefEnabled } from '../banpo_relief.js';
 import { buildGardenPublicFork, publicForkRoads } from './_gardenPublicFork.js';
 import { buildGardenFrontage, frontageWays } from './_gardenFrontage.js';
@@ -93,7 +95,8 @@ export function roadsideLampShape(x,y,z,yaw){
 export function build(K) {
   const PI = Math.PI, ROAD = 0.04, WALK = 0.15;
   placeGoterCrossing(K);
-  const C = { steel: 0x48545d, silver: 0x9daab0, yellow: 0xf2c329, white: 0xf4f1e6, blue: 0x238bd2, green: 0x075847 };
+  const roadPaint = color => ({tex:'streets-paint',color});
+  const C = { steel: 0x48545d, silver: 0x9daab0, yellow: 0xf2c329, white: roadPaint(0xf4f1e6), blue: roadPaint(0x238bd2), green: 0x075847 };
   const byId = new Map(K.osm.roads.map(r => [r.id, r]));
   // The downloaded extract stops 잠원로 (218870939) at (859,-1670), short of the cross street east of it, and the
   // carriageway ended square on bare ground. Carry its last bearing on to that street (local copy only).
@@ -191,7 +194,7 @@ export function build(K) {
     function stroke(off,width,s,e,color) {
       for(let t=s;t<e-.001;){const i=p.cum.findIndex(v=>v>t+.001),end=Math.min(e,i<0?e:p.cum[i]);
         const a=at(p,t,off),b=at(p,end,off),poly=stripPoly([a.x,a.z],[b.x,b.z],width);
-        if(ground)paint(poly,color,ROAD+.02);else {
+        if(ground)paint(poly,color===C.yellow?roadPaint(color):color,ROAD+.02);else {
           const ny=(height(end)-height(t))/(end-t||1);
           K.quad(color,poly.map(([x,z])=>[x,height(t)+.02+((x-a.x)*a.u+(z-a.z)*a.v)*ny,z]),[0,1,0]);
         }t=end;
@@ -215,21 +218,7 @@ export function build(K) {
       if(paired&&off<0)stroke(off+.3,.15,0,p.L,C.yellow);
     }
   }
-  // Reusable tactile surface: one material for every raised yellow warning strip.
-  // bp_02 / cc_02: small grey concrete pavers, without the stock pink checker.
-  K.texture('streets-pavers',256,256,(g,w,h)=>{
-    g.fillStyle='#99968e';g.fillRect(0,0,w,h);
-    const colors=['#a9a59c','#aaa69d','#a6a299','#ada99f'];
-    for(let j=0;j<4;j++)for(let i=0;i<4;i++){
-      g.fillStyle=colors[(i*3+j*5)%4];g.fillRect(i*64+1,j*64+1,62,62);
-    }
-  },[1.2,1.2]);
-  K.texture('streets-arch-pavers',256,256,(g,w,h)=>{
-    g.fillStyle='#98978f';g.fillRect(0,0,w,h);
-    for(let j=0;j<4;j++)for(let i=0;i<4;i++){
-      g.fillStyle=(i+j)%3?'#b9b6ad':'#b4b2a9';g.fillRect(i*64+1,j*64+1,62,62);
-    }
-  },[1.2,1.2]);
+  registerStreetMaterials(K);
   // gb_01: red brick is confined to the terminal fence-side strip.
   K.texture('streets-kerb-brick',256,128,(g,w,h)=>{
     g.fillStyle='#8c796d';g.fillRect(0,0,w,h);
@@ -238,8 +227,6 @@ export function build(K) {
       g.fillRect(i*32+(j%2)*16+1,j*16+1,30,14);
     }
   },[1.6,.8]);
-  K.texture('streets-tactile',64,64,(g,w,h)=>{g.fillStyle='#e1b52e';g.fillRect(0,0,w,h);g.fillStyle='#f5d85c';for(let x=8;x<w;x+=16)for(let y=8;y<h;y+=16){g.beginPath();g.arc(x,y,3,0,PI*2);g.fill();}},[.4,.4]);
-  K.texture('streets-grate',64,64,(g,w,h)=>{g.fillStyle='#474e50';g.fillRect(0,0,w,h);g.fillStyle='#181e22';for(let i=5;i<64;i+=8)g.fillRect(i,5,4,54);},[.6,.6]);
   buildHotelDrive(K,clipped);
   buildMidoFrontage(K);
   buildSeoulStMaryFrontage(K);
@@ -433,6 +420,12 @@ export function build(K) {
     const q=nearest(x,z,[byId.get(id)]);return stripPoly([x-q.u*13,z-q.v*13],[x+q.u*13,z+q.v*13],3.2);
   });
   const indexedMasks=[...paintMasks,...busMasks,...medianPlatforms].map(poly=>({poly,bb:K.polyBBox(poly)}));
+  const terminalRoad=byId.get(828782198);
+  const onTerminalMedian=(x,z)=>{
+    const q=nearest(x,z,[terminalRoad]);
+    const off=(x-q.x)*(-q.v)+(z-q.z)*q.u;
+    return x>=60&&x<=330&&off>=6.9&&off<=12.5;
+  };
   function paint(poly,mat,y,includeBus=true){const bb=K.polyBBox(poly),list=includeBus?indexedMasks:indexedMasks.slice(0,paintMasks.length);
     const overlaps=list.filter(({bb:b})=>bb[0]<=b[2]&&bb[2]>=b[0]&&bb[1]<=b[3]&&bb[3]>=b[1]).map(m=>m.poly);
     for(const piece of clipped(poly,overlaps))K.hpoly(mat,piece,y);
@@ -508,6 +501,16 @@ export function build(K) {
       else if(r.pts[0][0]>990)deckGuards(p,r.width,hs,0,-1,0,4.2); // westbound: the eastbound deck ends 4.1 m short beside it
       else deckGuards(p,r.width,hs,p.L,1,0,p.L); // eastbound: south edge
       markings(r,p,hs);
+      // Keep ironwork out of pedestrian crossings, bus platforms and open cuts.
+      if(major(r) && surfaceRoads.includes(r)) {
+        const laneWidth=r.width/laneCount(r);
+        for(let s=23+r.id%17;s<p.L-14;s+=59){
+          const q=at(p,s,r.width/2-laneWidth*.54);
+          if(inCut(q.x,q.z)||inG13(q.x,q.z)||onTerminalMedian(q.x,q.z))continue;
+          if(indexedMasks.some(({bb})=>q.x>=bb[0]-.6&&q.x<=bb[2]+.6&&q.z>=bb[1]-.6&&q.z<=bb[3]+.6))continue;
+          roadCover(K,q,ROAD+.009);
+        }
+      }
     }
     if(r.hw!=='busway')for(let s=40;s<p.L-8;s+=70){const q=at(p,s);if(q.x<-650||q.x>650||q.z<-750||q.z>600)continue;const lanes=laneCount(r),k=Math.floor(rnd()*lanes),off=-r.width/2+(k+.5)*r.width/lanes,v=at(p,s,off);
       if(inCut(v.x,v.z)||indexedMasks.some(m=>K.pointInPoly(v.x,v.z,m.poly))||medianBusWays.some(b=>nearest(v.x,v.z,[b]).d<7))continue;
@@ -630,12 +633,6 @@ export function build(K) {
       closeVisibleFrom:eye=>(eye.x-plazaX)*plazaSin+(eye.z-plazaZ)*plazaCos<20,
       loadSurface:async file=>(await import('../../assets/models/sinbanpo-plaza-planters/model.js')).loadPlazaPlanter(T,file)});
   });
-  const terminalRoad=byId.get(828782198);
-  const onTerminalMedian=(x,z)=>{
-    const q=nearest(x,z,[terminalRoad]);
-    const off=(x-q.x)*(-q.v)+(z-q.z)*q.u;
-    return x>=60&&x<=330&&off>=6.9&&off<=12.5;
-  };
   // Offset the actual south carriageway edge. Use final world-x for the arch
   // crossing, so the road's 21-degree angle cannot shift grass into its opening.
   function terminalStrip(x0,x1,offset,width,draw) {
@@ -696,7 +693,10 @@ export function build(K) {
         for(let k=0;k<8;k++){const u=[mix(ca.x,cb.x,k/8),mix(ca.z,cb.z,k/8)],v=[mix(ca.x,cb.x,(k+1)/8),mix(ca.z,cb.z,(k+1)/8)];
           if(!kerbMouth.some(m=>K.pointInPoly((u[0]+v[0])/2,(u[1]+v[1])/2,m))&&!inCut(...u)&&!inCut(...v))K.wall(...u,...v,ROAD,WALK,{thick:.28,mat:0xbfc1ba,solid:false});}
       }else
-      if(!inCut(ca.x,ca.z)&&!inCut(cb.x,cb.z))K.wall(ca.x,ca.z,cb.x,cb.z,ROAD,WALK,{thick:.28,mat:0xbfc1ba,solid:false});
+      if(!inCut(ca.x,ca.z)&&!inCut(cb.x,cb.z)){
+        K.wall(ca.x,ca.z,cb.x,cb.z,ROAD,WALK,{thick:.28,mat:0xbfc1ba,solid:false});
+        kerbDetail(K,ca,cb,side,ROAD,WALK);
+      }
       if(Math.abs(q.x)<650&&q.z>-750&&q.z<650&&clearFurniture(q.x,q.z)&&furniture.every(a=>Math.hypot(a[0]-q.x,a[1]-q.z)>17)) {
         onKerbLevel(r,side,()=>{
         const f=at(p,s,side*(r.width/2+1.2));treePit(f.x,f.z);furniture.push([q.x,q.z]);
@@ -760,7 +760,9 @@ export function build(K) {
   plantSurveyedPinOaks(K);
   // sr-07 / street_01: continuous mature light-green crowns on the north
   // sidewalk. OSM chainage preserves the oblique kerb at both ends of the row.
-  K.detail({name:'신반포로 북측 가로수',floor:'지상',rect:[-45,-168,65,-113],y0:0,y1:12},K=>{
+  // Keep the whole row in the street tile. A short detail radius makes
+  // mature crowns pop in when looking across the boulevard.
+  {
     const p=path(byId.get(523344143).pts);
     for(let s=0;s<p.L;s+=7.5){
       const q=at(p,s,8.5);
@@ -769,14 +771,9 @@ export function build(K) {
       if(q.x< -40||q.x>60||inBuilding(q.x,q.z,true)||inCut(q.x,q.z)||nearCut(q.x,q.z,3)||
         exits.some(e=>e.ref==='8-2'&&Math.hypot(e.x-q.x,e.z-q.z)<3))continue;
       K.box({x:q.x,z:q.z,y:WALK+.005,w:1.55,h:.06,d:1.55,mat:0x666d64,top:'streets-grate',solid:false});
-      K.cyl({x:q.x,z:q.z,y:WALK+.06,r:.17,h:7,seg:8,mat:0x777766});
-      K.dome({x:q.x,z:q.z,y:8,rx:3.25,ry:3,rz:3.25,seg:10,rings:5,hemi:false,mat:0x6f9a45});
-      for(const [dx,dz] of [[-1.25,.3],[1.1,-.8],[.3,1.25]]){
-        beam([q.x,5.2,q.z],[q.x+dx,7.8,q.z+dz],.075,0x777766);
-        K.dome({x:q.x+dx,z:q.z+dz,y:8,rx:1.9,ry:2.1,rz:1.9,seg:8,rings:4,hemi:false,mat:0x739b4c});
-      }
+      plantStreetTree(K,'streets',q.x,q.z,WALK+.06,'zelkova',10.9+.66*Math.sin(s*4.32),.17,7,8);
     }
-  });
+  }
   // gb_03/04/05: low concrete island, 1.2m grass inside a 1.5m kerb envelope;
   // no trees or poles between the through lanes and the terminal service lane.
   for(const [x0,x1] of [[60,315]]){
@@ -1342,9 +1339,10 @@ export function build(K) {
       // Hold cars behind the boarding point on the service lane. The previous
       // three-abreast camera composition was the queue's front, not gb_03's arch.
       const a=at(p,station-21+i*6.6,r.width/2-1.15),col=[0xb7bdbe,0xf1f1e8,0xd7dddc][i];
-      K.vehicle({x:a.x,z:a.z,y:ROAD,rotY:a.rot,kind:'taxi',color:col});
-      const nx=Math.cos(a.rot),nz=-Math.sin(a.rot);
-      for(const side of [-1,1])K.sign(i===2?'카카오 T':'서울 택시',{x:a.x+nx*side*.944,z:a.z+nz*side*.944,y:.78,w:1.25,h:.24,rotY:a.rot+side*PI/2,bg:null,fg:'#25323b',offset:.015});
+      K.vehicle({x:a.x,z:a.z,y:ROAD,rotY:a.rot,kind:'taxi',color:col,decorate(){
+        const nx=Math.cos(a.rot),nz=-Math.sin(a.rot);
+        for(const side of [-1,1])K.sign(i===2?'카카오 T':'서울 택시',{x:a.x+nx*side*.944,z:a.z+nz*side*.944,y:.78,w:1.25,h:.24,rotY:a.rot+side*PI/2,bg:null,fg:'#25323b',offset:.015});
+      }});
     }
     K.zone({name,floor:'1F',sub:'택시 승차장',poly,y0:0,y1:4,priority:5});
     const sp=P(5.6,1.45,WALK);K.spawn({name,x:sp[0],z:sp[2],y:WALK,yaw:rot,group:'고속터미널 거리'});
@@ -1760,36 +1758,26 @@ function buildG13Street(K, {beam, flat, clipped, rect, terminalStrip, streetSlab
   const busRot=Math.atan2(.934,-.357),c=Math.cos(busRot),s=Math.sin(busRot);
   for(const [x,color] of [[326.1,0x2053a0],[311.3,0x66ad32]]){
     const z=curbZ(x)-1.55;
-    K.vehicle({x,z,y:.04,rotY:busRot,kind:'cityBus',color,label:color===0x2053a0?'전기버스':'지선버스'});
-    K.box({x,z,y:2.97,w:2.53,h:.2,d:10.8,rotY:busRot,mat:0xe0e4df,solid:false});
-    if(color===0x2053a0){
-      const B=(u,v)=>({x:x+u*c+v*s,z:z-u*s+v*c});
-      K.box({...B(0,0),y:3.17,w:1.55,h:.22,d:7.6,rotY:busRot,mat:0xb2b9bd,solid:false});
-      for(const v of [-3.25,.9,4.2]){
-        K.box({...B(-1.27,v),y:.46,w:.03,h:2.27,d:1.15,rotY:busRot,mat:0x24383e,solid:false});
-        K.box({...B(-1.29,v),y:.51,w:.025,h:2.16,d:.035,rotY:busRot,mat:0xa4b0ad,solid:false});
+    K.vehicle({x,z,y:.04,rotY:busRot,kind:'cityBus',color,label:color===0x2053a0?'전기버스':'지선버스',decorate(){
+      K.box({x,z,y:2.97,w:2.53,h:.2,d:10.8,rotY:busRot,mat:0xe0e4df,solid:false});
+      if(color===0x2053a0){
+        const B=(u,v)=>({x:x+u*c+v*s,z:z-u*s+v*c});
+        K.box({...B(0,0),y:3.17,w:1.55,h:.22,d:7.6,rotY:busRot,mat:0xb2b9bd,solid:false});
+        for(const v of [-3.25,.9,4.2]){
+          K.box({...B(-1.27,v),y:.46,w:.03,h:2.27,d:1.15,rotY:busRot,mat:0x24383e,solid:false});
+          K.box({...B(-1.29,v),y:.51,w:.025,h:2.16,d:.035,rotY:busRot,mat:0xa4b0ad,solid:false});
+        }
+        for(const v of [-4.4,-2,-.5,2.5,4.6])K.box({...B(-1.27,v),y:1.45,w:.025,h:1.2,d:.07,rotY:busRot,mat:0x303a3f,solid:false});
+        K.sign('전기버스',{...B(-1.29,-3.5),y:2.78,w:1.25,h:.2,rotY:busRot-PI/2,bg:null,fg:'#e6eee6'});
+        K.sign('♿',{...B(-1.29,.1),y:.98,w:.46,h:.46,rotY:busRot-PI/2,bg:'#2357a0',fg:'#fff'});
       }
-      for(const v of [-4.4,-2,-.5,2.5,4.6])K.box({...B(-1.27,v),y:1.45,w:.025,h:1.2,d:.07,rotY:busRot,mat:0x303a3f,solid:false});
-      K.sign('전기버스',{...B(-1.29,-3.5),y:2.78,w:1.25,h:.2,rotY:busRot-PI/2,bg:null,fg:'#e6eee6'});
-      K.sign('♿',{...B(-1.29,.1),y:.98,w:.46,h:.46,rotY:busRot-PI/2,bg:'#2357a0',fg:'#fff'});
-    }
+    }});
   }
-  // Large plane-tree silhouette and mottled bark. Polish: from the #224-#226
+  // Large plane tree with pale bark. Polish: from the #224-#226
   // spot its trunk stands WNW (~280-285 deg) in front of the kerb with the
   // buses right behind it, and #225 only catches its crown at the top right.
-  K.texture('streets-plane-bark',128,256,(g,w,h)=>{
-    g.fillStyle='#8d8775';g.fillRect(0,0,w,h);
-    for(let i=0;i<65;i++){
-      g.fillStyle=['#b1ac96','#625f50','#9b9880','#797464'][i%4];
-      const x=(i*37)%w,y=(i*71)%h;g.beginPath();g.ellipse(x,y,5+i%8,10+i%20,i*.2,0,PI*2);g.fill();
-    }
-  },[1.5,3]);
   K.hpoly(0x9c8a6c,[[324.6,-230.3],[326.0,-230.3],[326.0,-228.9],[324.6,-228.9]],WALK+.006);
-  K.cyl({x:325.3,z:-229.6,y:WALK,r:.37,h:5.8,seg:12,mat:'streets-plane-bark'});
-  for(const [dx,dz] of [[-1.7,.2],[.6,-1.6],[-.6,1.1]]){
-    beam([325.3,3.9,-229.6],[325.3+dx,7.2,-229.6+dz],.15,0x827d69);
-    K.dome({x:325.3+dx,z:-229.6+dz,y:8.3,rx:2.25,ry:2.5,rz:2.15,seg:10,rings:5,hemi:false,mat:0x52743e});
-  }
+  plantStreetTree(K,'streets',325.3,-229.6,WALK,'plane',10.9,.37,5.8,12);
   K.zone({name:'고투몰 G13 출구',floor:'지상',sub:'신반포로 · 버스정류장',rect:[315,-239,346,-225],y0:0,y1:4.3,priority:5});
   K.spawn({name:'고투몰 G13 · 버스정류장',x:328,y:WALK,z:-232.5,yaw:51.1*PI/180,group:'고속터미널 거리'});
 }
@@ -2049,23 +2037,24 @@ function buildRoadviewBuildings(K) {
     }
     for(const u of [2.5,6]){
       const q=pos(u,-7.2),a=rot+PI;
-      K.vehicle({...q,y:.15,rotY:a,kind:'car',color:0xf1f2ec});
-      const c=Math.cos(a),s=Math.sin(a),CP=(x,z)=>({x:q.x+x*c+z*s,z:q.z-x*s+z*c});
-      for(const side of [-1,1]){
-        K.box({...CP(side*.94,0),y:.67,w:.025,h:.25,d:3.4,rotY:a,mat:0x164b96,solid:false});
-        K.box({...CP(side*.96,0),y:.51,w:.025,h:.11,d:3.8,rotY:a,mat:0xe7db30,solid:false});
-        K.sign('경찰',{...CP(side*.97,0),y:.8,w:1.1,h:.22,rotY:a+side*PI/2,bg:'#164b96',fg:'#fff'});
-      }
-      K.box({...q,y:1.57,w:1.2,h:.1,d:.32,rotY:a,mat:0x9da9ac,solid:false});
-      for(const side of [-1,1])K.box({...CP(side*.36,0),y:1.67,w:.45,h:.12,d:.28,rotY:a,mat:{tex:'emit',color:side<0?0xd63b32:0x326fbf},solid:false});
-      if(u===6){
-        // Photo03 school visit: the raised rear hatch belongs to this patrol
-        // car, with its dark cargo opening below; retain both parked cars.
-        localBox(u,-9.57,.63,1.48,.55,.03,0x1c292d,false);
-        face([[u-.85,-9.6,1.12],[u+.85,-9.6,1.12],[u+.85,-10.12,2.12],[u-.85,-10.12,2.12]],0xe3e7df);
-        face([[u-.70,-9.68,1.29],[u+.70,-9.68,1.29],[u+.70,-10.09,2.03],[u-.70,-10.09,2.03]],0x304448);
-        for(const side of [-1,1])bar([u+side*.7,-9.45,.92],[u+side*.7,-10.03,1.94],.018,0x727c77);
-      }
+      K.vehicle({...q,y:.15,rotY:a,kind:'car',color:0xf1f2ec,decorate(){
+        const c=Math.cos(a),s=Math.sin(a),CP=(x,z)=>({x:q.x+x*c+z*s,z:q.z-x*s+z*c});
+        for(const side of [-1,1]){
+          K.box({...CP(side*.94,0),y:.67,w:.025,h:.25,d:3.4,rotY:a,mat:0x164b96,solid:false});
+          K.box({...CP(side*.96,0),y:.51,w:.025,h:.11,d:3.8,rotY:a,mat:0xe7db30,solid:false});
+          K.sign('경찰',{...CP(side*.97,0),y:.8,w:1.1,h:.22,rotY:a+side*PI/2,bg:'#164b96',fg:'#fff'});
+        }
+        K.box({...q,y:1.57,w:1.2,h:.1,d:.32,rotY:a,mat:0x9da9ac,solid:false});
+        for(const side of [-1,1])K.box({...CP(side*.36,0),y:1.67,w:.45,h:.12,d:.28,rotY:a,mat:{tex:'emit',color:side<0?0xd63b32:0x326fbf},solid:false});
+        if(u===6){
+          // Photo03 school visit: the raised rear hatch belongs to this patrol
+          // car, with its dark cargo opening below; retain both parked cars.
+          localBox(u,-9.57,.63,1.48,.55,.03,0x1c292d,false);
+          face([[u-.85,-9.6,1.12],[u+.85,-9.6,1.12],[u+.85,-10.12,2.12],[u-.85,-10.12,2.12]],0xe3e7df);
+          face([[u-.70,-9.68,1.29],[u+.70,-9.68,1.29],[u+.70,-10.09,2.03],[u-.70,-10.09,2.03]],0x304448);
+          for(const side of [-1,1])bar([u+side*.7,-9.45,.92],[u+side*.7,-10.03,1.94],.018,0x727c77);
+        }
+      }});
       const a0=P(u-1.35,-9.8),a1=P(u-1.35,-4.5);K.wall(...a0,...a1,.155,.16,{thick:.1,mat:0xe1e2d5,solid:false});
     }
     localBox(12.75,-3,.15,2.45,1.8,.18,0x7c8f83);
@@ -2794,10 +2783,18 @@ function buildGardenTerrain(K) {
     }
   }
   const patch=(s0,v0,s1,v1,mat,lift)=>surface([[s0,v0],[s1,v0],[s1,v1],[s0,v1]],mat,lift);
-  const rim=(s,v,t,w)=> {
+  const rim=(s,v,t,w,stone=false)=> {
     const a=P(s,v), b=P(t,w), ya=H(s,v), yb=H(t,w);
-    K.quad('concrete',[[a[0],-.08,a[1]],[b[0],-.08,b[1]],
-      [b[0],yb,b[1]],[a[0],ya,a[1]]],[0,0,-1]);
+    if(stone) {
+      const high=worldHeight(s,v), low=worldHeight(t,w);
+      const base=Math.min(relief(...a),relief(...b))-.15;
+      K.withTerrainSurface(0,()=>K.quad('garden-stone-panels',
+        [[a[0],base,a[1]],[a[0],high,a[1]],[b[0],low,b[1]],[b[0],base,b[1]]],
+        [.89563,0,-.4448],[[v/4,base/4],[v/4,high/4],[w/4,low/4],[w/4,base/4]]));
+    } else {
+      K.quad('concrete',[[a[0],-.08,a[1]],[b[0],-.08,b[1]],
+        [b[0],yb,b[1]],[a[0],ya,a[1]]],[0,0,-1]);
+    }
     // On a sloping end face the collision follows the drawn face in short
     // pieces; one wall at the lowest height lets people in under the bank.
     // The pieces are 0.25 m long and reach the surface itself. Metre pieces at their lowest end less 0.14 m
@@ -2813,8 +2810,12 @@ function buildGardenTerrain(K) {
   };
   // Keep the ground against the back of the parking structure. The north
   // service aisle and the P entrance at station 396, offset 2 stay at 1F.
-  const breaks=[0,104,160,196,207.5,291.6,325,347,355.6,367,372,373.5,382.5,390,396.5];
+  const breaks=[0,104,160,196,207.5,291.6,325,347,355.6,367,372,...gardenBend.map(b=>b[0])];
   const outer=gardenTerrainEdge;
+  const endSection=station=>{
+    const ledge=35-12*(station-373.5)/23, edge=outer(station);
+    return [19,ledge,ledge+1.38,(ledge+1.38+edge-1)/2,edge-1,edge];
+  };
   for(let i=1;i<breaks.length;i++){
     const begin=breaks[i-1], end=breaks[i];
     const north=begin>=291.6?19:begin>=196?-3.9:16.76;
@@ -2828,11 +2829,12 @@ function buildGardenTerrain(K) {
       const bandWidth=s>=325&&s<367?2:s<105?4:8;
       const bands=Math.ceil((Math.max(fa,fb)-north)/bandWidth);
       function section(station,endV){
-        if(nose){
-          const ledge=35-12*(station-373.5)/23;
-          return [north,ledge,ledge+1.38,ledge+5,ledge+9.3,endV];
-        }
+        if(nose) return endSection(station);
         if(s>=196 && s<373.5){
+          // Match the first cross-section of the curved retaining wall.
+          // Its face starts flush with the slope here, so the three
+          // planted strips share the single approach band's straight edge.
+          if(station===373.5) return [north,21.3,26,32,35,endV-1,endV];
           const last=gardenKerb(station)-3.55;
           // Explicitly end the bank before the horizontal walking surface.
           return [north,21.3,26,32,35.35,last,endV];
@@ -2846,7 +2848,8 @@ function buildGardenTerrain(K) {
         let mat=va<frontage+4?'sidewalk':'asphalt';
         if(s<109 && (va<19 || va>38.5)) mat='sidewalk';
         if(s>=196 && !nose && j===5)mat='garden-grey-paving';
-        if(nose)mat=j===1?'garden-stone-panels':j===2||j===3?{tex:'grass',color:0x7e8968}:'streets-pavers';
+        if(s>=279 && !nose && j===4) mat={tex:'grass',color:0x83956d};
+        if(nose)mat=j===1?'garden-stone-panels':j===2||j===3?{tex:'grass',color:0x83956d}:'garden-grey-paving';
         const outline=[[s,v],[t,w],[t,W],[s,V]];
         // Leave the stairwell of the glazed tower (stations 219..223.2,
         // offsets up to -1.5) open so its top flight reaches the garden.
@@ -2910,7 +2913,10 @@ function buildGardenTerrain(K) {
   // The deck ramps into the east wing pass between offsets -1.4 and 17.
   rim(291.6,-3.9,291.6,-1.4);
   rim(291.6,17,291.6,19);
-  rim(396.5,19,396.5,outer(396.5));
+  // Close every band of the terrace, including the flat top below the
+  // railing. A diagonal from the top to the toe left the rail in mid-air.
+  const edgeProfile=endSection(396.5);
+  for(let j=1;j<edgeProfile.length;j++) rim(396.5,edgeProfile[j-1],396.5,edgeProfile[j],true);
   // The paved deck band (offset 19..23) ends on that face 6 m above the planted strip, with nothing along the
   // edge: a post-and-rail guard like the one on the footway below, with collision.
   {

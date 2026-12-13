@@ -26,6 +26,19 @@ function bank(K, a, b, c, d, material, drape) {
 function bankWorld(K,vertices,material) {
   const [a,b,c,d]=vertices,mix=(p,q,t)=>p.map((v,j)=>v+(q[j]-v)*t);
   K.quad(material,vertices,[0,1,0],vertices.map(([x,,z])=>[gardenStation(x,z)/4,vAt(x,z)/4]));
+  // Follow the drawn triangles at changes of width. Rectangular ramp
+  // strips leave a hole where the outer edges meet at an angle.
+  if(material==='garden-grey-paving') {
+    for(const [p,q,r] of [[a,b,c],[a,c,d]]) {
+      const dx=q[0]-p[0], dz=q[2]-p[2], ex=r[0]-p[0], ez=r[2]-p[2];
+      const det=dx*ez-dz*ex;
+      if(Math.abs(det)<.0001) continue;
+      const gx=((q[1]-p[1])*ez-(r[1]-p[1])*dz)/det, gz=(dx*(r[1]-p[1])-ex*(q[1]-p[1]))/det;
+      const f=K.phys.addSurface([p,q,r].map(([x,,z])=>[x,z]),p[1],{tag:'streets'}), offset=f.heightOffset;
+      f.heightOffset=(x,z)=>(offset?.(x,z)??0)+gx*(x-p[0])+gz*(z-p[2]);
+    }
+    return;
+  }
   const count = Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/1.5));
   for (let i=0;i<count;i++) {
     const t=(i+.5)/count, inner=mix(a,b,t), outer=mix(d,c,t);
@@ -152,16 +165,16 @@ export function buildGardenFrontage(K, road) {
     const pair=(idx,offset)=>side(idx,offset,.052);
     const j=i-1;
     // A flush shoulder keeps every parking and hotel turn open to vehicles.
-    for (const sign of [-1,1]) bank(K,pair(j,sign*3.05),pair(i,sign*3.05),
-      pair(i,sign*4.1),pair(j,sign*4.1),s>=198 && s<=373.5 && sign===1?'garden-grey-paving':'sidewalk');
-    const edge=(idx,v,y)=>xyz(gardenPoint(gardenStation(...points[idx]),v),y);
-    if(s<=396.5 && s>=-26) {
+    const width=idx=>gardenStation(...points[idx])>373.5 ? 5.38 : 4.1;
+    bank(K,pair(j,-3.05),pair(i,-3.05),pair(i,-4.1),pair(j,-4.1),'sidewalk');
+    bank(K,pair(j,3.05),pair(i,3.05),pair(i,width(i)),pair(j,width(j)),s>=198?'garden-grey-paving':'sidewalk');
+    if(s<=373.5 && s>=-26) {
       const inside=idx=>{
         const t=gardenStation(...points[idx]);
         const boundary=gardenTerrainEdge(t);
-        return edge(idx,boundary-.12,gardenSurface(t,boundary)+.025);
+        return xyz(gardenPoint(t,boundary-.12),gardenSurface(t,boundary)+.025);
       };
-      bank(K,pair(j,4.1),pair(i,4.1),inside(i),inside(j),s>=198 && s<=373.5?'garden-grey-paving':s>373.5?verge:'sidewalk');
+      bank(K,pair(j,width(j)),pair(i,width(i)),inside(i),inside(j),s>=198?'garden-grey-paving':'sidewalk');
     }
     const prev=outerBank(j),next=outerBank(i);
     if(prev && next)bank(K,prev[0],next[0],next[1],prev[1],verge,[prev[0],next[0],next[2],prev[2]]);

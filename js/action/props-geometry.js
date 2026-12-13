@@ -268,4 +268,28 @@ function sniper() {
   return { nodes, sightsOn: 'root', muzzle: [0, yb, 0.862], magDir: [0, -0.998, -0.06] };
 }
 
-export const BUILD = { pistol, shotgun, rifle, sniper };
+// ---- shoulder launcher --------------------------------------------------------------------------------
+function launcher() {
+  const { nodes, add } = kit();
+  const y = 0.074;
+  grip(add);
+  add('root', 'steel', T.phos, cyl(.045, -.38, .45, y, 0, 24));
+  add('root', 'wood', T.wood, cyl(.051, -.27, -.025, y, 0, 24));
+  add('root', 'rubber', T.rubber, cyl(.06, -.41, -.37, y), ribsZ(.054, -.24, -.05, y, 9));
+  add('root', 'steel', T.alu2, cyl(.061, -.48, -.40, y, 0, 24, .044), cyl(.051, .405, .46, y));
+  add('root', 'poly', T.dark, cyl(.049, -.482, -.479, y), cyl(.042, .46, .462, y));
+  add('root', 'wood', T.tan, box(.043, .086, .053, 0, -.001, .14, -.16));
+  add('root', 'steel', T.alu, box(.031, .08, .11, 0, .027, -.012));
+  add('root', 'steel', T.brass, cyl(.047, .32, .332, y));
+  for (const z of [-.12, .28]) {
+    add('root', 'steel', T.phos, box(.013, .051, .018, .019, .136, z));
+    add(z < 0 ? 'rear_sight' : 'front_sight', 'steel', T.bare, torus(.013, .003, .019, .164, z, 16, 6));
+  }
+  // The olive projectile is a separate render node so it disappears when fired and returns with the reload.
+  add('mag', 'steel', T.od2, cyl(.03, .441, .505, y), cyl(.031, .505, .603, y, 0, 20, .074),
+    cyl(.074, .603, .69, y, 0, 20, .047), cyl(.047, .69, .785, y, 0, 20, .005));
+  add('mag', 'steel', T.yellow, cyl(.071, .602, .613, y));
+  return { nodes, sightsOn: 'root', muzzle: [0, y, .79], magDir: [0, .1, 1] };
+}
+
+export const BUILD = { pistol, launcher, shotgun, rifle, sniper };
