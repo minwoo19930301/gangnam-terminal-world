@@ -1434,6 +1434,14 @@ export function build(K) {
         lbox(loc,center-.50*sx,center+.50*sx,.14*sz,1.39*sz,FL,.98,0,footprint);
       }
       lbox(loc,W/2-1.66*sx,W/2+1.66*sx,2.22*sz,2.94*sz,FL,1.45,0,footprint);
+      // Photograph shows clear handled bags right on the front display.
+      // Shells share the existing glass material and add no collision.
+      const sleeve={tex:'glass',color:0xe8f1e8};
+      for(const i of [-1,0,1]){
+        const a=W/2+(1.08+i*.33)*sx,d=.045+.34*sz;
+        lbox(loc,a-.119*sx,a+.119*sx,d-.110*sz,d+.110*sz,FL+.313,.258,sleeve,
+          {solid:false,skip:['top','bottom']});
+      }
     } else {
       // The Blender bays have islands against the flanks and a clear customer aisle.
       const islands = info.specialty === 'tarot' ? [[-1.57,-.26,.81,2.46],[.94,1.6,1.55,2.29]] :

@@ -106,6 +106,40 @@ def bunch(x,d,h,wrapped,index):
         bloom(p,fx,fd,head,petals[(index+2)%7] if wrapped and j%4==1 else tone,rng.uniform(.051,.073))
     p.finish(('포장 꽃다발' if wrapped else '절화 양동이')+f' {index:02}')
 
+def gift_bag(x,d,h,index):
+    # A shallow insert, mixed cut flowers, and two rounded white cord loops.
+    # The clear bag itself is rendered separately using the game's glass.
+    p=Piece()
+    box(p,x,d,h+.012,.232,.215,.019,'eae4d9')
+    bucket(p,x,d,h+.026,.091,.134,['b9b2c8','e2bbca','f2e0b9'][index])
+    for dy in [-.099,.099]:
+        sides=[]
+        for i in range(15):
+            a=pi*i/14
+            px=x+.083*cos(a)
+            py=h+.258+.24*sin(a)
+            sides.append([(px+.004*cos(a+q*tau/5),d+dy+.004*sin(q*tau/5),
+                           py+.004*sin(a+q*tau/5)) for q in range(5)])
+        p.rings(sides,['f5f2df'])
+    for j in range(8):
+        a=j*2.39996+index*.51
+        radius=.065+.019*(j%3)
+        px,pd=x+cos(a)*radius,d+sin(a)*radius
+        yy=h+.205+.017*(j%4)
+        p.rings([circle(x+(px-x)*.3,d+(pd-d)*.3,h+.13,.0035,3),circle(px,pd,yy,.0031,3)],
+                [greens[(j+index)%4]])
+        tone=[['eddddb','d6677d','9e6d97'],['bd344a','f3e7e0','e88caf'],
+              ['e9ce83','f4e9db','d48181']][index][j%3]
+        bloom(p,px,pd,yy,tone,.039+.004*(j%2))
+    for j in range(13):
+        a=j*2.39996+index+.37
+        radius=.056+.049*(j%4)/3
+        px,pd=x+cos(a)*radius,d+sin(a)*radius
+        yy=h+.239+.035*sin(j*2.8)
+        p.rings([circle(x+(px-x)*.39,d+(pd-d)*.39,h+.165,.0021,3),circle(px,pd,yy,.002,3)], ['71915b'])
+        p.face(circle(px,pd,yy,.0095,5),'f9f3df')
+    p.finish('투명 선물백 꽃꽂이 '+str(index+1))
+
 racks=Piece()
 for side in [-1,1]:
     for row in range(3):
@@ -114,7 +148,11 @@ for side in [-1,1]:
         for leg in [-.42,.42]:
             box(racks,x+leg,d+.1,.012,.037,.037,h-.06,'a9a6a3')
         for col in range(3):
-            bunch(x+(col-1)*.33,d,h,side<0 or row==0,(0 if side<0 else 9)+row*3+col)
+            bx=x+(col-1)*.33
+            if side>0 and row==0:
+                gift_bag(bx,d,h,col)
+            else:
+                bunch(bx,d,h,side<0 or row==0,(0 if side<0 else 9)+row*3+col)
 for row in range(2):
     h=1.04+row*.40; d=2.40+row*.36
     box(racks,0,d,h-.05,3.32,.36,.05,'e4d9cb')
