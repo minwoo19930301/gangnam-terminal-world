@@ -3183,6 +3183,98 @@ export function build(K) {
       bb(W/2,back,.92*w,.18,y+2.87,.22,ivory);
       sg('TWELVE WONDER BAR',W/2,.062,y+3.27,w-.15,.16,{bg:null,fg:'#494039',bold:true,pxPerM:160});
     }
+    function marketFreshFishCase(u,v){
+      // The opening-day photograph shows a closed, silver-framed display
+      // with dark marble below, slanted ice trays and a black fresh fish sign.
+      // The old gondola keeps its exact collision shapes; no surveyed bay.
+      const hidden={skip:['top','bottom','n','s','e','w']};
+      box(u,v,.10,4.4,y,1.55,0x222522,hidden);
+      for(const dv of [-2.16,2.16])box(u,v+dv,1.1,.05,y,1.65,0x252925,hidden);
+      const steel=0x9ba5a3, metal=0x565e5c, flood={tex:'emit',color:0xf1f6ec};
+      const ice=K.texture('ssg_fresh_fish_ice',256,256,(g,w,h)=>{
+        const rnd=K.rand(2495);
+        g.fillStyle='#acc2c4';g.fillRect(0,0,w,h);
+        const chips=['#cadbda','#eff5f3','#b5cece','#a1b7ba','#e1edeb'];
+        for(let i=0;i<1600;i++){
+          const x=rnd()*w,z=rnd()*h,s=2.0+rnd()*6.5;
+          g.fillStyle=chips[i%chips.length];g.beginPath();g.moveTo(x-s*.44,z);
+          g.lineTo(x-s*.11,z-s*.5);g.lineTo(x+s*.48,z-s*.29);g.lineTo(x+s*.38,z+s*.42);
+          g.lineTo(x-s*.23,z+s*.37);g.closePath();g.fill();
+          if(i%7===0){g.fillStyle='#f7faf6';g.fillRect(x,z-s*.2,1.2,1.5);}
+        }
+      },[.47,.47]);
+      const draw=(du,dv,w,d,h,t,mat)=>box(u+du,v+dv,w,d,y+h,t,mat,{solid:false});
+      const glass=K.material('ssg_fresh_fish_clear',new K.THREE.MeshLambertMaterial({
+        color:0xe1f2ee,transparent:true,opacity:.11,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      const surface=(du,dv,h)=>{const[x,z]=P(u+du,v+dv);return[x,y+h,z];};
+      draw(0,0,1.06,4.32,0,.63,{tex:'marble',color:0x514748});
+      draw(0,0,1.08,4.34,.625,.055,steel);
+      for(const U of [-.50,.50]){
+        draw(U,0,.027,4.32,.67,.58,glass);
+        draw(U,0,.041,4.30,1.247,.038,steel);
+        draw(U*.91,0,.026,4.22,1.216,.016,flood);
+      }
+      for(const V of [-2.135,-.713,.713,2.135]){
+        draw(0,V,1.03,.027,1.245,.034,steel);
+        for(const U of [-.50,.50])draw(U,V,.036,.043,.675,.59,steel);
+      }
+      for(const V of [-2.135,2.135])draw(0,V,1.01,.021,.674,.568,glass);
+      draw(0,0,1.016,4.24,1.245,.016,glass);
+      const trayH=x=>.762-.085*x;
+      for(let i=0;i<6;i++){
+        const z=-1.76+i*.704;
+        K.quad(ice,[[-.455,z-.31],[-.455,z+.31],[.446,z+.31],[.446,z-.31]].map(([a,b])=>surface(a,b,trayH(a))),
+          [0,1,0],[[0,0],[0,1.4],[2,1.4],[2,0]]);
+        for(const x of [-.455,.446])draw(x,z,.018,.646,trayH(x),.026,metal);
+        draw(0,z-.325,.92,.022,.755,.025,metal);
+        draw(0,z+.325,.92,.022,.755,.025,metal);
+      }
+      const fish=(xc,zc,L,W,theta,back,flank)=>{
+        const at=(along,lateral,h)=>[xc+along*Math.cos(theta)-lateral*Math.sin(theta),
+          zc+along*Math.sin(theta)+lateral*Math.cos(theta),h];
+        const point=(a,b,h)=>{const [U,V,Y]=at(a,b,h);return surface(U,V,trayH(U)+Y);};
+        const body=[[-.49,.17,.028],[-.31,.74,.052],[-.05,1,.063],[.25,.67,.045],[.42,.14,.018]];
+        const rings=body.map(([x,w,r])=>Array.from({length:8},(_,j)=>{
+          const a=j*PI/4;return point(x*L,Math.cos(a)*W*w,.060+Math.sin(a)*r);
+        }));
+        for(let i=0;i<rings.length-1;i++)for(let k=0;k<8;k++){
+          const j=(k+1)%8,a=(k+.5)*PI/4;
+          const sideNormal=theta-RA;
+          K.quad(k<4?back:flank,[rings[i][k],rings[i+1][k],rings[i+1][j],rings[i][j]],
+            [-Math.sin(sideNormal)*Math.cos(a),Math.sin(a),Math.cos(sideNormal)*Math.cos(a)]);
+        }
+        // Fork tail uses two thin lobes, distinct from the silver body.
+        const tail=[point(.38*L,0,.057),point(.58*L,W*.89,.064),point(.525*L,0,.06),point(.58*L,-W*.89,.064)];
+        K.quad(back,tail,[0,1,0]);
+        K.quad(flank,[point(-.50*L,-.005,.057),point(-.41*L,-W*.32,.084),
+          point(-.40*L,W*.32,.087),point(-.50*L,.005,.057)],[0,1,0]);
+        K.quad(0x5d6763,[point(-.275*L,-W*.46,.100),point(-.254*L,-W*.46,.103),
+          point(-.235*L,W*.46,.104),point(-.255*L,W*.46,.106)],[0,1,0]);
+        const [U,V]=at(-.405*L,W*.18,0);
+        draw(U,V,.013,.013,trayH(U)+.095,.005,0x292e2a);
+      };
+      for(const [i,c] of [0,2,3,5].entries())for(let j=0;j<2;j++){
+        fish(j*.075-.02,-1.76+c*.704-.174+j*.29,.62-j*.065,.077,
+          [.20,-.17,.24,-.12][i],i===2?0xa39679:0x58757a,i===2?0xd8c1ac:0xbecac1);
+      }
+      const shells=[];
+      for(const c of [1,4])for(let i=0;i<7;i++){
+        const du=-.25+(i%3)*.224,dv=-1.76+c*.704+Math.floor(i/3)*.175-.17;
+        const [x,z]=P(u+du,v+dv);shells.push([x,y+trayH(du)+.048,z,[0xcdb398,0x9c7f65,0xe0ccae][i%3]]);
+      }
+      K.stockEllipsoids('신세계 마켓 · 수산 얼음 트레이 조개',{rx:.073,ry:.055,rz:.058,seg:7,rings:4},shells);
+      for(const [a,b] of [[.36,-.91],[.32,1.2]])
+        cyl(u+a,v+b,y+trayH(a)+.009,.054,.035,0xd3ae4e,false,10);
+      draw(.14,-1.49,.045,.76,1.268,.261,0x222527);
+      sign(['선어','FRESH FISH'],u+.166,v-1.49,y+1.403,'E',.68,.215,
+        {bg:'#222527',fg:'#faf5db',bold:true,pxPerM:250});
+      for(const c of [0,2,4]){
+        const V=-1.76+c*.704+.19;
+        draw(.327,V,.018,.153,.818,.092,0x373d3d);
+        sign(c===4?'조개':'선어',u+.341,v+V,y+.872,'E',.14,.055,{bg:'#373d3d',fg:'#ece8d9',bold:false});
+      }
+    }
     function marketCheeseCase(u,v){
       // The field photo shows portion cheese in the same gourmet counter
       // run as truffle. This adjacent model bay is not a surveyed location.
@@ -3650,6 +3742,10 @@ export function build(K) {
             continue;
           }
           if(Math.abs(u-(mU0+20.4))<.01&&Math.abs(v-(mV0+39.6))<.01){marketRiceMill(u,v);continue;}
+          if(Math.abs(u-(mU0+14.2))<.01&&Math.abs(v-(mV0+39.6))<.01){
+            marketFreshFishCase(u,v);continue;
+          }
+
           if(u<mU0+2&&v>55&&v<60)continue; // Retain the open bay in the outer grocery row.
           if(Math.abs(u-du)<.01&&Math.abs(v-dv)<.01)continue; // The aging cabinet occupies this exact fixture.
           // M27U-isS4EA_200: a pink-covered produce island takes a grocery fixture's
