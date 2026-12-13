@@ -14040,6 +14040,15 @@
       ],
       "plan": "shots/_audit/r6/design/final.json",
       "validation": "node tests/smoke.mjs gyeongbu station gotomall OK. node tests/walk.mjs gyeongbu station --no-city 122 ok / 0 blocked. node tests/walk.mjs gyeongbu --controller --no-city 72 ok / 0 blocked. gyeongbu-deck-views, gyeongbu-flower-streaming, route-regressions, floor-addresses(12), 안내판 check.mjs 통과. tools/walk_probe.mjs로 B1→1F→2F→3F와 3F→B1을 실제 조작기로 끝까지 탔다(+6, +0.16/+5.84, +5 / -5, -6, -6). B1 북쪽 차선 사이 틈과 1F 착지 북쪽 틈은 u31.6과 u47.4에서 막힌다. gen_meta는 돌리지 않았다."
+    },
+    "round21_small": {
+      "date": "2026-12-14",
+      "wing_b1_stair": "북측 동(부속상가) B1↔1F 에스컬레이터 두 차선(u103→115, v13.2·14.8)을 없앴다. 이 쌍은 어떤 사진에도 없고, 운영사 부속동 B1 도면(shots/_audit/r6/official/B1-annex.jpg)에는 35·36호 사이에 계단만 있으며 부속동 B1에 에스컬레이터가 없다. 소유자도 에스컬레이터 위치가 틀렸다고 했다. 계단은 폭 1.65m에서 3m로 넓혀 v15.6(v14.1–17.1)에 두었다. 1F 바닥은 v12.2–14를 다시 덮고(구멍과 제외 구역은 u102.8–116, v14–17.25), 1F 바닥재와 B1 천장 격자는 이웃 마감을 따른다. 1F 난간은 v14로 옮겼다. 이곳에는 에스컬레이터를 가리키는 안내판이 없었다.",
+      "b1_lift_lobby": "본관 중앙 승강기 두 대(u42·48.6, v55)의 B1 문은 16호 나인블럭 안에 갇혀 있었다(12월 11일에도 같음). 3F처럼 u42.8–47.8에 짧은 승강기 홀(v47–58)을 내고 16호 북벽에 4.7m 입구를 뚫어 v40–46 통로와 이었다. 그 통로의 '화장실 · 엘리베이터 →' 안내가 이쪽을 가리킨다. 나인블럭의 전면(u50)과 간판은 그대로이고 탁자와 계산대는 홀 남쪽(v58.2–62)으로 옮겼다. B1부터 10층까지 모든 층에서 두 문 앞에 걸어 갈 수 있다.",
+      "open_questions": [
+        "도면은 승강기를 에스컬레이터 묶음 양 끝(약 u37, v70·v97)에 둔다. 게임은 v55에 나란히 둔 채 홀만 냈다.",
+        "16호 나인블럭 전면(u50)은 팩토리 유리벽(u51)과 1m 틈을 두고 마주 보아 손님이 들어갈 수 없다. 이번 변경 전부터 그랬다."
+      ]
     }
   },
   "floor_level_audit_20261206": {
