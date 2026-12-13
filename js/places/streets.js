@@ -3611,6 +3611,31 @@ function buildSeoulStMaryFrontage(K) {
   };
   K.texture('cmc-glass-bands',1024,256,(g,w,h)=>glazing(g,w,h,false),[12,4.55]);
   K.texture('cmc-podium-glass',1024,256,(g,w,h)=>glazing(g,w,h,true),[12,4.55]);
+  // The Digital Library view shows bright floor rails and irregular darker
+  // window runs on the two flat south ward wings, not a tiled set of blinds.
+  // One original elevation atlas replaces the two repeating south faces.
+  const southWard=K.texture('cmc-south-ward-elevation',1024,512,(g,w,h)=>{
+    const rnd=K.rand(831);
+    const rows=17, cols=26, dy=h/rows, dx=w/cols;
+    const glass=['#4e6e73','#658589','#5a797f','#78969a','#54757b'];
+    g.fillStyle='#42575c';g.fillRect(0,0,w,h);
+    for(let row=0;row<rows;row++){
+      const y=row*dy, darkStart=Math.floor(rnd()*10), darkEast=13+Math.floor(rnd()*10);
+      g.fillStyle=row%4===0?'#b4bab6':'#a8b3b1';g.fillRect(0,y,w,3);
+      g.fillStyle='#788986';g.fillRect(0,y+3,w,1.1);
+      for(let bay=0;bay<cols;bay++){
+        const x=bay*dx, dark=(bay>=darkStart&&bay<darkStart+2)||(bay>=darkEast&&bay<darkEast+2);
+        g.fillStyle=glass[Math.floor(rnd()*glass.length)];g.fillRect(x+1,y+4.1,dx-2,dy-5);
+        if(dark){
+          g.fillStyle='#344d53';g.fillRect(x+1,y+4.1,dx-2,dy*.55);
+        }else{
+          g.fillStyle='#a7bcb94a';g.fillRect(x+1,y+5,(dx-2)*(.35+.55*rnd()),dy*.48);
+        }
+        g.fillStyle='#3b535d';g.fillRect(x+1,y+dy*.68,dx-2,1.3);
+      }
+    }
+  },[77,76]);
+
   // The south wall has real aluminium bars below. Omit painted mullions
   // on its material so that two overlapping grids never alias at distance.
   const southGlass=K.texture('cmc-south-pane',256,256,(g,w,h)=>{
@@ -3824,7 +3849,12 @@ function buildSeoulStMaryFrontage(K) {
     // opposite elevation has a flat narrow glazed strip instead.
     const towerFace=-45,towerBack=-81;
     for(const [a,b] of [[-11,29],[46,83]]) {
-      box((a+b)/2,(towerBack+towerFace)/2,28,b-a,towerFace-towerBack,76,wardGlass,{floorH:4.55});
+      box((a+b)/2,(towerBack+towerFace)/2,28,b-a,towerFace-towerBack,76,wardGlass,
+        {floorH:4.55,skip:['s']});
+      const [ax,az]=P(a,towerFace),[bx,bz]=P(b,towerFace);
+      const u=a<0?0:.5, v=u+.5;
+      K.quad(southWard,[[ax,28,az],[bx,28,bz],[bx,104,bz],[ax,104,az]],
+        [su,0,cu],[[u,0],[v,0],[v,1],[u,1]]);
       box((a+b)/2,(towerBack+towerFace)/2,104,b-a,towerFace-towerBack,9.4,silverPanels);
       box((a+b)/2,towerFace+.06,105.2,b-a-2,.13,2.8,'cmc-vent');
     }
