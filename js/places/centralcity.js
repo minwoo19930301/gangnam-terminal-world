@@ -1807,6 +1807,56 @@ function buildPlace(K,facadeGround=relief) {
     const ds=face==='N'?-.026:face==='S'?.026:0,dt=face==='W'?-.026:face==='E'?.026:0;
     lsign(cell.name==='시즈니크'?'SEASONIQUE':cell.name,s+ds,t+dt,YB1+1.35,.45,.30,face,{bg:'#151718',fg:'#f3efe5',font:SERIF,bold:false,pxPerM:320});
   };
+  const spSeasonalFruit=(r)=>{
+    const [s0,t0,s1,t1]=spBounds(r),ds=s1-s0,dt=t1-t0;
+    if(ds<.34||dt<.51)return;
+    // Operator's Sweet Park buyer photo: an exposed crumb band and peeled
+    // whole redhyang on cream. Recent counter photos also show strawberry
+    // cream and mango pieces; this rotation is representative, not a stock claim.
+    const rows=[
+      [['citrus',.174],['strawberry',.154],['mango',.144],['citrus',.110]],
+      [['strawberry',.135],['citrus',.149],['mango',.160],['strawberry',.111]],
+    ];
+    const depth=ds>.87?2:1;
+    const dome=(s,t,y,rx,ry,rz,mat)=>{const[x,z]=P(s,t);K.dome({x,z,y:YB1+y,rx,ry,rz,mat,seg:8,rings:3});};
+    const disk=(s,t,y,r,h,mat)=>lcyl(s,t,YB1+y,r,h,mat,{solid:false,seg:12});
+    for(let j=0;j<depth;j++){
+      const row=rows[j],n=Math.min(row.length,Math.floor((dt-.24)/.42)+1),along=(dt-.24)/n;
+      for(let i=0;i<n;i++){
+        const [type,w]=row[i],s=s0+ds*(j+.5)/depth,t=t0+.12+(i+.5)*along;
+        const r=Math.min(w,ds/depth*.33,along*.4);
+        disk(s,t,.801,r+.030,.010,0xece7d9);
+        disk(s,t,.811,r,.021,0xb97846);
+        disk(s,t,.832,r*.99,.061,0xffebd2);
+        if(type==='citrus'){
+          for(let a=0;a<9;a++){
+            const angle=2*PI*a/9,cs=Math.cos(angle),sn=Math.sin(angle);
+            dome(s+r*.78*cs,t+r*.78*sn,.888,r*.20,.012,r*.19,a%2?0xc88044:0xe0a35d);
+            if(a%2===0)dome(s+r*.93*cs,t+r*.93*sn,.847,r*.13,.017,r*.125,0xf5ac61);
+          }
+          disk(s,t,.892,r*.60,.010,0xfff3db);
+          for(let a=0;a<7;a++){
+            const angle=2*PI*a/7;
+            dome(s+r*.215*Math.cos(angle),t+r*.215*Math.sin(angle),.902,r*.30,.048,r*.30,a%2?0xf7a04a:0xf38932);
+          }
+          lbox(s,t+.016,.019,.038,YB1+.943,.009,0x406846,{solid:false});
+        }else if(type==='strawberry'){
+          for(let a=0;a<6;a++){
+            const angle=2*PI*a/6,ss=s+r*.53*Math.cos(angle),tt=t+r*.53*Math.sin(angle);
+            dome(ss,tt,.891,r*.24,.031,r*.22,a%2?0xc9333c:0xdb4b48);
+            if(a%2===0)dome(ss,tt,.915,.013,.009,.012,0x66874d);
+          }
+          dome(s,t,.893,r*.21,.043,r*.23,0xb92738);
+        }else{
+          for(let a=0;a<3;a++)for(let b=0;b<3;b++){
+            const ss=s+(a-1)*r*.40,tt=t+(b-1)*r*.40;
+            lbox(ss,tt,r*.34,r*.34,YB1+.891,(a+b)%2?.027:.035,(a+b)%2?0xf8a63b:0xffc85c,{solid:false});
+          }
+        }
+        lbox(s-r-.031,t,.022,.065,YB1+.807,.007,0xf2e4d2,{solid:false});
+      }
+    }
+  };
   const spQueue=(cell)=>{
     const[s0,t0,,t1]=spBounds(cell.rect_display),rows=4,cols=6;
     const front=t0+2.17,back=t1-.28;
@@ -2005,9 +2055,10 @@ function buildPlace(K,facadeGround=relief) {
     }
     const chefStage=cell.name==='깰끄쇼즈 / 르솔레이 / 아우치+터치';
     const cake=cell.name==='키친205'||cell.name==='쇼토';
+    const seasonalFruit=cell.name==='시즈니크';
     if(retail){
       if(caseRect){BPrism(caseRect,YB1,.9,{tex:'wood',color:0xd3c6af});for(let j=0;j<4;j++)BPrism(caseRect,YB1+.9+j*.4,.04,0xe6dcc9,false);}
-    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake,!cake&&!chefStage,undefined,chefStage);
+    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake&&!seasonalFruit,!cake&&!chefStage&&!seasonalFruit,undefined,chefStage);
     if(cell.name==='어나더팜'&&caseRect){
       const [a,b,c,d]=spBounds(caseRect),[x,z]=P((a+c)/2,(b+d)/2);
       anotherPalmEdition(K,x,YB1+1.155,z,F[face]+PI);
@@ -2019,7 +2070,10 @@ function buildPlace(K,facadeGround=relief) {
       }else if(cake){
         const [a,b,c,d]=spBounds(caseRect),[x,z]=P((a+c)/2,(b+d)/2);
         cakeCounter(K,cell.name,x,YB1+.80,z,F[face]);
-      }else spCounterStand(cell,caseRect,face);
+      }else{
+        if(seasonalFruit)spSeasonalFruit(caseRect);
+        spCounterStand(cell,caseRect,face);
+      }
     }
     const cs=(s0+s1)/2,ct=(t0+t1)/2;
     const ss=front==='N'?Math.min(s1-.35,s0+2):front==='S'?Math.max(s0+.35,s1-2):cs;
