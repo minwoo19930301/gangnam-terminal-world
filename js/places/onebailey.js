@@ -151,8 +151,9 @@ export function build(K){
     [[-328.945844,-41.286364],[-322.945844,-41.286364]],[[-322.945844,-41.286364],[-322.945844,-43]],
     [[-322.945844,-43],[-319.369852,-43]]])plazaWall(a,b);
   // 5 cm tile skins sit 15 cm outside the neighbour's 24 cm wall, without changing its footprint.
-  plazaWall([-310,-56.610373],[-322.702440,-51.949530],.05,false);
-  plazaWall([-322.702440,-51.949530],[-319.369852,-43],.05,false);
+  // They block too: the onebailey page does not build the shopping town, so without them the plaza ends in a drop.
+  plazaWall([-310,-56.610373],[-322.702440,-51.949530],.05);
+  plazaWall([-322.702440,-51.949530],[-319.369852,-43],.05);
   K.slab([[-342,-48],[-335,-48],[-335,-37],[-342,-37]],F,{mat:floor});
   // OB-L3/L4: stair, iridescent pavilion and daylight well share the same axis.
   // Absolute azimuth is inferred; its 40-degree divergence from the connector is visible in _3.
@@ -695,6 +696,18 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
   // Parapet above grade along the deep part of the open cut (the 2 m drop beside the ramp). It stops 5.5 m short of
   // the head, where the ramp is within 0.8 m of grade and the walk test's route steps off onto the verge.
   K.wall(...p(len-36,3.62),...p(len-5.5,3.62),0,1.1,{mat:'ob-white-tile',thick:.18});
+  // With the city built, the 올림픽대로 deck that crosses the head stops at this opening as the ground does. The same
+  // parapet then guards the west flank where the stair lies deep. A concrete coping at grade closes the 0.4 m strips
+  // between the opening's edge and the stair and ramp, which had no floor down to the void; and the stair landing's
+  // drawn handrail (detail below) blocks, as the flights' rails do; a skirt closes the space under the landing.
+  K.wall(...p(len-40,-6.7),...p(len-15,-6.7),0,1.1,{mat:'ob-white-tile',thick:.18});
+  // The cut's north rim above the tunnel portal, at grade in the park, gets the same parapet.
+  K.wall(...p(len-38.1,-6.7),...p(len-38.1,3.62),0,1.1,{mat:'ob-white-tile',thick:.18});
+  K.wall(...p(len-38.1,3.62),...p(len-36,3.62),0,1.1,{mat:'ob-white-tile',thick:.18});
+  for(const [s0,s1,v0,v1] of [[len-16,len+1,-6.8,-6.4],[len-5.5,len+3,3.5,3.9]])
+    K.slab([p(s0,v0),p(s1,v0),p(s1,v1),p(s0,v1)],0,{mat:'concrete',thick:.2,ceil:false});
+  K.wall(...p(len-11,-6.35),...p(len-7,-6.35),2.26,2.32,{mat:0x23262b,thick:.045});
+  K.wall(...p(len-11,-6.49),...p(len-7,-6.49),-.2,1.2,{mat:0x8c8882,thick:.18});
   K.slab([p(len-40,-6.7),p(len-38,-6.7),p(len-38,-3.75),p(len-40,-3.75)],F+3.7,{mat:'concrete',under:'ob-white-tile',thick:.25,walk:false});
   K.zone({name:'한강공원 나들목',floor:'B1',sub:'원베일리 · 한강공원 연결',poly:strip(a,p(len-36),7.5),y0:F,y1:F+3.7,priority:4});
   K.zone({name:'한강공원 연결 경사로',floor:'B1',sub:'공원 출입구',poly:strip(p(len-36),b,7.5),y0:F,y1:2.5,priority:4});
