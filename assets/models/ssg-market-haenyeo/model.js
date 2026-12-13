@@ -13,6 +13,14 @@ async function recipeMesh(name){
 }
 
 function packSilhouette(T,recipe){
+  if(recipe==='ConchBibimbap'||recipe==='HijikiSide'){
+    const bowl=recipe==='ConchBibimbap',w=bowl?.309:.151,d=bowl?.213:.147;
+    return boxSilhouette(T,[
+      [0,0,0,w,.052,d,0x303732],[0,.052,0,w-.01,.017,d-.01,bowl?0xc5aa81:0x4b5040],
+      [-.018,.073,0,bowl?.067:.042,.006,d+.003,bowl?0xd0803f:0x464f80],
+      [-.018,.08,-.015,bowl?.056:.037,.003,.092,0xf1ecde]
+    ]);
+  }
   if(recipe==='Seaweed')return boxSilhouette(T,[
     [0,0,0,.145,.06,.145,0xe1dccd],[0,.06,0,.13,.008,.13,0x555941],
     [0,.068,0,.047,.003,.155,0xf0ead8]

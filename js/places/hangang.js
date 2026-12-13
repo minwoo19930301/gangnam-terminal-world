@@ -170,14 +170,16 @@ export function build(K) {
     box(x+s*.22,y+.5,z+c*.22,.48,.43,.065,col,false,rot);
     for(const dx of [-.18,.18])for(const dz of [-.16,.16])box(x+dx*c+dz*s,y,z-dx*s+dz*c,.035,.43,.035,dark);
   }
-  function table(x,y,z,kind='dining') {
+  function table(x,y,z,kind='dining',centrepiece=true) {
     const round=kind==='banquet',r=round?1.15:.72;
     K.cyl({x,y:y+.73,z,r,h:.09,seg:round?20:12,mat:round?0xeee6d7:0xa4774e,solid:false});
     K.cyl({x,y,z,r:.1,h:.73,mat:dark,seg:6,solid:false});
     const n=round?8:4;
     for(let j=0;j<n;j++) {const a=j/n*Math.PI*2,rr=r+.35;chair(x+Math.sin(a)*rr,y,z+Math.cos(a)*rr,a,round?0xc9bca6:0x75877c);K.cyl({x:x+Math.sin(a)*r*.68,y:y+.825,z:z+Math.cos(a)*r*.68,r:.135,h:.018,seg:8,mat:0xf2f2eb,solid:false});}
-    K.cyl({x,y:y+.83,z,r:.08,h:.2,mat:0xc4dad8,seg:6,solid:false});
-    K.dome({x,y:y+1.02,z,rx:.16,ry:.14,rz:.16,mat:0xd5b57e,seg:6,rings:3});
+    if(centrepiece){
+      K.cyl({x,y:y+.83,z,r:.08,h:.2,mat:0xc4dad8,seg:6,solid:false});
+      K.dome({x,y:y+1.02,z,rx:.16,ry:.14,rz:.16,mat:0xd5b57e,seg:6,rings:3});
+    }
   }
   function shelf(x,y,z,w=2.2) {
     box(x,y,z,w,1.85,.45,0xe8e2d5,true);
@@ -895,7 +897,32 @@ export function build(K) {
   // Current operator guide lists Isola on 1F. Preserve existing cafe/marina
   // furnishings; this ground-floor dining corner is an inferred partition.
   sign('이솔라',-870,2.8,-763,5,.85,0,'#d9c4a2','#3d423a');
-  for(const [x,z]of [[-867,-764],[-879,-764]])table(x,0,z);
+  table(-879,0,-764);
+  table(-867,0,-764,'dining',false);
+  // The operator illustrates pizza on Isola's menu. Set an original example
+  // on one existing table; furnishings, exact plate and service layout are inferred.
+  {
+    const x=-867,z=-764,Q=(a,b)=>[x+a,z+b];
+    const disk=(a,b,y,r,h,seg,mat)=>{const [px,pz]=Q(a,b);K.cyl({x:px,z:pz,y,r,h,seg,mat,solid:false});};
+    disk(0,0,.823,.220,.021,20,0xe4dfd3);
+    disk(0,0,.844,.175,.031,20,0xb97d3d);
+    disk(0,0,.875,.151,.004,20,0xd08c4f);
+    for(let j=0;j<22;j++){
+      const a=j*Math.PI*2/22,r=.164+(j%4-1.5)*.004;
+      const [cx,cz]=Q(Math.cos(a)*r,Math.sin(a)*r);
+      K.dome({x:cx,z:cz,y:.872,rx:.022,ry:.016+(j%3)*.004,rz:.022,seg:6,rings:3,
+        mat:[0xbb8249,0xcb9050,0xa76a3c,0xa47442][j%4]});
+    }
+    for(let j=0;j<14;j++){
+      const a=j*2.39996,r=.123*Math.sqrt((j+1)/14),u=Math.cos(a)*r,v=Math.sin(a)*r;
+      disk(u,v,.879,.018+(j%4)*.004,.005,7,[0xc14c34,0xe8cca1,0xd86c3e][j%3]);
+      if(j%2===0){
+        const [px,pz]=Q(u+.012,v-.008);
+        K.quad(j%4===0?0x678047:0x4e693d,
+          [[px-.009,.886,pz],[px+.002,.894,pz-.014],[px+.014,.886,pz+.004],[px+.002,.888,pz+.012]],[0,1,0]);
+      }
+    }
+  }
 
   // 2F: 28 rows × (8 + 9 + 8) = 700 theatre seats; cross and longitudinal aisles.
   K.slab(hallPoly,5.012,{mat:{tex:'carpet',color:0x637780},thick:.008,ceil:false});
