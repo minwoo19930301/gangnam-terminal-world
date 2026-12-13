@@ -3856,6 +3856,40 @@ export function build(K) {
           }
           sign('육수팩',left+span/2,v-d*.483,y+.934,'N',Math.min(.44,span*.35),.072,{bg:'#eee8dd',fg:'#5b4d3d',bold:false});
         }
+      }else if(c.name==='모스꼬라델리'){
+        const radius=Math.min(w*.15,d*.32,.25),a=u-.245*w,b=v-.05*d;
+        const tray={solid:false},rim=0x33302f;
+        // Spanish deli's wide, shallow pan and open-faced pinchos; no copied trade dress.
+        cyl(a,b,y+.897,radius,.034,rim,false,20);
+        cyl(a,b,y+.931,radius*.89,.019,0xce9c40,false,20);
+        for(const side of [-1,1]){
+          box(a,b+side*radius*1.09,radius*.83,radius*.27,y+.927,.016,rim,tray);
+          box(a,b+side*radius*1.08,radius*.47,radius*.116,y+.942,.004,0x79726b,tray);
+        }
+        const rnd=K.rand(28411);
+        for(let i=0;i<26;i++){
+          const f=i*2.39996,r=radius*(.12+.67*Math.sqrt(i/26));
+          box(a+Math.sin(f)*r,b+Math.cos(f)*r,.012,.007,y+.950,.004,i%3===0?0xf4cd74:0xb77930,tray);
+        }
+        for(let i=0;i<7;i++){
+          const f=i*2.39996,r=radius*(.23+.41*rnd()),aa=a+Math.cos(f)*r,bb=b+Math.sin(f)*r;
+          const [x,z]=P(aa,bb);
+          K.box({x,z,y:y+.95,w:radius*.26,h:.019,d:radius*.12,mat:i%2?0xd47549:0xa44938,rotY:RA+f,solid:false});
+          if(i%2===0)box(aa+.011,bb-.012,.016,.008,y+.967,.006,0xf0b288,tray);
+        }
+        const ta=u+.113*w,tb=v+.01*d,sw=Math.min(w*.36,.94),sd=d*.71;
+        box(ta,tb,sw,sd,y+.899,.025,0x646362,tray);
+        for(let i=0;i<6;i++){
+          const aa=ta+(i%3-1)*sw*.29,bb=tb+(Math.floor(i/3)-.5)*sd*.50;
+          const rw=Math.min(sw*.21,.108),rd=Math.min(sd*.29,.094);
+          box(aa,bb,rw,rd,y+.923,.038,0xa77c45,tray);
+          box(aa,bb,rw*.86,rd*.82,y+.959,.010,0xe4c690,tray);
+          box(aa+.004,bb,rw*.68,rd*.69,y+.968,.023,[0x975140,0x71783c,0xd29050][i%3],tray);
+          cyl(aa,bb,y+.972,.003,.069,0xd8b887,false,5);
+        }
+        for(const [uu,label]of [[a,'해산물 빠에야'],[ta,'핀초스']]){
+          sign(label,uu,v+d*.508,y+.772,'S',Math.min(.64,w*.32),.105,{bg:'#f3ead8',fg:'#3c3026',pxPerM:250,bold:false});
+        }
       }else if(c.name==='베키아에누보 가스트로'){
         gastroCaseFood(u,v,w,d);
       }else if(!boAndMie&&!skewers&&!wasabi)for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
