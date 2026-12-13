@@ -2,9 +2,22 @@
 from math import pi, sin, cos
 from pathlib import Path
 import bpy
+import sys
 
 here = Path(__file__).resolve().parent
-bpy.ops.wm.read_factory_settings(use_empty=True)
+shoto_only = '--shoto-only' in sys.argv
+existing_labels = []
+if shoto_only:
+    bpy.ops.wm.open_mainfile(filepath=str(here/'cakes.blend'))
+    old=bpy.data.collections['SweetShoto']
+    for obj in list(old.objects):
+        if obj.type=='MESH' and obj.name.split('.')[0]=='SHOTO':
+            existing_labels.append(obj)
+            old.objects.unlink(obj)
+        else:bpy.data.objects.remove(obj,do_unlink=True)
+    bpy.data.collections.remove(old)
+else:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
 materials = {}
 def finish(hexcode):
     if hexcode not in materials:
@@ -23,9 +36,13 @@ def mesh(name,verts,faces,tint):
 def box(name,x,y,z,w,d,h,tint):
     verts=[(x+a*w/2,y+b*d/2,z+k*h) for k in (0,1) for a,b in ((-1,-1),(1,-1),(1,1),(-1,1))]
     return mesh(name,verts,[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)],tint)
-font=bpy.data.fonts.load('/System/Library/Fonts/AppleSDGothicNeo.ttc')
+font_path=Path('/System/Library/Fonts/AppleSDGothicNeo.ttc')
+if not font_path.is_file():font_path=Path('/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf')
+font=bpy.data.fonts.load(str(font_path)) if font_path.is_file() else None
 def lettering(label,x,y,z,width,height,tint):
-    c=bpy.data.curves.new(label,'FONT');c.body=label;c.font=font;c.align_x='CENTER';c.align_y='CENTER';c.resolution_u=4
+    if shoto_only and label=='SHOTO' and len(existing_labels)==3:return
+    c=bpy.data.curves.new(label,'FONT');c.body=label;c.align_x='CENTER';c.align_y='CENTER';c.resolution_u=4
+    if font is not None:c.font=font
     o=bpy.data.objects.new(label,c);collection.objects.link(o);c.materials.append(finish(tint))
     bpy.context.view_layer.objects.active=o;o.select_set(True)
     bpy.ops.object.convert(target='MESH');o.select_set(False)
@@ -122,6 +139,35 @@ def shotoCake(x,y,z,chocolate):
         fruit('검푸른 베리',x+dx,y+dy,z+.192,.018,.031,'36394c')
     mesh('토핑 잎',[(x+.02,y+.02,z+.198),(x+.052,y+.05,z+.213),(x+.065,y+.04,z+.20)],[(0,1,2)],'648049')
 
+def pistachioHalf(x,y,z):
+    # Pistachio-strawberry is documented at the Gangnam branch. The viewing
+    # side shows exposed pale green cream, cut berries and chopped nuts.
+    w,d=.238,.184
+    box('피스타치오 딸기 · 흰 받침',x,y,z,w+.056,d+.056,.008,'f7f1e8')
+    for dz,h,c in [(.009,.020,'d2bc8f'),(.029,.036,'c1bd84'),(.065,.019,'dfcc9d'),
+                   (.084,.050,'bdba7d'),(.134,.018,'d8c59a'),(.152,.025,'ccd094')]:
+        box('피스타치오 딸기 · 시트와 크림',x,y,z+dz,w,d,h,c)
+    for row in range(2):
+        for i in range(3):
+            faceBerry(x+(i-1)*.066+(row-.5)*.013,y-d/2-.001,
+                      z+(.043 if row==0 else .104),.023,.016,'cd473d','f7a88f')
+    for i,(dx,dy) in enumerate([(-.067,.023),(.003,.027),(.071,.017)]):
+        for j,(r,h) in enumerate([(.029,.012),(.021,.013),(.013,.009)]):
+            disk('피스타치오 크림 짜임',x+dx,y+dy,z+.174+j*.011,r,r*.94,h,
+                 ['d3cc95','d7d39d','c7cb8c'][j],n=8)
+        if i==1:strawberryHalf(x+dx,y+dy-.026,z+.208)
+        else:fruit('쇼토 딸기',x+dx,y+dy,z+.197,.024,.053,'d54636')
+    for j in range(18):
+        a=j*2.39996
+        px=x+.103*cos(a)*(.65+j%3*.13)
+        py=y-.042+sin(a)*(.028+j%3*.004)
+        chip=box('다진 피스타치오',px,py,z+.175+.001*(j%4),.010,.007,.004,
+                 ['877d4c','a0a358','706635','c2b375'][j%4])
+        for v in chip.data.vertices:
+            u,t=v.co.x-px,v.co.y-py
+            v.co.x=px+u*cos(a)-t*sin(a)
+            v.co.y=py+u*sin(a)+t*cos(a)
+
 def shotoBox(x,y,z):
     box('쇼토 흰 포장',x,y,z,.25,.20,.155,'f4f0e5')
     box('남색 리본',x,y,z+.155,.016,.204,.004,'293952')
@@ -130,8 +176,12 @@ def shotoBox(x,y,z):
     lettering('SHOTO',x,y-.101,z+.077,.124,.027,'5e564c')
 
 for key,title in [('kitchen205','SweetKitchen205'),('shoto','SweetShoto')]:
+    if shoto_only and key!='shoto':
+        continue
     collection=bpy.data.collections.new(title)
     bpy.context.scene.collection.children.link(collection)
+    if key=='shoto' and len(existing_labels)==3:
+        for obj in existing_labels:collection.objects.link(obj)
     if key=='kitchen205':
         for i,x in enumerate([-.69,-.24,.24,.69]):
             kitchenCake(x,-.25,.014,.17 if i%2 else .145)
@@ -141,7 +191,9 @@ for key,title in [('kitchen205','SweetKitchen205'),('shoto','SweetShoto')]:
     else:
         for row in range(2):
             for i in range(5):
-                shotoCake((i-2)*.38,-.29+row*.36,.014,bool(row and i%2))
+                x,y=(i-2)*.38,-.29+row*.36
+                if i==2 and row==0:pistachioHalf(x,y,.014)
+                else:shotoCake(x,y,.014,bool(row and i%2))
         for x in [-.60,-.31]:shotoBox(x,.48,.014)
         box('황동 테두리',.43,.37,.34,.54,.031,.21,'bf9b65')
         box('작은 검은 상호판',.43,.349,.347,.522,.012,.196,'282722')

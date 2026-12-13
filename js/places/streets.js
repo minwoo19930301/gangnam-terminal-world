@@ -953,6 +953,23 @@ export function build(K) {
   // A signal head searches 32 m for pavement and dedupes within 1.4 m: a zebra whose
   // 36 m surround is hidden can neither draw nor block a kept head.
   for(const c of crosswalks)if(polyMay([c.a,c.b],0,3.2,36))zebra(c.a,c.b,c.w,c.wayId);
+  // The completion aerial shows a five-bar zebra and paired triangles
+  // across the curved G14 slip lane, separate from the main junction zebras.
+  // Fit only the paint to the existing OSM link; no new traffic controls.
+  const g14Slip=byId.get(715692644);
+  if(g14Slip){
+    const lane=path(g14Slip.pts),s=lane.L*.548,q=at(lane,s);
+    if(nearMay(q.x,q.z,5,ROAD,ROAD+.08)){
+      const xy=(along,across)=>[q.x+q.u*along-q.v*across,q.z+q.v*along+q.u*across];
+      const paintY=ROAD+.036;
+      for(let i=-2;i<=2;i++){
+        const across=i*.704;
+        flat(xy(-1.28,across),xy(1.28,across),.385,paintY,C.white);
+      }
+      for(const across of [-.79,.79])
+        K.hpoly(C.white,[xy(-2.03,across),xy(-2.93,across+.32),xy(-2.93,across-.32)],paintY,true);
+    }
+  }
   function signal(a){
     const far=a.j.arms.filter(b=>b!==a&&b.u*a.u+b.v*a.v<-.55&&(!a.r.oneway||!b.incoming))
       .sort((b,c)=>Number(c.r.name===a.r.name)-Number(b.r.name===a.r.name))[0];
@@ -1087,6 +1104,19 @@ export function build(K) {
       // In road coordinates u is ENE and v is SSE; u-v=4 crosses the
       // north sightline at v=-4 and the east sightline at u=4.
       const P=(u,v)=>[j.x+j.u*u-j.v*v,j.z+j.v*u+j.u*v];
+      // Seocho's December 2025 post-opening aerial shows a narrow yellow
+      // hatched keep-clear border, not a yellow grid across the centre.
+      // Relative positions are photo-fit within the existing zebra crossings.
+      const yellowBorder=0xdeb542;
+      const keepClear=[[-11.7,-14.4],[11.1,-14.4],[11.1,13.8],[-11.7,13.8]];
+      for(let e=0;e<keepClear.length;e++){
+        const [x,z]=keepClear[e],[bx,bz]=keepClear[(e+1)%keepClear.length];
+        const len=Math.hypot(bx-x,bz-z),dx=(bx-x)/len,dz=(bz-z)/len;
+        const coord=(t,inset)=>P(x+dx*t-dz*inset,z+dz*t+dx*inset);
+        flat(coord(0,0),coord(len,0),.19,ROAD+.030,yellowBorder);
+        for(let t=1.12;t<len-1.0;t+=1.09)
+          flat(coord(t,.06),coord(t+.80,.91),.125,ROAD+.030,yellowBorder);
+      }
       const mint=path([[-19,-23],[-7,-11],[4,0],[13,9],[23,19]].map(([u,v])=>P(u,v)));
       // junction_02/03: pink is a shallow far-side crossing, not the old
       // foreground semicircle. Keep it at least 17 m from the camera.
@@ -3424,6 +3454,41 @@ function buildMidoFrontage(K) {
     }
     g.fillStyle='#a9aa9f';g.fillRect(155,252,195,2);
   },[13,slabHeight]);
+  // The 308 number sits on a largely blind, diagonally patterned panel
+  // facing the public approach, not on the generic stair-window treatment.
+  K.texture('mido-308-concrete-relief',512,384,(g,w,h)=>{
+    g.fillStyle='#d5d7d1';g.fillRect(0,0,w,h);
+    const rnd=K.rand(308);
+    for(let i=0;i<1900;i++){
+      g.fillStyle=rnd()>.57?'#8e96941b':'#f8f6ec27';
+      g.fillRect(rnd()*w,rnd()*h,1+rnd()*3,1+rnd()*2);
+    }
+    const pass=(stroke,offset)=>{
+      g.strokeStyle=stroke;g.lineWidth=2.25;g.beginPath();
+      for(let ix=-1;ix<5;ix++)for(let iz=-1;iz<4;iz++){
+        const x=ix*128,y=iz*128+offset;
+        for(let k=0;k<6;k++){
+          const q=k*6;
+          if((ix+iz+20)%2){
+            g.moveTo(x,y+64+q);g.lineTo(x+48-q,y+16);g.lineTo(x+88,y+56+q);
+            g.lineTo(x+128,y+16+q);
+          }else{
+            g.moveTo(x,y+16+q);g.lineTo(x+40,y+56+q);g.lineTo(x+80+q,y+16);
+            g.lineTo(x+128,y+64-q);
+          }
+        }
+      }
+      g.stroke();
+    };
+    pass('#74817a80',0);pass('#f7f8ede0',2.45);
+    g.fillStyle='#9aa39b58';g.fillRect(0,382,w,2);
+  },[6.4,4.8]);
+  K.texture('mido-308-number',256,128,(g,w,h)=>{
+    g.clearRect(0,0,w,h);
+    g.font='700 105px Arial,sans-serif';
+    g.textAlign='center';g.textBaseline='middle';g.fillStyle='#273138';
+    g.fillText('308',w/2,h/2+2,w*.89);
+  },[3.65,1.6],{transparent:true});
   K.texture('mido-plinth',256,256,(g,w,h)=>{
     const rnd=K.rand(112);
     g.fillStyle='#b9b7a8';g.fillRect(0,0,w,h);
@@ -3470,6 +3535,27 @@ function buildMidoFrontage(K) {
       }
     }
   };
+  const build308Gable=(a,c,nx,nz,len)=>{
+    const dx=(c[0]-a[0])/len,dz=(c[1]-a[1])/len;
+    const V=(u,y,d)=>[a[0]+u*dx+d*nx,y,a[1]+u*dz+d*nz];
+    const light=0xdaddd5, edge=0xc3c7c1, low=1.76;
+    const panel=(u,U,y,Y,d,mat,uv)=>K.quad(mat,
+      [V(u,y,d),V(U,y,d),V(U,Y,d),V(u,Y,d)],[nx,0,nz],uv);
+    // Wide blank concrete bands flank the patterned spine. Thin cast joints
+    // and projecting edge ribs give the panel shape under an oblique view.
+    panel(0,len,0,roof,.005,light);
+    const u=len*.27, U=len*.76, step=3*slabHeight;
+    for(let y=low;y<roof-.65;y+=step){
+      const Y=Math.min(y+step-.035,roof-.65);
+      panel(u,U,y,Y,.022,'mido-308-concrete-relief',[[0,0],[1,0],[1,(Y-y)/4.8],[0,(Y-y)/4.8]]);
+    }
+    const rib=(u)=>{const q=V(u,0,.06);K.box({
+      x:q[0],z:q[2],y:0,h:roof-.22,w:.21,d:.22,rotY:Math.atan2(nx,nz),mat:edge,solid:false
+    });};
+    for(const pos of [len*.232,len*.79])rib(pos);
+    const mid=(u+U)/2,y=roof-8.0;
+    panel(mid-1.825,mid+1.825,y-.80,y+.80,.045,'mido-308-number',[[0,0],[1,0],[1,1],[0,1]]);
+  };
   for(const id of MIDO_FIRST){
     const b=K.osmBuilding(id)[0];if(!b)continue;
     const p=b.poly, [x0,z0,x1,z1]=K.polyBBox(p);
@@ -3492,6 +3578,7 @@ function buildMidoFrontage(K) {
         // Projected slab edge gives the glass line a silhouette on oblique
         // approaches. Visual only: the footprint remains the collision wall.
         if(id===333257777&&i===2)build307Balconies(a,c,nx,nz,len);
+        else if(id===333257775&&i===1)build308Gable(a,c,nx,nz,len);
         else if(wide)for(let level=0;level<15;level++){
           const floorY=level*slabHeight;
           const phase=((level*3+Math.floor(level/3)+id+i)%8)/8;
@@ -3504,7 +3591,7 @@ function buildMidoFrontage(K) {
         }
         else face(0,roof,mat,0,15);
         face(roof,roof+.42,0x9da89c,0,1);
-        if(len>8&&len<18&&nx>.45&&b.name){
+        if(!(id===333257775&&i===1)&&len>8&&len<18&&nx>.45&&b.name){
           K.sign(b.name,{x:(a[0]+c[0])/2+nx*.08,z:(a[1]+c[1])/2+nz*.08,
             y:roof-7.8,w:3.35,h:.80,rotY:Math.atan2(nx,nz),fg:'#3e4848',bg:null,pxPerM:96});
         }
@@ -3560,6 +3647,31 @@ function buildSeoulStMaryFrontage(K) {
   };
   K.texture('cmc-glass-bands',1024,256,(g,w,h)=>glazing(g,w,h,false),[12,4.55]);
   K.texture('cmc-podium-glass',1024,256,(g,w,h)=>glazing(g,w,h,true),[12,4.55]);
+  // The Digital Library view shows bright floor rails and irregular darker
+  // window runs on the two flat south ward wings, not a tiled set of blinds.
+  // One original elevation atlas replaces the two repeating south faces.
+  const southWard=K.texture('cmc-south-ward-elevation',1024,512,(g,w,h)=>{
+    const rnd=K.rand(831);
+    const rows=17, cols=26, dy=h/rows, dx=w/cols;
+    const glass=['#4e6e73','#658589','#5a797f','#78969a','#54757b'];
+    g.fillStyle='#42575c';g.fillRect(0,0,w,h);
+    for(let row=0;row<rows;row++){
+      const y=row*dy, darkStart=Math.floor(rnd()*10), darkEast=13+Math.floor(rnd()*10);
+      g.fillStyle=row%4===0?'#b4bab6':'#a8b3b1';g.fillRect(0,y,w,3);
+      g.fillStyle='#788986';g.fillRect(0,y+3,w,1.1);
+      for(let bay=0;bay<cols;bay++){
+        const x=bay*dx, dark=(bay>=darkStart&&bay<darkStart+2)||(bay>=darkEast&&bay<darkEast+2);
+        g.fillStyle=glass[Math.floor(rnd()*glass.length)];g.fillRect(x+1,y+4.1,dx-2,dy-5);
+        if(dark){
+          g.fillStyle='#344d53';g.fillRect(x+1,y+4.1,dx-2,dy*.55);
+        }else{
+          g.fillStyle='#a7bcb94a';g.fillRect(x+1,y+5,(dx-2)*(.35+.55*rnd()),dy*.48);
+        }
+        g.fillStyle='#3b535d';g.fillRect(x+1,y+dy*.68,dx-2,1.3);
+      }
+    }
+  },[77,76]);
+
   // The south wall has real aluminium bars below. Omit painted mullions
   // on its material so that two overlapping grids never alias at distance.
   const southGlass=K.texture('cmc-south-pane',256,256,(g,w,h)=>{
@@ -3610,6 +3722,17 @@ function buildSeoulStMaryFrontage(K) {
     g.fillStyle='#26373e';g.fillRect(0,0,w,h);
     g.fillStyle='#566167';for(let i=0;i<w;i+=8)g.fillRect(i,0,1,h);
   },[2.2,2.4]);
+  K.texture('cmc-south-canopy-soffit',768,432,(g,w,h)=>{
+    g.fillStyle='#b3b6b4';g.fillRect(0,0,w,h);
+    const rnd=K.rand(481);
+    const cols=8,rows=5,dx=w/cols,dy=h/rows;
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+      g.fillStyle=['#c0c4c0','#b9bfbb','#bcc1bd','#b8bdb9'][(i*3+j*7)%4];
+      g.fillRect(i*dx+1.4,j*dy+1.4,dx-2.8,dy-2.8);
+    }
+    g.fillStyle='#646f661f';
+    for(let i=0;i<1900;i++)g.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1);
+  },[11.6,6.4]);
   const [x,z]=P(24,1);
   const box=(u,v,y,w,d,h,mat,opts={})=>{const [x,z]=P(u,v);K.box({x,z,y,w,d,h,mat,rotY:theta,solid:false,...opts});};
   const plaque=(text,u,v,y,w,h,opts={})=>{const [x,z]=P(u,v);K.sign(text,{x,z,y,w,h,rotY:theta,fg:'#e8efea',bg:null,bold:true,...opts});};
@@ -3736,14 +3859,43 @@ function buildSeoulStMaryFrontage(K) {
     box(22,-1.19,4.24,7.66,.28,.58,0x3a555d);
     plaque('서울성모병원 본관 · 남문',22,-1.01,4.53,5.8,.29);
     for(const u of [18.2,25.8])wall(u,-1.42,u,0,-.28,4.8,0x929e9d);
-    box(22,1.93,4.91,11.6,6.4,.26,0x82908c,{bottom:0xc0c8c0});
+    // The visitor photo shows the larger canopy above the shuttle
+    // approach with a grey jointed underside and inset circular lights.
+    box(22,1.93,4.91,11.6,6.4,.26,0x82908c,{skip:['bottom']});
+    K.quad('cmc-south-canopy-soffit',[[16.2,-1.27],[16.2,5.13],[27.8,5.13],[27.8,-1.27]]
+      .map(([u,v])=>{const [x,z]=P(u,v);return [x,4.908,z];}),[0,-1,0],[[0,0],[0,1],[1,1],[1,0]]);
+    box(22,5.11,4.92,11.54,.055,.095,0xa7aeac);
+    for(const u of [17.72,20.58,23.42,26.28])for(const v of [.25,3.55]){
+      const [x,z]=P(u,v);
+      K.cyl({x,z,y:4.885,r:.135,h:.025,seg:14,mat:0x767d79,solid:false});
+      K.cyl({x,z,y:4.881,r:.100,h:.008,seg:14,mat:{tex:'emit',color:0xffefcf},solid:false});
+    }
     for(const u of [16.65,27.35])box(u,4.0,-.36,.29,.29,5.4,0x7a8481,{solid:true});
+    // Text-only landmark for the operator-confirmed pick-up outside the
+    // south door. Set off the doorway centre; it does not mark a surveyed bay.
+    const stopU=25.80,stopV=3.96;
+    for(const off of [-.54,.54])box(stopU+off,stopV,3.09,.033,.033,1.82,0x687479);
+    box(stopU,stopV,2.59,2.18,.073,.50,0x183b6b);
+    // Operator-listed station entrances, set in the game's own sign style.
+    // Do not imply a photographed layout or an operating shuttle simulation.
+    for(const [face,rotY] of [[1,theta],[-1,theta+Math.PI]]){
+      const signV=stopV+face*.047;
+      plaque('셔틀버스 승강장',stopU,signV,2.944,1.96,.193,
+        {fg:'#f3f5f5',pxPerM:240,rotY});
+      plaque('고속터미널역 3번 · 서초역 7번',stopU,signV,2.731,2.06,.133,
+        {fg:'#dcecff',pxPerM:285,rotY});
+    }
     // The Marriott and Firstige archive photos show the rounded core on
     // the Sapyeong-daero / north elevation. From the Digital Library the
     // opposite elevation has a flat narrow glazed strip instead.
     const towerFace=-45,towerBack=-81;
     for(const [a,b] of [[-11,29],[46,83]]) {
-      box((a+b)/2,(towerBack+towerFace)/2,28,b-a,towerFace-towerBack,76,wardGlass,{floorH:4.55});
+      box((a+b)/2,(towerBack+towerFace)/2,28,b-a,towerFace-towerBack,76,wardGlass,
+        {floorH:4.55,skip:['s']});
+      const [ax,az]=P(a,towerFace),[bx,bz]=P(b,towerFace);
+      const u=a<0?0:.5, v=u+.5;
+      K.quad(southWard,[[ax,28,az],[bx,28,bz],[bx,104,bz],[ax,104,az]],
+        [su,0,cu],[[u,0],[v,0],[v,1],[u,1]]);
       box((a+b)/2,(towerBack+towerFace)/2,104,b-a,towerFace-towerBack,9.4,silverPanels);
       box((a+b)/2,towerFace+.06,105.2,b-a-2,.13,2.8,'cmc-vent');
     }

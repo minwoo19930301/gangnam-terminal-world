@@ -1199,6 +1199,7 @@ export function build(K) {
       lquadV(S, W - 0.77, W - 0.17, 0.10, FL + 0.17, FL + 1.81, 0xd5d9d6);
       lbox(S, W - 0.28, W - 0.25, 0.055, 0.10, FL + 0.72, 0.58, 0x636a6b, { solid: false });
       foodMenuFront(S, W, info);
+      if (info.unit === 'G-022') youthSnackCounter(S);
       // Stools belong to separate small wooden tables, not a continuous bar.
       if (D > 2.2 && W > 3.4) for (const a of [1.1, W - 1.1]) {
         const d = -1.55;
@@ -1446,6 +1447,14 @@ export function build(K) {
         lbox(loc,center-.50*sx,center+.50*sx,.14*sz,1.39*sz,FL,.98,0,footprint);
       }
       lbox(loc,W/2-1.66*sx,W/2+1.66*sx,2.22*sz,2.94*sz,FL,1.45,0,footprint);
+      // Photograph shows clear handled bags right on the front display.
+      // Shells share the existing glass material and add no collision.
+      const sleeve={tex:'glass',color:0xe8f1e8};
+      for(const i of [-1,0,1]){
+        const a=W/2+(1.08+i*.33)*sx,d=.045+.34*sz;
+        lbox(loc,a-.119*sx,a+.119*sx,d-.110*sz,d+.110*sz,FL+.313,.258,sleeve,
+          {solid:false,skip:['top','bottom']});
+      }
     } else {
       // The Blender bays have islands against the flanks and a clear customer aisle.
       const islands = info.specialty === 'tarot' ? [[-1.57,-.26,.81,2.46],[.94,1.6,1.55,2.29]] :
@@ -2264,7 +2273,7 @@ export function build(K) {
     wl(p[0], p[1], q[0], q[1], FY, CY, { mat: M.fascia, thick: 0.14 });
     list.forEach((it, i) => {
       const S = makeShop({ line: 'F' + fa + frm.pu.toFixed(1) + frm.pv.toFixed(1), a0: a0 + i * w, a1: a0 + (i + 1) * w, fr: frm, depth: depthFn, r: rnd() });
-      buildShop(S, { fx: it.fx || 'food', name: it.name, sub: it.sub, bg: it.bg, fg: it.fg, menu: it.menu, glass: it.glass, zsub, floor: 0xd7d0c4, back: 0xf0ebe3 });
+      buildShop(S, { unit:it.unit, fx: it.fx || 'food', name: it.name, sub: it.sub, bg: it.bg, fg: it.fg, menu: it.menu, glass: it.glass, zsub, floor: 0xd7d0c4, back: 0xf0ebe3 });
       const loc = { ...S, fr: { ...frm, pu: frm.pu + frm.au * S.a0, pv: frm.pv + frm.av * S.a0 } };
       furnish(Lp(loc, w / 2, 0)[0], () => {
         // Keep both table sets separate even at the narrower east approach stalls.
@@ -2319,8 +2328,43 @@ export function build(K) {
       }
     }, [1, 0.6]);
   }
+  function youthSnackCounter(S) {
+    // Keep every prop on the existing cabinet, behind its aisle edge.
+    const opt = {solid:false}, base = FL + .88;
+    for (const [i,a] of [.92,1.76,2.60].entries()) {
+      const d = .42, w = .37, l = .21;
+      lbox(S,a-w,a+w,d-l,d+l,base,.035,0x62686b,opt);
+      for (const side of [-1,1]) {
+        lbox(S,a+side*w-.014,a+side*w+.014,d-l,d+l,base+.035,.062,0xc3c8c7,opt);
+        lbox(S,a-w,a+w,d+side*l-.013,d+side*l+.013,base+.035,.062,0xc3c8c7,opt);
+      }
+      if (i===0) lbox(S,a-w+.02,a+w-.02,d-l+.02,d+l-.02,base+.035,.027,0xa13c25,opt);
+      for (let j=0;j<18;j++) {
+        const x = a + (j%6-2.5)*.101 + .013*Math.sin(j*2.7);
+        const z = d + (Math.floor(j/6)-1)*.111 + .009*Math.cos(j*2.1);
+        if (i===1) {
+          lbox(S,x-.032,x+.032,z-.042,z+.042,base+.039,.025,[0xb97e3e,0xe3ab58,0xcc8739][j%3],opt);
+        } else {
+          const [px,pz] = P(...Lp(S,x,z));
+          K.dome({x:px,z:pz,y:base+.052,rx:i===0?.034:.039,ry:.017,rz:i===0?.018:.032,
+            mat:i===0?(j%2?0xe67d49:0xce6037):(j%2?0x514345:0x372d2e),seg:6,rings:2});
+        }
+      }
+    }
+  }
   function foodMenuFront(S, W, info) {
     foodTextures();
+    if (info.unit === 'G-022') {
+      const names = ['국물떡볶이','수제튀김','순대','김밥'];
+      const tile = (W-.24)/names.length;
+      for (const [i,name] of names.entries()) {
+        const a = .12 + tile*(i+.5);
+        lbox(S,a-tile*.487,a+tile*.487,.128,.224,FL+2.05,.60,0xeeeae1,{solid:false});
+        lsign(S,name,a,.113,FL+2.35,tile*.91,.38,outFace(S),
+          {bg:'#fff6ed',fg:'#66291f',pxPerM:160});
+      }
+      return;
+    }
       lbox(S, 0.10, W - 0.10, 0.14, 0.22, FL + 2.05, 0.60, 0xf4f2ec, { solid: false });
       lquadV(S, 0.12, W - 0.12, 0.125, FL + 2.05, FL + 2.65, info.fx === 'cafe' ? 'gt_cafe_menu_lit' : 'gt_food_menu_lit');
       const labels = (info.menu || ['식사']).join(' · ').split(' · '), tileW = (W - 0.24) / 8;
@@ -2410,7 +2454,7 @@ export function build(K) {
       { name: '냉면', sub: '푸드코트', bg: '#2a5d8f', menu: ['물냉면 · 비빔냉면', '만두'] },
       { name: '비빔밥', sub: '푸드코트', bg: '#8a4b1f', menu: ['돌솥비빔밥 · 된장찌개', '김치찌개'] },
       { name: '도넛 · 꽈배기', sub: '푸드코트', bg: '#c97a2b', menu: ['찹쌀도넛 · 꽈배기', '고로케'] },
-      { name: '청년떡볶이', sub: '김밥 · 분식', bg: '#c0392b', menu: ['떡볶이 · 튀김 · 쫄면', '우동 · 어묵'] },
+      { unit: 'G-022', name: '청년떡볶이', sub: 'G-022 · 국물떡볶이 · 분식', bg: '#c0392b' },
       { name: 'EDIYA COFFEE', sub: '서편 식당가', fx: 'cafe', bg: '#18375c', fg: '#fff', menu: ['아메리카노 · 라떼', '생과일주스'] },
     ];
     const fv = -16.8; // front line of the north stalls
@@ -2898,7 +2942,76 @@ export function build(K) {
     // Photos 06/07/12: blue G4, green G13 and pink 8-1 headers, glass threshold doors.
     const gateColor = X.id === 'G12' ? '#843f53' : X.id === 'G4' ? '#1d6fb8' : ['G13', 'G15'].includes(X.id) ? '#3b8445' : X.id === '8-1' ? '#c49aa6' : '#252627';
     const gateDest = X.id === 'G4' ? '반포한강공원' : X.id === 'G13' ? '고속버스터미널(경부·영동선)' : X.id === 'G15' ? '원촌중학교' : X.dest;
-    furnish(X.uc, () => {
+    if (X.id === 'G5') furnish(X.uc, () => {
+      // 2023 walk-up photo: three deep-blue header bays, dark stiles,
+      // paired dot graphics, and an offset tactile strip. The photo does
+      // not give the later corridor alignment; keep X.pass and J3 as-is.
+      const v = front + 0.04, [lo, hi] = X.mouth, mid = X.uc;
+      const frame = 0x252a30, face = '-v', glass = {tex:'glass', color:0xc1d4d8};
+      const b = (u0,u1,d0,d1,y,h,mat) => bx(u0,u1,v+d0,v+d1,FL+y,h,mat,{solid:false});
+      fq(M.ceil,lo-.08,Math.min(v,X.eV)-.10,hi+.08,Math.max(v,X.eV)+.10,FL+3.25,false);
+      for (const u of [mid-1.36,mid+1.06]) downlight(u,v-.75,FL+3.25);
+      // The door is set between pale stone returns, above a narrow band
+      // of darker polished floor. Keep the finishes on the existing approach.
+      fq({tex:'gt_floor',color:0x8d8180,gloss:.5},lo,v-2.05,hi,v-.018,FL+.009);
+      for (const [a,c] of [[lo-.12,lo],[hi,hi+.12]]) {
+        for (let k=0;k<5;k++) b(a,c,-.095,.108,.036+k*.576,.569,M.granite);
+      }
+      // Dark jambs divide the three upper blue panels without extending the
+      // gate outside its existing keep. The separate captions use plain text.
+      const seams = [lo,mid-.65,mid+.70,hi];
+      for (let i=0;i<3;i++) {
+        const L=seams[i]+.026,R=seams[i+1]-.026,C=(L+R)/2,w=R-L;
+        const panel = i===1 ? '#123957' : '#11344f';
+        b(L,R,-.064,.064,2.34,.56,parseInt(panel.slice(1),16));
+        b(L+.025,R-.025,-.075,-.063,2.40,.035,0x2e5b7d);
+        if (i===2) sg('고투몰',C,v-.077,FL+2.64,w-.10,.18,face,{bg:null,fg:'#e9f0f6',bold:false,pxPerM:180});
+        else {
+          sg('G5',C+.39,v-.077,FL+2.67,.23,.23,face,{bg:'#e8eceb',fg:'#213747',pxPerM:180});
+          sg('호남선 터미널',C-.16,v-.078,FL+2.67,.89,.20,face,{bg:panel,fg:'#f0f4fa',pxPerM:175});
+        }
+      }
+      for (const u of seams) b(u-.029,u+.029,-.077,.077,2.31,.64,frame);
+      b(lo,hi,-.075,.075,2.29,.065,frame);
+      b(lo,hi,-.075,.075,2.90,.042,frame);
+      sg('고투몰  G5',mid,v+.085,FL+2.61,2.34,.22,'+v',{bg:null,fg:'#e4eff4',pxPerM:150});
+      const renderMark = (letter, color) => {
+        const id = 'gt_g5_photo_dot_'+letter;
+        K.texture(id,256,256,(g,w,h)=>{
+          g.clearRect(0,0,w,h); g.fillStyle=color; g.font='bold 300px Arial,sans-serif';
+          g.textAlign='center'; g.textBaseline='alphabetic'; g.fillText(letter,w/2,h*.94,w*.92);
+          g.globalCompositeOperation='destination-in';g.beginPath();
+          for(let j=4;j<256;j+=7)for(let k=4;k<256;k+=7){g.moveTo(k+2.45,j);g.arc(k,j,2.45,0,Math.PI*2);}
+          g.fill();g.globalCompositeOperation='source-over';
+        },[1,1],{transparent:true});
+        K.material(id,new K.THREE.MeshBasicMaterial({map:K.T.custom(id).tex,transparent:true,alphaTest:.22,depthWrite:false,side:K.THREE.DoubleSide}));
+        return {tex:id};
+      };
+      const blueG=renderMark('G','#3384bc'), paleFive=renderMark('5','#e5eced');
+      // Park the inner leaves open at the sides so the level game entrance
+      // reads as a passage, not an invitation to walk through closed glass.
+      const panes = [[lo+.06,mid-1.44,paleFive],[mid-1.40,mid-.77,blueG],
+        [mid+.77,mid+1.40,paleFive],[mid+1.44,hi-.06,blueG]];
+      for (const [L,R,mark] of panes) {
+        b(L+.021,R-.021,-.018,.018,.07,2.18,glass);
+        for (const h of [.047,2.24]) b(L,R,-.034,.034,h,.044,frame);
+        for (const u of [L,R]) b(u-.022,u+.022,-.036,.036,.046,2.23,frame);
+        const nearMid=Math.abs(L-mid)<Math.abs(R-mid)?L:R;
+        const hand=nearMid+(nearMid<mid?-.07:.07);
+        b(hand-.018,hand+.018,-.071,-.033,.62,1.12,0x283039);
+        const a=P(R-.045,v-.044),c=P(L+.045,v-.044),top=FL+1.42,bot=FL+.15;
+        K.quad(mark,[[a[0],bot,a[1]],[c[0],bot,c[1]],[c[0],top,c[1]],[a[0],top,a[1]]],[-DV[0],0,-DV[1]]);
+      }
+      // Traveler-facing right-hand tactile approach, stopping at the
+      // visible threshold instead of suggesting a route beyond the photo.
+      fq(0xd9b44e,lo+.03,v-.30,hi-.03,v-.025,FL+.018);
+      for (let u=lo+.15;u<hi-.13;u+=.15) {
+        for (const dv of [-.23,-.14,-.055]) fq(0xf2ce68,u-.021,v+dv-.022,u+.021,v+dv+.022,FL+.020);
+      }
+      tactilePath([[mid-1.22,v-2.04],[mid-1.22,v-.297]]);
+      exitPictogram(mid+.08,v-.084,FL+2.87,face);
+    });
+    else furnish(X.uc, () => {
       // 06/07/12: doors meet the shop line, with the coloured header immediately above.
       // Transparent door leaves remain non-colliding like the original entrance glazing.
       const face = inward > 0 ? '+v' : '-v', backFace = inward > 0 ? '-v' : '+v';

@@ -112,19 +112,20 @@ export function build(K) {
   let doorCanvas;
   K.texture('ge-rusted-steel', 512, 1024, (g, w, h) => {
     doorCanvas = g.canvas;
-    const r = K.rand(414891734); g.fillStyle = '#405c72'; g.fillRect(0, 0, w, h);
+    const r = K.rand(414891734); g.fillStyle = '#3b5265'; g.fillRect(0, 0, w, h);
     // Soft overlapping stains and fine vertical runs, rather than pixel blocks.
-    for (let i = 0; i < 380; i++) {
-      const x = r() * w, y = r() * h, radius = 12 + r() * 60;
+    for (let i = 0; i < 126; i++) {
+      const x = r() * w, y = r() * h, radius = 18 + r() * 102;
       const stain = g.createRadialGradient(x, y, 1, x, y, radius);
-      stain.addColorStop(0, ['#b87843bb', '#95552da0', '#cc9766a0', '#304e6870'][i % 4]);
+      stain.addColorStop(0, ['#a5754b99', '#91624779', '#b5966e79', '#29435398'][i % 4]);
       stain.addColorStop(1, '#b8784300'); g.fillStyle = stain;
-      g.save(); g.translate(x, y); g.scale(.6, 1.8); g.translate(-x, -y); g.fillRect(x - radius, y - radius, radius * 2, radius * 2); g.restore();
+      g.save(); g.translate(x, y); g.scale(.84, 1.35); g.translate(-x, -y); g.fillRect(x - radius, y - radius, radius * 2, radius * 2); g.restore();
     }
     for (let i = 0; i < 3000; i++) { g.fillStyle = i % 2 ? '#d5ad7740' : '#273d4930'; g.fillRect(r() * w, r() * h, .7, 1 + r() * 15); }
+    g.fillStyle='#243b50a0';g.fillRect(0,0,w,h);
     g.strokeStyle = '#263b49'; g.lineWidth = 3; g.strokeRect(2, 2, w - 4, h - 4);
     for (let y = 10; y < h; y += 60) { g.fillStyle = '#c3af89'; g.fillRect(6, y, 3, 3); g.fillRect(w - 9, y, 3, 3); }
-  }, [1.2, 3]);
+  }, [3.6, 3]);
   K.texture('ge-pavers', 256, 256, (g, w, h) => {
     const r = K.rand(902); g.fillStyle = '#777570'; g.fillRect(0, 0, w, h);
     for (let row = 0; row < 4; row++) for (let col = -1; col < 4; col++) {
@@ -454,22 +455,24 @@ export function build(K) {
   for (const side of [-1,1]) {
     box(36+side*1.88, portal, 0, 1.06, .10, 3.30, doorCladding);
     box(36+side*1.37, portal+.07, .012, .06, .13, 3.29, 0x262f32, renderOnly);
+    box(36+side*1.37, portal+.072, 3.33, .045, .055, 1.46, 0x354047, renderOnly);
+    box(36+side*1.87, portal+.072, 3.25, .96, .047, .043, 0x354047, renderOnly);
     box(36+side*2.37, 15.79, 0, .09, .52, 4.80, brick, renderOnly);
   }
   box(36, portal+.062, 3.28, 4.79, .11, .075, 0x404548, renderOnly);
   box(36, 15.79, 4.77, 4.78, .52, .045, soffit, renderOnly);
   box(36, 15.89, .004, 2.70, .80, .014, 0x474943, renderOnly);
-  for(const u of [34.6,37.4]){
-    const [x,z]=W(u,16.25);
-    // Sheltered recessed spots use the same tiled light budget as street
-    // lamps; no additional Three scene lights or street-wide exposure change.
-    parkingKit.streetLight?.(x,gardenLevel+4.75,z,.105);
+  // Red pin spots sit in the recessed concrete lintel, not on the brick.
+  for (const u of [35.07,36.93]) {
+    cylinder(u,15.87,4.746,.074,.044,0x343333,renderOnly);
+    cylinder(u,15.87,4.731,.045,.016,{tex:'emit',color:0xf84945},renderOnly);
   }
   const doorMap = doorCanvas ? new K.THREE.CanvasTexture(doorCanvas) : null;
   if (doorMap) doorMap.colorSpace = K.THREE.SRGBColorSpace;
   const doorMat = new K.THREE.MeshStandardMaterial({ color: doorMap ? 0xffffff : 0x61717a, map: doorMap, roughness: .72, metalness: .38, side: K.THREE.DoubleSide });
-  const slotMat = new K.THREE.MeshStandardMaterial({ color: 0x172226, transparent: true, opacity: .55, roughness: .12, side: K.THREE.DoubleSide });
-  const handleMat = new K.THREE.MeshStandardMaterial({ color: 0x9e704c, roughness: .48, metalness: .65 });
+  const slotMat = new K.THREE.MeshStandardMaterial({ color: 0x242a2b, transparent: true, opacity: .32, roughness: .14, side: K.THREE.DoubleSide });
+  const handleMat = new K.THREE.MeshStandardMaterial({ color: 0x232929, roughness: .52, metalness: .60 });
+  const gasketMat = new K.THREE.MeshStandardMaterial({color:0x181d20,roughness:.9,side:K.THREE.DoubleSide});
   function roundedPath(Path, x, y, w, h, r) {
     const p = new Path(); p.moveTo(x + r, y); p.lineTo(x + w - r, y); p.quadraticCurveTo(x + w, y, x + w, y + r); p.lineTo(x + w, y + h - r); p.quadraticCurveTo(x + w, y + h, x + w - r, y + h); p.lineTo(x + r, y + h); p.quadraticCurveTo(x, y + h, x, y + h - r); p.lineTo(x, y + r); p.quadraticCurveTo(x, y, x + r, y); return p;
   }
@@ -477,19 +480,46 @@ export function build(K) {
     const group = new K.THREE.Group(), [x, z] = W(36 + side * 1.35, portal + .015), leafX = side < 0 ? 0 : -1.35;
     group.position.set(x, 0, z); group.rotation.y = ROT;
     const shape = roundedPath(K.THREE.Shape, leafX, .04, 1.35, 3.24, .09);
-    shape.holes.push(roundedPath(K.THREE.Path, leafX + .28, .28, .78, 2.72, .18));
+    const cuts = [[side<0 ? .47 : .18,.70,.17],[side<0 ? .12 : 1.18,.088,.018]];
+    for(const [u,w,r] of cuts)shape.holes.push(roundedPath(K.THREE.Path,leafX+u,.28,w,2.72,r));
     const leaf = new K.THREE.Mesh(new K.THREE.ExtrudeGeometry(shape, { depth: .08, bevelEnabled: false, curveSegments: 8 }), doorMat);
-    const uv = leaf.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - leafX) / 1.35, uv.getY(i) / 3.3);
+    const uv = leaf.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ((uv.getX(i) - leafX) / 1.35)*.85+(side>0 ? .13 : .02), uv.getY(i) / 3.3);
     group.add(leaf);
-    const glass = new K.THREE.Mesh(new K.THREE.ShapeGeometry(roundedPath(K.THREE.Shape, leafX + .28, .28, .78, 2.72, .18)), slotMat); glass.position.z = .04; group.add(glass);
-    const handle = new K.THREE.Mesh(new K.THREE.BoxGeometry(.045, 1.75, .08), handleMat); handle.position.set(side < 0 ? 1.2 : -1.2, 1.65, .15); group.add(handle);
+    for(const [u,w,r] of cuts){
+      const frame=roundedPath(K.THREE.Shape,leafX+u,.28,w,2.72,r);
+      frame.holes.push(roundedPath(K.THREE.Path,leafX+u+.009,.289,w-.018,2.702,Math.max(.009,r-.009)));
+      const edge=new K.THREE.Mesh(new K.THREE.ShapeGeometry(frame,8),gasketMat);edge.position.z=.068;group.add(edge);
+      const glass=new K.THREE.Mesh(new K.THREE.ShapeGeometry(roundedPath(K.THREE.Shape,leafX+u,.28,w,2.72,r),8),slotMat);
+      glass.position.z=.043;group.add(glass);
+    }
+    // The long dark pull stands away from the hinged plate on square brackets.
+    const grip=side<0?1.253:-1.253;
+    const block=(w,h,d,x,y,z)=>{
+      const mesh=new K.THREE.Mesh(new K.THREE.BoxGeometry(w,h,d),handleMat);
+      mesh.position.set(x,y,z);group.add(mesh);
+    };
+    block(.032,1.43,.049,grip,1.54,.172);
+    for(const y of [.86,2.22]){
+      block(.08,.09,.025,grip,y,.091);
+      block(.033,.05,.12,grip,y,.135);
+    }
     K.addMesh(group);
     K.onFrame((dt, t, player) => { const du = player.x - x, dv = player.z - z; const target = ROT + (du * du + dv * dv < 7.3 ? side * 1.35 : 0); group.rotation.y += (target - group.rotation.y) * Math.min(1, dt * 6); });
   }
-  // Shallow offsets make the brand read as raised metal letters.
-  sign("DEVIL'S DOOR", 36.02, portal+.059, 3.96, 2.3, .39, 0, { bg: null, fg: '#282824', bold: true });
-  sign("DEVIL'S DOOR", 36, portal+.085, 3.98, 2.3, .39, 0, { bg: null, fg: '#b09a7e', bold: true });
-  sign('BREWERY', 36, portal+.085, 3.71, 1.18, .14, 0, { bg: null, fg: '#b39c7c' });
+  // Render original typeset lettering on one face; painted depth and shadow
+  // read as relief without two near-coplanar, competing sign-atlas quads.
+  const brandW=2.40,brandH=.67;
+  K.texture('ge-portal-wordmark',768,214,(g,w,h)=>{
+    g.clearRect(0,0,w,h);g.textAlign='center';
+    g.font='bold 112px Georgia, serif';g.fillStyle='#242122';
+    for(let i=10;i>0;i-=2)g.fillText("DEVIL’S DOOR",w*.5+i,h*.54+i,w*.95);
+    g.fillStyle='#c5b59d';g.fillText("DEVIL’S DOOR",w*.5,h*.54,w*.95);
+    g.font='bold 31px sans-serif';g.fillStyle='#39322d';g.fillText('B R E W E R Y',w*.5+3,h*.78+4);
+    g.fillStyle='#bfaf93';g.fillText('B R E W E R Y',w*.5,h*.78);
+  },[brandW,brandH],{transparent:true});
+  const ba=W(36-brandW/2,portal+.104),bb=W(36+brandW/2,portal+.104);
+  K.quad('ge-portal-wordmark',[[ba[0],3.60,ba[1]],[bb[0],3.60,bb[1]],[bb[0],3.60+brandH,bb[1]],[ba[0],3.60+brandH,ba[1]]],
+    [V[0],0,V[1]],[[0,0],[1,0],[1,1],[0,1]]);
   sign(['영업시간 안내', '문 앞 안내문을 확인해 주세요'], 38.08, 16.0, 1.65, .42, .35, 0, { bg: '#e9e3d7', fg: '#382c26' });
   box(36, 16.04, 4.81, 5.4, .90, .36, 0x8c8980, renderOnly);
   cylinder(33.05, 16.1, 0, .29, 6.3, { tex: 'metal', color: 0x778184 });

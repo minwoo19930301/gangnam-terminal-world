@@ -1,4 +1,65 @@
 {
+  "sweetpark_hangwa_gangjeong_20261213": {
+    "floor_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "operator": "https://gangjeonghouse.com/shopinfo/company.html",
+    "department": "https://www.shinsegaegroupnewsroom.com/go-field-life-dessert-renewal/",
+    "model": "스위트 파크 한과미의식의 기존 유리장 안에 볶은 곡물·검은깨·견과가 보이는 강정 진열을 재구성했다. 신세계와 브랜드는 강남점 강정과 콩·깨·견과 등 재료를 확인한다. 받침, 모형 치수, 진열 순서와 수량은 재구성이며 실측이나 현재 재고가 아니다. 매장 위치와 물리 경계는 유지했다."
+  },
+  "house_wine_by_the_glass_20261213": {
+    "operator": "https://www.shinsegaegroupnewsroom.com/shinsegae-wine-sommelier-recommendation/",
+    "photo": "https://images.shinsegaegroupnewsroom.com/wp-content/uploads/2025/08/Shinsegae_900-11.png",
+    "model": "하우스 오브 신세계 1층 와인셀라 BY THE GLASS 소개와 잔 사진을 근거로 기존 석재 판매대 위에 시음잔 형태를 추가했다. 잔 수·와인 색·카운터 위 배치는 게임 안 연출이며 실제 카운터 위치나 상시 제공 품목을 확정하지 않는다. 가구 치수·벽·통행 경계는 변경하지 않았다."
+  },
+  "sweetpark_canele_case_20261213": {
+    "operator_floor_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "operator_product": "https://www.shinsegaegroupnewsroom.com/shinsegae-department-sweet-park-dessert-gift-set-chuseok/",
+    "operator_assortment_photo": "https://images.shinsegaegroupnewsroom.com/wp-content/uploads/2026/09/NR_Press_Details_01-26.png",
+    "model": "스위트파크 크라눌레 칸의 범용 크루아상 모형을 골이 깊은 캐러멜색 까눌레로 교체했다. 신세계의 강남점 상품 소개로 품목을 확인했고, 단면과 수량·색 차이·배치·크기는 모델의 재구성이다. 가게 위치·매대 충돌·보행 폭은 기존 값을 유지했다. 추석 한정판이 현재 판매 중이라고 표기하지 않았다."
+  },
+  "sweetpark_seasonique_fruit_case_20261213": {
+    "floor_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "operator": "https://www.shinsegaegroupnewsroom.com/go-field-life-dessert-renewal/",
+    "product_photo": "https://images.shinsegaegroupnewsroom.com/wp-content/uploads/2025/08/go-field-life-dessert-renewal_3.png",
+    "branch_counter_photos": "https://superchart.com/ko/@changsin-late-skewer/seasonique-gangnam-strawberry-mango-open-run/",
+    "model": "시즈니크의 기존 매대에서 빵 모형을 제거하고 통레드향, 딸기 생크림, 망고 케이크를 직접 모델링했다. 신세계 사진에 보이는 레드향의 과육, 크림 둘레와 부스러기 띠를 구분했다. 기존 안내도 매장 위치와 캐비닛의 충돌 외곽은 그대로이며 진열 순서·수량·크기는 재현을 위한 근사다."
+  },
+  "sweetpark_shoto_pistachio_20261213": {
+    "operator": "https://www.shinsegaegroupnewsroom.com/go-field-life-dessert-renewal/",
+    "branch_walkthrough": "https://blade90.tistory.com/1529",
+    "branch_counter_photo": "https://www.wassupkorea.com/Cafe/discovering-a-beautiful-cake-at-gangnam-shinsegae/",
+    "model": "강남점에서 확인한 피스타치오 딸기 쇼토를 기존 진열 열 한 칸에 모델링했다. 연녹색 크림, 딸기 단면, 짜낸 크림과 견과 장식을 기존 사각 쇼트케이크 비례에 맞춘 근사이며 정확한 진열 위치·현재 가격·재고는 확인하지 않았다."
+  },
+  "house_atrium_champagne_piers": {
+    "operator_photo": "https://www.shinsegaegroupnewsroom.com/house-of-shinsegae/",
+    "photo_detail": "https://images.shinsegaegroupnewsroom.com/wp-content/uploads/2025/08/go-hyundai-department-store-and_3.png",
+    "observation": "아트리움 사진에서 목재 벽 사이의 기둥은 한 덩어리 금색이 아니라, 반사광을 받는 여러 면과 가로 이음새가 있는 금속 패널로 보인다.",
+    "model": "기존 1F·1M 기둥 네 곳의 위치와 동선을 유지하고 금속 면, 패널 이음새와 받침을 새로 만들었다. 실시간 거울 반사를 구현하거나 정확한 기둥 치수를 실측한 것은 아니다."
+  },
+  "house_b1_lounge_flooring": {
+    "operator_photo": "https://www.shinsegaegroupnewsroom.com/house-of-shinsegae/",
+    "photo_detail": "https://images.shinsegaegroupnewsroom.com/wp-content/uploads/2025/08/go-hyundai-department-store-and_3.png",
+    "observation": "하우스 오브 신세계 B1 아트리움의 소파 좌석 아래에는 회색 헤링본 무늬와 폭이 좁은 밝은 목재 경계가 보인다. 기존 게임의 적색 페르시아 러그 무늬와 다르다.",
+    "model": "여섯 좌석군의 Blender 가구와 통로 폭을 유지했다. 소파 네 구역은 헤링본 바닥, 원형 의자가 있는 두 구역은 격자 러그로 마감하고 모두 목재 띠로 둘렀다. 띠의 치수와 좌석별 경계는 현장 실측이 아니다."
+  },
+  "reserve_pavilion_roof_grid": {
+    "day_reference": "https://middleclass.sg/travel/starbucks-famille-park-seoul/",
+    "night_reference": "https://creatrip.com/en/blog/1493",
+    "observation": "낮·밤 외관 사진에서 짙은 차양 띠 두 겹이 유리 면 밖으로 돌출되며, 유리에는 가는 세로 창틀과 여러 줄의 가로 창틀이 보인다.",
+    "model": "기존 돔 실루엣과 천장에 맞춰 돌출 금속 띠와 세분한 창틀을 만들었다. 창틀 간격은 사진 기반 추정이다. 접근부의 두 사진은 같은 문턱 높이를 판독할 만큼 일치하지 않아 도로·계단·창의 층고는 그대로 뒀다."
+  },
+  "sweet_park_chefs_stage_curved_case": {
+    "floor_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
+    "operator_photo": "https://www.shinsegaegroupnewsroom.com/go-field-life-dessert-renewal-2/",
+    "photo_detail": "https://images.shinsegaegroupnewsroom.com/wp-content/uploads/2025/08/go-field-life-dessert-renewal_17.png",
+    "observation": "신세계 개관 취재 사진에 셰프스 스테이지와 르솔레이 표기, 조명 아래 낮은 줄로 진열한 소형 디저트와 품목 카드가 보인다. 2026년 12월 층 안내도의 기존 점포 위치를 유지했다.",
+    "fit": "기존 디저트와 간판은 유지했다. 납작한 유리 덮개를 둥근 모서리와 따뜻한 내부 조명을 갖춘 유리로 바꾸고, 상판의 녹색 석재와 황동 띠를 보강했다. 곡률과 치수는 사진을 바탕으로 추정했으며 기존 보행 충돌은 유지했다."
+  },
+  "reserve_sapyeong_retaining_planters": {
+    "photo": "https://middleclass.sg/travel/starbucks-famille-park-seoul/",
+    "visit": "https://kr.trip.com/moments/detail/seoul-234-133203835/",
+    "observation": "사평대로 쪽 촬영 사진에 장밋빛 석재로 구획한 화단, 낮게 다듬은 관목, 양쪽 화단 사이 계단이 보인다.",
+    "model": "기존 화단 범위와 충돌은 유지하면서 석재 줄눈과 상부 마감, 관목 형상을 바꿨다. 현행 모형은 이 접근부에서 카페 문턱과 도로 사이 단차 방향이 사진과 반대다. 하부 층과 인접 도로를 함께 검증할 수 있는 높이 근거 없이는 계단과 주변 레벨을 확정하지 않는다."
+  },
   "famille_honam_gate_coffee": {
     "name": "스타벅스 센트럴시티점",
     "naver": "https://map.naver.com/p/entry/place/33385525",

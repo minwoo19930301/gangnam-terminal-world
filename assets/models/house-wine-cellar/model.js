@@ -1,3 +1,4 @@
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {boxSilhouette} from '../interior-architecture/box-silhouette.js';
 import {placeSingleDetail} from '../interior-architecture/single-detail.js';
 import {relief} from '../../../js/banpo_relief.js';
@@ -37,6 +38,33 @@ export function houseWineDisplays(K,point,rotation,y,poly,door){
     }
     return true;
   }
+  function tastingGlasses(x,z,angle){
+    const root=new T.Group();
+    root.name='와인셀라 · 잔 단위 시음';root.rotation.y=angle;
+    root.position.set(x,y+relief(x,z)+1.042,z);
+    root.userData.terrainApplied=true;
+    // Rebuild the thin stems and bowls without copying bottle labels or display art.
+    const shell=[],pours=[];
+    const lathe=profile=>new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),16);
+    for(const [i,dx] of [-.24,-.02,.20].entries()){
+      const w=i===0?.83:1;
+      const shape=lathe([[0,0],[.035,0],[.035,.006],[.005,.010],[.0033,.083],
+        [.016,.089],[.037,.102],[.047,.132],[.048,.156],[.038,.188]]);
+      shape.scale(w,i===0?1.08:1,w).translate(dx,0,.034);shell.push(shape);
+      const fill=lathe([[0,.093],[.016,.093],[.034,.106],[.043,.124],[.045,.136],[0,.136]]);
+      fill.scale(w,i===0?1.08:1,w).translate(dx,0,.034);
+      const color=new T.Color([0xd6af5a,0xcf8d6a,0x662431][i]);
+      const n=fill.getAttribute('position').count,colors=new Float32Array(n*3);
+      for(let j=0;j<n;j++)color.toArray(colors,j*3);
+      fill.setAttribute('color',new T.BufferAttribute(colors,3));pours.push(fill);
+    }
+    root.add(new T.Mesh(mergeGeometries(pours),new T.MeshLambertMaterial({vertexColors:true})));
+    root.add(new T.Mesh(mergeGeometries(shell),new T.MeshPhongMaterial({
+      color:0xe8f0f0,specular:0xf1e9dc,shininess:72,transparent:true,opacity:.34,depthWrite:false,side:T.DoubleSide
+    })));
+    for(const g of [...shell,...pours])g.dispose();
+    K.addMesh(root);
+  }
   function place(key,s,t,turn,up=0,offsets){
     const {title,shapes,size:[w,d],solid}=wineParts[key];
     const [x,z]=point(s,t),angle=rotation+turn,cs=Math.cos(angle),sn=Math.sin(angle);
@@ -61,6 +89,7 @@ export function houseWineDisplays(K,point,rotation,y,poly,door){
         fallback:coarse,fallbackMaterial:paint,material:paint,range:15,exitRange:19,
         floorTolerance:1.95,eyeHeight:1.45-up,rigidGround:relief(x,z),
         closeVisibleFrom:eye=>visible(eye.x,eye.y,eye.z),translations:offsets?.map(offset=>[offset,0,0])});
+      if(key==='desk')tastingGlasses(x,z,angle);
     });
   }
   place('gallery',7.44,-9.00,-Math.PI/2,0,[-3.52,-1.76,0,1.76,3.52]);

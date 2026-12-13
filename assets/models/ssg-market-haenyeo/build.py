@@ -33,7 +33,8 @@ palette={
     'rice':('f0e6cc',.04),'rice tint':('ded1af',.03),'salmon':('e78854',.11),
     'salmon fat':('f4c0a1',.08),'roe':('e59428',.16),'roe dark':('ba6b20',.13),
     'egg':('e2b146',.07),'nori':('3e4635',.10),'perilla':('697b4b',.06),
-    'clam':('ad8962',.12),'seaweed':('565a40',.12),'herb':('9caa65',.06)
+    'clam':('ad8962',.12),'seaweed':('565a40',.12),'herb':('9caa65',.06),
+    'orange paper':('d0803f',.03),'blue paper':('464f80',.03),'hijiki':('414638',.05)
 }
 for name,(hexcode,metal) in palette.items():
     m.palette[name]=m.material(name,hexcode,metal)
@@ -46,10 +47,11 @@ font_path=next((Path(p) for p in font_paths if p and Path(p).exists()),None)
 if not font_path:
     raise RuntimeError('Set GTW_KOREAN_FONT to a Korean TrueType or OpenType font')
 korean_font=bpy.data.fonts.load(str(font_path))
-def letters(label,x,d,z,width,height,color='paper',flat=False):
+def letters(label,x,d,z,width,height,color='paper',flat=False,collection=None):
+    target=collection if collection is not None else case
     curve=bpy.data.curves.new(label,'FONT')
     curve.body=label;curve.font=korean_font;curve.align_x='CENTER';curve.align_y='CENTER';curve.resolution_u=3
-    obj=bpy.data.objects.new(label,curve);case.objects.link(obj);curve.materials.append(m.palette[color])
+    obj=bpy.data.objects.new(label,curve);target.objects.link(obj);curve.materials.append(m.palette[color])
     bpy.context.view_layer.update()
     bounds=obj.dimensions.copy()
     obj.scale=(width/max(.001,bounds.x),height/max(.001,bounds.y),1)
@@ -59,7 +61,7 @@ def letters(label,x,d,z,width,height,color='paper',flat=False):
     mesh=bpy.data.meshes.new_from_object(obj.evaluated_get(g))
     pose=obj.matrix_world.copy()
     bpy.data.objects.remove(obj,do_unlink=True)
-    result=bpy.data.objects.new(label,mesh);case.objects.link(result)
+    result=bpy.data.objects.new(label,mesh);target.objects.link(result)
     result.matrix_world=pose
     return result
 
@@ -184,14 +186,48 @@ def pot(x,d,z):
         leaflet('Seaweed',x+.031*cos(angle),d+.032*sin(angle),z+.065,.047,.013,'herb',angle)
     box('Printed ivory wrapper',x,d,z+.082,.047,.164,.002,'paper')
 
-# The same four products repeat across the case. Each pack can be moved or
+# Store reporting identifies conch bibimbap and seasoned hijiki. The photo
+# establishes the low tubs and colored sleeves, not an exact label-to-slot map.
+def prepared_pack(label, width, depth, high, wrapper):
+    box('Food tub',0,0,0,width,depth,.042,'black tray',.008)
+    box('Lid rim',0,0,high-.010,width+.005,depth+.004,.009,'film rim',.008)
+    box('Dark interior well',0,0,high-.007,width-.008,depth-.009,.008,'black tray',.004)
+    box('Printed band',-.018,0,high+.019,.067 if width>.2 else .042,depth+.004,.002,wrapper)
+    box('Plain paper label',-.018,-.015,high+.021,.056 if width>.2 else .037,.092,.002,'paper')
+    letters(label,-.018,-.015,high+.023,.050 if width>.2 else .032,.010,'ink',True,m.group)
+
+def conch_bibimbap():
+    prepared_pack('뿔소라비빔밥',.309,.213,.058,'orange paper')
+    oval('Short grain rice',.038,.001,.061,.098,.081,.014,'rice')
+    for i in range(7):
+        a=.19+i*tau/7
+        oval('Conch cut',.095+.025*cos(a),.041+.035*sin(a),.071,.014,.008,.007,'clam')
+        leaflet('Julienned greens',-.106+.013*(i%3),-.056+.014*i,.067,.058,.013,'perilla',a)
+    for i in range(5):
+        leaflet('Shredded garnish',.063+i*.012,-.045-i*.006,.075,.035,.010,'egg',.7+i*.28)
+
+def hijiki_side_dish():
+    prepared_pack('톳나물무침',.151,.147,.053,'blue paper')
+    for i in range(16):
+        side=-1 if i%2 else 1
+        x=.047*side+.008*cos(i*2.4);d=-.044+i%8*.012
+        a=i*2.39;h=.056+i%3*.002
+        rod('Hijiki stem',[(x-.014*cos(a),d-.014*sin(a),h),(x,d,h+.009),
+            (x+.014*cos(a),d+.014*sin(a),h+.004)],.0027,'hijiki',5)
+        leaflet('Hijiki branch',x,d,h+.005,.021,.007,'seaweed',a+.75)
+
+# Each pack can be moved or
 # rotated in Blender while its food, printed sleeve and lid remain editable.
 recipes = []
-for kind, label in enumerate(('Nigiri', 'Ikura', 'Abalone', 'Seaweed')):
+for kind, label in enumerate(('Nigiri', 'Ikura', 'Abalone', 'Seaweed', 'ConchBibimbap', 'HijikiSide')):
     recipe = bpy.data.collections.new(label)
     m.group = recipe
     if kind == 3:
         pot(0, 0, 0)
+    elif kind == 4:
+        conch_bibimbap()
+    elif kind == 5:
+        hijiki_side_dish()
     else:
         tray(0, 0, 0, kind)
     recipes.append(recipe)
@@ -210,9 +246,9 @@ for row, (depth, height) in enumerate(((.32, .579), (.006, .799), (-.253, 1.019)
         x = -1.85 + col * .407
         if (row == 2 and col % 3 == 1) or (row == 0 and col == 8):
             for offset in (-.082, .082):
-                stock(3, x + offset, depth, height)
+                stock(5 if col in (1,8) else 3, x + offset, depth, height)
         else:
-            stock((row + col) % 3, x, depth, height)
+            stock(4 if col in (4,5) else (row + col) % 3, x, depth, height)
 
 scene['reference']='Shinsegae Gangnam Haenyeo Seafood. Operator film 5BW2sr8C0LU at 1:28–1:32, on-site photograph by Oh Jin-ju for Dnews on 2025-02-28. Counter dimensions and assortment are reconstructed.'
 # Keep the studio rig in the standalone edit file, outside the linked city asset.

@@ -17,7 +17,7 @@ export function pastryCases(K) {
       '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(.37,.34,.31);');
   };
   material.customProgramCacheKey=()=>'sweet-case-fill';
-  return (name,seed,x,y,z,angle,width,depth)=>{
+  return (name,seed,x,y,z,angle,width,depth,upperOnly=false)=>{
     const key=named[name]??(name==='팝업'?Object.values(named)[seed%4]:null);
     if(!key||Math.min(width,depth)<.43)return false;
     const instances=[];
@@ -29,8 +29,8 @@ export function pastryCases(K) {
       const u=((i+.5)/cols-.5)*(width-.29),v=((j+.5)/rows-.5)*(depth-.29);
       const tilt=Math.sin(seed*3+i*5+j*2)*.38;
       const m=new T.Matrix4().makeRotationY(tilt).setPosition(u,0,v);
-      instances.push({matrix:m});
-      if(j===Math.floor(rows/2)&&(i+seed)%2===0){
+      if(!upperOnly)instances.push({matrix:m});
+      if(j===Math.floor(rows/2)&&(cols===1||(i+seed)%2===0)){
         instances.push({matrix:new T.Matrix4().makeRotationY(-tilt).setPosition(u,.172,v)});
       }
     }

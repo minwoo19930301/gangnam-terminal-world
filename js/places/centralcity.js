@@ -1669,7 +1669,7 @@ function buildPlace(K,facadeGround=relief) {
     lbox(s+ds,t+dt,face==='N'||face==='S'?.045:.32,face==='N'||face==='S'?.32:.045,YB1+.49,.58,0x3f6b45,{solid:false});
   };
   const pastryDisplay=pastryCases(K);
-  const spVitrine=(r,seed=0,stock=true,middleShelf=true,customDisplay)=>{
+  const spVitrine=(r,seed=0,stock=true,middleShelf=true,customDisplay,chefsStage=false)=>{
     if(!b1Safe(r))return false;
     const[s0,t0,s1,t1]=spBounds(r),s=(s0+s1)/2,t=(t0+t1)/2,ds=s1-s0,dt=t1-t0,cut=Math.min(.25,ds*.22,dt*.16);
     const shape=(pad=0)=>[[s0+cut-pad,t0-pad],[s1-cut+pad,t0-pad],[s1+pad,t0+cut-pad],[s1+pad,t1-cut+pad],[s1-cut+pad,t1+pad],[s0+cut-pad,t1+pad],[s0-pad,t1-cut+pad],[s0-pad,t0+cut-pad]].map(p=>P(...p));
@@ -1682,22 +1682,50 @@ function buildPlace(K,facadeGround=relief) {
       return true;
     }
     K.prism(shape(),YB1,YB1+.70,{mat:{tex:'wood',color:0x63422a}});
-    K.prism(shape(.06),YB1+.70,YB1+.80,{mat:{tex:'marble',color:0xece3cf,gloss:.7},solid:false});
-    // Bronze lower lip and the continuous green edge of the toughened glass.
-    K.prism(shape(.009),YB1+.78,YB1+.805,{mat:0xe2c18d,solid:false,top:false,bottom:false});
-    K.prism(shape(.004),YB1+.032,YB1+.073,{mat:0x352620,solid:false,top:false,bottom:false});
-    K.prism(shape(-.025),YB1+.805,YB1+1.13,{mat:displayGlass,solid:false,bottom:false});
-    K.prism(shape(-.023),YB1+1.105,YB1+1.124,{mat:{tex:'emit',color:0xfff1d7},solid:false,top:false,bottom:false});
-    for(const yy of [.08,.66,1.13])K.prism(shape(.015),YB1+yy,YB1+yy+.025,{mat:b1Brass,solid:false,top:false,bottom:false});
-    const pp=shape(-.025);for(const[x,z]of pp)entryTubeWorld([x,YB1+.80,z],[x,YB1+1.14,z],.022,b1Brass);
+    if(chefsStage){
+      // Green-veined top and brass band in the opening photo. Keep the
+      // same solid polygon underneath the display.
+      K.prism(shape(.055),YB1+.69,YB1+.748,{mat:b1Brass,solid:false,top:false,bottom:false});
+      K.prism(shape(.06),YB1+.748,YB1+.80,{
+        mat:{tex:'marble',color:0x717f64,gloss:.68},top:{tex:'marble',color:0xc9c7ae,gloss:.60},solid:false
+      });
+      // Curved service glass, with a small radius at the upper visitor edge.
+      // Each ring doubles as the short-end glass; no collision or ceiling is added.
+      const stops=[[.81,-.026],[.98,-.026],[1.045,-.040],[1.10,-.078],[1.131,-.133]];
+      const rings=stops.map(([,pad])=>shape(pad));
+      for(let j=0;j<rings.length-1;j++)for(let i=0;i<8;i++){
+        const k=(i+1)%8,a=rings[j][i],b=rings[j][k],c=rings[j+1][k],d=rings[j+1][i];
+        const lo=YB1+stops[j][0],hi=YB1+stops[j+1][0];
+        const u=new K.THREE.Vector3(b[0]-a[0],0,b[1]-a[1]);
+        const v=new K.THREE.Vector3(d[0]-a[0],hi-lo,d[1]-a[1]);
+        const normal=u.cross(v).normalize().toArray();
+        K.quad('glass',[[a[0],lo,a[1]],[b[0],lo,b[1]],[c[0],hi,c[1]],[d[0],hi,d[1]]],normal);
+      }
+      const top=rings.at(-1);
+      K.hpoly('glass',top,YB1+stops.at(-1)[0],true);
+      K.prism(shape(-.137),YB1+1.119,YB1+1.134,{mat:b1Brass,solid:false,top:false,bottom:false});
+      K.prism(shape(-.141),YB1+1.108,YB1+1.116,{mat:{tex:'emit',color:0xffe2ac},solid:false,top:false,bottom:false});
+      for(const yy of [.08,.66])K.prism(shape(.015),YB1+yy,YB1+yy+.025,{mat:b1Brass,solid:false,top:false,bottom:false});
+    }else{
+      K.prism(shape(.06),YB1+.70,YB1+.80,{mat:{tex:'marble',color:0xece3cf,gloss:.7},solid:false});
+      // Bronze lower lip and the continuous green edge of the toughened glass.
+      K.prism(shape(.009),YB1+.78,YB1+.805,{mat:0xe2c18d,solid:false,top:false,bottom:false});
+      K.prism(shape(.004),YB1+.032,YB1+.073,{mat:0x352620,solid:false,top:false,bottom:false});
+      K.prism(shape(-.025),YB1+.805,YB1+1.13,{mat:displayGlass,solid:false,bottom:false});
+      K.prism(shape(-.023),YB1+1.105,YB1+1.124,{mat:{tex:'emit',color:0xfff1d7},solid:false,top:false,bottom:false});
+      for(const yy of [.08,.66,1.13])K.prism(shape(.015),YB1+yy,YB1+yy+.025,{mat:b1Brass,solid:false,top:false,bottom:false});
+      const pp=shape(-.025);for(const[x,z]of pp)entryTubeWorld([x,YB1+.80,z],[x,YB1+1.14,z],.022,b1Brass);
+    }
     if(middleShelf){
       const shelf=shape(-.041);
       K.prism(shelf,YB1+.96,YB1+.972,{mat:displayGlass,side:0x91aca0,bottom:false,solid:false});
       for(const [x,z] of shelf)K.box({x,z,y:YB1+.942,w:.047,d:.047,h:.018,rotY:R,mat:b1Brass,solid:false});
     }
-    if(stock&&B1_CELLS[seed].zone==='sweet_islands'){
+    // Brand-specific pastries occupy the bottom of these two cases.
+    const upperOnly=middleShelf&&!stock&&['시즈니크','크라눌레'].includes(B1_CELLS[seed]?.name);
+    if((stock||upperOnly)&&B1_CELLS[seed].zone==='sweet_islands'){
       const [x,z]=P(s,t);
-      if(pastryDisplay(B1_CELLS[seed].name,seed,x,YB1+.80,z,R,dt,ds))stock=false;
+      if(pastryDisplay(B1_CELLS[seed].name,seed,x,YB1+.80,z,R,dt,ds,upperOnly))stock=false;
     }
     const rows=Math.max(1,Math.floor((ds-.22)/.27)),cols=Math.max(1,Math.floor((dt-.22)/.27));
     for(let i=0;stock&&i<rows;i++)for(let j=0;j<cols;j++){
@@ -1751,6 +1779,114 @@ function buildPlace(K,facadeGround=relief) {
     lbox(s,t,.10,.10,YB1+1.12,.06,0x242323,{solid:false});
     const ds=face==='N'?-.026:face==='S'?.026:0,dt=face==='W'?-.026:face==='E'?.026:0;
     lsign(cell.name==='시즈니크'?'SEASONIQUE':cell.name,s+ds,t+dt,YB1+1.35,.45,.30,face,{bg:'#151718',fg:'#f3efe5',font:SERIF,bold:false,pxPerM:320});
+  };
+  const spHangwa=(r)=>{
+    const [a,b,c,d]=spBounds(r),w=c-a,l=d-b;
+    if(w<.25||l<.36)return;
+    const s=(a+c)/2,t=(b+d)/2,y=YB1+.81;
+    const span=Math.min(w-.08,.66),length=Math.min(l-.08,.88);
+    const colors=[0xd4a369,0x70513b,0xbaa069];
+    for(let tray=0;tray<3;tray++){
+      const z=t+(tray-1)*length/3;
+      lbox(s,z,span,length/3-.025,y,.014,0x30312c,{solid:false});
+      for(let j=0;j<2;j++)for(let i=0;i<3;i++){
+        const u=s+(i-1)*span/3,v=z+(j-.5)*length/8;
+        const sw=Math.min(.115,span*.26),tw=Math.min(.074,length*.1);
+        lbox(u,v,sw,tw,y+.014,.036,colors[tray],{solid:false});
+        for(let k=0;k<6;k++){
+          const du=Math.sin(k*2.399+i)*sw*.36,dv=Math.cos(k*2.399+j)*tw*.36;
+          lbox(u+du,v+dv,.010+k%3*.003,.006,y+.049,.004,
+            (tray===1?[0xbc8b4e,0xc7a775,0x9b7947]:[0xf6d8a3,0x50382b,0x9f7d53])[k%3],{solid:false});
+        }
+      }
+    }
+  };
+  const spCanele=(r)=>{
+    const [s0,t0,s1,t1]=spBounds(r),ds=s1-s0,dt=t1-t0;
+    if(ds<.34||dt<.34)return;
+    const ns=Math.max(1,Math.min(6,Math.floor((ds-.16)/.17)));
+    const nt=Math.max(1,Math.min(8,Math.floor((dt-.16)/.17)));
+    // Fluted, dark caramel shells rather than the generic croissant case.
+    const flutes=[.94,1,.93,.80];
+    const height=.083;
+    for(let i=0;i<ns;i++)for(let j=0;j<nt;j++){
+      const s=s0+.08+(i+.5)*(ds-.16)/ns,t=t0+.08+(j+.5)*(dt-.16)/nt;
+      const ss=.057-(i+j)%3*.003;
+      lcyl(s,t,YB1+.804,ss+.016,.009,0xe7dac4,{seg:10,solid:false});
+      if(i===ns-1&&j===nt-1){
+        // Open one pastry in place to distinguish the pale interior.
+        const [x,z]=P(s,t);
+        K.cyl({x,z,y:YB1+.813,r:ss,h:.030,seg:12,mat:0x68422c,solid:false});
+        K.cyl({x,z,y:YB1+.843,r:ss*.82,h:.004,seg:12,mat:0xe9ce99,solid:false});
+        continue;
+      }
+      const edge=Array.from({length:32},(_,k)=>{
+        const a=(k/32+(i+j)%4*.023)*2*PI,r=ss*flutes[k%4];
+        return [s+r*Math.cos(a),t+r*Math.sin(a)];
+      });
+      const base=edge.map(([u,v])=>P(s+(u-s)*.83,t+(v-t)*.83));
+      const crown=edge.map(q=>P(...q));
+      const h=YB1+.813;
+      const baked=[0x62402c,0x704731,0x5d3826][(i+2*j)%3];
+      for(let k=0;k<32;k++){
+        const n=(k+1)%32,[a,b,c,d]=[base[k],base[n],crown[n],crown[k]];
+        const da=d[0]-a[0],dz=d[1]-a[1],dx=b[0]-a[0],bz=b[1]-a[1];
+        const normals=[bz*height,dx*dz-bz*da,-dx*height],len=Math.hypot(...normals);
+        K.quad(k%4===2?0x55311f:baked,[[b[0],h,b[1]],[a[0],h,a[1]],[d[0],h+height,d[1]],[c[0],h+height,c[1]]],normals.map(v=>v/len));
+      }
+      K.hpoly(baked,crown,h+height,true);
+      lcyl(s,t,h+height-.001,ss*.43,.006,0x48281d,{seg:8,solid:false});
+    }
+  };
+  const spSeasonalFruit=(r)=>{
+    const [s0,t0,s1,t1]=spBounds(r),ds=s1-s0,dt=t1-t0;
+    if(ds<.34||dt<.51)return;
+    // Operator's Sweet Park buyer photo: an exposed crumb band and peeled
+    // whole redhyang on cream. Recent counter photos also show strawberry
+    // cream and mango pieces; this rotation is representative, not a stock claim.
+    const rows=[
+      [['citrus',.174],['strawberry',.154],['mango',.144],['citrus',.110]],
+      [['strawberry',.135],['citrus',.149],['mango',.160],['strawberry',.111]],
+    ];
+    const depth=ds>.87?2:1;
+    const dome=(s,t,y,rx,ry,rz,mat)=>{const[x,z]=P(s,t);K.dome({x,z,y:YB1+y,rx,ry,rz,mat,seg:8,rings:3});};
+    const disk=(s,t,y,r,h,mat)=>lcyl(s,t,YB1+y,r,h,mat,{solid:false,seg:12});
+    for(let j=0;j<depth;j++){
+      const row=rows[j],n=Math.min(row.length,Math.floor((dt-.24)/.42)+1),along=(dt-.24)/n;
+      for(let i=0;i<n;i++){
+        const [type,w]=row[i],s=s0+ds*(j+.5)/depth,t=t0+.12+(i+.5)*along;
+        const r=Math.min(w,ds/depth*.33,along*.4);
+        disk(s,t,.801,r+.030,.010,0xece7d9);
+        disk(s,t,.811,r,.021,0xb97846);
+        disk(s,t,.832,r*.99,.061,0xffebd2);
+        if(type==='citrus'){
+          for(let a=0;a<9;a++){
+            const angle=2*PI*a/9,cs=Math.cos(angle),sn=Math.sin(angle);
+            dome(s+r*.78*cs,t+r*.78*sn,.888,r*.20,.012,r*.19,a%2?0xc88044:0xe0a35d);
+            if(a%2===0)dome(s+r*.93*cs,t+r*.93*sn,.847,r*.13,.017,r*.125,0xf5ac61);
+          }
+          disk(s,t,.892,r*.60,.010,0xfff3db);
+          for(let a=0;a<7;a++){
+            const angle=2*PI*a/7;
+            dome(s+r*.215*Math.cos(angle),t+r*.215*Math.sin(angle),.902,r*.30,.048,r*.30,a%2?0xf7a04a:0xf38932);
+          }
+          lbox(s,t+.016,.019,.038,YB1+.943,.009,0x406846,{solid:false});
+        }else if(type==='strawberry'){
+          for(let a=0;a<6;a++){
+            const angle=2*PI*a/6,ss=s+r*.53*Math.cos(angle),tt=t+r*.53*Math.sin(angle);
+            dome(ss,tt,.891,r*.24,.031,r*.22,a%2?0xc9333c:0xdb4b48);
+            if(a%2===0)dome(ss,tt,.915,.013,.009,.012,0x66874d);
+          }
+          dome(s,t,.893,r*.21,.043,r*.23,0xb92738);
+        }else{
+          for(let a=0;a<3;a++)for(let b=0;b<3;b++){
+            const ss=s+(a-1)*r*.40,tt=t+(b-1)*r*.40;
+            lbox(ss,tt,r*.34,r*.34,YB1+.891,(a+b)%2?.027:.035,(a+b)%2?0xf8a63b:0xffc85c,{solid:false});
+          }
+        }
+        lbox(s-r-.031,t,.022,.065,YB1+.807,.007,0xf2e4d2,{solid:false});
+      }
+    }
   };
   const spQueue=(cell)=>{
     const[s0,t0,,t1]=spBounds(cell.rect_display),rows=4,cols=6;
@@ -1950,9 +2086,10 @@ function buildPlace(K,facadeGround=relief) {
     }
     const chefStage=cell.name==='깰끄쇼즈 / 르솔레이 / 아우치+터치';
     const cake=cell.name==='키친205'||cell.name==='쇼토';
+    const seasonalFruit=cell.name==='시즈니크',canele=cell.name==='크라눌레',hangwa=cell.name==='한과미의식';
     if(retail){
       if(caseRect){BPrism(caseRect,YB1,.9,{tex:'wood',color:0xd3c6af});for(let j=0;j<4;j++)BPrism(caseRect,YB1+.9+j*.4,.04,0xe6dcc9,false);}
-    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake,!cake);
+    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake&&!seasonalFruit&&!canele&&!hangwa,!cake&&!chefStage&&!hangwa,undefined,chefStage);
     if(cell.name==='어나더팜'&&caseRect){
       const [a,b,c,d]=spBounds(caseRect),[x,z]=P((a+c)/2,(b+d)/2);
       anotherPalmEdition(K,x,YB1+1.155,z,F[face]+PI);
@@ -1964,7 +2101,12 @@ function buildPlace(K,facadeGround=relief) {
       }else if(cake){
         const [a,b,c,d]=spBounds(caseRect),[x,z]=P((a+c)/2,(b+d)/2);
         cakeCounter(K,cell.name,x,YB1+.80,z,F[face]);
-      }else spCounterStand(cell,caseRect,face);
+      }else{
+        if(seasonalFruit)spSeasonalFruit(caseRect);
+        if(canele)spCanele(caseRect);
+        if(hangwa)spHangwa(caseRect);
+        spCounterStand(cell,caseRect,face);
+      }
     }
     const cs=(s0+s1)/2,ct=(t0+t1)/2;
     const ss=front==='N'?Math.min(s1-.35,s0+2):front==='S'?Math.max(s0+.35,s1-2):cs;
@@ -3200,6 +3342,27 @@ function buildPlace(K,facadeGround=relief) {
       }
     }
   });
+  // Operator's B1 lounge photo: grey herringbone field with pale timber
+  // dividing strips. Draw an original seamless 8-cell parquet pattern.
+  K.texture('ccHosLoungeHerringbone',256,256,(g,w,h)=>{
+    const cell=w/8,wrap=n=>(n%8+8)%8;
+    const tones=['#877e72','#91897e','#807970','#9d9488','#8f8579','#a39a8c'];
+    g.fillStyle='#756d62';g.fillRect(0,0,w,h);
+    for(let row=-3;row<8;row++)for(let col=-3;col<8;col++){
+      const phase=wrap(col+row);
+      if(phase!==0&&phase!==4)continue;
+      const x=col*cell,z=row*cell,horizontal=phase===0;
+      const planks=horizontal?[4*cell,cell]:[cell,4*cell];
+      g.fillStyle=tones[(wrap(col)*11+wrap(row)*17+phase)%tones.length];
+      g.fillRect(x+1,z+1,planks[0]-2,planks[1]-2);
+      for(let j=0;j<18;j++){
+        const across=2+(j*13)%Math.floor(cell-4),along=3+(j*19)%Math.floor(4*cell-7);
+        const length=3+(j*7)%Math.max(3,Math.min(19,Math.floor(4*cell-along-3)));
+        g.fillStyle=j%3===0?'rgba(222,211,193,.19)':'rgba(69,60,50,.13)';
+        g.fillRect(x+(horizontal?along:across),z+(horizontal?across:along),horizontal?length:1,horizontal?1:length);
+      }
+    }
+  },[.94,.94]);
   // The operator's overhead image shows pale woven squares and a fine cream grid.
   K.texture('ccHosLoungeRug',384,384,(g,w,h)=>{
     g.fillStyle='#bb9e77';g.fillRect(0,0,w,h);
@@ -3217,7 +3380,7 @@ function buildPlace(K,facadeGround=relief) {
   // Restore the already reviewed sofa/tub-chair islands, now on the correct B1
   // floor beneath the interior court. No terminal furniture is placed outdoors.
   const hosLoungeKit=K;
-  K.detail({name:'하우스 라운지 · 여섯 러그와 소파 · 28명',floor:'B1',y0:YB1,y1:0,poly:hosRoofHole},()=>{
+  K.detail({name:'하우스 라운지 · 헤링본과 여섯 좌석군 · 28명',floor:'B1',y0:YB1,y1:0,poly:hosRoofHole},()=>{
     const K={...hosLoungeKit,
       box:o=>hosLoungeKit.box({...o,y:(o.y??0)+YB1}),
       cyl:o=>hosLoungeKit.cyl({...o,y:(o.y??0)+YB1}),
@@ -3251,8 +3414,10 @@ function buildPlace(K,facadeGround=relief) {
       visitor(ss,tt,angle,n);
     };
     for(const [row,ss]of [101.8,106.95,112.1].entries())for(const [col,tt]of [25.7,29.9].entries()){
-      K.hpoly('ccHosLoungeRug',RECT(ss-2.1,tt-1.45,ss+2.1,tt+1.45),.057,true);
       const idx=row*2+col;
+      const outer=RECT(ss-2.1,tt-1.45,ss+2.1,tt+1.45),field=RECT(ss-1.91,tt-1.29,ss+1.91,tt+1.29);
+      K.hpoly({tex:'wood',color:0xc6a778},outer,.057,true,[field],R);
+      K.hpoly(idx===1||idx===4?'ccHosLoungeRug':'ccHosLoungeHerringbone',field,.057,true,null,R+PI/4);
       if(idx===1||idx===4){
         table(ss,tt,.54);
         tub(ss-1.08,tt,R,idx*4);tub(ss+1.08,tt,R+PI,idx*4+1);
@@ -4521,6 +4686,22 @@ function buildPlace(K,facadeGround=relief) {
     walk[7]=[-46.2,233.65]; walk[8]=[-41.65,232.85];
     const paving={tex:'ccPlazaGranite',color:0xd1ceca,scale:[2.5,2.5]};
     const lot={tex:'asphalt',color:0xe0dfdb,scale:[5,5]};
+    // The Sapyeong-daero photograph shows pink jointed stone and a
+    // distinct coping, not a raw soil edge. Avoid changing the grade here:
+    // in the model the sidewalk is higher than the café threshold.
+    K.texture('ccReserveRoseStone',256,96,(g,w,h)=>{
+      const tone=['#9e8172','#a88c7c','#a18678','#ae8f81'];
+      g.fillStyle='#7a6259';g.fillRect(0,0,w,h);
+      for(let i=0;i<4;i++){
+        g.fillStyle=tone[i];g.fillRect(i*64+1,2,62,92);
+        for(let j=0;j<112;j++){
+          const x=i*64+3+((j*23+i*11)%57),y=4+((j*43+i*19)%86);
+          g.fillStyle=j%4?'rgba(70,49,41,.16)':'rgba(255,231,215,.21)';
+          g.fillRect(x,y,j%9===0?2:1,1);
+        }
+      }
+    },[2.55,.55]);
+    const reserveStone={tex:'ccReserveRoseStone',color:0xd9beb3};
     K.withTerrainSurface(finish,()=>{
       const deck=(poly,mat)=>K.slab(poly,.075,{mat,thick:.26,edge:false,under:0x938b7f});
       for(let i=1;i<reserveRim.length;i++){
@@ -4537,14 +4718,15 @@ function buildPlace(K,facadeGround=relief) {
         // the beds' side walls would rise under a walker crossing them and push
         // it off the paving into the pit. Keep the bed top walkable instead.
         // Leave a narrow asphalt margin next to the existing marked stalls.
-        K.prism(bed(.015,.79),.035,.52,{mat:0x996d57,top:0xb8937a,solid:false});
+        K.prism(bed(.015,.79),.035,.52,{mat:reserveStone,top:0xb69b8a,solid:false});
+        K.prism(bed(.012,.80),.475,.537,{mat:0x9b7e72,top:0xb69b8a,solid:false});
         K.phys.addSurface(bed(.015,.79),.52,{tag:'centralcity'});
         K.prism(bed(.055,.74),.515,.57,{mat:0x526040,solid:false});
         const [x,z]=along(i%2?.37:.62,.41);
         K.tree(x,z,{y:.55,h:[5.6,4.8,6.1][i%3],kind:'zelkova'});
         for(let j=0;j<5;j++){
           const [x,z]=along(.14+j*.18,.22);
-          K.cyl({x,z,y:.55,r:.52,h:.42+.12*Math.sin(3*i+j),mat:[0x415932,0x556936,0x475932][j%3],solid:false});
+          K.dome({x,z,y:.56,rx:.47,rz:.41,ry:.39+.07*Math.sin(3*i+j),hemi:true,seg:10,rings:4,mat:[0x415932,0x556936,0x475932][j%3],solid:false});
         }
       }
       // Close the last triangular cell at sidewalk elevation, without
@@ -6278,9 +6460,31 @@ function hosUpperR20(K) {
         box(s,t+(t<0?.13:-.13),.12,.07,base+.1,.08,{tex:'emit',color:0xffc98a},{solid:false});
       }
     }
-    for(const s of [courtStart-.2,courtEnd+.2])for(const t of [-6.4,6.4]){
-      box(s,t,.32,.32,Y1,7.2,{color:0xc7b27c,gloss:.7},{solid:false});
-      for(const d of [-.18,.18])box(s+d,t,.025,.35,Y1,7.2,0x997537,{solid:false});
+    // The operator photo shows tall champagne mirror cladding in stacked
+    // panels. Refinish the existing four piers, not the rail or landing.
+    // Alternating narrow facets catch highlights without a reflection pass.
+    const shades=[
+      {color:0xdcd0bc,gloss:.92},{color:0xafa499,gloss:.92},
+      {color:0xd1bca5,gloss:.89},{color:0x82746a,gloss:.86},
+    ];
+    const joints=[0,1.12,2.26,3.58,4.68,5.77,7.2];
+    const ring=[[-.16,-.12],[-.12,-.16],[.12,-.16],[.16,-.12],
+      [.16,.12],[.12,.16],[-.12,.16],[-.16,.12]];
+    for(const [index,[s,t]] of [courtStart-.2,courtEnd+.2]
+      .flatMap(s=>[-6.4,6.4].map(t=>[s,t])).entries()){
+      const local=(d,y)=>{const [x,z]=Q(s+d[0],t+d[1]);return [x,Y1+y,z];};
+      for(let lift=0;lift<joints.length-1;lift++){
+        const low=joints[lift],high=joints[lift+1];
+        if(lift)box(s,t,.319,.319,Y1+low-.012,.024,0x806849,{solid:false});
+        for(let n=0;n<ring.length;n++){
+          const a=ring[n],b=ring[(n+1)%ring.length],wa=Q(s+a[0],t+a[1]),wb=Q(s+b[0],t+b[1]);
+          const dx=wb[0]-wa[0],dz=wb[1]-wa[1],len=Math.hypot(dx,dz);
+          K.quad(shades[(lift+index+(n%2===0?1:0))%shades.length],
+            [local(a,low+.009),local(b,low+.009),local(b,high-.009),local(a,high-.009)],
+            [-dz/len,0,dx/len]);
+        }
+      }
+      box(s,t,.34,.34,Y1,.06,0x7c5c3f,{solid:false});
     }
     for(const y of [Y1-.12,YM-.12])for(const t of [-6.2,6.2]){
       box(courtMiddle,t,courtLength+.8,.045,y,.045,{tex:'emit',color:0xffd69a},{solid:false});

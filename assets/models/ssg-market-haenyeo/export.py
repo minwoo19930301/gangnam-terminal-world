@@ -1,16 +1,18 @@
-"""Export the case, its four editable recipes and each pack's placement."""
+"""Export the case, editable recipes, and pack placement; --stock-only keeps the case."""
 import json
 from math import pi
 from pathlib import Path
 import runpy
+import sys
 
 import bpy
 from mathutils import Matrix
 
 here = Path(__file__).resolve().parent
 bake = runpy.run_path(str(here.parents[2] / 'tools/blender_display_export.py'))['bake_collection']
-case = bpy.data.collections['SeafoodCase']
-bake(case, case.name, here / 'counter.glb', simplification=(.82, .0006))
+if '--' not in sys.argv or '--stock-only' not in sys.argv[sys.argv.index('--') + 1:]:
+    case = bpy.data.collections['SeafoodCase']
+    bake(case, case.name, here / 'counter.glb', simplification=(.82, .0006))
 
 goods = bpy.data.collections['SeafoodPacks']
 recipes = sorted({item.instance_collection for item in goods.objects}, key=lambda c: c.name)
