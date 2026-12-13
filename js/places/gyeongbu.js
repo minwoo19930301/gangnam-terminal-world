@@ -2936,6 +2936,17 @@ export function build(K) {
     }
     geometries.marketBucket=new TH.LatheGeometry([[.39,0],[.51,.90],[.51,1],[.43,1],[.39,.075]].map(p=>new TH.Vector2(...p)),6);
     geometries.marketSleeve=new TH.LatheGeometry([[.22,0],[.36,.24],[.49,1]].map(p=>new TH.Vector2(...p)),6,0,PI*1.67);
+    // Folded newsprint around a horizontal cut-flower bundle. Model in
+    // normalized shelf dimensions so all three packs can share one instance batch.
+    geometries.marketPaperBundle=cutMesh([
+      [[[-.24,.05,-.47],[.24,.05,-.47],[.50,.12,.44],[-.50,.12,.44],
+        [-.22,.63,-.46],[.22,.63,-.46],[.40,.81,.43],[-.40,.81,.43]],
+        [[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]].flatMap(([a,b,c,d])=>[[a,b,c],[a,c,d]]),.87],
+      [[[-.22,.63,-.46],[-.40,.81,.43],[.075,.96,.42],[-.01,.70,-.45]],
+        [[0,1,2],[0,2,3]],.95],
+      [[[-.01,.70,-.45],[.075,.96,.42],[.40,.81,.43],[.22,.63,-.46]],
+        [[0,1,2],[0,2,3]]],
+    ]);
     let stockLimit=Infinity;
     // The retained exterior wall is u=67.7. Its new perimeter row has a shallow
     // 2.05 m footprint ending at67.5; a full4 m stall would cross the facade.
@@ -3063,7 +3074,7 @@ export function build(K) {
     const matrix=new TH.Matrix4(),quat=new TH.Quaternion(),tilt=new TH.Quaternion(),pos=new TH.Vector3(),scale=new TH.Vector3(),colour=new TH.Color();
     const tiltAxis=new TH.Vector3(Math.sin(ROT),0,Math.cos(ROT));
     for(const [key,list] of instances){
-      const [kind,mode]=key.split(':'),mat=mode==='glass'?new TH.MeshPhongMaterial({color:0xe1ede7,specular:0xffffff,shininess:85,transparent:true,opacity:.3,depthWrite:false,side:TH.DoubleSide}):mode==='emit'?new TH.MeshBasicMaterial({color:0xffffff}):new TH.MeshLambertMaterial({color:0xffffff,vertexColors:kind.startsWith('marketPetals'),side:/^market(?:Petals|Stems|Sleeve)/.test(kind)?TH.DoubleSide:TH.FrontSide});
+      const [kind,mode]=key.split(':'),mat=mode==='glass'?new TH.MeshPhongMaterial({color:0xe1ede7,specular:0xffffff,shininess:85,transparent:true,opacity:.3,depthWrite:false,side:TH.DoubleSide}):mode==='emit'?new TH.MeshBasicMaterial({color:0xffffff}):new TH.MeshLambertMaterial({color:0xffffff,vertexColors:kind.startsWith('marketPetals')||kind==='marketPaperBundle',side:/^market(?:Petals|Stems|Sleeve)/.test(kind)?TH.DoubleSide:TH.FrontSide});
       const mesh=new TH.InstancedMesh(geometries[kind],mat,list.length);
       mesh.name=`gyeongbu-flower-${name}-${key}`;
       list.forEach(([u,v,y,w,d,h,col,spin,lean],i)=>{
@@ -3366,7 +3377,21 @@ export function build(K) {
       }
 
       db(u,v,fy+1.52,.54,3.6,.05,0x9a8466);
-      if(u!==cutU || v!==cutV)for(let k=0;k<6;k++){
+      if(u===bankU&&v===bankV){
+        // The city visit photo shows fresh stock lying across the display
+        // rather than every bunch standing in water. Keep it inside this shelf.
+        for(const [i,dv,tone] of [[0,-1.09,0xe8e6ce],[1,0,0xe5cb63],[2,1.09,0xead7df]]){
+          const yy=fy+1.576,vv=v+dv,uu=u+(i-1)*.034;
+          deco('marketPaperBundle',uu,vv,yy,.35,.63,.143,0xd7d0be);
+          for(let j=0;j<5;j++){
+            const su=uu+(j-2)*.049,sv=vv+.34+(j%2)*.047;
+            db(su,vv-.338,yy+.036,.025,.11,.025,0x576c40);
+            flower(su,sv,yy+.092+(j%2)*.029,.080,tone);
+          }
+          for(let j=0;j<3;j++)
+            db(uu-.102+j*.026,vv+.063,yy+.105+j*.003,.008,.102-j*.013,.007,0x878173);
+        }
+      }else if(u!==cutU || v!==cutV)for(let k=0;k<6;k++){
         const bv=v-1.48+k*.59;if(nearColumn(u,bv,.7))continue;
         if(u>=55.8&&v>=66&&v<85&&k%3!==2){
           // Extra bundles lie on the stall's existing shelf, never in the
