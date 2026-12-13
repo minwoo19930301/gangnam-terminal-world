@@ -3549,6 +3549,64 @@ export function build(K) {
       }
       return {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d};
     }
+    function wasabiColdCase(u,v,w,d){
+      // The on-site photo shows round sealed bowls over a mixed lower deck
+      // of rectangular and round takeaway packs. Keep the guide-fitted base.
+      const bronze={tex:'metal',color:0xb48251,gloss:.62};
+      const steel={tex:'metal',color:0x909b9b,gloss:.54};
+      const paper=0xf4eee3, strap=0xf4f1e9, leaf=0x5d9147;
+      const lid=K.material('ssg_wasabi_clear_lid',new K.THREE.MeshLambertMaterial({
+        color:0xf0f9fa,transparent:true,opacity:.14,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      const draw=(U,V,W,D,h,t,mat)=>box(U,V,W,D,y+h,t,mat,{solid:false});
+      const tier=[.899,1.114];
+      const front=u-w*.475;
+      draw(u,v,w*.965,d*.964,tier[0]-.012,.020,steel);
+      draw(front,v,.027,d*.961,tier[0]-.031,.047,bronze);
+      // Set the upper shelf back so it cannot hide the front row below.
+      draw(u+w*.147,v,w*.671,d*.964,tier[1]-.012,.020,steel);
+      draw(u-w*.188,v,.027,d*.961,tier[1]-.024,.032,bronze);
+      draw(front,v,.024,d*.963,1.331,.018,bronze);
+      draw(u,v,w*.96,d*.961,1.345,.017,lid);
+      const coldLight={tex:'emit',color:0xeaf6ef};
+      draw(front+.052,v,.019,d*.935,1.321,.012,coldLight);
+      draw(u-w*.165,v,.021,d*.91,tier[1]-.035,.012,coldLight);
+      for(const dv of [-d*.478,d*.478]){
+        draw(u,v+dv,w*.952,.016,.9,.446,lid);
+        draw(front,v+dv,.033,.031,.9,.448,bronze);
+      }
+      draw(front+.004,v,.012,d*.946,.91,.426,lid);
+      if(w<.49||d<.7)return;
+      const count=Math.min(6,Math.floor(d/.48));
+      const spacing=d*.90/count;
+      const r=Math.min(w*.23,spacing*.315,.168);
+      const topping=[leaf,0xd78250,0xa55064,0xdeb74c,0x89a941,0xe4b5a3];
+      function pack(U,V,h,i,round){
+        if(round)cyl(U,V,y+h,r,.049,paper,false,12);
+        else draw(U,V,r*1.87,r*2.0,h,.049,paper);
+        for(let j=0;j<7;j++){
+          const a=j*2.399,rad=j===0?0:r*(j%2?.58:.47);
+          draw(U+Math.cos(a)*rad,V+Math.sin(a)*rad,r*.47,r*.38,h+.046,.017+(j%3)*.007,topping[(i+j)%topping.length]);
+        }
+        if(round){
+          const [x,z]=P(U,V);
+          K.dome({x,z,y:y+h+.059,rx:r*1.017,rz:r*1.017,ry:.051,seg:12,rings:3,mat:lid});
+          cyl(U,V,y+h+.050,r*1.026,.014,lid,false,12);
+        }else draw(U,V,r*1.92,r*2.04,h+.090,.012,lid);
+        // Plain closure strip, not a reproduction of packaging art.
+        draw(U,V,r*1.71,.052,h+(round?.109:.104),.009,strap);
+      }
+      for(let i=0;i<count;i++){
+        const V=v+(i+.5-count/2)*spacing;
+        pack(u-w*.18,V,tier[0]+.015,i,i%3===2);
+        if(i===Math.floor(count/2)){
+          for(let j=0;j<3;j++){
+            cyl(u+w*.115,V,y+tier[1]+.017+j*.059,r*.42,.047,0xce9f5b,false,10);
+            cyl(u+w*.115,V,y+tier[1]+.064+j*.059,r*.44,.009,lid,false,10);
+          }
+        }else pack(u+w*.115,V,tier[1]+.011,i+2,true);
+      }
+    }
     function counter(c,index){
       const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:stockedFits.get(c)??fitFoodCounter(c);
       const sU=Math.max(u0+.35,Math.min(u1-.35,preferred[0])),sV=Math.max(v0+.35,Math.min(v1-.35,preferred[1]));
@@ -3631,8 +3689,9 @@ export function build(K) {
       const base=brothOak??(darkDeli?'ssg_deli_black_glaze':c.name==='카멜커피'?wood:{tex:'wood',color:wood});
       box(u,v,w,d,y,.83,boAndMie?{tex:'marble',color:0xe9d9c4}:base);
       box(u,v,w+.025,d+.025,y+.83,.06,{tex:'marble',color:darkDeli||c.name==='카멜커피'?0x292824:0xe9debf,gloss:.7},{solid:false});
-      const skewers=c.name==='야키토리코우키';
-      if(['deli','bakery'].includes(c.kind)){
+      const skewers=c.name==='야키토리코우키', wasabi=c.name==='와사비그린';
+      if(wasabi)wasabiColdCase(u,v,w,d);
+      else if(['deli','bakery'].includes(c.kind)){
         const glass=boAndMie||skewers?K.material('ssg_bonmie_case_glass',new K.THREE.MeshLambertMaterial({
           color:0xe2e8e0,transparent:true,opacity:.12,depthWrite:false,side:K.THREE.DoubleSide
         })):'glass';
@@ -3673,12 +3732,12 @@ export function build(K) {
           }
           sign('육수팩',left+span/2,v-d*.483,y+.934,'N',Math.min(.44,span*.35),.072,{bg:'#eee8dd',fg:'#5b4d3d',bold:false});
         }
-      }else if(!boAndMie&&!skewers)for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
+      }else if(!boAndMie&&!skewers&&!wasabi)for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
         const uu=u-w*.4+(a+.5)*w*.8/nx,vv=v-d*.4+(b+.5)*d*.8/nz;
         if(c.kind==='cafe'&&Math.abs(uu-u)<.36&&Math.abs(vv-v)<.3)continue;
         box(uu,vv,Math.min(.21,w/nx*.8),Math.min(.20,d/nz*.8),y+.90,.08+(a%3)*.035,[0xdbad6a,0xf2d299,0x975c3e,0x93a16b][(a+b+index)%4],{solid:false});
       }
-      box(u+w*.28,v+d*.24,.22,.16,y+1.0,.28,0x252b28,{solid:false});
+      if(!wasabi)box(u+w*.28,v+d*.24,.22,.16,y+1.0,.28,0x252b28,{solid:false});
       if(c.name==='카멜커피'&&w>.7&&d>.5){
         // p5QE_620: 0.8×0.55×0.5 m chrome two-group machine, red displays.
         box(u,v,.8,.55,y+.90,.055,'ssg_camel_chrome',{solid:false});
