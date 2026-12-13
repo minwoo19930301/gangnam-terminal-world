@@ -3226,14 +3226,46 @@ export function build(K) {
         draw(0,dv,1.045,.039,1.116,.027,brass);
       }
       draw(0,0,1.009,4.236,1.119,.015,glass);
-      // Eight shallow trays with alternating cuts/foam and red shelf tickets.
-      // No labels from the real display or price/assortment claims.
+      // Eight tray positions on each side, with original cut labels and no
+      // copied packaging, prices or claims about current availability.
       const pal=[0x8f3f53,0xaf4c5a,0x935165,0xae5059], rnd=K.rand(42199);
       for(let i=0;i<8;i++){
         const off=-1.81+i*.517;
         for(const du of [-.232,.232]){
           const signSide=Math.sign(du);
           draw(du,off,.328,.413,.704,.027,i%4===0?0x373639:0xe5d6da);
+          const special={2:'안창살',3:'도가니',4:'스지'}[i];
+          if(special){
+            // Operator names these cuts, not this individual tray sequence.
+            const slab=(a,b,h,w,l,height,mat,outline)=>{
+              const poly=outline.map(([c,d])=>P(u+a+c*w,v+b+d*l));
+              K.prism(poly,y+h,y+h+height,{mat,solid:false,walkTop:false});
+            };
+            const angular=[[-.65,-.74],[.32,-1],[.76,-.49],[.90,.32],[.39,.84],[-.32,.97],[-.86,.22]];
+            const ribbon=[[-.46,-1],[.43,-.86],[.62,-.24],[.41,.33],[.21,.92],[-.31,1],[-.62,.39]];
+            for(let k=0;k<3;k++){
+              const a=du+(k-1)*.082,b=off+(k%2===1?.041:-.018),h=.731+k*.006;
+              if(i===2){
+                slab(a,b,h,.046,.152,.032,0x8d3548,ribbon);
+                for(const f of [-1,0,1]){
+                  const c=b+f*.066;
+                  K.quad(0xd28a99,[pt(a-.021,c-.010,h+.033),pt(a+.023,c+.002,h+.033),
+                    pt(a+.022,c+.007,h+.033),pt(a-.022,c-.004,h+.033)],[0,1,0]);
+                }
+              }else if(i===3){
+                slab(a,b,h,.049,.116,.041,0xb68b82,angular);
+                slab(a,b+.025,h+.041,.032,.058,.005,0xe6ccbd,angular);
+              }else{
+                slab(a,b,h,.041,.139,.035,0xcab3a6,ribbon);
+                slab(a-.008,b-.025,h+.035,.024,.079,.006,0xe8d8c6,ribbon);
+              }
+              for(let f=0;f<6;f++)rnd(); // Preserve neighbouring generic marbling.
+            }
+            draw(signSide*.467,off,.015,.205,.706,.100,0x4b4140);
+            sign(special,u+signSide*.476,v+off,y+.756,signSide>0?'E':'W',.195,.085,
+              {bg:'#4a3d3c',fg:'#fff1dd',bold:false,pxPerM:310});
+            continue;
+          }
           for(let k=0;k<3;k++){
             const a=du+(k-1)*.083,b=off+(1-k%2)*.025, h=.732+k*.018,w=.068+(i%3)*.012,l=.136+(k%2)*.013;
             const poly=[[-.60,-.74],[.13,-1],[.71,-.61],[.91,.22],[.55,.89],[-.31,.97],[-.91,.29]]
