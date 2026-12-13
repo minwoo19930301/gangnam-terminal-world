@@ -4366,6 +4366,54 @@ function buildPlace(K,facadeGround=relief) {
         K.phys.addSurface([[bx,bz],offset(n),b[side<0?0:1],offset(next)],yb,{tag:'centralcity'});
       }
     }
+    // Outside, the terrace joint lowers the deck under the first ramp segment
+    // and opens headroom below it. Close the roof edge the ramp crosses there,
+    // keeping the parapet top under the ramp surface (local 9.4 at the edge).
+    if(exteriorReliefEnabled()){
+      const near=[-28.5,182.5];
+      let edge=null,best=Infinity;
+      TERM.forEach((a,i)=>{
+        const b=TERM[(i+1)%TERM.length],dx=b[0]-a[0],dz=b[1]-a[1];
+        const k=Math.max(0,Math.min(1,((near[0]-a[0])*dx+(near[1]-a[1])*dz)/(dx*dx+dz*dz)));
+        const d=Math.hypot(a[0]+dx*k-near[0],a[1]+dz*k-near[1]);
+        if(d<best){best=d;edge=[a,b];}
+      });
+      const deckAt=([x,z])=>YR+gardenJoint(x,z)-facadeGround(x,z);
+      const along=z=>{const [a,b]=edge,k=(z-a[1])/(b[1]-a[1]);return [a[0]+(b[0]-a[0])*k,z];};
+      const z1=Math.min(185.3,Math.max(edge[0][1],edge[1][1]));
+      onGardenJoint(()=>{
+        for(let z=180;z<z1-.01;z+=.5){
+          const p=along(z),q=along(Math.min(z1,z+.5)),h=Math.min(1.1,9.4-Math.max(deckAt(p),deckAt(q)));
+          if(h>.5)K.wall(...p,...q,YR,YR+h,{mat:0xc7c3b9,mat2:0xbab5ad,thick:.25});
+        }
+        // The lowered deck also slips under the ramp's mouth and south edge,
+        // where there is no standing room. Close that slot down to the deck.
+        const rampAt=([x,z])=>{
+          let y=-Infinity;
+          for(let i=0;i<2;i++){
+            const [ax,az,ya]=rp[i],[bx,bz,yb]=rp[i+1],dx=bx-ax,dz=bz-az;
+            const k=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+            if(Math.hypot(ax+dx*k-x,az+dz*k-z)<=halfWidth+.6)y=Math.max(y,ya+(yb-ya)*k);
+          }
+          return y;
+        };
+        const mixP=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k];
+        const seg2=mixP(edges[1][1],edges[2][1],4/Math.hypot(edges[2][1][0]-edges[1][1][0],edges[2][1][1]-edges[1][1][1]));
+        for(const [a,b,top] of [[edges[0][0],edges[0][1],0],[edges[0][1],edges[1][1],-.25],[edges[1][1],seg2,-.25]]){
+          const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.4);
+          for(let j=0;j<n;j++){
+            const p=mixP(a,b,j/n),q=mixP(a,b,(j+1)/n),m=mixP(p,q,.5);
+            const floor=K.phys.support(...m,deckAt(m)+.2).y;
+            const hp=rampAt(p)+top-deckAt(p),hq=rampAt(q)+top-deckAt(q),h=Math.min(hp,hq);
+            if(!(Math.abs(floor-deckAt(m))<.3&&h>.45&&h<4))continue;
+            // Drawn with a sloped top on both faces, so it meets the ramp's underside.
+            const l=Math.hypot(q[0]-p[0],q[1]-p[1]),nx=-(q[1]-p[1])/l,nz=(q[0]-p[0])/l;
+            for(const face of [1,-1])K.quad(0xc7c3b9,[[p[0],YR,p[1]],[q[0],YR,q[1]],[q[0],YR+hq,q[1]],[p[0],YR+hp,p[1]]],[nx*face,0,nz*face]);
+            K.phys.addWall(...p,...q,YR,YR+h,.1,'centralcity');
+          }
+        }
+      });
+    }
     sign(['출구', '사평대로 · 반포대로'], { x: -12.5, z: 180, y: 12.5, w: 3.6, h: 0.9, rotY: Math.atan2(-6.4 / 17.2, 16 / 17.2) + PI, bg: '#1b5e20', fg: '#fff', twoSided: true });
     K.zone({ name: '센트럴시티 옥상 주차장', floor: 'R', sub: '옥상 주차장 · 일방통행 순환로 · 승용차 주차', poly: TERM, y0: YR - 0.3, y1: YR + 6, priority: 1 });
   }
@@ -4505,8 +4553,12 @@ function buildPlace(K,facadeGround=relief) {
         if(![2,4,6,7,9].includes(i))continue;
         const along=(s,t)=>mix(mix(d,c,s),mix(u,v,s),t);
         const bed=(s,t)=>[along(s,.04),along(1-s,.04),along(1-s,t),along(s,t)];
+        // The apron climbs over two metres per metre in the walking frame, so
+        // the beds' side walls would rise under a walker crossing them and push
+        // it off the paving into the pit. Keep the bed top walkable instead.
         // Leave a narrow asphalt margin next to the existing marked stalls.
-        K.prism(bed(.015,.79),.035,.52,{mat:0x996d57,top:0xb8937a});
+        K.prism(bed(.015,.79),.035,.52,{mat:0x996d57,top:0xb8937a,solid:false});
+        K.phys.addSurface(bed(.015,.79),.52,{tag:'centralcity'});
         K.prism(bed(.055,.74),.515,.57,{mat:0x526040,solid:false});
         const [x,z]=along(i%2?.37:.62,.41);
         K.tree(x,z,{y:.55,h:[5.6,4.8,6.1][i%3],kind:'zelkova'});
@@ -4522,8 +4574,43 @@ function buildPlace(K,facadeGround=relief) {
         const a=reserveRim[i],b=tie[i];
         K.wall(...a,...b,-12,.83,{mat:'ccFamBuffBrick',thick:.18});
         K.wall(...a,...b,.83,.91,{mat:0x626762,thick:.24,solid:false});
+        // The last bed's top is only .3 below the coping, and the paving falls
+        // away across this wall in the walking frame: keep it a full barrier.
+        K.phys.addWall(...a,...b,.83,1.8,.12,'centralcity');
       }
     });
+    // The apron is level in the world, but the ground under it drops into the
+    // café pit. Close the space beneath it where the headroom runs out, so the
+    // lower floor's rear door does not lead up through the ground to the road.
+    {
+      const apronAt=([x,z])=>finish(x,z)-relief(x,z)+.075;
+      const south=[...tie.slice(0,9),[-40,240],tie[9]];
+      const toward=[...reserveRim.slice(0,9),mix(reserveRim[8],reserveRim[9],.5),reserveRim[9]];
+      const foot=[];
+      for(let i=1;i<south.length;i++){
+        const n=Math.max(1,Math.ceil(Math.hypot(south[i][0]-south[i-1][0],south[i][1]-south[i-1][1])/.4));
+        for(let j=i===1?0:1;j<=n;j++){
+          const p=mix(south[i-1],south[i],j/n),r=mix(toward[i-1],toward[i],j/n);
+          let q=r;
+          for(let k=0;k<=1;k+=.01){const c=mix(p,r,k);if(apronAt(c)>=2.6){q=c;break;}}
+          foot.push(q);
+        }
+      }
+      for(let i=1;i<foot.length;i++){
+        // The apron climbs steeply in this frame: keep the top within a step
+        // of the apron a body's width either side, so walkers above pass.
+        const p=foot[i-1],q=foot[i],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;
+        const nx=-(q[1]-p[1])/l*.6,nz=(q[0]-p[0])/l*.6;
+        const at=[p,q,mix(p,q,.5)],near=at.flatMap(c=>[c,[c[0]+nx,c[1]+nz],[c[0]-nx,c[1]-nz]]);
+        const top=Math.min(Math.min(...near.map(apronAt))+.35,Math.min(...at.map(apronAt))-.3);
+        if(top>.75)K.wall(...p,...q,-.4,top,{mat:0x938b7f,thick:.2});
+      }
+      // The lower floor's rear door now sits about ten metres under the café
+      // paving, with nothing behind it but the buried pit. Brick it up just
+      // outside the glass, across the door and its two side bays, up to the
+      // paving's underside.
+      K.wall(-45.85,231.39,-40.73,230.25,-.4,9.4,{mat:'ccFamBuffBrick',thick:.24});
+    }
     // Terminate directly against the north edge of OSM footway 1481658411.
     K.hpoly(paving,[tie[7],tie[8],[-45.1,241],[-49,242.6]],.079,true);
   }
