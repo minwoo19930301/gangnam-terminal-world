@@ -3183,6 +3183,73 @@ export function build(K) {
       bb(W/2,back,.92*w,.18,y+2.87,.22,ivory);
       sg('TWELVE WONDER BAR',W/2,.062,y+3.27,w-.15,.16,{bg:null,fg:'#494039',bold:true,pxPerM:160});
     }
+    function marketButcherCase(u,v){
+      // Gangnam's operator photo shows the low blush-lit case separately
+      // from the standing dry-age display. Keep the old aisle colliders.
+      const hidden={skip:['top','bottom','n','s','e','w']};
+      box(u,v,.10,4.4,y,1.55,0x222522,hidden);
+      for(const dv of [-2.16,2.16])box(u,v+dv,1.1,.05,y,1.65,0x252925,hidden);
+      const brass=0xc1a776,dark=0x343031;
+      const marble=K.texture('ssg_butcher_nero_veins',256,128,(g,W,H)=>{
+        const rnd=K.rand(53019);
+        g.fillStyle='#353132';g.fillRect(0,0,W,H);
+        for(let i=0;i<240;i++){
+          const x=rnd()*W,z=rnd()*H;
+          g.fillStyle=i%2?'rgba(208,178,155,.07)':'rgba(14,11,13,.12)';
+          g.fillRect(x,z,5+rnd()*18,1+rnd()*4);
+        }
+        for(let i=0;i<23;i++){
+          const x=rnd()*W,z=rnd()*(H+100)-72,len=22+rnd()*71;
+          g.beginPath();g.moveTo(x,z);
+          g.lineTo(x-10,z+len*.34);g.lineTo(x-27,z+len*.62);g.lineTo(x-35,z+len);
+          g.strokeStyle=i%3?'rgba(181,161,150,.36)':'rgba(224,209,193,.53)';
+          g.lineWidth=.35+rnd()*.9;g.stroke();
+        }
+      },[.95,.60]);
+      const glass=K.material('ssg_butcher_case_glass',new K.THREE.MeshLambertMaterial({
+        color:0xf1e2e6,transparent:true,opacity:.105,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      const draw=(du,dv,w,d,h,t,mat)=>box(u+du,v+dv,w,d,y+h,t,mat,{solid:false});
+      const pt=(du,dv,h)=>{const [x,z]=P(u+du,v+dv);return [x,y+h,z];};
+      draw(0,0,1.047,4.30,0,.606,marble);
+      draw(0,0,1.07,4.31,.075,.022,brass);
+      draw(0,0,1.09,4.34,.593,.048,brass);
+      draw(0,0,1.045,4.30,.626,.068,dark);
+      for(const side of [-1,1]){
+        draw(side*.50,0,.019,4.29,.694,.435,glass);
+        draw(side*.50,0,.026,4.31,1.117,.026,brass);
+        draw(side*.428,0,.022,4.18,1.09,.018,{tex:'emit',color:0xefafd7});
+        for(const dv of [-2.135,-.744,.742,2.135])draw(side*.50,dv,.025,.036,.679,.465,brass);
+      }
+      for(const dv of [-2.13,2.13]){
+        draw(0,dv,1.01,.021,.68,.444,glass);
+        draw(0,dv,1.045,.039,1.116,.027,brass);
+      }
+      draw(0,0,1.009,4.236,1.119,.015,glass);
+      // Eight shallow trays with alternating cuts/foam and red shelf tickets.
+      // No labels from the real display or price/assortment claims.
+      const pal=[0x8f3f53,0xaf4c5a,0x935165,0xae5059], rnd=K.rand(42199);
+      for(let i=0;i<8;i++){
+        const off=-1.81+i*.517;
+        for(const du of [-.232,.232]){
+          const signSide=Math.sign(du);
+          draw(du,off,.328,.413,.704,.027,i%4===0?0x373639:0xe5d6da);
+          for(let k=0;k<3;k++){
+            const a=du+(k-1)*.083,b=off+(1-k%2)*.025, h=.732+k*.018,w=.068+(i%3)*.012,l=.136+(k%2)*.013;
+            const poly=[[-.60,-.74],[.13,-1],[.71,-.61],[.91,.22],[.55,.89],[-.31,.97],[-.91,.29]]
+              .map(([c,d])=>P(u+a+c*w,v+b+d*l));
+            K.prism(poly,y+h,y+h+.026,{mat:pal[(i+k)%pal.length],solid:false,walkTop:false});
+            for(let f=0;f<3;f++){
+              const ax=a+(rnd()-.5)*w*.92,bz=b+(rnd()-.5)*l*.82;
+              K.quad(0xdca5ae,[pt(ax-.010,bz-.021,h+.027),pt(ax+.009,bz+.013,h+.027),
+                pt(ax+.006,bz+.024,h+.027),pt(ax-.015,bz-.012,h+.027)],[0,1,0]);
+            }
+          }
+          draw(signSide*.467,off,.015,.138,.704,.071,i%3===0?0xa74549:0xceb8a9);
+        }
+      }
+      sign('정육',u+.534,v,y+.353,'E',.78,.156,{bg:null,fg:'#ead7b2',bold:false});
+    }
     function marketFreshFishCase(u,v){
       // The opening-day photograph shows a closed, silver-framed display
       // with dark marble below, slanted ice trays and a black fresh fish sign.
@@ -3776,6 +3843,9 @@ export function build(K) {
           if(Math.abs(u-(mU0+20.4))<.01&&Math.abs(v-(mV0+39.6))<.01){marketRiceMill(u,v);continue;}
           if(Math.abs(u-(mU0+14.2))<.01&&Math.abs(v-(mV0+39.6))<.01){
             marketFreshFishCase(u,v);continue;
+          }
+          if(Math.abs(u-(mU0+11.1))<.01&&Math.abs(v-(mV0+39.6))<.01){
+            marketButcherCase(u,v);continue;
           }
 
           if(u<mU0+2&&v>55&&v<60)continue; // Retain the open bay in the outer grocery row.
