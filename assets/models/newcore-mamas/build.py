@@ -112,6 +112,7 @@ for x in (-1.80,1.80):
     bar('Door surround · folded metal jamb',x,-.181,.05,.055,.18,2.62,'343833')
     bar('Door surround · edge',x-.016,-.278,.05,.014,.010,2.61,'8e948a')
 
+runpy.run_path(str(here/'hall_one.py'))['build']()
 bpy.ops.object.select_all(action='DESELECT')
 bpy.context.scene.unit_settings.system = 'METRIC'
 bpy.context.preferences.filepaths.save_version = 0
