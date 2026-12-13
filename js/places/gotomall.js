@@ -1187,6 +1187,7 @@ export function build(K) {
       lquadV(S, W - 0.77, W - 0.17, 0.10, FL + 0.17, FL + 1.81, 0xd5d9d6);
       lbox(S, W - 0.28, W - 0.25, 0.055, 0.10, FL + 0.72, 0.58, 0x636a6b, { solid: false });
       foodMenuFront(S, W, info);
+      if (info.unit === 'G-022') youthSnackCounter(S);
       // Stools belong to separate small wooden tables, not a continuous bar.
       if (D > 2.2 && W > 3.4) for (const a of [1.1, W - 1.1]) {
         const d = -1.55;
@@ -2260,7 +2261,7 @@ export function build(K) {
     wl(p[0], p[1], q[0], q[1], FY, CY, { mat: M.fascia, thick: 0.14 });
     list.forEach((it, i) => {
       const S = makeShop({ line: 'F' + fa + frm.pu.toFixed(1) + frm.pv.toFixed(1), a0: a0 + i * w, a1: a0 + (i + 1) * w, fr: frm, depth: depthFn, r: rnd() });
-      buildShop(S, { fx: it.fx || 'food', name: it.name, sub: it.sub, bg: it.bg, fg: it.fg, menu: it.menu, glass: it.glass, zsub, floor: 0xd7d0c4, back: 0xf0ebe3 });
+      buildShop(S, { unit:it.unit, fx: it.fx || 'food', name: it.name, sub: it.sub, bg: it.bg, fg: it.fg, menu: it.menu, glass: it.glass, zsub, floor: 0xd7d0c4, back: 0xf0ebe3 });
       const loc = { ...S, fr: { ...frm, pu: frm.pu + frm.au * S.a0, pv: frm.pv + frm.av * S.a0 } };
       furnish(Lp(loc, w / 2, 0)[0], () => {
         // Keep both table sets separate even at the narrower east approach stalls.
@@ -2315,8 +2316,43 @@ export function build(K) {
       }
     }, [1, 0.6]);
   }
+  function youthSnackCounter(S) {
+    // Keep every prop on the existing cabinet, behind its aisle edge.
+    const opt = {solid:false}, base = FL + .88;
+    for (const [i,a] of [.92,1.76,2.60].entries()) {
+      const d = .42, w = .37, l = .21;
+      lbox(S,a-w,a+w,d-l,d+l,base,.035,0x62686b,opt);
+      for (const side of [-1,1]) {
+        lbox(S,a+side*w-.014,a+side*w+.014,d-l,d+l,base+.035,.062,0xc3c8c7,opt);
+        lbox(S,a-w,a+w,d+side*l-.013,d+side*l+.013,base+.035,.062,0xc3c8c7,opt);
+      }
+      if (i===0) lbox(S,a-w+.02,a+w-.02,d-l+.02,d+l-.02,base+.035,.027,0xa13c25,opt);
+      for (let j=0;j<18;j++) {
+        const x = a + (j%6-2.5)*.101 + .013*Math.sin(j*2.7);
+        const z = d + (Math.floor(j/6)-1)*.111 + .009*Math.cos(j*2.1);
+        if (i===1) {
+          lbox(S,x-.032,x+.032,z-.042,z+.042,base+.039,.025,[0xb97e3e,0xe3ab58,0xcc8739][j%3],opt);
+        } else {
+          const [px,pz] = P(...Lp(S,x,z));
+          K.dome({x:px,z:pz,y:base+.052,rx:i===0?.034:.039,ry:.017,rz:i===0?.018:.032,
+            mat:i===0?(j%2?0xe67d49:0xce6037):(j%2?0x514345:0x372d2e),seg:6,rings:2});
+        }
+      }
+    }
+  }
   function foodMenuFront(S, W, info) {
     foodTextures();
+    if (info.unit === 'G-022') {
+      const names = ['국물떡볶이','수제튀김','순대','김밥'];
+      const tile = (W-.24)/names.length;
+      for (const [i,name] of names.entries()) {
+        const a = .12 + tile*(i+.5);
+        lbox(S,a-tile*.487,a+tile*.487,.128,.224,FL+2.05,.60,0xeeeae1,{solid:false});
+        lsign(S,name,a,.113,FL+2.35,tile*.91,.38,outFace(S),
+          {bg:'#fff6ed',fg:'#66291f',pxPerM:160});
+      }
+      return;
+    }
       lbox(S, 0.10, W - 0.10, 0.14, 0.22, FL + 2.05, 0.60, 0xf4f2ec, { solid: false });
       lquadV(S, 0.12, W - 0.12, 0.125, FL + 2.05, FL + 2.65, info.fx === 'cafe' ? 'gt_cafe_menu_lit' : 'gt_food_menu_lit');
       const labels = (info.menu || ['식사']).join(' · ').split(' · '), tileW = (W - 0.24) / 8;
@@ -2406,7 +2442,7 @@ export function build(K) {
       { name: '냉면', sub: '푸드코트', bg: '#2a5d8f', menu: ['물냉면 · 비빔냉면', '만두'] },
       { name: '비빔밥', sub: '푸드코트', bg: '#8a4b1f', menu: ['돌솥비빔밥 · 된장찌개', '김치찌개'] },
       { name: '도넛 · 꽈배기', sub: '푸드코트', bg: '#c97a2b', menu: ['찹쌀도넛 · 꽈배기', '고로케'] },
-      { name: '청년떡볶이', sub: '김밥 · 분식', bg: '#c0392b', menu: ['떡볶이 · 튀김 · 쫄면', '우동 · 어묵'] },
+      { unit: 'G-022', name: '청년떡볶이', sub: 'G-022 · 국물떡볶이 · 분식', bg: '#c0392b' },
       { name: 'EDIYA COFFEE', sub: '서편 식당가', fx: 'cafe', bg: '#18375c', fg: '#fff', menu: ['아메리카노 · 라떼', '생과일주스'] },
     ];
     const fv = -16.8; // front line of the north stalls

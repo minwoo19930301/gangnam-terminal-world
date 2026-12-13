@@ -1,4 +1,9 @@
 {
+ "g022_snack_counter_20261213": {
+  "운영사_점포": "https://gotomall.kr/stores/8265900a-f56e-4e00-a420-c6c180d1b6d9?returnTo=%2Fstores",
+  "품목_근거": "운영사 안내에서 서편 분식 G-022 확인. 운영사에 연결된 지점 방문 기록의 국물떡볶이·수제튀김·순대·김밥을 반영.",
+  "범위": "기존 청년떡볶이 게임 칸의 임의 가격과 중복 메뉴를 제거. 소스 팬과 음식 모형으로 품목을 구분했으며 팬의 수·형상·순서와 표찰 디자인은 기존 카운터에 맞춘 재구성이다. 점포 폭·절대 좌표·진열은 실측하지 않았고 기존 보행 경계와 가구 충돌은 유지했다."
+ },
  "g5_entrance_walk_photo": {
   "public_guide": "https://www.sisul.or.kr/gha/store/info.do?key=2309210001&sc_mallSn=22",
   "walk_photo": "https://ft8897ft-1.tistory.com/entry/고속버스터미널-메가박스-센트럴-영화관-위치안내",
