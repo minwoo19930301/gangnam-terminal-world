@@ -4,6 +4,7 @@ import {arc,bookEdge,bookFloor,bookOrigin,bookAngle,bookPoint,bookRear,cafeFloor
 
 import {bookReadingBay} from '../ypbooks-rotary/reading.js';
 import {bookBestseller} from '../ypbooks-rotary/bestseller.js';
+import {camelWorkbar} from './camel-workbar.js';
 import {sportsShoeEntry} from '../sports-shoe-rotary/model.js';
 
 export function publicRotary(K,y){
@@ -122,6 +123,7 @@ export function publicRotary(K,y){
   K.phys.addWall(...cafePoint(-.39,-1.01),...cafePoint(2.53,-1.01),y,y+1.05,.73);
   K.phys.addWall(...cafePoint(-2.77,-1.34),...cafePoint(-.67,-1.34),y,y+.86,.72);
   for(const x of [-2.46,-1.02])K.phys.addWall(...cafePoint(x-.09,-.69),...cafePoint(x+.09,-.69),y,y+.48,.32);
+  camelWorkbar(K,y);
   const border=arc(-30,110,24).map(p=>plan(...p));
   const inset=(p,amount)=>{
     const dx=centre[0]-p[0],dz=centre[1]-p[1],len=Math.hypot(dx,dz);
