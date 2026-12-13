@@ -38,7 +38,7 @@ function loadSurface(T){
       for(let i=0;i<a.count;i++)values.set([a.getX(i),a.getY(i),a.getZ(i)],i*3);
       geo.setAttribute(name,new T.Float32BufferAttribute(values,3));
     }
-    return geo.applyMatrix4(part.matrixWorld);
+    return {geometry:geo.applyMatrix4(part.matrixWorld),map:part.material.map};
   }).catch(error=>{source=null;throw error;});
   return source;
 }
@@ -111,7 +111,11 @@ export function marketEntrance(K,x,y,z,angle){
     const near=camera.position.distanceToSquared(center)<range*range&&frustum.setFromProjectionMatrix(clip).intersectsBox(bounds)&&!coveredFrom(camera);
     if(near&&!surface&&!pending&&performance.now()>=retryAt){
       pending=true;
-      loadSurface(T).then(g=>{surface=g;}).catch(()=>{retryAt=performance.now()+10000;}).finally(()=>{pending=false;});
+      loadSurface(T).then(({geometry,map})=>{
+        surface=geometry;
+        detailedMaterial.map=map;
+        detailedMaterial.needsUpdate=true;
+      }).catch(()=>{retryAt=performance.now()+10000;}).finally(()=>{pending=false;});
     }
     nextDetailed=Boolean(surface && near);
   };
