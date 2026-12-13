@@ -1591,7 +1591,7 @@ export function build(K) {
       const aim = name === '애니타임' ? W/2-.22 : W/2;
       const [targetX,targetZ] = P(...Lp(loc,aim,.45));
       mapArrival = {x,y:FL,z,yaw:Math.atan2(x-targetX,z-targetZ),pitchDeg:-3};
-      shopArrivals.push({name,aliases:[S.num,...entranceAliases],floor:'B1',mapDestination:true,...mapArrival});
+      shopArrivals.push({name,aliases:[...entranceAliases,S.num],floor:'B1',mapDestination:true,...mapArrival});
     }
     const zone=K.zone({ name: info.zname || name, floor: 'B1', sub: info.zsub, mapArrival, poly: R(Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])), y0: FL - 0.5, y1: CY, priority: 4 });
     if(S.num && !info.samples && info.fx!=='office') {
