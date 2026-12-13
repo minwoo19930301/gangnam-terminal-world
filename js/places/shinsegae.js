@@ -3659,6 +3659,45 @@ export function build(K) {
         box(U+r*.14,V-r*.12,r*.31,r*.35,y+.985,.011,i?0x66523c:0xb28569,visual);
       }
     }
+    function gastroCaseFood(u,v,w,d){
+      const orient=(a,b)=>[u+w*b,v+d*a],opt={solid:false};
+      const round=(a,b,r,h,dy,mat)=>{
+        const point=orient(a,b),[x,z]=P(...point);
+        K.cyl({x,z,y:y+.896+dy,r,h,mat,seg:12,solid:false});
+      };
+      const foodR=Math.min(.161,w*.185,d*.067);
+      if(foodR<.036)return;
+      // Operator lists bulk salads plus distinct plain, beet and avocado dips.
+      for(const [j,[a,fill]] of [[-.37,0xddd0a1],[-.24,0xa54057],[-.11,0x97a368]].entries()){
+        round(a,-.14,foodR,.035,0,0xe7dfce);
+        round(a,.30,foodR*.78,.037,0,0xd4cfc4);
+        round(a,.30,foodR*.68,.012,.037,fill);
+        round(a,-.14,foodR*.84,.014,.035,fill);
+        for(let k=0;k<5;k++){
+          const t=2*PI*k/5;
+          round(a+Math.cos(t)*foodR*.46/d,-.14+Math.sin(t)*foodR*.46/w,foodR*.095,.007,.049,
+            j===1?0xe3c489:0x587445);
+        }
+      }
+      for(const [j,a] of [.055,.21,.365].entries()){
+        const [uu,vv]=orient(a,-.14),tw=foodR*2.20,td=foodR*2.38;
+        box(uu,vv,tw,td,y+.896,.032,0xa6a9a4,opt);
+        const mixes=[0x627444,0x925947,0xbba26f];
+        box(uu,vv,tw*.87,td*.88,y+.928,.018,mixes[j],opt);
+        round(a,.30,foodR*.84,.043,0,0xd4cfc4);
+        round(a,.30,foodR*.75,.018,.043,mixes[j]);
+        for(let k=0;k<10;k++){
+          const dx=(k%3-1)*tw*.22,dz=(Math.floor(k/3)-1.5)*td*.18;
+          box(uu+dx,vv+dz,tw*.15,td*.14,y+.945,.016,[0xb4a05e,0x6b8549,0xddcaa2,0x975343][(k+j)%4],opt);
+        }
+      }
+      // Readable category blocks stay on the aisle face below the glass.
+      for(const [a,label] of [[-.24,'후무스 · 딥'],[.22,'가스트로 샐러드']]){
+        const [uu,vv]=orient(a,-.508);
+        sign(label,uu,vv,y+.763,'W',Math.min(d*.32,.95),.108,
+          {bg:'#e6dfcf',fg:'#38332e',pxPerM:180,bold:false});
+      }
+    }
     function counter(c,index){
       const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:stockedFits.get(c)??fitFoodCounter(c);
       const sU=Math.max(u0+.35,Math.min(u1-.35,preferred[0])),sV=Math.max(v0+.35,Math.min(v1-.35,preferred[1]));
@@ -3785,6 +3824,8 @@ export function build(K) {
           }
           sign('육수팩',left+span/2,v-d*.483,y+.934,'N',Math.min(.44,span*.35),.072,{bg:'#eee8dd',fg:'#5b4d3d',bold:false});
         }
+      }else if(c.name==='베키아에누보 가스트로'){
+        gastroCaseFood(u,v,w,d);
       }else if(!boAndMie&&!skewers&&!wasabi)for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
         const uu=u-w*.4+(a+.5)*w*.8/nx,vv=v-d*.4+(b+.5)*d*.8/nz;
         if(c.kind==='cafe'&&Math.abs(uu-u)<.36&&Math.abs(vv-v)<.3)continue;
