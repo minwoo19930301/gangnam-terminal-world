@@ -29,6 +29,7 @@ import {placeUniqloFinish} from '../../assets/models/gyeongbu-uniqlo-finish/mode
 import {placeUniqloRail} from '../../assets/models/gyeongbu-uniqlo-rails/model.js';
 import { coachGlazing } from '../../assets/models/coach-cabin/windows.js';
 import {distanceToPolygonSq} from '../physics.js';
+import { placeAvron } from '../../assets/models/gyeongbu-cutflowers/avron.js';
 import { placeCutFlowers } from '../../assets/models/gyeongbu-cutflowers/model.js';
 import {placeFloristStock} from '../../assets/models/gyeongbu-florist-stock/model.js';
 import {placeTerrarium} from '../../assets/models/gyeongbu-terrarium/model.js';
@@ -3287,7 +3288,7 @@ export function build(K) {
       ['Ivory','Ivory','Violet','Violet','Sunflower','Sunflower','Pink','Pink'],
     ];
     ldetail({floor:'3F',y0:fy,y1:fy+2.3,poly:rect(cutU-1.93,cutV-1.96,cutU+.08,cutV+1.96),name:'생화상가 · 절화 도매 진열'},()=>{
-      const lots=[];
+      const lots=[],avron=[];
       const wrappedStock={lit:{p:[],c:[]},film:{p:[],c:[]}};
       // Keep the sampled wrapping and bucket types in this existing bay;
       // the reference identifies no exact counter or tenant.
@@ -3302,6 +3303,14 @@ export function build(K) {
         const u=cutU-[1.66,1.25,.85][tier],v=cutV-1.68+i*.48;
         if(nearColumn(u,v,.65)||(tier===0&&i<4))continue;
         const [x,z]=W(u,v);
+        // Visit Seoul identifies Avron at this market, not its exact counter.
+        // Swap two existing bucket positions inside the cut-flower bay.
+        if(tier===1&&(i===4||i===5)){
+          avron.push({x,z,y:fy+.35,yaw:ROT-PI/2+i*.63});
+          lsign(['아브론','국화'],u-.156,v,fy+.58,.196,.135,'-u',
+            {bg:'#f9f7ed',fg:'#3a2836',pxPerM:420,padding:.011,bold:false});
+          continue;
+        }
         lots.push({x,z,y:fy+(tier===0?.30:tier*.35),yaw:ROT-PI/2+.12*Math.sin(i*2.4+tier),
           type:flowerLots[tier][i],riser:tier===0,scale:.96+.06*Math.sin(i*1.8+tier)});
       }
@@ -3310,6 +3319,7 @@ export function build(K) {
         lots.push({x,z,y:fy+1.57,yaw:ROT,type:i===1?'WorkPapers':'BlackStack',scale:1});
       }
       placeCutFlowers(K,lots);
+      placeAvron(K,avron);
       for(const [name,src] of Object.entries(wrappedStock)){
         if(!src.p.length)continue;
         const geometry=new TH.BufferGeometry();
