@@ -3870,10 +3870,15 @@ function buildSeoulStMaryFrontage(K) {
     const stopU=25.80,stopV=3.96;
     for(const off of [-.54,.54])box(stopU+off,stopV,3.09,.033,.033,1.82,0x687479);
     box(stopU,stopV,2.59,2.18,.073,.50,0x183b6b);
-    plaque('셔틀버스 승강장',stopU,stopV+.047,2.84,1.98,.32,
-      {fg:'#f3f5f5',pxPerM:160});
-    plaque('셔틀버스 승강장',stopU,stopV-.047,2.84,1.98,.32,
-      {fg:'#f3f5f5',pxPerM:160,rotY:theta+Math.PI});
+    // Operator-listed station entrances, set in the game's own sign style.
+    // Do not imply a photographed layout or an operating shuttle simulation.
+    for(const [face,rotY] of [[1,theta],[-1,theta+Math.PI]]){
+      const signV=stopV+face*.047;
+      plaque('셔틀버스 승강장',stopU,signV,2.944,1.96,.193,
+        {fg:'#f3f5f5',pxPerM:240,rotY});
+      plaque('고속터미널역 3번 · 서초역 7번',stopU,signV,2.731,2.06,.133,
+        {fg:'#dcecff',pxPerM:285,rotY});
+    }
     // The Marriott and Firstige archive photos show the rounded core on
     // the Sapyeong-daero / north elevation. From the Digital Library the
     // opposite elevation has a flat narrow glazed strip instead.
