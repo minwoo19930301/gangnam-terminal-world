@@ -1,4 +1,10 @@
 {
+  "market_avocado_ripeness_scanner_b1": {
+    "operator_market": "https://www.shinsegaegroupnewsroom.com/shinsegae-market-new-standard-opening/",
+    "on_site_20260917": "https://www.hankyung.com/article/202609171488g",
+    "observation": "현장 사진에서 지하 과일 코너의 검은 세로 화면, 아래쪽 사선 원통 센서와 민트색 조명 링이 확인된다.",
+    "model": "기존 입구 과일대 안쪽 끝에 안내 화면과 센서를 독자 형상으로 모델링했다. 사진 속 장비의 정확한 매대 위치·치수, 상표 화면, 현재 운영은 확인하거나 재현하지 않았다. 상품 위치와 통행 충돌은 유지했다."
+  },
   "haenyeo_prepared_food_assortment": {
     "operator": "https://www.shinsegaegroupnewsroom.com/shinsegae-market-new-standard-opening/",
     "store_report": "https://view.asiae.co.kr/article/2025062922373250753",

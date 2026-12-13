@@ -28,6 +28,7 @@ import {giftConcierge} from '../../assets/models/ssg-market-gift/model.js';
 import {marketEntrance} from '../../assets/models/ssg-market-entrance/model.js';
 import {b1Plan as B1_PLAN, departmentPoint as P, departmentWidth as UW, departmentDepth as VD, marketOutline, marketWestReturn, cinemaAisleSides, cinemaAisleMouth} from './shinsegae-b1-plan.js';
 import {marketFruitIslands} from '../../assets/models/ssg-market-produce/model.js';
+import {placeRipenessScanner} from '../../assets/models/ssg-market-produce/ripeness.js';
 import {brothWells} from '../../assets/models/ssg-pantry-broth/model.js';
 import {pastryCounter} from '../../assets/models/ssg-bonmie/model.js';
 import { placeHypnos } from '../../assets/models/hypnos-showroom/model.js';
@@ -3973,6 +3974,10 @@ export function build(K) {
         box(19.4,v,2,1.35,y,.78,0x3b2a20,{skip:['top','bottom','n','s','e','w']});
         for(const du of[-.45,.45])cyl(19.4+du,v+.9,y,.32,.63,{tex:'wood',color:0xb18953});
       }
+      // The 2026 report locates the scanner in produce but does not survey
+      // its counter. Mount the model within the existing table's collision box.
+      const [scannerX,scannerZ]=P(20.15,61.68);
+      placeRipenessScanner(K,scannerX,y+.74,scannerZ,FACE.E);
       for(let i=0;i<6;i++)box(20.5,65.5-i*.32,.58,.28,y,.72,0xc33d48,{solid:false});
       sign('제철 과일',20.82,64.7,y+.45,'E',1.45,.32,{bg:null,fg:'#641a24',bold:true});
       // Flower stand is on the viewer's left of the portal, not inferred from compass.
