@@ -1807,6 +1807,43 @@ function buildPlace(K,facadeGround=relief) {
     const ds=face==='N'?-.026:face==='S'?.026:0,dt=face==='W'?-.026:face==='E'?.026:0;
     lsign(cell.name==='시즈니크'?'SEASONIQUE':cell.name,s+ds,t+dt,YB1+1.35,.45,.30,face,{bg:'#151718',fg:'#f3efe5',font:SERIF,bold:false,pxPerM:320});
   };
+  const spCanele=(r)=>{
+    const [s0,t0,s1,t1]=spBounds(r),ds=s1-s0,dt=t1-t0;
+    if(ds<.34||dt<.34)return;
+    const ns=Math.max(1,Math.min(6,Math.floor((ds-.16)/.17)));
+    const nt=Math.max(1,Math.min(8,Math.floor((dt-.16)/.17)));
+    // Fluted, dark caramel shells rather than the generic croissant case.
+    const flutes=[.94,1,.93,.80];
+    const height=.083;
+    for(let i=0;i<ns;i++)for(let j=0;j<nt;j++){
+      const s=s0+.08+(i+.5)*(ds-.16)/ns,t=t0+.08+(j+.5)*(dt-.16)/nt;
+      const ss=.057-(i+j)%3*.003;
+      lcyl(s,t,YB1+.804,ss+.016,.009,0xe7dac4,{seg:10,solid:false});
+      if(i===ns-1&&j===nt-1){
+        // Open one pastry in place to distinguish the pale interior.
+        const [x,z]=P(s,t);
+        K.cyl({x,z,y:YB1+.813,r:ss,h:.030,seg:12,mat:0x68422c,solid:false});
+        K.cyl({x,z,y:YB1+.843,r:ss*.82,h:.004,seg:12,mat:0xe9ce99,solid:false});
+        continue;
+      }
+      const edge=Array.from({length:32},(_,k)=>{
+        const a=(k/32+(i+j)%4*.023)*2*PI,r=ss*flutes[k%4];
+        return [s+r*Math.cos(a),t+r*Math.sin(a)];
+      });
+      const base=edge.map(([u,v])=>P(s+(u-s)*.83,t+(v-t)*.83));
+      const crown=edge.map(q=>P(...q));
+      const h=YB1+.813;
+      const baked=[0x62402c,0x704731,0x5d3826][(i+2*j)%3];
+      for(let k=0;k<32;k++){
+        const n=(k+1)%32,[a,b,c,d]=[base[k],base[n],crown[n],crown[k]];
+        const da=d[0]-a[0],dz=d[1]-a[1],dx=b[0]-a[0],bz=b[1]-a[1];
+        const normals=[bz*height,dx*dz-bz*da,-dx*height],len=Math.hypot(...normals);
+        K.quad(k%4===2?0x55311f:baked,[[b[0],h,b[1]],[a[0],h,a[1]],[d[0],h+height,d[1]],[c[0],h+height,c[1]]],normals.map(v=>v/len));
+      }
+      K.hpoly(baked,crown,h+height,true);
+      lcyl(s,t,h+height-.001,ss*.43,.006,0x48281d,{seg:8,solid:false});
+    }
+  };
   const spSeasonalFruit=(r)=>{
     const [s0,t0,s1,t1]=spBounds(r),ds=s1-s0,dt=t1-t0;
     if(ds<.34||dt<.51)return;
@@ -2055,10 +2092,10 @@ function buildPlace(K,facadeGround=relief) {
     }
     const chefStage=cell.name==='깰끄쇼즈 / 르솔레이 / 아우치+터치';
     const cake=cell.name==='키친205'||cell.name==='쇼토';
-    const seasonalFruit=cell.name==='시즈니크';
+    const seasonalFruit=cell.name==='시즈니크',canele=cell.name==='크라눌레';
     if(retail){
       if(caseRect){BPrism(caseRect,YB1,.9,{tex:'wood',color:0xd3c6af});for(let j=0;j<4;j++)BPrism(caseRect,YB1+.9+j*.4,.04,0xe6dcc9,false);}
-    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake&&!seasonalFruit,!cake&&!chefStage&&!seasonalFruit,undefined,chefStage);
+    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake&&!seasonalFruit&&!canele,!cake&&!chefStage&&!seasonalFruit&&!canele,undefined,chefStage);
     if(cell.name==='어나더팜'&&caseRect){
       const [a,b,c,d]=spBounds(caseRect),[x,z]=P((a+c)/2,(b+d)/2);
       anotherPalmEdition(K,x,YB1+1.155,z,F[face]+PI);
@@ -2072,6 +2109,7 @@ function buildPlace(K,facadeGround=relief) {
         cakeCounter(K,cell.name,x,YB1+.80,z,F[face]);
       }else{
         if(seasonalFruit)spSeasonalFruit(caseRect);
+        if(canele)spCanele(caseRect);
         spCounterStand(cell,caseRect,face);
       }
     }
