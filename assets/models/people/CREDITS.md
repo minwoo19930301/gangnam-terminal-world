@@ -26,18 +26,20 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 ## 봄·가을 보행자와 매장 방문객
 
-세 보행자(지호·수진·동호)는 [MPFB 2.0.18](https://github.com/makehumancommunity/mpfb2/tree/v2.0.18)에서 각각 새로 생성했습니다. `tools/blender_banpo_commuters.py`는 인체 매크로·얼굴 타깃과 아래 MakeHuman CC0 시스템 자산을 사용합니다. `tools/make_hero_mpfb.py`의 캐릭터 생성, 포즈, 리깅 함수를 재사용하지만 플레이어의 얼굴·몸·의복 메시를 불러오지 않습니다. MPFB 애드온 자체는 포함하지 않습니다.
+얼굴과 귀는 `tools/blender_banpo_commuters.py`에서 직접 생성합니다. 인물별 형태와 피부색, 입술, 눈썹, 눈꺼풀과 안구를 자체 코드로 만들었습니다. 안면 이미지 파일을 읽거나 텍스처로 입히지 않습니다. 기존 MPFB 머리와 눈, 눈썹 메시는 게임 파일에서 제외했습니다.
 
-- 지호: young_asian_male, short03, eyebrow008, male_casualsuit01, shoes06.
-- 수진: young_asian_female, long01, eyebrow005, female_elegantsuit01, shoes03.
-- 동호: middleage_asian_male, short04, eyebrow009, male_elegantsuit01, shoes04.
-- 공통: MakeHuman 기본 메시, 타깃, game_engine 가중치, high-poly 눈과 brown_eye 텍스처. 위에 명시한 CMU 걷기·대기 애니메이션을 사용합니다.
+여섯 명의 몸과 머리카락은 [MPFB 2.0.18](https://github.com/makehumancommunity/mpfb2/tree/v2.0.18)에서 각각 생성했습니다. `tools/blender_banpo_commuters.py`는 인체 매크로·얼굴 타깃과 아래 MakeHuman CC0 시스템 자산을 사용합니다. `tools/make_hero_mpfb.py`의 생성·포즈·리깅 함수를 재사용합니다. MPFB 애드온 자체는 포함하지 않습니다.
 
-은서·재민·유리는 `tools/blender_seoul_midseason.py`에서 [민준 원본](../../characters/minjun/CREDITS.md)의 CC0 손·바지·신발과 새 상의를 조합했습니다. 두 번째 단계에서 MPFB로 각자의 머리와 얼굴을 만들고 공용 아틀라스에 맞춥니다. 재민의 안경은 같은 단계에서 생성합니다.
+- 지호 — young_asian_male, short01, eyebrow010, male_casualsuit03, shoes02
+- 은서 — young_asian_female, bob01, eyebrow002, shoes05
+- 재민 — middleage_asian_male, short04, eyebrow008, shoes06
+- 수진 — middleage_asian_female, braid01, eyebrow005, female_elegantsuit01, shoes03
+- 동호 — middleage_asian_male, short02, eyebrow008, male_elegantsuit01, shoes01
+- 유리 — young_asian_female, ponytail01, eyebrow008, shoes06
 
-- 은서에게 young_asian_female, bob02, eyebrow005를 사용했습니다.
-- 재민에게 young_asian_male, short02, eyebrow009를 사용했습니다.
-- 유리에게 young_asian_female, short03, eyebrow008을 사용했습니다.
+공통으로 MakeHuman 기본 메시와 타깃, game_engine 가중치와 위에 명시한 CMU 걷기·대기 애니메이션을 썼습니다. high-poly 눈은 각 모델의 눈높이를 구하는 데 사용했습니다. 은서·재민·유리를 생성할 때 각각 female_elegantsuit01, male_casualsuit01, female_elegantsuit01을 피팅한 뒤 최종 의상은 `tools/blender_seoul_midseason.py`의 래글런 생성 함수와 새로 만든 바지·직물 패턴으로 구성했습니다. 재민의 안경도 함께 생성합니다.
+
+## 이전 제작 단계에서 보존한 자료
 
 - `source/young-asian-female.jpg`: MakeHuman Community CC0 시스템 자산의
   `skins/young_asian_female/young_lightskinned_female_diffuse3.png`를 640×640 RGB JPG로 축소했습니다.

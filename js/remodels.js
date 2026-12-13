@@ -1,7 +1,7 @@
 // Apartment and neighbourhood models reused from the user's seoul-real-estate-map (js/places/_re_models.json, assets/re/*.glb,
 // made by tools/import_re_models.mjs). Exterior only: you do not walk into them; the OSM outlines they replace stay solid.
 // A light silhouette is present immediately. Detailed geometry streams when its footprint appears in the view.
-import { apartmentNight, lightApartmentWindows } from './apartment-windows.js';
+import { apartmentNight, lightApartmentWindows, attachPaneGrid } from './apartment-windows.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -102,6 +102,7 @@ function* batchFacadeParts(THREE, root, parts, terrain, level, night) {
     const colorSize = list.some(m => m.material.vertexColors && m.geometry.attributes.color?.itemSize === 4) ? 4 : 3;
     const colors = new Float32Array(vertices*colorSize);
     const glass = list.some(m=>m.material.userData.apartmentGlass) ? new Uint8Array(vertices) : null;
+    const panes = glass ? new Float32Array(3*vertices) : null;
     const foundation = list[0].geometry.attributes.foundationLevel ? new Float32Array(vertices) : null;
     const index = vertices > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount);
     const matrix = new THREE.Matrix4(), normal = new THREE.Matrix3(), v = new THREE.Vector3();
@@ -110,7 +111,10 @@ function* batchFacadeParts(THREE, root, parts, terrain, level, night) {
       const g = mesh.geometry, a = g.attributes, tint = mesh.material.color;
       matrix.multiplyMatrices(inverse,mesh.matrixWorld);
       normal.getNormalMatrix(matrix);
-      if(glass && mesh.material.userData.apartmentGlass) glass.fill(1,vertex,vertex+a.position.count);
+      if(glass && mesh.material.userData.apartmentGlass) {
+        glass.fill(1,vertex,vertex+a.position.count);
+        panes.set(a.paneGrid.array,vertex*3);
+      }
       for (let i=0;i<a.position.count;i++) {
         if ((i & 1023) === 0) yield;
         const j=3*(vertex+i);
@@ -136,6 +140,7 @@ function* batchFacadeParts(THREE, root, parts, terrain, level, night) {
     const material = new THREE.MeshLambertMaterial({vertexColors:true,side:list[0].material.side});
     if (terrain) facadeMaterial(material,level);
     if(glass){
+      geometry.setAttribute('paneGrid',new THREE.BufferAttribute(panes,3));
       geometry.setAttribute('apartmentGlass',new THREE.BufferAttribute(glass,1));
       lightApartmentWindows(material,night,'batch');
     }
@@ -306,6 +311,7 @@ function* prepareModel(THREE, gltf, m, stand, terrain) {
       o.geometry.setAttribute('foundationLevel',new THREE.BufferAttribute(values,1));
     }
     o.material = Array.isArray(o.material) ? o.material.map(material) : material(o.material);
+    if(o.material.userData?.apartmentGlass) attachPaneGrid(THREE,o);
     o.matrixAutoUpdate = false;
   }
   yield* batchFacadeParts(THREE,root,shell,terrain,level,s?.userData.apartmentNight);

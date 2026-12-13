@@ -36,7 +36,6 @@ export const MOCAP_READY = LOOPS.length >= 3 && !!CLIPS.idle;
 const TAU = Math.PI * 2, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), wrap = (a) => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 const frac = (x) => x - Math.floor(x);
 const pA = makePose(), pB = makePose(), pL = makePose(), pT = makePose(), pI = makePose();
-const BI = Object.fromEntries(BONES.map((n, i) => [n, i]));
 const _t = new THREE.Vector3(), _qt = new THREE.Quaternion(), _s = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const _x = new THREE.Vector3(1, 0, 0), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _k = new THREE.Vector3(), _h = new THREE.Vector3(), _a = new THREE.Vector3(), _qf = new THREE.Quaternion(), _qs = new THREE.Quaternion(), _pole = new THREE.Vector3();
 // the first frame a start clip is worth playing from: a little before it begins to move
@@ -50,6 +49,47 @@ function entryFrame(c, v, ph, upTo) {
   let best = 0, bc = 1e9; const n = Math.floor(c.n * upTo);
   for (let i = 0; i < n; i++) { const p = c.phase[i], dp = p < 0 ? 0.5 : Math.abs(wrap((p - ph) * TAU)) / TAU, cost = Math.abs(c.speedCurve[i] - v) / Math.max(v, 1) + 2 * dp; if (cost < bc) { bc = cost; best = i; } }
   return best;
+}
+
+// Retarget the standing capture only. The actor shifts more than 20 cm and
+// keeps the wrists up in front. Keep some of that motion about a narrower
+// base, with a soft knee, low shoulders and both palms beside the thighs.
+// Angles here are relative to rig.js, not changes to its bind pose.
+const stance = makePose();
+const idleMotion = new Float32Array(NB);
+function stanceJoint(name, pitch, yaw, roll, motion = 0) {
+  const i = BONES.indexOf(name);
+  _q.setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')).toArray(stance.q, i * 4);
+  idleMotion[i] = motion;
+}
+stanceJoint('hips', 0, 0, -.005, .08);
+stanceJoint('spine1', .04, 0, 0, .10);
+stanceJoint('spine2', .006, 0, 0, .12);
+stanceJoint('spine3', -.008, 0, 0, .12);
+// Keep the rest pitch close to that of the walking clip so gaze() does
+// not have to catch up with a big change of reference on the first step.
+stanceJoint('neck', .08, 0, 0, .23);
+stanceJoint('head', .15, 0, 0, .23);
+for (const side of ['L', 'R']) {
+  const sign = side === 'L' ? 1 : -1;
+  stanceJoint('clav' + side, 0, 0, -.08 * sign - .016, .10);
+  stanceJoint('upperarm' + side, .087 - .028 * sign, -.20 * sign, .141 * sign + .018, .14);
+  stanceJoint('forearm' + side, -.218, -.075 * sign, -.008 * sign, .10);
+  stanceJoint('hand' + side, .063, -.10 * sign, -.095 * sign, .07);
+  // The feet point out slightly, one shoe just ahead of the other.
+  const pitch = -.045 + .029 * sign;
+  stanceJoint('thigh' + side, pitch, .12 * sign, .025 * sign);
+  stanceJoint('shin' + side, .10, 0, 0);
+  stanceJoint('foot' + side, -pitch - .10, 0, -.025 * sign);
+  stanceJoint('toe' + side, 0, 0, 0);
+}
+function relaxIdle(p) {
+  p.p[0] *= .105;
+  p.p[1] = .977;  // 3 mm below the bind height, enough for the knees to soften
+  p.p[2] = .006 + p.p[2] * .10;
+  for (let i = 0; i < NB; i++) {
+    _q.fromArray(stance.q, i * 4).slerp(_q2.fromArray(p.q, i * 4), idleMotion[i]).toArray(p.q, i * 4);
+  }
 }
 
 // Poses the body (hips, spine, neck, head, arms, legs) for this frame. ctx: { spd, sc, dirA, intent, g, dt }
@@ -73,8 +113,11 @@ export function leadPose(ch, s, b, ctx) {
   s.phase += advance * (back ? -1 : 1);
   const ph = frac(s.phase);
   sample(L[i], ph * L[i].n, pA); sample(L[i + 1], ph * L[i + 1].n, pB); blend(pA, pB, w, pL);
-  sample(CLIPS.idle, M.idleT / CLIPS.idle.dur * CLIPS.idle.n, pI);
-  if (wIdle > 0) blend(pL, pI, wIdle, pL);
+  if (wIdle > 0) {
+    sample(CLIPS.idle, M.idleT / CLIPS.idle.dur * CLIPS.idle.n, pI);
+    relaxIdle(pI);
+    blend(pL, pI, wIdle, pL);
+  }
   // ---- transitions ----
   let T = M.tr;
   const stillYaw = !moving && g && intent < 0.05;   // A moving start already turns with the body.
@@ -143,9 +186,7 @@ export function leadPose(ch, s, b, ctx) {
   // posture: the captured walker carries his chest a little back of his hips; walking, the trunk is brought forward a
   // few degrees (nothing at a run, which leans of itself)
   const pw = (1 - wIdle) * (1 - Math.min(1, Math.max(0, (v - 2) / 1.2)));
-  // standing, the captured man hangs his head and chest forward a little; the lead stands taller
-  const iw = wIdle * (M.tr ? 1 - M.tr.w : 1);
-  if (iw > 0.01) { b.spine1.quaternion.multiply(_q.setFromAxisAngle(_x, -0.04 * iw)); b.spine2.quaternion.multiply(_q.setFromAxisAngle(_x, -0.05 * iw)); }
+  M.idle = wIdle * (T ? 1 - T.w : 1);
   if (pw > 0.01) { b.spine1.quaternion.multiply(_q.setFromAxisAngle(_x, 0.05 * pw)); b.spine2.quaternion.multiply(_q.setFromAxisAngle(_x, 0.04 * pw)); }
   gaze(M, b, dt, wIdle, v);
   const yb = M.yawOff + M.legYaw;
@@ -251,7 +292,7 @@ export function leadFeet(ch, s, b, g, dt, legIK, carry) {
         if (q >= 1) { F.step = -1; F.wx = pwx; F.wz = pwz; F.k = k; }
       }
       const dev = Math.hypot(tx - _a.x, tz - _a.z);
-      if (F.step < 0 && M.standing && dev > 0.09 && !M.feet[1 - side].lift && (M.feet[1 - side].step < 0)) { F.step = 0; F.sx = g.position.x + (tx * cy + tz * sy) * sc; F.sz = g.position.z + (-tx * sy + tz * cy) * sc; }
+      if (F.step < 0 && M.standing && dev > (M.idle > .95 ? .035 : .09) && !M.feet[1 - side].lift && (M.feet[1 - side].step < 0)) { F.step = 0; F.sx = g.position.x + (tx * cy + tz * sy) * sc; F.sz = g.position.z + (-tx * sy + tz * cy) * sc; }
       else if (F.step < 0 && dev > 0.32) { F.lock = false; F.ox0 = F.ox = tx - _a.x; F.oz0 = F.oz = tz - _a.z; F.rt = 0; }   // too far to hold: let go, it slides back onto the clip
     } else if (F.lock) { F.lock = false; F.step = -1; const dx = (F.wx - g.position.x) / sc, dz = (F.wz - g.position.z) / sc; const Pk = _s[F.k ?? k]; F.ox0 = F.ox = dx * cy - dz * sy - Pk.x; F.oz0 = F.oz = dx * sy + dz * cy - Pk.z; F.rt = 0; }   // (the anchor is of the point it last stood on)
     F.lift = lift > 0;
@@ -268,7 +309,7 @@ export function leadFeet(ch, s, b, g, dt, legIK, carry) {
     const curb = (ch.soleRise?.[side] ?? 0) / sc;
     const ex = (tx - _a.x) * W, ez = (tz - _a.z) * W, ey = (curb ? Math.max(F.dy, curb - P.y) : F.dy) * W; F.e = [ex, ez, ey];
     if (Math.hypot(ex, ez, ey) < 1e-5) continue;   // the clip's own leg
-    legSwing(thigh, shin, foot, _v.set(_a.x + ex, _a.y + ey, _a.z + ez), sgn, b, H);
+    legSwing(thigh, shin, foot, _v.set(_a.x + ex, _a.y + ey, _a.z + ez), sgn, M.idle, H);
   }
 }
 // Two-bone IK that only swings the thigh and the shin (their twist stays the clip's, so the correction fades to nothing
@@ -276,12 +317,14 @@ export function leadFeet(ch, s, b, g, dt, legIK, carry) {
 // hip-ankle line the clip has it, the foot keeps its angle to the ground.
 const _H = new THREE.Vector3(), _K0 = new THREE.Vector3(), _A0 = new THREE.Vector3(), _K = new THREE.Vector3(), _u = new THREE.Vector3(), _d1 = new THREE.Vector3(), _d2 = new THREE.Vector3();
 const _qp = new THREE.Quaternion(), _qth = new THREE.Quaternion(), _qsh = new THREE.Quaternion(), _qft = new THREE.Quaternion(), _D1 = new THREE.Quaternion(), _D2 = new THREE.Quaternion(), _qtmp = new THREE.Quaternion();
-function legSwing(thigh, shin, foot, T, sgn, b, H) {
+function legSwing(thigh, shin, foot, T, sgn, idle, H) {
   H.fk(thigh, _H, _qth); H.fk(shin, _K0, _qsh); H.fk(foot, _A0, _qft); _qp.copy(_qth).multiply(_qtmp.copy(thigh.quaternion).invert());   // (the hips' orientation)
   const a = _K0.distanceTo(_H), c = _A0.distanceTo(_K0);
   _u.copy(T).sub(_H); let L = _u.length(); _u.multiplyScalar(1 / Math.max(L, 1e-6));
   // Ease the knee into full extension as the trailing foot releases.
-  const reach = a + c, soft = reach * 0.035;
+  // At rest both legs are near full extension. The walking margin would
+  // shorten them by about a centimetre, lifting both planted soles.
+  const reach = a + c, soft = reach * (.035 - .033 * idle);
   L = Math.max(L, Math.abs(a - c) + 1e-3);
   if (L > reach - soft) L = reach - soft * Math.exp((reach - soft - L) / soft);
   // the knee's side: off the clip's own hip-ankle line (and a little forward, so a straight leg has one), then off the new line

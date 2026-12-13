@@ -65,12 +65,15 @@ export function createStreetShade(THREE, { ground, trees }, buildings, low, road
 
   let lastX = Infinity, lastZ = Infinity, lastCount = -1;
 
+  // Share the displacement per metre of height with animated ground shadows.
+  const sun = { dx: 0, dz: 0, strength: 0 };
   function update(eye, { direction, altitude }, cloud = 0) {
     area.w = Math.max(0, Math.min(1, (altitude - 1) / 12)) * (1 - .82 * cloud);
 
     const x = Math.round(eye.x / 128) * 128, z = Math.round(eye.z / 128) * 128;
     const sy = Math.max(.32, direction[1]);
     const dx = area.w ? -direction[0]/sy : 0, dz = area.w ? -direction[2]/sy : 0;
+    sun.dx = dx; sun.dz = dz; sun.strength = area.w;
     if (x === area.x && z === area.y && Math.abs(dx - lastX) < .008 && Math.abs(dz - lastZ) < .008 && lastCount === trees.length) return;
     area.x = x; area.y = z;
     lastX = dx; lastZ = dz; lastCount = trees.length;
@@ -109,5 +112,5 @@ export function createStreetShade(THREE, { ground, trees }, buildings, low, road
     roadWear(x,z);
     texture.needsUpdate = true;
   }
-  return { update };
+  return { update, sun };
 }

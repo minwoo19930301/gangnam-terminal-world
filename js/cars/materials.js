@@ -246,9 +246,16 @@ vMat = aMat; vLamp = lampRadiance;
   const glass = rigid(new THREE.MeshPhysicalMaterial({ color: 0x0d2129, metalness: 0, roughness: 0.045, transparent: true, opacity: 0.79, depthWrite: false, envMap: env, specularIntensity: 1, ior: 1.55 }));
   glass.name = 'car glass';
   glass.onBeforeCompile = sh => polish(sh,'glass',sky,intensity);
-  const all = [paint, trim, parked, glass];
+  // Keep the usual tint on parked cars, with a clearer view of the
+  // driver through the windshield when the player takes the wheel.
+  const occupiedGlass = glass.clone();
+  occupiedGlass.defines = { ...glass.defines };
+  occupiedGlass.onBeforeCompile = glass.onBeforeCompile;
+  occupiedGlass.name = 'car glass (occupied)';
+  occupiedGlass.opacity = .28;
+  const all = [paint, trim, parked, glass, occupiedGlass];
   const M = {
-    paint, trim, parked, glass, night,
+    paint, trim, parked, glass, occupiedGlass, night,
     // a trim of its own for one car (the player's): its brake and reversing lamps follow its pedals
     ownTrim() { const u = { uNight: night, uBrake: { value: 0 }, uReverse: { value: 0 }, uLampsOn: { value: 1 } }, m = trimFor(u); m.userData.lamps = u; all.push(m); M.setDaylight(M.daylight, M.altitude); return m; },
     daylight: 1, altitude: 30,

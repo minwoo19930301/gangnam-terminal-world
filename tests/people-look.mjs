@@ -50,13 +50,22 @@ console.log(`looks: ${n} (${crowdModels.length} people x ${LOOKS}); hair black/d
 console.log('tops', JSON.stringify(Object.fromEntries(Object.entries(tops).map(([k, v]) => [k, +(v / n * 100).toFixed(1)]))));
 
 // the driver of the player's car (js/drive/driver.js) is dressed like the player: black hair, light warm skin, white
-// trainers (row DRESS_ROW of model 0), a dark navy jacket and dark jeans
-{ const { DRESS_ROW, JACKET, JEANS } = await import('../js/drive/driver.js');
-  const { look: D } = lookOf(0, DRESS_ROW);
+// trainers (row DRESS_ROW of model 0), a dark teal jacket and charcoal jeans
+{ const { createDriverFigure, DRESS_ROW, JACKET, JEANS } = await import('../js/drive/driver.js');
+  const { mesh } = createDriverFigure(THREE), attrs = mesh.geometry.attributes;
+  const visitor = crowdBatch(THREE, 0, 1, { street: true });
+  const { look: D } = lookOf(0, DRESS_ROW, { street: true });
+  const sit = streetModels[0].clips.sit;
+  assert.equal(attrs.position, visitor.mesh.geometry.attributes.position, 'driver shares the street mesh');
+  assert.notEqual(mesh.material, visitor.mesh.material, 'driving and bench poses are independent');
+  assert.equal(attrs.crowdAnim.getX(0), sit.start * 100 + sit.frames);
+  assert.equal(attrs.look.getX(0), DRESS_ROW + LOOKS, 'no luggage in the driver seat');
+  assert.equal(new THREE.Color().fromBufferAttribute(attrs.topColor, 0).getHex(), JACKET);
+  assert.equal(new THREE.Color().fromBufferAttribute(attrs.bottomColor, 0).getHex(), JEANS);
   assert.equal(D.hairKind, 'black', 'the driver has black hair'); assert.equal(D.skin, 0xe6c0a2, 'the driver\'s skin: ' + D.skin.toString(16));
   assert.equal(D.shoes, 0xe7e5e0, 'the driver wears white trainers');
-  const [jr, jg, jb] = rgb(JACKET); assert.ok(jb > jr && lum(JACKET) < 0.2, 'a dark navy jacket'); assert.ok(rgb(JEANS)[2] > rgb(JEANS)[0], 'blue jeans');
-  console.log(`driver: row ${DRESS_ROW} of ${crowdModels[0].name}, hair ${D.hair.toString(16)}, skin ${D.skin.toString(16)}, shoes ${D.shoes.toString(16)}, jacket ${JACKET.toString(16)}`); }
+  const [jr, jg, jb] = rgb(JACKET); assert.ok(jb > jr && lum(JACKET) < 0.2, 'a dark teal jacket'); assert.ok(rgb(JEANS)[2] > rgb(JEANS)[0], 'charcoal jeans');
+  console.log(`driver: row ${DRESS_ROW} of ${streetModels[0].name}, hair ${D.hair.toString(16)}, skin ${D.skin.toString(16)}, shoes ${D.shoes.toString(16)}, jacket ${JACKET.toString(16)}`); }
 
 // ---- 2) the baked people: every role is there, the far mesh is light, the motion has its clips ----
 for (const [mi, m] of crowdModels.entries()) {

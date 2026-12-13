@@ -1,8 +1,8 @@
-"""Bake compact facial detail and local occlusion for the Banpo commuter meshes.
+"""Bake local occlusion for the Banpo commuter meshes.
 
-Run after blender_banpo_commuters.py with the same CC0 MPFB skins installed:
+Run after blender_banpo_commuters.py:
 blender -b -t 4 --factory-startup --python-exit-code 1 -P tools/blender_commuter_detail.py
-No new joints, draw calls or changes to the legacy driver models.
+No new joints or draw calls.
 """
 from pathlib import Path
 import json
@@ -15,35 +15,9 @@ from mathutils.bvhtree import BVHTree
 import numpy as np
 
 
-ROOT = Path(__file__).resolve().parents[1] / "assets/models/people"
-SOURCE = Path(os.getenv("MPFB_DATA", Path(bpy.utils.resource_path('USER')) /
-                       "extensions/.user/user_default/mpfb/data"))
+ROOT = Path(os.getenv("COMMUTER_OUT", Path(__file__).resolve().parents[1] / "assets/models/people"))
 MODELS = json.loads((ROOT / 'street-people.json').read_text())['models']
 DATA = (ROOT / 'street-people.bin').read_bytes()
-
-
-def portrait_atlas():
-    # Head UV island on the MakeHuman base mesh. Use a square with wide
-    # margins for trilinear filtering. WebGL samples the tiles top to bottom.
-    faces = []
-    for name in ['young_asian_male', 'young_asian_female', 'middleage_asian_male']:
-        path = next((SOURCE / 'skins' / name).glob('*diffuse*.png'))
-        image = bpy.data.images.load(str(path))
-        # Preserve sRGB code values through the bake. The original atlas has
-        # no colour transform; Blender's display transform would lighten faces.
-        image.colorspace_settings.name = 'Non-Color'
-        image.scale(2048, 2048)
-        pixels = np.empty((2048, 2048, 4), np.float32)
-        image.pixels.foreach_get(pixels.ravel())
-        faces.append(pixels[2048-1280:2048-768, 1536:2048].copy())
-        bpy.data.images.remove(image)
-    out = bpy.data.images.new('Portraits', width=512, height=1536, float_buffer=True)
-    out.pixels.foreach_set(np.concatenate(faces[::-1]).ravel())
-    scene = bpy.context.scene
-    scene.view_settings.view_transform = 'Raw'
-    scene.render.image_settings.file_format = 'JPEG'
-    scene.render.image_settings.quality = 94
-    out.save_render(str(ROOT / 'street-portraits.jpg'), scene=scene)
 
 
 # Deterministic cosine-weighted samples. Limit reach to the folds under
@@ -67,11 +41,12 @@ def ambient(m):
     roles = attr('role', 'u1', 1).ravel()
     index = np.frombuffer(DATA, '<u4' if m['index32'] else '<u2',
                           m['indexCount'], m['index']).reshape(-1, 3)
-    # Eyeballs would darken the eyelids from inside. Exclude them as occluders.
-    tree = BVHTree.FromPolygons(position.tolist(), index[roles[index[:, 0]] > 0].tolist(), all_triangles=True)
+    # The sculpt carries the orbital, lip and nostril pigment on the mesh.
+    # Keep skin and corneas free of duplicate shadows from the hair cards.
+    tree = BVHTree.FromPolygons(position.tolist(), index[~np.isin(roles[index[:, 0]], [0,7])].tolist(), all_triangles=True)
     result = bytearray()
     for p, n, role in zip(position.tolist(), normal.tolist(), roles.tolist()):
-        if role == 0:
+        if role in (0,7):
             result.append(255)
             continue
         direction = Vector(n).normalized()
@@ -89,7 +64,6 @@ def ambient(m):
     return result
 
 
-portrait_atlas()
 with (ROOT / 'street-occlusion.bin').open('wb') as file:
     for model in MODELS:
         for mesh in (model, model['far']):

@@ -13,6 +13,7 @@
 // Changes for the source: the source poses each pedestrian on the CPU and draws the far ones as baked poses in one
 // batched mesh; here every pose is baked once, the GPU skins every instance, and the far level is the same skinned
 // draw on the simplified mesh.
+import { silhouetteBones } from './ground-shadows.js';
 import { lookFor } from './people-look.js';
 import { addCarry, carryType, gripAdjustment } from './people-carry.js';
 import { BONES, BONE_INDEX, REST, makeRig } from './character/rig.js';
@@ -48,7 +49,7 @@ if (streetFiles) {
       && g.uv + g.vertexCount*4 <= byteLength && g.role + g.vertexCount <= byteLength
       && g.skinIndex + g.vertexCount*4 <= byteLength && g.skinWeight + g.vertexCount*4 <= byteLength
       && g.index + g.indexCount*(g.index32 ? 4 : 2) <= byteLength;
-    if (data.version === 1 && data.models?.length && data.models.every(m => carryType(m) && fits(m) && fits(m.far))) STREET = data;
+    if (data.version === 2 && data.models?.length && data.models.every(m => carryType(m) && fits(m) && fits(m.far))) STREET = data;
   } catch {}  // A CDN may briefly leave a mismatched asset during an update.
 }
 // every model shares the rig and the clips: give each the fields the walkers and visitors read
@@ -67,9 +68,9 @@ async function paintedAtlas(m) {
   const blob = await (await fetch(new URL(m.atlas, base))).blob();
   return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
-// The stock driver uses slot 0. Load the remaining stock textures only for a failed street bundle.
-const [streetImage, driverImage, portraits, occlusion] = await Promise.all([
-  streetAtlas(), isFile ? null : paintedAtlas(crowdModels[0]), streetAtlas('street-portraits.jpg'),
+// The driver, walkers and visitors all use the same clothing atlas and sculpted heads.
+const [streetImage, occlusion] = await Promise.all([
+  streetAtlas(),
   STREET ? read('street-occlusion.bin').catch(() => null) : null,
 ]);
 // Packed in model order, near then far. A missing or stale bake leaves the old atlas usable.
@@ -80,15 +81,9 @@ for (const m of STREET?.models || []) for (const part of [m, m.far]) {
   shadeBytes += part.vertexCount;
 }
 const bakedShade = occlusion?.byteLength === shadeBytes;
-// x,y,width on the existing 1344px atlas; last component is the portrait index.
-const faceTiles = {
-  shirt: [1122,450,220,0], cardigan: [899,899,442,1], knit: [3,3,442,0],
-  blouse: [899,899,442,1], suit: [450,674,220,2], stripe: [899,899,442,1],
-};
 const hasStreet = !!STREET && (isFile || !!streetImage);
 export const streetModels = hasStreet ? STREET.models.map(withClips) : fallback.map(i => crowdModels[i]);
-const atlases = isFile ? [] : hasStreet ? [driverImage] :
-  await Promise.all(crowdModels.map((m, i) => i ? paintedAtlas(m) : driverImage));
+const atlases = isFile || hasStreet ? [] : await Promise.all(crowdModels.map(paintedAtlas));
 
 // Seconds since load, shared by every crowd material.
 export const crowdClock = { value: 0 };
@@ -148,12 +143,22 @@ function standingPose(THREE, frames) {
     }
   }
 }
-// The driver's baked arms reach forward. For seated visitors start at the baked
-// clavicle and chain joint-local turns, keeping every other part of the clip intact.
-function restingArms(THREE, frames) {
+// Chain joint-local turns from the baked clavicle. Drivers reach for the
+// steering wheel while seated visitors rest their hands in their lap.
+function seatedPose(THREE, frames, driver) {
   const { start, frames: count } = MAN.clips.sit;
   for (let f = start; f < start + count; f++) {
     const offset = name => (f * MAN.bones + BONE_INDEX[name]) * 12;
+    if (driver) {
+      // The recorded seat clip looks around freely. Keep the driver's
+      // gaze close to level with small turns, pivoting around the chin.
+      const at = offset('head'), p = REST.head;
+      const m = new THREE.Matrix4().set(...frames.subarray(at, at + 12), 0, 0, 0, 1);
+      const pivot = p.clone().applyMatrix4(m);
+      const q = new THREE.Quaternion().setFromRotationMatrix(m).slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), .06), .82);
+      m.makeRotationFromQuaternion(q).setPosition(pivot.sub(p.clone().applyQuaternion(q)));
+      frames.set(m.transpose().elements.slice(0, 12), at);
+    }
     for (const side of ['L', 'R']) {
       const sign = side === 'L' ? 1 : -1;
       const at = offset('clav' + side);
@@ -165,18 +170,24 @@ function restingArms(THREE, frames) {
           .multiply(new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z));
         frames.set(m.clone().transpose().elements.slice(0, 12), offset(name));
       }
-      turn('upperarm', -.09, 0, -.025 * sign);
-      turn('forearm', -1.08, 0, -.315 * sign);
-      turn('hand', -.30, -1.00 * sign, .02 * sign);
+      if (driver) {
+        turn('upperarm', -.031, 0, -.04 * sign);
+        turn('forearm', -1.94, .02 * sign, -.025 * sign);
+        turn('hand', 0, -.1 * sign, .02 * sign);
+      } else {
+        turn('upperarm', -.09, 0, -.025 * sign);
+        turn('forearm', -1.08, 0, -.315 * sign);
+        turn('hand', -.30, -1.00 * sign, .02 * sign);
+      }
     }
   }
 }
-function bonesOf(THREE, street) {
+function bonesOf(THREE, street, driver = false) {
   let frames = new Float32Array(bin, MAN.anim, MAN.frames * MAN.bones * 12);
   if (street) {
     frames = frames.slice();
-    standingPose(THREE, frames);
-    restingArms(THREE, frames);
+    if (!driver) standingPose(THREE, frames);
+    seatedPose(THREE, frames, driver);
   }
   const bones = new THREE.DataTexture(frames, MAN.bones * 3, MAN.frames, THREE.RGBAFormat, THREE.FloatType);
   bones.needsUpdate = true;
@@ -211,7 +222,6 @@ function library(THREE, street = false) {
   const cache = street ? streetLibraries : libraries;
   if (cache.has(THREE)) return cache.get(THREE);
   const bones = bonesOf(THREE, street), sharedMap = street ? atlasOf(THREE, streetImage) : null;
-  const faces = street ? atlasOf(THREE, portraits) : null;
   const lib = (street ? streetModels : crowdModels).map((m, mi) => {
     const palette = paletteOf(THREE, m, mi, street);
     const map = street ? sharedMap : atlasOf(THREE, atlases[mi]);
@@ -229,9 +239,14 @@ function library(THREE, street = false) {
     const carry = street && carryType(m);
     const entry = {
       model: m, bones, geometry: build(false), far: build(true),
-      material: material(THREE, bones, palette, map, false, carry, m.style, faces),
+      material: material(THREE, bones, palette, map, false, carry, m.style),
     };
-    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true, carry, m.style, faces); } });
+    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true, carry, m.style); } });
+    // Share geometry, maps and palette with visitors, but keep a separate
+    // seated pose so a driver reaching forward doesn't move anyone on a bench.
+    if (street) Object.defineProperty(entry, 'driver', { get() {
+      return this._driver ??= material(THREE, bonesOf(THREE, true, true), palette, map, true, carry, m.style, true);
+    } });
     return entry;
   });
   cache.set(THREE, lib);
@@ -269,23 +284,21 @@ export function prepareCrowdRun(THREE) {
 }
 
 // rigid: no terrain lift per vertex (js/banpo_relief.js), for a person whose parent already stands on the relief
-function material(THREE, bones, palette, map, rigid, carry, style, faces) {
+function material(THREE, bones, palette, map, rigid, carry, style, driver = false) {
   const street = !!carry;
-  // A cutout only for eyebrows/hair tiles. The body and clothing are opaque in the same instanced draw.
+  // A cutout only for hair tiles. The body and clothing are opaque in the same instanced draw.
   const m = new THREE.MeshLambertMaterial({ map, ...(street ? { alphaTest: .43 } : {}) });
   m.name = rigid ? 'people (rigid)' : street ? 'street people (midseason)' : 'people';
   m.defines = { STREET_FIGURE: '', ...(rigid ? { BANPO_RIGID: 1 } : {}) };   // lit by the street lamps at night
-  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '') + (street ? carry + 's' : '');
+  m.customProgramCacheKey = () => 'people' + (map ? 'm' : '') + (rigid ? 'r' : '') + (street ? carry + 's' : '') + (driver ? 'd' : '');
   m.onBeforeCompile = shader => {
     shader.uniforms.crowdBones = { value: bones };
     shader.uniforms.crowdTime = crowdClock;
     shader.uniforms.peoplePalette = { value: palette };
     if (street) {
-      shader.uniforms.eyeHeight = { value: {shirt:1.662,cardigan:1.674,knit:1.668,blouse:1.668,suit:1.645,stripe:1.672}[style] };
+      shader.uniforms.eyeHeight = { value: streetModels.find(m=>m.style===style)?.eyeY ?? 1.66 };
       shader.uniforms.buttonFront = { value: style === 'shirt' || style === 'blouse' };
       shader.uniforms.garment = { value: ['shirt','cardigan','knit','blouse','suit','stripe'].indexOf(style) };
-      shader.uniforms.faceTile = { value: new THREE.Vector4(...faceTiles[style]) };
-      if (faces) shader.uniforms.portraits = { value: faces };
     }
     shader.vertexShader = `attribute vec4 skinIndex;
 attribute vec4 skinWeight;
@@ -334,26 +347,45 @@ mat4 crowdSkin(float frame) {
         transformed = mix((crowdA * vec4(position, 1.0)).xyz, (crowdB * vec4(position, 1.0)).xyz, crowdBlend);
         int peopleRow = int(look + 0.5);
         ${street ? `
-        // Keep eye sockets, brows, hair and face together through skinning.
+        // Keep the sculpt and hair together through skinning.
         // Seeded jaw width, cheekbones and chin length vary within each mesh.
         vLook = look;
         vec3 proportions = fract((look + 1.) * vec3(.7548777,.5698403,.438581)) - .5;
         float head = smoothstep(1.49,1.575,position.y);
         float jaw = 1. - smoothstep(1.57,1.657,position.y);
-        vec3 offsetFace = vec3(position.x*(.125*proportions.x+.17*jaw*proportions.y),
-          (position.y-1.66)*.088*proportions.z, .007*jaw*proportions.z);
-        // Close only the lid rim and iris together. Leave brows and glasses fixed.
-        float lid = position.y - eyeHeight;
-        float blinkTime = fract(crowdTime * (.22 + .06*proportions.x) + look*.482);
-        float blink = 1. - smoothstep(.002,.023,abs(blinkTime-.5));
-        if (peopleRole < 2) {
-          float eye = smoothstep(.040,.062,position.z) * (1.-smoothstep(.013,.023,abs(abs(position.x)-.031)));
-          offsetFace.y -= blink * eye * (1.-smoothstep(.008,.023,abs(lid))) * (lid+.001);
+        vec3 offsetFace = vec3(position.x*(.081*proportions.x+.102*jaw*proportions.y),
+          (position.y-1.66)*.064*proportions.z, .007*jaw*proportions.z);
+        // Role 0 uses the spare UV words for sRGB and signed eyelid travel.
+        // The orbital skin wraps over the eye. The cornea stays fixed.
+        vec3 pigment = vec3(1.);
+        if (peopleRole == 0) {
+          vec2 words = floor(uv * 65535. + .5);
+          vec2 hi = floor(words / 256.);
+          vec2 lo = words - hi * 256.;
+          pigment = pow(vec3(hi.x, lo.x, hi.y) / 255., vec3(2.2));
+          float travel = (lo.y - 128.) / 16000.;
+          float phase = fract(crowdTime * (.22 + .06*proportions.x) + look*.482);
+          float blink = 1. - smoothstep(.002,.022,abs(phase-.5));
+          offsetFace.y += blink * travel;
+          offsetFace.z += .0012 * blink * smoothstep(.0001,.002,abs(travel));
         }
         transformed += limbRotation * (head * offsetFace);
         // Reserved rows dress staff without luggage. Seated poses always have empty hands.
         bool hasCarry = peopleRow < ${LOOKS} && peopleRow % 7 >= 5 && crowdStart != ${MAN.clips.sit.start}.0;
         peopleRow %= ${LOOKS};
+        ${driver ? `
+        // The crowd rig has rigid fingers. Curl both hands around the
+        // 32 mm wheel rim in bind space, with the thumbs tucked inside.
+        if ((skinIndex.x == ${BONE_INDEX.handL}.0 || skinIndex.x == ${BONE_INDEX.handR}.0) && position.y < .87) {
+          float angle = clamp((.81 - position.y)*46., -.72, 3.8);
+          float radius = .024 + clamp((abs(position.x)-.218)*.38, -.008, .008);
+          float side = sign(position.x);
+          vec3 curled = vec3(side*(.201+radius*cos(angle)), .811-radius*sin(angle), position.z*.88);
+          vec3 fingers = mix(position, curled, smoothstep(.0,.043,.856-position.y));
+          vec3 thumb = vec3(side*.181, .82, .036);
+          fingers = mix(fingers, thumb, .86*smoothstep(.041,.071,position.z)*smoothstep(.0,.027,.87-position.y));
+          transformed += limbRotation * (fingers-position);
+        }` : ''}
         ${carry === 9 ? `
         if (hasCarry && peopleRole == 1) { ${gripAdjustment} }
         if (peopleRole == 9) {
@@ -370,7 +402,7 @@ mat4 crowdSkin(float frame) {
         } else` : ''}
         if (peopleRole == 3) vPeopleTint = topColor;
         else if (peopleRole == 4) vPeopleTint = bottomColor;
-        else if (peopleRole == 0) vPeopleTint = vec3(1.0);
+        else if (peopleRole == 0) vPeopleTint = ${street ? 'pigment * mix(vec3(1.), texelFetch(peoplePalette, ivec2(0, peopleRow), 0).rgb, .52)' : 'vec3(1.0)'};
         else {
           int col = peopleRole == 1 ? 0 : peopleRole == 2 ? 1 : peopleRole == 5 ? 2 : peopleRole == 6 ? 3 : 4;
           vPeopleTint = texelFetch(peoplePalette, ivec2(col, peopleRow), 0).rgb;
@@ -389,9 +421,43 @@ varying float vPeopleGrey;
         uniform bool buttonFront;
         uniform int garment;
         uniform float eyeHeight;
-        uniform vec4 faceTile;
-        ${faces ? 'uniform sampler2D portraits;' : ''}
         void main() {`)
+      .replace('#include <alphatest_fragment>', `
+        if (vPeopleRole < .5) {
+          diffuseColor = vec4(vPeopleTint, 1.);
+          // Match the scalp under alpha-cut hair strands, including the fine
+          // gaps along the part and behind the ears when the head turns.
+          vec3 head = vFigureRest;
+          float h = head.y - eyeHeight;
+          float frontal = smoothstep(-.024,.052,head.z);
+          float side = smoothstep(.042,.079,abs(head.x));
+          float height = garment==1 ? .045 : garment==3 ? .047 : garment==4 ? .051 : garment==2 ? .068 : .066;
+          float roots = mix(-.080,height,frontal) - .033*frontal*side + .002*sin(88.*head.x);
+          float lock = grain(head.xy*vec2(232.,53.));
+          if (garment == 1) roots -= .006*smoothstep(.018,.052,abs(head.x-.012));
+          float wisps = grain(vec2(head.x*874.-head.y*334., head.y*94.));
+          float cover = smoothstep(roots-.006,roots+.003,h+.003*lock+.0027*wisps);
+          float ears = smoothstep(.064,.076,abs(head.x))*(1.-smoothstep(.005,.020,h))*smoothstep(-.026,-.005,head.z);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.026,.019,.017)*(1.+lock+.53*wisps), cover*(1.-ears));
+        }
+        if (abs(vPeopleRole-7.) < .5) {
+          vec2 mm = (vMapUv-.5)*40. - vec2(0.,-.51);
+          float r = length(mm);
+          float aa = clamp(fwidth(r)*.52,.23,2.8);
+          float iris = 1.-smoothstep(6.28-aa,6.28+aa,r);
+          float pupil = 1.-smoothstep(2.8-aa,2.8+aa,r);
+          float radial = grain(normalize(mm+.0001)*28.);
+          vec3 amber = mix(vec3(.014,.008,.007),vec3(.088,.048,.022),
+            (.75+.35*radial)*bell((r-4.1)/1.3));
+          amber *= 1.-.36*smoothstep(-1.,4.,mm.y);
+          vec3 sclera = vec3(.55,.49,.46)*(1.-.73*smoothstep(4.,14.,r));
+          sclera *= 1.-.53*smoothstep(-1.,3.6,mm.y);
+          vec3 eye = mix(sclera,mix(amber,vec3(.004,.003,.004),pupil),iris);
+          float glint = bell(length(mm-vec2(-1.9,1.8))/.74)
+                       + .33*bell(length(mm-vec2(1.4,1.6))/.64);
+          diffuseColor = vec4(eye+vec3(.89,.92,1.)*glint,1.);
+        }
+        #include <alphatest_fragment>`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (vViewPosition.z < 15.) {
           int part = int(vPeopleRole + .5);
@@ -399,39 +465,119 @@ varying float vPeopleGrey;
           float closeup = 1. - smoothstep(5.,13.,vViewPosition.z);
           float variety = fract(vLook * .61803);
           if (part == 0) {
-            // Corneal reflection only where the dark iris is exposed.
-            vec2 light = (vec2(abs(p.x+.0018)-.031,p.y-eyeHeight-.002) * vec2(740.,810.));
-            float glint = exp(-dot(light,light)) * smoothstep(.03,.32,ambientLightColor.r);
-            diffuseColor.rgb = diffuseColor.rgb * vec3(.58,.92,1.05) + vec3(.012,.012,.013);
-            totalEmissiveRadiance += vec3(.65,.71,.78) * (glint * closeup);
+            // Rest-space millimetres. Vary the brows, skin and creases
+            // across the six sculpts without a camera-facing projection.
+            float x = abs(p.x)*1000.;
+            float y = (p.y-eyeHeight)*1000.;
+            float front = smoothstep(.018,.050,p.z);
+            float age = garment==4 ? .96 : (garment==2 ? .59 : .11);
+            bool man = garment==0 || garment==2 || garment==4;
+
+            float rough = grain(p.xy*153. + p.z*68.);
+            float footprint = length(fwidth(p))*1000.;
+            float skinDetail = 1.-smoothstep(.6,2.8,footprint);
+            float temple = bell((x-54.)/19.) * bell((y+26.)/22.);
+            float cheek = bell((x-43.)/12.) * bell((y+31.)/16.);
+            float socket = bell((x-31.)/17.) * bell((y-1.)/14.);
+            float orbital = bell((x-32.)/16.) * bell((y+9.)/3.);
+            float nape = (1.-smoothstep(-126.,-90.,y))*(1.-smoothstep(.03,.076,p.z));
+            vec3 base = diffuseColor.rgb;
+            base*=1. - .09*temple-.22*nape-.24*socket*front;
+            base*=vec3(1.)+front*(cheek*vec3(.064,-.03,-.04)
+              + orbital*vec3(.01,-.15,-.16));
+            if (front>0. && x>8. && x<62. && y>8. && y<36.) {
+              float arch = 18.6 + 2.9*bell((x-40.)/13.) - 4.*bell((x-59.)/6.)
+                + 1.8*sin(float(garment)*1.68+p.x*19.);
+              float thickness = (man ? 3.76 : 3.32)*(1.-.75*smoothstep(37.,59.,x));
+              float u = y-arch;
+              float rake = mix(.17,1.44,smoothstep(12.,46.,x));
+              float strands = grain(vec2(x*1.45-u*rake-.05*u*u,u*.18));
+              strands+=.43*grain(vec2(x*.94-u*rake*.46,.22*u));
+              float roots = bell((u+.74*strands)/thickness) * smoothstep(8.5,20.,x+.98*strands)
+                *(1.-smoothstep(42.,59.,x));
+              base=mix(base,vec3(.033,.027,.023),min(.97,roots*((man?1.02:.90)+.31*strands)));
+            }
+            float mandible = smoothstep(65.,110.,-y) * smoothstep(5.,52.,x);
+            float cheekLight = bell((x-36.)/17.)*bell((y+19.)/11.);
+            float softFold = bell((y-6.8+.021*(x-32.)*(x-32.))/1.24)*bell((x-32.)/12.);
+            base *= 1. + front*(.064*cheekLight-.11*mandible-.17*softFold);
+            float crease = y + 8.1 - .013*(x-34.)*(x-34.);
+            float smile = x-18.+.49*(y+45.);
+            float under = bell((crease+.34*rough)*.87)*bell((x-33.)/14.);
+            float foldLine = bell(smile*.72)*bell((y+61.)/17.);
+            base*=1.-front*skinDetail*((.13+.37*age)*under+.31*age*foldLine);
+            if (age>.3 && front>0.) {
+              float bend=y+.65*rough-1.34*sin(x*.124);
+              float wrinkle=bell((bend-35.)/.74)+bell((bend-43.)/.84);
+              base*=1.-.20*wrinkle*age*skinDetail*bell(x/39.);
+            }
+            // Highlights and soft shadow on the nasal wings, orbital fold,
+            // philtrum and lip. Pigment is attached to the head vertices.
+            float scale = 120./(garment==0 ? 113. : garment==2 ? 114. : garment==4 ? 116. : garment==1 ? 108. : 110.);
+            float dy = y*scale - 4.15*smoothstep(14.,66.,-y);
+            float sideNose = bell((x-18.2)/3.6) * bell((dy+42.)/6.);
+            float ridge = bell((x-10.6)/5.) * bell((dy+23.)/15.);
+            float tip = bell(x/6.)*bell((dy+39.)/5.6);
+            float ala = bell((x-14.2)/3.9) * bell((dy+42.)/3.4);
+            float bridge = bell(x/4.6)*bell((dy+25.)/13.);
+            float pit = bell((x-10.)/4.3)*bell((dy+47.-.28*(x-10.))/2.1);
+            float brow = bell((x-29.)/17.)*bell((dy-11.)/6.);
+            float alarFold = bell((x-20.5+.14*(dy+43.))*.76) * bell((dy+42.)/5.);
+            float bevel = bell((x-32.)/12.)*bell((y+7.)/2.3);
+            base*=1.+front*(.06*bridge+.10*brow+.13*bevel-.17*alarFold-.15*sideNose-.11*ridge-.62*pit);
+            base+=front*vec3(.056,.050,.049)*(tip+.83*ala);
+            float lip = bell((dy+75.)/1.5)*bell((x-7.)/8.);
+            float shine = .82+grain(p.xy*vec2(800.,280.));
+            base+=front*vec3(.043,.034,.033)*shine*lip;
+            diffuseColor.rgb = base;
+            vec2 skin = p.xy + p.z * vec2(.41,.22);
+            float pores = grain(skin*1040.) * (1.-smoothstep(.0004,.002,length(fwidth(p))));
+            diffuseColor.rgb *= 1. + .21*pores + .12*grain(skin*145.)+.044*grain(skin*57.);
+            vec3 viewDir = normalize(vViewPosition);
+            vec3 h = normalize(viewDir+vec3(-.34,.66,.76));
+            totalEmissiveRadiance += vec3(.071,.063,.059)*pow(max(0.,dot(normal,h)),27.)
+              *smoothstep(.0,.35,ambientLightColor.r)*closeup;
           }
           if (part == 1) {
-            ${faces ? `
-            // A skin UV square is rotated clockwise on MPFB's base mesh.
-            vec2 uv = ((vMapUv*1344.-faceTile.xy)/faceTile.z-vec2(.75,.375))*4.;
-            vec2 bounds = min(uv,1.-uv);
-            float blend = smoothstep(.005,.065,min(bounds.x,bounds.y)) * smoothstep(1.50,1.55,p.y);
-            vec2 sampleAt = vec2(uv.x,(uv.y+faceTile.w)/3.);
-            vec3 detail = texture2D(portraits,sampleAt).rgb;
-            diffuseColor.rgb = mix(diffuseColor.rgb, detail*vPeopleTint, blend*closeup);
-            float lipstick = bell((uv.x-.635)/.045)*bell((uv.y-.566)/.075)*closeup;
-            diffuseColor.rgb *= 1. - vec3(.08,.39,.30) * lipstick * (.46+.53*variety);
-            ` : ''}
             complexion(diffuseColor.rgb);
+            // The upper neck joins the newly sculpted jaw. Compensate
+            // for the older skin atlas's baked-in neck shadow.
+            float neck = smoothstep(1.385,1.525,p.y);
+            bool tailored = garment==1 || garment==2 || garment==5;
+            vec3 neckLight = tailored ? vec3(1.33,1.31,1.49) : vec3(1.12,1.08,1.16);
+            diffuseColor.rgb *= mix(vec3(1.),neckLight,neck);
           }
           if (part == 2) {
             vec2 root = vec2(p.x + p.z*.61 + .014*sin(34.*p.y+18.*p.x),p.y);
             float lock = grain(root*vec2(218.,40.));
             float fibre = grain(root*vec2(975.,60.))*(1.-smoothstep(.001,.004,length(fwidth(p))));
-            diffuseColor.rgb *= 1. + (.83*lock + .75*fibre)*closeup;
-            totalEmissiveRadiance += strandSheen(normal, normalize(vViewPosition)) * (.85 + lock);
+            float comb = p.x+.49*p.z+.036*sin(23.*p.y+13.*p.x);
+            float parting = grain(vec2(490.*comb,38.*p.y));
+            float glint = smoothstep(.028,.092,p.y-eyeHeight)*bell((p.z-.048)/.06);
+            diffuseColor.rgb *= 1. + (.78*lock + .69*fibre+.32*parting)*closeup;
+            diffuseColor.rgb += vec3(.017,.013,.011)*glint*(1.+lock+.48*parting);
+            if (garment == 4) {
+              float temple = smoothstep(.037,.079,abs(p.x)) * smoothstep(.006,.042,eyeHeight+.047-p.y);
+              diffuseColor.rgb += vec3(.048,.046,.041)*temple*(1.+lock);
+            }
+            totalEmissiveRadiance += strandSheen(normal, normalize(vViewPosition)) * (1.12 + lock + .26*parting);
+          }
+          if (part == 6 && garment == 4 && p.z > .056) {
+            float width = min(.029,.014+.085*(1.44-p.y));
+            float edge = abs(p.x) - min(width, p.y-1.144);
+            vec3 silk = vec3(.073,.021,.032) * (1.+.19*sin(291.*(p.y-.52*p.x)));
+            silk += vec3(.37,.31,.24) * bell((p.y-1.216)/.002);
+            diffuseColor.rgb = mix(diffuseColor.rgb, silk, 1.-smoothstep(-.002,.002,edge));
+          }
+          if (part == 5 && (garment == 0 || garment == 5)) {
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.54,.52,.47), 1.-smoothstep(.017,.022,p.y));
           }
           if (part == 3 || part == 4 || (part == 6 && garment == 1)) {
             fabricDetail(diffuseColor.rgb,normal);
             float filterWidth = length(fwidth(p));
             float textile = (1.-smoothstep(.004,.015,filterWidth))*closeup;
             // Woven shirting follows the rest pose. Staff retain their assigned uniform colours.
-            if (part == 3 && vLook < ${LOOKS}. && garment < 3 && variety > .57) {
+            if (part == 3 && vLook < ${LOOKS}. && garment == 2 && variety > .57) {
               vec2 weave = vec2(p.x+.7*p.z,p.y+.08*p.z) + .003*sin(32.*p.xy);
               vec2 repeatUV = fract(weave/.052)-.5;
               float stripe = bell(repeatUV.x*7.) + .77*bell(repeatUV.y*7.);
@@ -443,6 +589,15 @@ varying float vPeopleGrey;
               float button = 1.-smoothstep(.005,.008,d);
               diffuseColor.rgb *= 1. + textile*(.25*fold((abs(p.x)-.017)/.003)-.42*bell((d-.008)/.003));
               diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.17,.116,.08),textile*button);
+            }
+            if (part == 3 && garment == 1 && p.z > .012) {
+              float v = abs(p.x) - .252*(p.y - 1.246);
+              diffuseColor.rgb *= 1.-textile*.28*bell((v-.003)/.003);
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.75,.707,.634), 1.-smoothstep(-.003,.001,v));
+            }
+            if (part == 3 && garment == 2) {
+              float rib = smoothstep(1.45,1.46,p.y);
+              diffuseColor.rgb *= 1.+rib*(.13*cos(870.*p.x)*textile-.24);
             }
             if (part == 4 && garment != 3) {
               float seam = abs(p.z+.011)/.0045;
@@ -470,7 +625,7 @@ varying float vPeopleGrey;
 function soleComponent(data, i, x) {
   return data[i]*x + data[i+2]*.046 + data[i+3];
 }
-export function footContacts(THREE, anim, left, right) {
+export function footContacts(THREE, anim, left, right, joints) {
   const { data, width } = library(THREE, true)[0].bones.image;
   const stride = width * 4, n = anim[0] % 100, start = Math.floor(anim[0] / 100);
   const t = anim[2] + crowdClock.value * anim[3], f = (t - Math.floor(t)) * n;
@@ -484,6 +639,18 @@ export function footContacts(THREE, anim, left, right) {
       point.setComponent(k, lo + u*(soleComponent(data, i+b*stride, x) - lo));
     }
   }
+  if (!joints) return;
+  for (let j = 0; j < joints.length; j++) {
+    const name = silhouetteBones[j], rest = REST[name];
+    const x = rest.x, y = rest.y + (name === 'head' ? .105 : 0), z = rest.z;
+    for (let k = 0; k < 3; k++) {
+      const i = start*stride + BONE_INDEX[name]*12 + k*4;
+      const lo = i+a*stride, hi = i+b*stride;
+      const l = data[lo]*x + data[lo+1]*y + data[lo+2]*z + data[lo+3];
+      const h = data[hi]*x + data[hi+1]*y + data[hi+2]*z + data[hi+3];
+      joints[j].setComponent(k, l + u*(h-l));
+    }
+  }
 }
 
 export const modelFor = hash => hash % crowdModels.length;
@@ -495,11 +662,12 @@ export function lookOf(modelIndex, hash, { street = false } = {}) {
   return { row, look: street && hasStreet ? streetLook(m, row, L) : L };
 }
 
-// A shared material and batched near/far meshes. Street indices address only streetModels;
-// the seated driver keeps the stock rig and hand placement.
-export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = false, street = false } = {}) {
+// Street indices address streetModels. In the absence of the street bundle
+// use the original driver slot, rather than the first visitor fallback.
+export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = false, street = false, driver = false } = {}) {
+  if (driver) street = hasStreet;
   const entry = library(THREE, street)[modelIndex], { model, geometry: near, far: farGeo } = entry;
-  const material = rigid ? entry.rigid : entry.material;
+  const material = driver ? entry.driver ?? entry.rigid : rigid ? entry.rigid : entry.material;
   const tints = tintNames.map(() => new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));
   const look = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
   const anim = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);

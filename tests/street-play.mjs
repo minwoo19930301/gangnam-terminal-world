@@ -12,8 +12,11 @@ try {
   browser = await chromium.launch({ channel:process.env.BROWSER_CHANNEL || 'chromium', args:['--use-angle=metal','--ignore-gpu-blocklist','--enable-gpu'] });
   const page = await browser.newPage({viewport:{width:1180,height:744}});
   const errors = [];
-  let roadScan = false;
-  page.on('response', r => { if (r.url().endsWith('/asphalt_02_diff_1k.jpg') && r.ok()) roadScan = true; });
+  const roadMaps = new Set(['aggregate.jpg','repairs.jpg']);
+  page.on('response', r => {
+    const url = new URL(r.url());
+    if (url.pathname.includes('/textures/roads/') && r.ok()) roadMaps.delete(url.pathname.split('/').pop());
+  });
   page.on('pageerror', e => { errors.push(e.message); console.error(e); });
   page.on('console', m => { if (m.type()==='error') { errors.push(m.text().slice(0,400)); console.error(m.text().slice(0,400)); }});
   const key = k => page.keyboard.press(k);
@@ -55,8 +58,8 @@ try {
     }
     return {version, strength, texture, samples};
   });
-  console.log('outdoor materials',roadScan,surface);
-  assert.ok(roadScan && surface.texture && surface.strength > 0 && surface.version > 1,'daylit outdoor materials');
+  console.log('outdoor materials',roadMaps,surface);
+  assert.ok(roadMaps.size === 0 && surface.texture && surface.strength > 0 && surface.version > 1,'daylit outdoor materials');
   assert.ok(surface.samples.every(n=>n>100),'tree/building shade, tyre wear and road edges');
   await photo('street');
   await key('Digit5');

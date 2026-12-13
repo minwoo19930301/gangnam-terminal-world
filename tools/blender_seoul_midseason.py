@@ -1,10 +1,8 @@
-"""Build the base meshes for Seoul spring/autumn pedestrians with Blender 4.3+.
-Run from the repository: blender -b -t 2 --factory-startup --python-exit-code 1 \
-  --python tools/blender_seoul_midseason.py -- [--blend /tmp/seoul-midseason.blend]
+"""Garment, atlas packing and .blend helpers for blender_banpo_commuters.
 
-The repo's Minjun CC0 MakeHuman anatomy, jeans, shoes and light jacket are the base.
-Unlike the old painted winter people, parts/UV islands assign material roles explicitly,
-and no existing winter polygons are edited into a close-fitting garment.
+The legacy v1 exporter at the end requires the older MPFB-based Minjun
+bundle. The current player has a different topology and texture layout.
+Use blender_banpo_commuters.py to rebuild the current street characters.
 """
 import argparse
 import collections
@@ -774,7 +772,7 @@ def geometry(fit, far):
     return items,indices
 
 
-def save_blend(models, image, dest):
+def save_blend(models, image, dest, sculpted=False):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
     material=bpy.data.materials.new("Shared CC0 source atlas (game adds wardrobe tints)"); material.use_nodes=True
@@ -785,6 +783,15 @@ def save_blend(models, image, dest):
     nt.links.new(node.outputs["Alpha"],bsdf.inputs["Alpha"])
     bsdf.inputs["Roughness"].default_value=.8
     image.pack()
+    if sculpted:
+        head=bpy.data.materials.new("Seoul • sculpted skin")
+        head.use_nodes=True
+        nodes=head.node_tree
+        paint=nodes.nodes.new("ShaderNodeVertexColor")
+        paint.layer_name='Face color'
+        skin=nodes.nodes.get("Principled BSDF")
+        nodes.links.new(paint.outputs["Color"],skin.inputs["Base Color"])
+        skin.inputs["Roughness"].default_value=.64
     for i,(fit, levels) in enumerate(models):
         for lod,(v,ix) in enumerate(levels):
             name=fit[0]+(" • close" if not lod else " • distance")
@@ -792,6 +799,21 @@ def save_blend(models, image, dest):
             mesh.from_pydata([to_bl(q[0]) for q in v],[],[ix[k:k+3] for k in range(0,len(ix),3)],shade_flat=False)
             mesh.update()
             mesh.materials.append(material)
+            if sculpted:
+                mesh.materials.append(head)
+                color=mesh.color_attributes.new(name='Face color',type='BYTE_COLOR',domain='POINT')
+                blink=mesh.attributes.new("Blink mm","FLOAT","POINT")
+                color=mesh.color_attributes['Face color']
+                for j,item in enumerate(v):
+                    if item[3]==0:
+                        rg,bt=(round(c*65535) for c in item[2])
+                        color.data[j].color_srgb=(rg//256/255,rg%256/255,bt//256/255,1)
+                        blink.data[j].value=(bt%256-128)/16
+                    elif item[3]==7:
+                        d=40*math.hypot(item[2][0]-.5,item[2][1]-.5)
+                        color.data[j].color_srgb=(.19,.12,.09,1) if d<6.4 else (.86,.82,.77,1)
+                for poly in mesh.polygons:
+                    if v[poly.vertices[0]][3] in (0,7):poly.material_index=1
             mesh.normals_split_custom_set_from_vertices([to_bl(q[1]) for q in v])
             uv=mesh.uv_layers.new(name="Street Atlas")
             roles=mesh.attributes.new("Fabric role","INT","POINT")
@@ -825,6 +847,9 @@ def body_pack(items, indices, stream):
 
 
 def main():
+    with (HERO / 'hero.json').open() as f:
+        if 'head_vertices' in json.load(f)['minjun']['built']:
+            raise SystemExit('Use blender_banpo_commuters.py for the current street cast.')
     load_base()
     ap=argparse.ArgumentParser()
     ap.add_argument("--blend",type=Path)

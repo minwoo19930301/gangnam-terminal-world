@@ -17,12 +17,14 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
   const spec = driveSpec(kind);
   const meshes = fleetInstances(THREE, kind, 1, { separateWheels: true, level: 2 });
   const [paint, trim, wheels] = meshes;
-  const body = isCarBody(kind) ? carGeometries(THREE, kind, 2) : null, lamps = carMaterials(THREE).ownTrim();
+  const body = isCarBody(kind) ? carGeometries(THREE, kind, 2) : null;
+  const surfaces = carMaterials(THREE), lamps = surfaces.ownTrim();
+  let glass;
   trim.setColorAt(0,plateColor(kind,plateSeed,new THREE.Color()));
   trim.material = lamps;
   if (body) {
     wheels.material = lamps;
-    const glass = new THREE.InstancedMesh(body.glass, carMaterials(THREE).glass, 1);
+    glass = new THREE.InstancedMesh(body.glass, surfaces.glass, 1);
     glass.name = kind + ' glass'; glass.renderOrder = 2; meshes.push(glass);
   }
   wheels.count = 4;
@@ -39,7 +41,7 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
     m.userData.lod = undefined;   // always the near wheels: the camera is a few metres away
     group.add(m);
   }
-  const beam = body ? headlampGlow(THREE, body, carMaterials(THREE)) : null;
+  const beam = body ? headlampGlow(THREE, body, surfaces) : null;
   if (beam) group.add(beam);
   scene.add(group);
 
@@ -93,12 +95,13 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
       wheels.setMatrixAt(i, W);
     }
     wheels.instanceMatrix.needsUpdate = true;
+    if (glass) glass.material = v.driven ? surfaces.occupiedGlass : surfaces.glass;
     // A car nobody drives has its lamps off (the player's car parked at night).
     const L = lamps.userData.lamps, c = v.controls, vx = v.ph.vx;
     L.uLampsOn.value = v.driven ? 1 : 0;
     L.uBrake.value = v.driven && (c.brake > 0.05 || (c.throttle < 0 && vx > 0.6)) ? 1 : 0;
     L.uReverse.value = v.driven && vx < -0.2 ? 1 : 0;
-    if (beam) { const n = v.driven ? carMaterials(THREE).night.value : 0; beam.visible = n > 0.02; beam.material.opacity = 0.85 * n; beam.userData.glare.opacity = n; }
+    if (beam) { const n = v.driven ? surfaces.night.value : 0; beam.visible = n > 0.02; beam.material.opacity = 0.85 * n; beam.userData.glare.opacity = n; }
   };
   v.render();
   v.dispose = () => { scene.remove(group); };
