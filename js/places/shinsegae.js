@@ -3353,16 +3353,56 @@ export function build(K) {
         const [U,V]=at(-.405*L,W*.18,0);
         draw(U,V,.013,.013,trayH(U)+.095,.005,0x292e2a);
       };
-      for(const [i,c] of [0,2,3,5].entries())for(let j=0;j<2;j++){
+      for(const [i,c] of [0,2,3,5].entries())if(c!==2)for(let j=0;j<2;j++){
         fish(j*.075-.02,-1.76+c*.704-.174+j*.29,.62-j*.065,.077,
           [.20,-.17,.24,-.12][i],i===2?0xa39679:0x58757a,i===2?0xd8c1ac:0xbecac1);
       }
+      // Existing ice trays: ribbonfish have a long tapered, reflective side;
+      // abalone are low, asymmetric shells with a line of breathing holes.
+      const ribbonV=-1.76+2*.704;
+      for(let j=0;j<3;j++){
+        const v0=ribbonV-.19+j*.172;
+        const spine=[[-.40,.005,.019],[-.24,.021,.038],[-.04,.035,.061],
+          [.16,.027,.049],[.29,.018,.032],[.40,.004,.009]];
+        const strip=spine.map(([U,shift,w])=>{
+          const V=v0+shift*(j===1?-1:1);
+          return [surface(U,V-w,trayH(U)+.017),surface(U,V,trayH(U)+w*.40+.024),
+            surface(U,V+w,trayH(U)+.016)];
+        });
+        for(let k=0;k<strip.length-1;k++){
+          const [s0,r0,t0]=strip[k],[s1,r1,t1]=strip[k+1];
+          K.quad(0x7f989e,[s0,r0,r1,s1],[0,1,0]);
+          K.quad(k%2?0xc7d5d3:0xaebfc5,[r0,t0,t1,r1],[0,1,0]);
+        }
+        draw(-.356,v0+.009,.014,.014,trayH(-.356)+.050,.007,0x262d30);
+      }
       const shells=[];
-      for(const c of [1,4])for(let i=0;i<7;i++){
-        const du=-.25+(i%3)*.224,dv=-1.76+c*.704+Math.floor(i/3)*.175-.17;
+      for(let i=0;i<7;i++){
+        const du=-.25+(i%3)*.224,dv=-1.76+1*.704+Math.floor(i/3)*.175-.17;
         const [x,z]=P(u+du,v+dv);shells.push([x,y+trayH(du)+.048,z,[0xcdb398,0x9c7f65,0xe0ccae][i%3]]);
       }
       K.stockEllipsoids('신세계 마켓 · 수산 얼음 트레이 조개',{rx:.073,ry:.055,rz:.058,seg:7,rings:4},shells);
+      const abaloneV=-1.76+4*.704,holes=[];
+      for(let j=0;j<6;j++){
+        const U=-.23+(j%3)*.22,V=abaloneV+(j<3?-.128:.115);
+        const ring=(r,h)=>Array.from({length:10},(_,i)=>{
+          const a=i*PI/5,dx=Math.cos(a)*.110*r*(1+.23*Math.sin(a)),dz=Math.sin(a)*.076*r;
+          return surface(U+dx,V+dz,trayH(U+dx)+h);
+        });
+        const rim=ring(1,.018),cap=ring(.75,.060),tip=ring(.30,.075);
+        const tones=[0x5b6854,0x6b5f4d,0x73765a,0x82725b];
+        for(let i=0;i<10;i++){
+          const k=(i+1)%10;
+          K.quad(tones[(i+j)%4],[rim[i],cap[i],cap[k],rim[k]],[0,.8,0]);
+          K.quad(tones[(i+j+1)%4],[cap[i],tip[i],tip[k],cap[k]],[0,1,0]);
+          K.quad(tones[(j+2)%4],[tip[i],surface(U,V,trayH(U)+.08),tip[k],tip[k]],[0,1,0]);
+        }
+        for(let i=0;i<4;i++){
+          const du=U-.061+i*.032,dv=V-.041+Math.abs(i-1.5)*.009;
+          holes.push([...surface(du,dv,trayH(du)+.062),0x2c3229]);
+        }
+      }
+      K.stockEllipsoids('신세계 마켓 · 전복 껍질 숨구멍',{rx:.007,ry:.003,rz:.007,seg:5,rings:3},holes);
       for(const [a,b] of [[.36,-.91],[.32,1.2]])
         cyl(u+a,v+b,y+trayH(a)+.009,.054,.035,0xd3ae4e,false,10);
       draw(.14,-1.49,.045,.76,1.268,.261,0x222527);
@@ -3371,7 +3411,7 @@ export function build(K) {
       for(const c of [0,2,4]){
         const V=-1.76+c*.704+.19;
         draw(.327,V,.018,.153,.818,.092,0x373d3d);
-        sign(c===4?'조개':'선어',u+.341,v+V,y+.872,'E',.14,.055,{bg:'#373d3d',fg:'#ece8d9',bold:false});
+        sign(c===4?'전복':c===2?'갈치':'선어',u+.341,v+V,y+.872,'E',.14,.055,{bg:'#373d3d',fg:'#ece8d9',bold:false});
       }
     }
     function marketCheeseCase(u,v){
