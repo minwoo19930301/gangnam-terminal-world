@@ -1508,7 +1508,7 @@ export function build(K) {
     }
     for(const [u,v] of [[59,56],[65,56],[61,82],[67,82]])lperson(u,v,6,{sit:true,shirt:0x53615b});
     });
-    lzone('할리스 · 푸드스테이션','2F','카페',56,52,71.4,58,6,11,4);
+    lzone('할리스 · 푸드스테이션','2F','카페',56,52,71.4,58,6,10.15,4); // ends under the roof car park slab (8.4 after the 1.8 m drop)
     });
     furnish(() => {
     // Cluster the retained forty travellers away from the trace cameras, with
