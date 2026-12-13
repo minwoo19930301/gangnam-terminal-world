@@ -300,6 +300,7 @@ for i,col in enumerate(['rose','fern','blue','cream']):
         book.box(x-.002,.17,.819,.041,.002,.019,'paper')
         book.box(x-.002,.172,.819,.023,.001,.003,'ink')
     book.save()
+runpy.run_path(str(directory/'home_bar.py'))['add_goblets']()
 runpy.run_path(str(directory/'memo_boards.py'))['add_boards']()
 # Leave the native file open on both editable endcaps.
 from mathutils import Euler
