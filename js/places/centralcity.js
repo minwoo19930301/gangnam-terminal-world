@@ -1807,6 +1807,27 @@ function buildPlace(K,facadeGround=relief) {
     const ds=face==='N'?-.026:face==='S'?.026:0,dt=face==='W'?-.026:face==='E'?.026:0;
     lsign(cell.name==='시즈니크'?'SEASONIQUE':cell.name,s+ds,t+dt,YB1+1.35,.45,.30,face,{bg:'#151718',fg:'#f3efe5',font:SERIF,bold:false,pxPerM:320});
   };
+  const spHangwa=(r)=>{
+    const [a,b,c,d]=spBounds(r),w=c-a,l=d-b;
+    if(w<.25||l<.36)return;
+    const s=(a+c)/2,t=(b+d)/2,y=YB1+.81;
+    const span=Math.min(w-.08,.66),length=Math.min(l-.08,.88);
+    const colors=[0xd4a369,0x70513b,0xbaa069];
+    for(let tray=0;tray<3;tray++){
+      const z=t+(tray-1)*length/3;
+      lbox(s,z,span,length/3-.025,y,.014,0x30312c,{solid:false});
+      for(let j=0;j<2;j++)for(let i=0;i<3;i++){
+        const u=s+(i-1)*span/3,v=z+(j-.5)*length/8;
+        const sw=Math.min(.115,span*.26),tw=Math.min(.074,length*.1);
+        lbox(u,v,sw,tw,y+.014,.036,colors[tray],{solid:false});
+        for(let k=0;k<6;k++){
+          const du=Math.sin(k*2.399+i)*sw*.36,dv=Math.cos(k*2.399+j)*tw*.36;
+          lbox(u+du,v+dv,.010+k%3*.003,.006,y+.049,.004,
+            (tray===1?[0xbc8b4e,0xc7a775,0x9b7947]:[0xf6d8a3,0x50382b,0x9f7d53])[k%3],{solid:false});
+        }
+      }
+    }
+  };
   const spCanele=(r)=>{
     const [s0,t0,s1,t1]=spBounds(r),ds=s1-s0,dt=t1-t0;
     if(ds<.34||dt<.34)return;
@@ -2092,10 +2113,10 @@ function buildPlace(K,facadeGround=relief) {
     }
     const chefStage=cell.name==='깰끄쇼즈 / 르솔레이 / 아우치+터치';
     const cake=cell.name==='키친205'||cell.name==='쇼토';
-    const seasonalFruit=cell.name==='시즈니크',canele=cell.name==='크라눌레';
+    const seasonalFruit=cell.name==='시즈니크',canele=cell.name==='크라눌레',hangwa=cell.name==='한과미의식';
     if(retail){
       if(caseRect){BPrism(caseRect,YB1,.9,{tex:'wood',color:0xd3c6af});for(let j=0;j<4;j++)BPrism(caseRect,YB1+.9+j*.4,.04,0xe6dcc9,false);}
-    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake&&!seasonalFruit&&!canele,!cake&&!chefStage&&!seasonalFruit&&!canele,undefined,chefStage);
+    }else if(caseRect)spVitrine(caseRect,index,!chefStage&&!cake&&!seasonalFruit&&!canele&&!hangwa,!cake&&!chefStage&&!seasonalFruit&&!canele&&!hangwa,undefined,chefStage);
     if(cell.name==='어나더팜'&&caseRect){
       const [a,b,c,d]=spBounds(caseRect),[x,z]=P((a+c)/2,(b+d)/2);
       anotherPalmEdition(K,x,YB1+1.155,z,F[face]+PI);
@@ -2110,6 +2131,7 @@ function buildPlace(K,facadeGround=relief) {
       }else{
         if(seasonalFruit)spSeasonalFruit(caseRect);
         if(canele)spCanele(caseRect);
+        if(hangwa)spHangwa(caseRect);
         spCounterStand(cell,caseRect,face);
       }
     }
