@@ -92,7 +92,12 @@ export function gardenReference(x,z,ground) {
       (1-blend(26+3*curve,29+1.2*curve,across));
     const link=blend(188,196,along)*(1-blend(221,228,along))*
       blend(0,6,across)*(1-blend(20,26,across));
-    reference=mix(reference,hotelBase-terminalSurveyHeight,Math.max(wing,entrance,atrium,link));
+    // The survey records the 2F garden deck (along 202.6..210.25, across
+    // 19..38.45) as ground. Its lane below stays on the same 1F datum. Stop
+    // before the nodes of service road 593858532, which keep their grade.
+    const gallery=blend(198,202.6,along)*(1-blend(210.25,212.5,along))*
+      blend(19,23,across)*(1-blend(38.45,41.5,across));
+    reference=mix(reference,hotelBase-terminalSurveyHeight,Math.max(wing,entrance,atrium,link,gallery));
     // Pavement kept inside the west wall stays under the roof deck (9 m above 1F).
     if (across>-99.5 && across<-80 && along>169 && along<204.2)
       reference=Math.min(reference,hotelBase-terminalSurveyHeight+8.6);
