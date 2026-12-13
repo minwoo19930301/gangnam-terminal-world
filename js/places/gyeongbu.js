@@ -2074,11 +2074,15 @@ export function build(K) {
     // Smooth plaster follows the actual diagonal, independent of the rectangular shop grid.
     const diagonal=[[44.5,36],[64.5,10],[71.5,14],[51.5,40]].map(q=>W(...q));
     const cove=Array.from({length:48},(_,k)=>W(10+6*Math.cos(k*PI/24),90+3*Math.sin(k*PI/24)));
-    K.hpoly('gb_acoustic',poly,y+2.85,false,[...holes(poly,0),diagonal,cove]);
+    // The bay inside the west door is its own face: the station page, which keeps only faces near that door,
+    // then still shows the food hall's ceiling through it. Same tiles and height; the cove stays a hole in it.
+    const westBay=rect(0,74,26,102);
+    K.hpoly('gb_acoustic',poly,y+2.85,false,[...holes(poly,0),diagonal,westBay]);
+    K.hpoly('gb_acoustic',westBay,y+2.85,false,[cove]);
     K.hpoly(0xf1f0eb,diagonal,y+3.12,false);K.hpoly(0xf4f2ee,cove,y+3.2,false);
     b1CeilingVoids=[...holes(poly,0),diagonal,cove].map(p=>p.map(q=>toL(...q))).concat([[[0,118],[52,118],[52,159],[0,159]],[[28,112],[52,112],[52,118],[28,118]],[[58,80],[75.7,80],[75.7,112],[58,112]]]);
-    // The west connection stays open: the station job owns the hall beyond it.
-    K.slab(rect(-2,84,0,92),y,{mat:{tex:'marble',color:0xc9ceca,gloss:.5},under:false});
+    // The west connection stays open: the station owns the granite vestibule and hall beyond it (J_GB_ST_WEST
+    // builds both on either page), so no floor of ours lies under its vestibule.
     for(const v of [84,92]){lbox(-.32,v,y,1.3,.12,2.6,0xc8d0cb);for(let h=.45;h<2.6;h+=.5)lbox(-.32,v-.075,y+h,1.2,.03,.025,0x9daaa7,{solid:false});}
     lbox(0,88,y+2.75,.23,8,.27,0xadb5b7,{solid:false});lbox(-.15,88,y+2.85,.03,8,.07,0xa33a62,{solid:false});lbox(-.15,88,y+2.76,.03,8,.07,0x1f5c96,{solid:false});
     // J2 keeps its exact shared world footprint and -6 m datum.
@@ -2361,6 +2365,8 @@ export function build(K) {
     lstairs(244,6.5,245.25,6.5,{ya:y,yb:y-.6,w:8,steps:5,mat:0xa9aaa6,rails:false});
     K.slab(rect(245.25,2.5,245.75,10.5),y-.6,{mat:0xa9aaa6,under:false,thick:.12});
     lstairs(245.75,6.5,247,6.5,{ya:y-.6,yb:y,w:8,steps:5,mat:0xa9aaa6,rails:false});
+    // Both ends of the dip: a 0.6 m riser closes the end face, so the bottom strip no longer walks out under the store floor.
+    for(const v of [2.5,10.5])lwall(244,v,247,v,y-.6,y,{mat:0xa9aaa6,thick:.05});
     for(let k=0;k<5;k++){
       lquadH(244+k*.25,2.5,244.04+k*.25,10.5,y-k*.12+.012,0x252a2b);
       lquadH(245.96+k*.25,2.5,246+k*.25,10.5,y-.48+k*.12+.012,0x252a2b);
