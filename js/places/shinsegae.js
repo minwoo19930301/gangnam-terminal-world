@@ -3607,11 +3607,63 @@ export function build(K) {
         }else pack(u+w*.115,V,tier[1]+.011,i+2,true);
       }
     }
+    function seoyeonCounter(u,v,w,d){
+      // Operator close-up: a dark fascia between warm metal ribs, with
+      // freestanding menu boards resting on a green-edged glass case.
+      const trim={tex:'metal',color:0xad8760,gloss:.42}, visual={solid:false};
+      box(u,v,w,d,y,.83,{tex:'wood',color:0xb8925d}); // same collision base as the old deli
+      box(u,v,w+.025,d+.025,y+.83,.06,{tex:'marble',color:0xe9debf,gloss:.7},visual);
+      const glass=K.material('ssg_seoyeon_case_glass',new K.THREE.MeshLambertMaterial({
+        color:0xd4eee5,transparent:true,opacity:.17,depthWrite:false,side:K.THREE.DoubleSide
+      }));
+      box(u,v+d*.45,w-.055,.022,y+.89,.326,glass,visual);
+      box(u,v,w-.040,d-.040,y+1.198,.018,glass,visual);
+      box(u,v+d*.46,w-.031,.023,y+1.193,.027,0x466b61,visual);
+      for(const dir of [-1,1])box(u+dir*(w/2-.032),v,.038,d-.037,y+.891,.327,glass,visual);
+      const front=v+d*.29, headerW=w*.95, headerD=d*.20, brass=0x8d6d4d;
+      box(u,front,headerW,headerD,y+2.53,.55,0x272626,visual);
+      box(u,front,headerW+.025,headerD+.022,y+2.44,.095,trim,visual);
+      // Dark service background and a narrow steel strip visible below the sign.
+      box(u,v-d*.455,w*.92,.039,y+1.12,1.33,0x382f29,visual);
+      box(u,v-d*.415,w*.92,.035,y+2.39,.063,{tex:'metal',color:0xada49a,gloss:.68},visual);
+      box(u,front,headerW+.027,headerD+.021,y+3.075,.052,trim,visual);
+      box(u,front+headerD*.5,headerW-.025,.016,y+3.061,.016,{tex:'emit',color:0xffe1ac},visual);
+      for(const s of [-.47,-.24,.23,.47])
+        box(u+s*headerW,front+headerD*.51,.034,.025,y+2.53,.53,trim,visual);
+      sign('서연',u,front+headerD*.62,y+2.682, 'S',Math.min(headerW*.46,1.20),.24,
+        {bg:'#171716',fg:'#fff6e0',bold:false,pxPerM:156});
+      const cardW=Math.min(.39,w*.20), cardDepth=Math.min(.085,d*.14);
+      for(const [s,label,back,fg,h] of [[-.29,'들기름면','#ebdfce','#312a25',.33],[0,'한우찬면','#f2e9dc','#332a22',.29],[.29,'골동비빔면','#673d45','#fff0df',.34]]){
+        const z=v+d*.10, x=u+s*w;
+        box(x,z,cardW+.036,cardDepth,y+1.215,.055,brass,visual);
+        box(x,z-.01,cardW+.018,.026,y+1.24,h,0x2b2726,visual);
+        sign(label,x,z+.009,y+1.243+h*.49,'S',cardW,h-.027,{bg:back,fg,bold:false,pxPerM:202});
+      }
+      // Small original dish studies inside the case; the photograph shows the
+      // cold noodle dish, not exact samples on the shelf or their locations.
+      const r=Math.min(.134,w*.062,d*.19);
+      for(const [i,s] of [[0,-.25],[1,.23]]){
+        const U=u+s*w,V=v+d*.09;
+        cyl(U,V,y+.893,r*.72,.035,0xd1cec3,false,16);
+        cyl(U,V,y+.927,r,.024,0xf4eee3,false,16);
+        cyl(U,V,y+.950,r*.85,.009,0xcba575,false,14);
+        for(let j=0;j<6;j++){
+          const seed=j*Math.PI/3+i*.4,radius=r*(.31+.078*j);
+          for(let k=0;k<7;k++){
+            const a=seed+k*.48,b=a+.48;
+            const uv=(angle,off)=>P(U+Math.cos(angle)*(radius+off),V+Math.sin(angle)*(radius+off)*.89);
+            K.hpoly(j%2?0xdab77a:0xead09b,[uv(a,-.004),uv(a,.004),uv(b,.004),uv(b,-.004)],y+.961,true);
+          }
+        }
+        box(U,V,r*.82,r*.52,y+.967,.018,i?0x373b28:0x8f5c43,visual);
+        box(U+r*.14,V-r*.12,r*.31,r*.35,y+.985,.011,i?0x66523c:0xb28569,visual);
+      }
+    }
     function counter(c,index){
       const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:stockedFits.get(c)??fitFoodCounter(c);
       const sU=Math.max(u0+.35,Math.min(u1-.35,preferred[0])),sV=Math.max(v0+.35,Math.min(v1-.35,preferred[1]));
       const signName=c.name==='건강식품 복합셀'?'정관장 · 건강식품':c.name==='기프트 컨시어지'?'GIFT CONCIERGE':c.name==='팝업'&&c.rect[0]>780?'POP-UP':c.name;
-      if(!['보앤미','발효곳간','비첸향','교토 오니마루','구오 X 여경래','트웰브 원더바'].includes(c.name)&&!(c.zone==='north_deli'&&c.kind==='deli'))
+      if(!['보앤미','발효곳간','비첸향','교토 오니마루','구오 X 여경래','트웰브 원더바','서연'].includes(c.name)&&!(c.zone==='north_deli'&&c.kind==='deli'))
         sign(signName,sU,sV,y+2.25,face,Math.max(.8,Math.min(horizontal?W-.2:D-.2,6.4)),.40,{bg:c.kind==='popup'?'#6f2334':'#3b382d',fg:'#f4e4bd',twoSided:true,pxPerM:120});
       // A retained structural core may consume a tiny schematic cell. Keep its
       // plan sign at that cell, record the exception instead of moving its shop.
@@ -3621,6 +3673,7 @@ export function build(K) {
       }
       const[u,v]=at,wood=c.name==='카멜커피'?0xd9b98a:c.name==='보앤미'?0xc8a77b:c.kind==='wine'?0x493529:c.kind==='deli'?0xb8925d:0x7e6044;
       const darkDeli=c.zone==='north_deli'&&c.kind==='deli', boAndMie=c.name==='보앤미';
+      if(c.name==='서연'){seoyeonCounter(u,v,w,d);return;}
       if(c.name==='비첸향'){beeChengHiang(c);return;}
       if(c.name==='트웰브 원더바'){twelveWonderBar(c);return;}
       if(c.name==='에맥앤볼리오스 / 고디바크레페'){
