@@ -3,6 +3,7 @@ import {placeSingleDetail} from '../interior-architecture/single-detail.js';
 import {arc,bookEdge,bookFloor,bookOrigin,bookAngle,bookPoint,bookRear,cafeFloor,cafeFront,cafePoint,centre,court,plan,rotation,shoeFront,shoeRear,shoeThreshold,westApron,westSides} from './layout.js';
 
 import {bookReadingBay} from '../ypbooks-rotary/reading.js';
+import {bookBestseller} from '../ypbooks-rotary/bestseller.js';
 import {sportsShoeEntry} from '../sports-shoe-rotary/model.js';
 
 export function publicRotary(K,y){
@@ -41,6 +42,7 @@ export function publicRotary(K,y){
   edge([bookEdge[0],...bookRear,bookEdge.at(-1)],0x9f8f74);
   const mid=bookOrigin,point=bookPoint;
   bookReadingBay(K,y);
+  bookBestseller(K,y);
   // Match the square fixture corners. Capsule-shaped hulls on the two
   // display ends projected into the passage between the shelves.
   for(const [l,r,front,back,h] of [[-.69,.69,.36,.99,.8],[-2.47,-1.71,.30,1.01,1.28]]){
