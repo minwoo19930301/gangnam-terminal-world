@@ -189,6 +189,10 @@ export function buildRetailSquare(K) {
   };
   passageSections(eastApproach,[2.66,3.2,4.4,5]).forEach((poly,i)=>
     section(poly,i<2,'고투몰 G2 · 상가 접근로'));
+  // The first covered stretch reads as a shop entrance, not a service corridor: ceiling lights and a guide sign.
+  {const at=d=>[mouth[0]+d*along[0],mouth[1]+d*along[1]],aim=Math.atan2(along[0],along[1]);
+    for(const d of [2.2,6.2,10.2]){const [x,z]=at(d);K.box({x,z,y:F+3.33,w:.16,h:.045,d:1.7,rotY:aim,mat:warm,solid:false});}
+    const [gx,gz]=at(7.2);K.sign('원베일리 스퀘어 · 선큰광장 ↑',{x:gx,z:gz,y:F+2.7,w:2.3,h:.4,rotY:aim+Math.PI,fg:'#f8f4ea',bg:'#384447',pxPerM:125});}
   // Northern outlet meets the existing public mural hall at its open end.
   passageSections([p(1265,126),p(1265,72),p(1265,50)],[4.2,4.2,4.2]).forEach((poly,i)=>
     {section(poly,i===1,'선큰광장 · 공공보행통로');

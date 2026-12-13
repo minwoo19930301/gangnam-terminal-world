@@ -212,7 +212,9 @@ export function build(K){
   // Exact B1 landing of J_ONEBAILEY_G2, already opened by gotomall.
   // After the shared junction point it skirts 반포쇼핑타운 1동's basement (OSM 413280003) around its east end and runs 0.5 m off its south
   // face, because the passage's real bend is not surveyed and the shop basement is real.
-  const passage=[[-289.8764,-36.3812],[-290.8408,-38.9565],[-286.2,-46],[-294.2,-65],[-310.792,-58.735]],passW=[2.8,2.8,2.8,2.8,3.6];
+  // Only the door stub keeps the 2.8 m door width; past the first bend the link is 3.6 m like its last leg
+  // (walls still 0.35 m or more off the shop basement), nearer the 5 m Goto Mall stub and the 4.2 m public walkway.
+  const passage=[[-289.8764,-36.3812],[-290.8408,-38.9565],[-286.2,-46],[-294.2,-65],[-310.792,-58.735]],passW=[2.8,2.8,3.6,3.6,3.6];
   passageSections(passage,passW).forEach((outline,i)=>
     corridor(passage[i],passage[i+1],passW[i+1],'고투몰 · 공공보행통로 연결부',false,outline));
   K.slab(strip([-310,-58],[-326,-61],5),F,{mat:floor});
