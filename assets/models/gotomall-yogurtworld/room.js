@@ -40,9 +40,10 @@ function silhouette(T,key){
       q=[[0,0,0,.032,.46,1.32,0x172f58],[.022,.22,0,.007,.11,.97,blue]];
       for(const z of [-1.06,1.06])q.push([0,-.055,z,.035,.66,.549,0xece7da]);break;
     case 'service':
-      q=[[0,.043,0,.620,.814,.663,white],[0,.846,0,.637,.026,.678,white],[0,.871,.167,.59,.20,.26,white],
-        [-.153,.873,-.132,.211,.008,.211,steel],[.145,.871,-.121,.234,.047,.287,white]];
-      for(const x of [-.174,0,.174])q.push([x,1.07,.165,.119,.008,.119,0x333a3c]);break;
+      q=[[0,.043,0,.620,.814,.663,white],[0,.846,0,.637,.026,.678,white],[-.127,.871,.167,.363,.138,.252,white],
+        [-.153,.873,-.132,.211,.008,.211,steel],[.111,.873,.126,.088,.164,.088,0xeee7d3],
+        [.205,.873,.218,.066,.163,.066,white],[.228,.873,-.159,.119,.042,.156,0x326449]];
+      for(const x of [-.242,-.127,-.012])q.push([x,1.011,.165,.092,.004,.092,0x333a3c]);break;
     case 'counter':
       q=[[0,.044,0,4.080,.857,.719,white],[0,.901,-.003,4.142,.036,.782,white],[-.84,.97,.20,.615,.348,.390,steel],
         [-.84,1.187,-.025,.627,.117,.106,steel],[-1.511,1.116,.009,.292,.178,.069,0x333a3c],[.978,1.34,.119,.344,.015,.274,steel]];break;
@@ -86,7 +87,10 @@ export function placeYogurtWorld(K,P,rotation,y){
     }
   }
   K.phys.addSurface(rect(-2.16,-.01,2.17,6.12),y,{tag:'gotomall'});
-  K.zone({name:'요거트월드 반포고투몰점',floor:'B1',sub:'서편 G-012 · 요거트 아이스크림과 그릭요거트',poly:outline.map(([x,d])=>W(x,d)),y0:y,y1:y+2.82,priority:12});
+  const shopName='요거트월드 반포고투몰점';
+  const [x,z]=W(.15,-2.18),[targetX,targetZ]=W(.02,.25);
+  const mapArrival={x,y,z,yaw:Math.atan2(x-targetX,z-targetZ),pitchDeg:3};
+  K.zone({name:shopName,mapArrival,floor:'B1',sub:'서편 G-012 · 요거트 아이스크림과 그릭요거트',poly:outline.map(([x,d])=>W(x,d)),y0:y,y1:y+2.82,priority:12});
   function from(x,d,tx,td,exterior){
     if(x>=-2.19&&x<=2.18&&d>=0&&d<=6.16)return !exterior||d<=1.58;
     if(exterior)return d<=0||x>2.18&&d<1.54;
@@ -142,4 +146,5 @@ export function placeYogurtWorld(K,P,rotation,y){
     const points=tablePositions.filter(([x])=>x*t>0),x=points[0][0],zs=points.map(p=>p[1]);
     put('tables',[x,0,0],[x-.42,Math.min(...zs)-.73,x+.42,Math.max(...zs)+.73],8.9,10.5,.71,points,points.map(([,d])=>[0,0,d]));
   }
+  return {name:shopName,aliases:['G-012','G012','요거트월드 고투몰점'],floor:'B1',mapDestination:true,...mapArrival};
 }

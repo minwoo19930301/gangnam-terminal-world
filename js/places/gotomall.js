@@ -174,6 +174,10 @@ const EXITS = [
 const LINE = { 3: '#EF7C1C', 7: '#747F00', 9: '#BDB092' };
 // The public unit plates and shop photographs identify these tenants. Chainage
 // is fitted between the gate bays on the three Seoul Facilities Corporation plans.
+const shopEntranceAliases = new Map([
+  ['A-008 애니타임',['ANY TIME']], ['A-144 명플라워',['Myeong Flower']],
+  ['D-086 헤쎄드',['헤쎄드 가방','D086']],
+]);
 const directoryBays = [
   ['B', -285.8, 'B-004', '에메트', 'scarves', '#302e29', '#faf7e7'],
   ['C', -274.6, 'C-006', '앤하우스', 'quilts', '#48423b', '#faf5e9'],
@@ -1580,14 +1584,14 @@ export function build(K) {
     // shop zone (HUD + map)
     const p0 = Lp(loc, 0, 0), p1 = Lp(loc, W, D);
     let mapArrival;
-    if (name === '명플라워' || name === '애니타임') {
+    const entranceAliases = shopEntranceAliases.get(S.num+' '+name);
+    if (entranceAliases) {
       // Look into the public opening from across the aisle, with room to walk forward.
       const [x,z] = P(...Lp(loc,W/2+.32,-4.25));
       const aim = name === '애니타임' ? W/2-.22 : W/2;
       const [targetX,targetZ] = P(...Lp(loc,aim,.45));
       mapArrival = {x,y:FL,z,yaw:Math.atan2(x-targetX,z-targetZ),pitchDeg:-3};
-      const brand = name === '애니타임' ? 'ANY TIME' : 'Myeong Flower';
-      shopArrivals.push({name,aliases:[brand,S.num],floor:'B1',mapDestination:true,...mapArrival});
+      shopArrivals.push({name,aliases:[S.num,...entranceAliases],floor:'B1',mapDestination:true,...mapArrival});
     }
     const zone=K.zone({ name: info.zname || name, floor: 'B1', sub: info.zsub, mapArrival, poly: R(Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])), y0: FL - 0.5, y1: CY, priority: 4 });
     if(S.num && !info.samples && info.fx!=='office') {
@@ -2390,7 +2394,7 @@ export function build(K) {
     K.zone({ name: '화장실 · 수유실', floor: 'B1', sub: '남자 · 여자 화장실', poly: R(u0, Math.min(v0, vBack), u1, Math.max(v0, vBack)), y0: FL - 0.5, y1: CY, priority: 4 });
   }
 
-  placeYogurtWorld(K,P,ROT,FL);
+  shopArrivals.push(placeYogurtWorld(K,P,ROT,FL));
   placeWestCorner(K,P,ROT,FL);
   { // ---- 서편 푸드코트 (west bulge, under the 강남터미널 고가) ----
     const north = [
