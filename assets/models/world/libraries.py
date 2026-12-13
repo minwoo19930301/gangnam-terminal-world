@@ -10,6 +10,7 @@ from mathutils import Vector
 SHELVES = {
     "gotomall-anytime": "고투몰 A-008 · 애니타임",
     "gotomall-g11": "고투몰 · G11 중앙광장 유리문",
+    "daiso-aisle-directory": "다이소 · 게이트별 매장 안내도",
     "daiso-checkout": "다이소 · 셀프계산과 포장 봉투",
     "daiso-homewear": "다이소 · 홈웨어 매대",
     "gotomall-myeong": "고투몰 A-144 · 명플라워",
@@ -224,7 +225,7 @@ def arrange_shelves(gallery, shelves):
         bpy.context.window.scene = previous
 
 
-def link_asset_gallery(world_dir):
+def link_asset_gallery(world_dir, source_paths=None):
     gallery = bpy.data.scenes.get("시설 · 모델 라이브러리")
     if gallery is None:
         gallery = bpy.data.scenes.new("시설 · 모델 라이브러리")
@@ -239,7 +240,7 @@ def link_asset_gallery(world_dir):
                         for part in instance.instance_collection.all_objects if part.library}
     represented = {Path(bpy.path.abspath(lib.filepath)).resolve() for lib in source_libraries}
     added_shelves = []
-    for path in sorted(world_dir.parent.rglob("*.blend")):
+    for path in sorted(world_dir.parent.rglob("*.blend") if source_paths is None else source_paths):
         if world_dir in path.parents or path.resolve() in represented:
             continue
         if path.parent.name.startswith("ssg-"):
