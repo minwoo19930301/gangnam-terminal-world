@@ -217,6 +217,25 @@ export function addExteriorHardware(THREE,k,anchors) {
     patch('trim',-1,...xs(c-.155,c+.025),bY,bY+.030,.008,W);
     patch('lens',-1,...xs(c-.135,c+.005),bY+.007,bY+.024,.010,RED);
   }
+  // The flagship has a separate two-tier repeater just behind the front
+  // wheel, not a bright sticker floating on the door. Same trim/lens batches.
+  if(s.type==='executive'&&lvl){
+    for(const side of [-1,1]) for(const [drop,shorten] of [[.069,0],[.107,.027]]){
+      const z0=k.zD0+.034+shorten,z1=k.zD0+.235-shorten;
+      const strip=(slot,ht,off,color)=>{
+        const row=(t,dy)=>{
+          const z=mix(z0,z1,t);
+          const bevel=.42+.58*Math.min(1,t*6,(1-t)*6);
+          return k.rowAtY(z,k.belt(z)-drop+dy*bevel);
+        };
+        k.patch(parts.get(slot),z0,z1,t=>row(t,-ht),t=>row(t,ht),lvl===2?5:3,1,off,color,side);
+      };
+      strip('matte',.012,.004,BLACK);
+      strip('lens',.007,.007,[.21,.24,.26]);
+      // Clear, unlit guides; the parked and traffic instances don't blink these.
+      strip('metal',.0038,.010,[.36,.39,.42]);
+    }
+  }
   if(!lvl)return;
   const molding = {
     belt:[.035,.012,'metal',GRAY],rubstrip:[.20,.031,'trim',W],rocker:[.27,.041,'trim',W],

@@ -47,6 +47,24 @@ for (const lvl of [0,1,2]){
   assert.equal(rear.size,10,'ten distinct tail-light geometries');
   assert.equal(wheel.size,10,'ten wheel profiles (offset, taper, spoke sweep or face)');
 }
+// On the executive only, the two separate fender lenses face outwards
+// behind the wheel on both sides; the far mesh doesn't spend triangles on them.
+for(const lvl of [0,1,2]){
+  const g=buildCar(CAR_SPECS.executive,lvl), lens=g.parts.get('lens');
+  const sides=[[],[]];
+  for(let i=0;i<lens.count;i++){
+    const [x,y,z]=lens.p.slice(3*i,3*i+3);
+    if(Math.abs(lens.n[3*i])>.8 && Math.abs(x)>.75 &&
+        z>g.anchors.zF-1.42 && z<g.anchors.zF-1.20)
+      sides[x>0?1:0].push(y);
+  }
+  assert.deepEqual(sides[0],sides[1],'mirrored repeater geometry');
+  if(!lvl)assert.equal(sides[0].length,0,'repeater culled in far LOD');
+  else {
+    const y=sides[0].sort((a,b)=>a-b);
+    assert.ok(y.length>=16 && y.some((v,i)=>i && v-y[i-1]>.015),'two separate fender lenses');
+  }
+}
 const ev=carExterior(CAR_SPECS.cityEv);
 assert.equal(ev.nose,'sealed'); assert.equal(ev.valance,'sealed');
 assert.equal(carExterior(CAR_SPECS.familyMpv).flank,'slider');

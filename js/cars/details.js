@@ -206,8 +206,24 @@ export function carBuilder(THREE) {
         const r = k.rowAtY(z, k.belt(z) - 0.15); k.surf(z, r, p, side); k.surfN(z, r, n, side);
         const col = k.liv ? k.liv(z, jC0 + 2) : W;
         const hp = k.doorPre(z, side);
-        parts.get(hp + 'paint').add(box(0.024, 0.03, 0.15), xf(p.x + n.x * 0.008, p.y, p.z, 0, 0, 0), col);
-        parts.get(hp + 'matte').add(box(0.008, 0.05, 0.19), xf(p.x - n.x * 0.001, p.y, p.z, 0, 0, 0), LINE);
+        if(s.type==='executive'){
+          // Stowed flush handle: a narrow perimeter and a paint-matched insert
+          // follow the curved door; no raised pull or false shadow block.
+          const inset=(slot,length,halfH,off,tint)=>{
+            const row=(t,dy)=>{
+              const az=z+(t-.5)*length;
+              const bevel=.68+.32*Math.min(1,8*t,8*(1-t));
+              return k.rowAtY(az,k.belt(az)-.15+dy*bevel);
+            };
+            k.patch(parts.get(hp+slot),z-length/2,z+length/2,
+              t=>row(t,-halfH),t=>row(t,halfH),6,1,off,tint,side);
+          };
+          inset('matte',.199,.018,.0024,LINE);
+          inset('paint',.183,.012,.004,col.map(c=>c*.94));
+        }else{
+          parts.get(hp + 'paint').add(box(0.024, 0.03, 0.15), xf(p.x + n.x * 0.008, p.y, p.z, 0, 0, 0), col);
+          parts.get(hp + 'matte').add(box(0.008, 0.05, 0.19), xf(p.x - n.x * 0.001, p.y, p.z, 0, 0, 0), LINE);
+        }
         if (hp) { // inside the door: an armrest with a pull, and the release lever
           const xi = p.x - side * (k.doorT + 0.025);
           parts.get(hp + 'matte').add(box(0.05, 0.045, 0.42), xf(xi, p.y - 0.1, p.z + 0.22, 0, 0, 0), DASH);
