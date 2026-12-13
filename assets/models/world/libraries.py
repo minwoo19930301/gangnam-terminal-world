@@ -51,6 +51,9 @@ SHELVES = {
     "house-lift-passage": "하우스 오브 신세계 · 호텔 승강기 연결 안내",
     "house-entry-gallery": "하우스 오브 신세계 · 1층 청동 벽과 식재",
     "sweet-garden-soffit": "스위트 가든 · 에스컬레이터 하부",
+    "dessert-plates": "스위트 파크 · 디저트 진열 접시",
+    "ceramic-vault": "스위트 파크 · 곡면 타일 아치",
+    "house-entry-gallery/lounge.blend": "하우스 오브 신세계 · 지하 푸드홀 좌석",
     "sweet-arcade": "스위트 파크 · 디저트 홀 타일 기둥",
     "salt-house-gangnam": "소금집 샌드위치 강남점",
     "intelligentsia-gangnam": "인텔리젠시아 강남 · 커피 바와 오렌지 선반",
@@ -255,7 +258,8 @@ def link_asset_gallery(world_dir, source_paths=None):
             retail = json.loads((path.parent / "camera.json").read_text(encoding="utf-8"))
             label = f"신세계 {retail['floor'].removesuffix('F')}층 · {retail['nativeLabel']}"
         else:
-            label = SHELVES.get(path.stem, SHELVES.get(path.parent.name, path.stem))
+            label = SHELVES.get(path.relative_to(world_dir.parent).as_posix(),
+                                SHELVES.get(path.stem, SHELVES.get(path.parent.name, path.stem)))
         with bpy.data.libraries.load(str(path), link=True, relative=True) as (available, selected):
             selected.collections = sorted(available.collections)
         nested = {child for group in selected.collections for child in group.children_recursive}

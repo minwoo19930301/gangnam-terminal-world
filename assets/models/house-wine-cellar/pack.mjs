@@ -9,10 +9,11 @@ await Promise.all([MeshoptEncoder.ready,MeshoptSimplifier.ready]);
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder});
 const doc=await io.read(source);
 const prim=doc.getRoot().listMeshes()[0].listPrimitives()[0];
+const shades=key==='gallery'?48:90;
 const colors=prim.getAttribute('COLOR_0'),rgba=[];
 for(let i=0;i<colors.getCount();i++){
   colors.getElement(i,rgba);
-  for(let j=0;j<3;j++)rgba[j]=Math.round(Math.sqrt(Math.max(0,rgba[j]))*90)**2/8100;
+  for(let j=0;j<3;j++)rgba[j]=Math.round(Math.sqrt(Math.max(0,rgba[j]))*shades)**2/(shades*shades);
   colors.setElement(i,rgba);
 }
 await doc.transform(weld());
@@ -22,7 +23,7 @@ const index=prim.getIndices(),n=index.getCount();
 const ratio={gallery:.45,wall:.43,desk:.56,island:.48,ceiling:.83}[key];
 if(!ratio)throw Error('Unknown public fitting '+key);
 const [indices]=MeshoptSimplifier.simplifyWithAttributes(Uint32Array.from(index.getArray()),pos.getArray(),3,rgb,3,
-  [.32,.46,.25],null,3*Math.floor(n*ratio/3),.0030);
+  key==='gallery'?[.18,.24,.14]:[.32,.46,.25],null,3*Math.floor(n*ratio/3),key==='gallery'?.009:.0030);
 index.setArray(indices);
 await doc.transform(prune(),quantize({quantizePosition:14}),weld(),reorder({encoder:MeshoptEncoder,target:'size'}));
 doc.createExtension(EXTMeshoptCompression).setRequired(true);

@@ -30,6 +30,13 @@ import {relief} from '../../../js/banpo_relief.js';
 // Scene object (or a uniquely identifying child) -> editable native source.
 // Geometry decoder matrices and decorative LOD offsets live *below* the placement.
 const sources = [
+  ...['SweetCanele','SweetMangoTart','SweetBonbons','SweetCroissant'].map(key=>
+    ['centralcity','B1','sweet-arcade/dessert-plates.blend',key,key]),
+  ['lebon','1F','concourse-jewelry/display-and-seating.blend','강남귀금속타운 · 예물과 목걸이 진열장','JewelryTray'],
+  ['centralcity','B1','sweet-arcade/ceramic-vault.blend','스위트 파크 · 곡면 타일 아치','SweetParkCeramicVault'],
+  ['centralcity','B1','house-entry-gallery/lounge.blend','HouseFoodHallTubChair','HouseFoodHallTubChair'],
+  ['centralcity','B1','house-entry-gallery/lounge.blend','HouseFoodHallSofa','HouseFoodHallSofa'],
+  ['newcore','1F','newcore-mamas/front.blend','뉴코아 1관 · 뉴코아아울렛 별 문양 정문','NC_HallOneStreetEntrance'],
   ['centralcity','B1','central-terminal-landing/landing.blend','센트럴시티 터미널 승강기 · 지하 문턱','CentralTerminalB1Landing'],
   ['station','1F','exit4-pavilion/pavilion.blend','4번 출구 · 유리 승강장과 돌출 차양','Exit4LiftPavilion','Exit4LiftGlazing'],
   ['station','1F','exit4-pavilion/pavilion.blend','4번 출구 · 관찰창이 있는 승강기 문짝','Exit4LiftLeaf'],

@@ -18,11 +18,14 @@ body = bpy.data.collections.new('HouseEntryGallery')
 scene.collection.children.link(body)
 mesh.group = body
 colors = {
-    'bronze A': ('9b7661', .29), 'bronze B': ('92705d', .31), 'bronze C': ('a37e67', .31),
+    'bronze A': ('80614e', .29), 'bronze B': ('806352', .31), 'bronze C': ('846655', .31),
     'bronze reveal': ('513f36', .27), 'brass': ('a28b67', .58), 'skirting': ('655b50', .48),
     'lacquered ceiling': ('e2d3bc', .14), 'slot': ('38332d', .15), 'baffle': ('695d52', .32),
     'opal': ('ffefd1', .06), 'planter': ('625b49', .29), 'soil': ('39382b', 0),
     'green': ('547044', .01), 'new leaf': ('8e9c54', .01), 'shade leaf': ('40543b', .01),
+    'cabinet interior': ('342c25',.08), 'oak stave': ('826347',.12),
+    'oak stave light': ('977554',.12), 'wine bottle': ('394438',.28),
+    'bottle heel': ('5c6250',.30), 'silver edge': ('b6afa0',.48),
     'fern': ('697e4b', 0), 'stalk': ('74774c', 0), 'wall inset': ('554a40', .06),
     'limestone A': ('dfceb7', .04), 'limestone B': ('e3d3be', .04), 'limestone C': ('dfcfba', .04)
 }
@@ -133,6 +136,46 @@ for root_t, tall in [(23.74,1.06),(24.0,.77),(24.25,1.46),(24.56,.87),(24.83,1.2
                 mesh.piece('Palm leaflet',[(x,d,z),(x+direction*.035,d+side*w*.63,z+.025),
                        (x+direction*.090,d+side*w,z+.012),(x+direction*.041,d+side*w*.47,z+.004)],
                        [(0,1,2),(0,2,3)],rng.choice(('fern','green','new leaf')))
+
+# At 1:53 the camera turns from the planted recess to three framed wine cases.
+# Their upper shelves show round wooden heads and the lower rows show bottle ends.
+def display_disc(name,s,t,z,radius,depth,material,n=22):
+    verts=[(t-t0+offset,s-s0+radius*math.cos(math.tau*i/n),z+radius*math.sin(math.tau*i/n))
+           for offset in [0,depth] for i in range(n)]
+    faces=[tuple(range(n))[::-1],tuple(range(n,2*n))]
+    faces += [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+    return mesh.piece(name,verts,faces,material)
+
+for index,centre in enumerate([34.13,35.56,36.99]):
+    block('와인 진열창의 어두운 안쪽',centre,28.783,.255,1.080,.042,2.35,'cabinet interior')
+    for side in [-1,1]:
+        block('접어 낸 청동 진열창 측틀',centre+.541*side,28.735,.245,.051,.132,2.38,'bronze reveal',.003)
+        block('빛을 받는 진열창 모서리',centre+.523*side,28.666,.254,.009,.009,2.36,'brass')
+    for z in [.25,2.592]:
+        block('진열창 가로 프레임',centre,28.730,z,1.12,.125,.040,'bronze reveal')
+    for row,z in enumerate([.435,.667,.899,1.172,1.80]):
+        block('진열창의 선반',centre,28.711,z,1.035,.129,.022,'bronze reveal')
+        block('반사되는 선반 앞단',centre,28.652,z+.005,1.03,.014,.011,'silver edge')
+        if row<3:
+            for j in range(10):
+                sc=centre+(j-4.5)*.097
+                display_disc('와인병 둥근 바닥',sc,28.659,z+.065,.042,.073,'wine bottle',12)
+                display_disc('병 바닥의 오목한 원',sc,28.657,z+.065,.029,.003,'bottle heel',12)
+        else:
+            for offset in (-.248,.248):
+                sc=centre+offset;h=z+.251
+                display_disc('나무 통의 어두운 테',sc,28.689,h,.242,.070,'bronze reveal',28)
+                display_disc('둥근 나무 통 면',sc,28.682,h,.225,.010,'oak stave' if index%2 else 'oak stave light',26)
+                for v in [-.141,-.045,.052,.146]:
+                    height=2*math.sqrt(.222**2-v*v)
+                    block('통 널판 이음선',sc+v,28.680,h-height/2,.005,.003,height,'oak stave' if index%2==0 else 'bronze reveal')
+    for sc in [centre-.31,centre+.31]:
+        block('진열창 안쪽 천장등',sc,28.69,2.578,.14,.035,.007,'opal')
+# Crisp ceiling joints and dark ventilation slot cross the wine-display turn.
+for sc in [34.58,36.75]:
+    block('천장판 이음',sc,27.57,3.102,.012,2.13,.008,'baffle')
+for j in range(14):
+    block('천장 선형 환기 그릴',35.0+j*.026,28.49,3.092,.010,.158,.010,'slot')
 
 # A repeated inclined bay spans the already registered ramp. Horizontal seams
 # at the walls and the soffit follow the floor grade continuously from bay to bay.

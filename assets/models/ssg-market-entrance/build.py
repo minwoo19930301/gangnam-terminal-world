@@ -1,6 +1,7 @@
 """Build the east portal in its existing metre-scale opening. Blender local +X faces the lobby."""
 import math
 import random
+import runpy
 from pathlib import Path
 
 import bpy
@@ -174,5 +175,27 @@ def letters(name, string, font, y, height, max_width):
 
 letters('중앙 금박 한자','新世界食品館','Songti.ttc',0,.227,2.07)
 letters('우측 영문 명칭','SHINSEGAE MARKET','Georgia.ttf',2.12,.105,1.36)
+# The polished black sill in the operator photograph finishes flush with the lobby floor.
+block(.46,0,.040,1.90,6.5,.008,'322e2a')
+for x in [-.48,1.40]:
+    block(x,0,.048,.012,6.5,.002,'b19259')
+finish('검은 대리석 문턱과 황동 이음선')
+threshold=bpy.data.curves.new('문턱 황동 글자 원본','FONT')
+threshold.body='SHINSEGAE'
+threshold.font=bpy.data.fonts.load('/System/Library/Fonts/Supplemental/Georgia.ttf')
+threshold.align_x='CENTER';threshold.align_y='CENTER'
+threshold.space_character=1.18;threshold.resolution_u=3
+word=bpy.data.objects.new('문턱 황동 글자',threshold)
+collection.objects.link(word)
+word.location=(.59,0,.051)
+word.rotation_euler.z=math.pi/2
+word.scale=(.40,.40,.40)
+bpy.ops.object.select_all(action='DESELECT')
+word.select_set(True);bpy.context.view_layer.objects.active=word
+bpy.ops.object.convert(target='MESH')
+word.data.materials.append(paint)
+gold=word.data.color_attributes.new(name='COLOR_0',type='BYTE_COLOR',domain='CORNER')
+for corner in gold.data:corner.color_srgb=(.83,.65,.39,1)
+runpy.run_path(str(OUT/'surfaces.py'))['bake'](list(collection.objects),paint,OUT)
 bpy.context.preferences.filepaths.save_version=0
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/'entrance.blend'),compress=True)

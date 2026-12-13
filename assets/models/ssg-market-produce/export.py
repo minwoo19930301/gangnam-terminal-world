@@ -11,5 +11,5 @@ bpy.ops.object.join()
 bpy.context.object.name='Surface'
 with tempfile.TemporaryDirectory() as tmp:
     source=Path(tmp)/'raw.glb'
-    bpy.ops.export_scene.gltf(filepath=str(source),use_selection=True,export_materials='NONE',export_vertex_color='ACTIVE',export_yup=True)
+    bpy.ops.export_scene.gltf(filepath=str(source),use_selection=True,export_materials='EXPORT',export_vertex_color='ACTIVE',export_yup=True,export_image_format='JPEG')
     subprocess.run(['node',str(out/'pack.mjs'),str(source),str(out/'fruit-island.glb')],check=True)

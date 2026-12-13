@@ -7,6 +7,7 @@ import {courtBounds,pavingLevel} from '../../assets/models/central-plaza-granite
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {placeSingleDetail} from '../../assets/models/interior-architecture/single-detail.js';
 import {exteriorReliefEnabled, relief, surveyElevation} from '../banpo_relief.js';
+import {foodHallSeats} from '../../assets/models/house-entry-gallery/lounge.js';
 import {houseEntryGallery,houseEntryRamp} from '../../assets/models/house-entry-gallery/model.js';
 import {restaurantFront} from '../../assets/models/sweet-arcade/restaurant-fronts.js';
 import {sweetGardenSoffit} from '../../assets/models/sweet-garden-soffit/model.js';
@@ -14,7 +15,8 @@ import {cakeCounter} from '../../assets/models/sweet-cake-counters/model.js';
 import {gate9MarketApproach,gate9Plan,terminalLiftLanding,terminalOrigin,terminalRotation as R,terminalPoint as P,sweetParkLocal as BPst} from './sweet-park-plan.js';
 import {transverseFloor} from '../../assets/models/megabox-central/layout.js';
 import {publicFloorOpening,court,westApron} from '../../assets/models/cinema-rotary/layout.js';
-import {arcadePiers} from '../../assets/models/sweet-arcade/model.js';
+import {pastryCases} from '../../assets/models/sweet-arcade/pastries.js';
+import {arcadePiers,vaultRenderer,checkerFinish,endWall} from '../../assets/models/sweet-arcade/model.js';
 import {houseWineDisplays} from '../../assets/models/house-wine-cellar/model.js';
 import {marcoliniShop} from '../../assets/models/sweet-marcolini/model.js';
 import {biscuiterieShop} from '../../assets/models/biscuiterie-mo/model.js';
@@ -1245,7 +1247,9 @@ function buildPlace(K,facadeGround=relief) {
   };
   // Round18 D4–D6: independent HOS materials, sampled from the supplied B1 frames.
   K.texture('ccHosHoney',256,512,(g,w,h)=>{
-    g.fillStyle='#c98a3e';g.fillRect(0,0,w,h);
+    const veneer=g.createLinearGradient(0,0,w,0);
+    for(const [at,shade] of [[0,'#9b6135'],[.05,'#bf8246'],[.31,'#b8793f'],[.51,'#ca9050'],[.78,'#c08749'],[1,'#ad703a']])veneer.addColorStop(at,shade);
+    g.fillStyle=veneer;g.fillRect(0,0,w,h);
     for(let i=0;i<80;i++){const x=i*3.4;g.strokeStyle=i%4?'rgba(107,66,38,.18)':'rgba(255,208,131,.2)';g.lineWidth=.8;g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+12,160,x-10,330,x+4,h);g.stroke();}
     g.fillStyle='#a76a2d';g.fillRect(0,0,2,h);
   },[1.5,3]);
@@ -1396,12 +1400,19 @@ function buildPlace(K,facadeGround=relief) {
     for(let px=x0;px<x1;px+=12)arch(px);
     for(let px=x0;px<x1;px+=12){
       const next=Math.min(px+12,x1);
-      K.quad(0xf0e8d8,[xyz(px,y0+1,3.28),xyz(next,y0+1,3.28),xyz(next,y1-1,3.28),xyz(px,y1-1,3.28)],[0,-1,0]);
+      K.quad(0xe0d2bb,[xyz(px,y0+1,3.28),xyz(next,y0+1,3.28),xyz(next,y1-1,3.28),xyz(px,y1-1,3.28)],[0,-1,0]);
+      // Recess the light ribbon between the curved ribs at the two shoulders.
+      for(const flank of [y0+1.56,y1-1.56]){
+        entryTubeWorld(xyz(px,flank,3.15),xyz(next,flank,3.15),.042,{tex:'emit',color:0xffeed0});
+      }
     }
     for(let px=x0+5;px<x1;px+=30)for(const py of [y0+.8,y1-.8]){
       const q=BP(px,py);K.cyl({x:q[0],z:q[1],y:YB1,r:.19,h:.38,mat:0xb67831,seg:16,solid:false});
       K.cyl({x:q[0],z:q[1],y:YB1+.38,r:.065,h:2.6,mat:'ccHosHoney',seg:12,solid:false});
-      K.dome({x:q[0],z:q[1],y:YB1+1.9,rx:.15,ry:.15,rz:.15,hemi:false,mat:{tex:'emit',color:0xc99862},seg:12,rings:6});
+      for(const [h,r,d] of [[.04,.195,.035],[.36,.198,.04],[1.74,.094,.03],[2.03,.094,.03]]){
+        K.cyl({x:q[0],z:q[1],y:YB1+h,r,h:d,mat:b1Brass,seg:12,solid:false});
+      }
+      K.dome({x:q[0],z:q[1],y:YB1+1.9,rx:.15,ry:.15,rz:.15,hemi:false,mat:{tex:'emit',color:0xffedce},seg:16,rings:7});
     }
     const entryX=1465; // inset portal leaves a real 2.7m standoff inside the enclosure
     // Honey panel returns anchor the portal to its wall; gaps remain at bar fronts.
@@ -1409,7 +1420,6 @@ function buildPlace(K,facadeGround=relief) {
       BPrism([a,py-.45,b,py+.45],YB1,3.28,'ccHosHoney',false);
     }
     for(const rr of [[entryX-1.1,266,entryX+1.1,y0],[entryX-1.1,y1,entryX+1.1,378]])BPrism(rr,YB1,3.44,'ccHosHoney',false);
-    BPrism([entryX-1.6,y0-1.5,entryX-1.3,y1+1.5],YB1+2.87,.37,{tex:'emit',color:0xaa743d},false);
     // Entrance portal faces the interior connection at the start of the north passage.
     for(const py of [y0,y1])BPrism([entryX-1.2,py-1.2,entryX+1.2,py+1.2],YB1,3.18,'ccHosHoney',false);
     BPrism([entryX-1.2,y0,entryX+1.2,y1],YB1+2.99,.44,'ccHosHoney',false);
@@ -1419,8 +1429,14 @@ function buildPlace(K,facadeGround=relief) {
     const m=a.map((v,i)=>(v+b[i])/2),span=Math.hypot(b[0]-a[0],b[1]-a[1]);
     let nx=(a[1]-b[1])/span,nz=(b[0]-a[0])/span;
     if(nx*(from[0]-m[0])+nz*(from[1]-m[1])<0){nx=-nx;nz=-nz;}
-    sign('HOUSE OF SHINSEGAE',{x:m[0]+nx*.065,z:m[1]+nz*.065,y:YB1+3.21,
-      w:Math.min(span-.22,2.8),h:.29,rotY:Math.atan2(nx,nz),bg:null,fg:'#5a3414',font:SERIF,pxPerM:160});
+    const axis=Math.atan2(nx,nz);
+    // Keep the lettering on the wood rather than straddling its top edge.
+    for(const [height,h,depth,mat] of [[2.935,.49,.06,'ccHosHoney'],[3.405,.048,.09,b1Brass],
+        [2.92,.04,.09,0x745033],[2.912,.012,.065,{tex:'emit',color:0xffebbc}]]){
+      K.box({x:m[0]+nx*.035,z:m[1]+nz*.035,y:YB1+height,w:span+.30,h,d:depth,rotY:axis,mat,solid:false});
+    }
+    sign('HOUSE OF SHINSEGAE',{x:m[0]+nx*.078,z:m[1]+nz*.078,y:YB1+3.114,
+      w:Math.min(span-.28,2.7),h:.25,rotY:axis,bg:null,fg:'#4d2a14',font:SERIF,pxPerM:180});
     const st=BPst(entryX-5,y1+4);lbox(st[0],st[1],.42,.12,YB1,1.48,0x4d3926,{solid:false});
     lsign(['하우스 오브 신세계','푸드홀'],st[0],st[1]+.07,YB1+1.04,.38,.6,'E',{bg:'#f1e5cc',fg:'#5c422b',font:SERIF});
     // Reeded glazing appears on the flanks without closing the corridor or any shop entry.
@@ -1593,18 +1609,10 @@ function buildPlace(K,facadeGround=relief) {
     }
   };
   // Round 18 Sweet Park: every fixture is expressed in the corrected official-plan frame.
-  // The two-square repeat is 1.30 m, so each black/white marble tile is exactly 65 cm.
-  K.texture('ccSweetChecker',512,512,(g,w,h)=>{
-    for(let a=0;a<2;a++)for(let b=0;b<2;b++){
-      const dark=(a+b)%2===0,ox=a*w/2,oy=b*h/2;
-      g.save();g.beginPath();g.rect(ox,oy,w/2,h/2);g.clip();
-      g.fillStyle=dark?'#1a1a1a':'#f2f0ea';g.fillRect(ox,oy,w/2,h/2);
-      for(let i=0;i<10;i++){
-        g.strokeStyle=dark?(i%3?'#585356':'#bcb7b0'):(i%3?'#dedbd4':'#bfbcb5');g.lineWidth=i%3?.8:1.6;
-        g.beginPath();g.moveTo(ox-30+i*44,oy);g.bezierCurveTo(ox+80+i*31,oy+90,ox-80+i*24,oy+160,ox+70+i*30,oy+h/2);g.stroke();
-      }g.restore();
-    }
-  },[1.3,1.3]);
+  const checker=checkerFinish(K),restaurantReturn=endWall(K);
+  const displayGlass=K.material('ccSweetRefrigeratedGlass',new K.THREE.MeshPhongMaterial({
+    color:0xd9f4ec,specular:0xffffff,shininess:80,opacity:.145,transparent:true,depthWrite:false
+  }));
   K.texture('ccSweetBrick',256,128,(g,w,h)=>{
     g.fillStyle='#e9ddc3';g.fillRect(0,0,w,h);g.strokeStyle='#c2b49c';g.lineWidth=1.6;
     for(let j=0;j<4;j++)for(let i=-1;i<4;i++)g.strokeRect(i*85+(j%2)*42,j*32,85,32);
@@ -1640,65 +1648,13 @@ function buildPlace(K,facadeGround=relief) {
     for(let i=0;i<6;i++){const a=i*PI/3,ss=s+.54*Math.cos(a),tt=t+.54*Math.sin(a);lcyl(ss,tt,y-.20,.018,.42,brass,{solid:false});spGlobe(ss,tt,y+(i%2?.22:-.20));}
     spGlobe(s,t,y-.35,.18);
   };
-  // The seven globes hang below each vault. Reuse their diffuse light footprint
-  // across the near-identical bays instead of adding a point light per globe.
-  let vaultFinish;
-  function sweetVaultFinish(s,t,width,depth){
-    if(vaultFinish)return vaultFinish;
-    const key=K.texture('ccSweetVaultIrradiance',64,64,(g,w,h)=>{
-      const gradient=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w*.70);
-      gradient.addColorStop(0,'#fff1d8');
-      gradient.addColorStop(.23,'#eddbb9');
-      gradient.addColorStop(.53,'#bcae95');
-      gradient.addColorStop(1,'#968c7d');
-      g.fillStyle=gradient;g.fillRect(0,0,w,h);
-    });
-    const material=new K.THREE.MeshLambertMaterial({
-      vertexColors:true,lightMap:K.T.surface(key).tex,lightMapIntensity:1.65
-    });
-    // Project the same fixture footprint onto the arches and their brasswork.
-    // Both retain their vertex colours and stay in one opaque batch per bay.
-    const [ox,oz]=P(s,t);
-    material.onBeforeCompile=shader=>{
-      shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
-        #include <uv_vertex>
-        vec2 offsetXZ=(modelMatrix*vec4(position,1.0)).xz-vec2(${ox},${oz});
-        vLightMapUv=vec2(dot(offsetXZ,vec2(${AX},${AZ}))/${width},
-                         dot(offsetXZ,vec2(${EX},${EZ}))/${depth});
-      `);
-    };
-    vaultFinish=K.material('ccSweetVaultFinish',material);
-    return vaultFinish;
-  }
-  const spVault=(s0,t0,s1,t1)=>{
-    const cs=(s0+s1)/2,ct=(t0+t1)/2,hs=(s1-s0)/2,ht=(t1-t0)/2,n=12;
-    const tex=sweetVaultFinish(s0,t0,s1-s0,t1-t0);
-    const plaster={tex,color:0xefe5cf},rib={tex,color:0xd1c1a3},trim={tex,color:0xf3e9d4};
-    const height=(a,b)=>YB1+3.5+1.35*Math.sqrt(Math.max(0,1-Math.min(a*a,b*b)));
-    const q=(a,b)=>{const[x,z]=P(cs+a*hs,ct+b*ht);return[x,height(a,b),z];};
-    for(let i=0;i<n;i++)for(let j=0;j<n;j++){
-      const a=-1+i*2/n,b=-1+j*2/n;
-      const corners=[q(a,b),q(a+2/n,b),q(a+2/n,b+2/n),q(a,b+2/n)];
-      // The two pitched barrel surfaces receive different amounts of light.
-      // Use opposite edge midpoints to include both slopes at their intersection.
-      const ds=(corners[1][1]+corners[2][1]-corners[0][1]-corners[3][1])/(4*hs/n);
-      const dt=(corners[2][1]+corners[3][1]-corners[0][1]-corners[1][1])/(4*ht/n);
-      const length=Math.hypot(ds,1,dt);
-      K.quad(plaster,corners,[(ds*AX+dt*EX)/length,-1/length,(ds*AZ+dt*EZ)/length]);
-    }
-    const paths=[];
-    for(const[ds,dt]of [[-1,-1],[-1,1],[1,-1],[1,1]])paths.push(Array.from({length:13},(_,i)=>{const a=i/12;return[cs+ds*a*hs,ct+dt*a*ht,height(a,a)-.08];}));
-    for(const edge of ['n','s','w','e'])paths.push(Array.from({length:21},(_,i)=>{const v=-1+i/10,a=edge==='n'?-1:edge==='s'?1:v,b=edge==='w'?-1:edge==='e'?1:v;return[cs+a*hs,ct+b*ht,height(a,b)-.06];}));
-    for(const path of paths)for(let i=0;i<path.length-1;i++){
-      const a=path[i],b=path[i+1];entryTube(a,b,.18,rib);
-      entryTube([a[0],a[1],a[2]-.10],[b[0],b[1],b[2]-.10],.07,trim);
-      entryTube([a[0]+.10,a[1],a[2]+.015],[b[0]+.10,b[1],b[2]+.015],.035,{tex:'emit',color:0xffe5ad});
-    }
+  const spVault=(cs,ct,drawVault)=>{
+    const [x,z]=P(cs,ct);
+    drawVault(x,YB1,z,R);
     // The chocolate shop and the tea bar have photographed pendant or backlit ceilings.
     const tenantLamps=(cs>=chocS0&&cs<=chocS1&&ct>=chocT0&&ct<=chocT1)
       ||(cs>=chageeCeiling[0]&&cs<=chageeCeiling[2]&&ct>=chageeCeiling[1]&&ct<=chageeCeiling[3]);
-    if(!tenantLamps)spChandelier(cs,ct,{tex,color:b1Brass});
-    for(const[a,b]of [[-.5,-.2],[.4,-.6],[-.35,.55],[.5,.3]])lcyl(cs+a*hs,ct+b*ht,height(a,b)-.04,.045,.025,{tex:'emit',color:0xfff2dc},{solid:false});
+    if(!tenantLamps)spChandelier(cs,ct,b1Brass);
   };
   const spPillar=(s,t)=>{
     if(b1Reserved(...P(s,t),.7))return;
@@ -1712,6 +1668,7 @@ function buildPlace(K,facadeGround=relief) {
     const ds=face==='N'?-.14:face==='S'?.14:0,dt=face==='E'?.14:face==='W'?-.14:0;
     lbox(s+ds,t+dt,face==='N'||face==='S'?.045:.32,face==='N'||face==='S'?.32:.045,YB1+.49,.58,0x3f6b45,{solid:false});
   };
+  const pastryDisplay=pastryCases(K);
   const spVitrine=(r,seed=0,stock=true,middleShelf=true,customDisplay)=>{
     if(!b1Safe(r))return false;
     const[s0,t0,s1,t1]=spBounds(r),s=(s0+s1)/2,t=(t0+t1)/2,ds=s1-s0,dt=t1-t0,cut=Math.min(.25,ds*.22,dt*.16);
@@ -1726,10 +1683,22 @@ function buildPlace(K,facadeGround=relief) {
     }
     K.prism(shape(),YB1,YB1+.70,{mat:{tex:'wood',color:0x63422a}});
     K.prism(shape(.06),YB1+.70,YB1+.80,{mat:{tex:'marble',color:0xece3cf,gloss:.7},solid:false});
-    K.prism(shape(-.025),YB1+.81,YB1+1.13,{mat:'glass',solid:false});
+    // Bronze lower lip and the continuous green edge of the toughened glass.
+    K.prism(shape(.009),YB1+.78,YB1+.805,{mat:0xe2c18d,solid:false,top:false,bottom:false});
+    K.prism(shape(.004),YB1+.032,YB1+.073,{mat:0x352620,solid:false,top:false,bottom:false});
+    K.prism(shape(-.025),YB1+.805,YB1+1.13,{mat:displayGlass,solid:false,bottom:false});
+    K.prism(shape(-.023),YB1+1.105,YB1+1.124,{mat:{tex:'emit',color:0xfff1d7},solid:false,top:false,bottom:false});
     for(const yy of [.08,.66,1.13])K.prism(shape(.015),YB1+yy,YB1+yy+.025,{mat:b1Brass,solid:false,top:false,bottom:false});
     const pp=shape(-.025);for(const[x,z]of pp)entryTubeWorld([x,YB1+.80,z],[x,YB1+1.14,z],.022,b1Brass);
-    if(middleShelf)lbox(s,t,ds-.14,dt-.14,YB1+.96,.012,'glass',{solid:false});
+    if(middleShelf){
+      const shelf=shape(-.041);
+      K.prism(shelf,YB1+.96,YB1+.972,{mat:displayGlass,side:0x91aca0,bottom:false,solid:false});
+      for(const [x,z] of shelf)K.box({x,z,y:YB1+.942,w:.047,d:.047,h:.018,rotY:R,mat:b1Brass,solid:false});
+    }
+    if(stock&&B1_CELLS[seed].zone==='sweet_islands'){
+      const [x,z]=P(s,t);
+      if(pastryDisplay(B1_CELLS[seed].name,seed,x,YB1+.80,z,R,dt,ds))stock=false;
+    }
     const rows=Math.max(1,Math.floor((ds-.22)/.27)),cols=Math.max(1,Math.floor((dt-.22)/.27));
     for(let i=0;stock&&i<rows;i++)for(let j=0;j<cols;j++){
       const ss=s0+.14+(i+.5)*(ds-.28)/rows,tt=t0+.14+(j+.5)*(dt-.28)/cols;
@@ -1745,7 +1714,9 @@ function buildPlace(K,facadeGround=relief) {
       }
       if((i+j)%3===0)lbox(ss,tt,.12,.17,YB1+.98,.075,[0xd9b17a,0xe7cf9b,0x764a31][(seed+i)%3],{solid:false});
     }
-    for(let u=t0+.1;u<t1-.08;u+=.17)lbox(s0-.012,u,.02,.035,YB1+.15,.43,0x9b7750,{solid:false});
+    // Stop the narrow battens before the chamfer. At the angled corners
+    // they would hang in the air beyond the face of the wood.
+    for(let u=t0+cut+.05;u<t1-cut-.03;u+=.17)lbox(s0-.009,u,.02,.035,YB1+.15,.43,0x9b7750,{solid:false});
     return true;
   };
   const spArchFront=(cell)=>{
@@ -2025,7 +1996,7 @@ function buildPlace(K,facadeGround=relief) {
   for(const [key,name,area]of B1_REGIONS){
     const poly=key==='hos'?HRect(...area):BRect(...area);
     K.zone({name,floor:'B1',sub:key==='hos'?'푸드홀 · 레스토랑':key==='sweet_islands'?'베이커리 · 디저트 · 팝업':'스위트 파크',poly,y0:YB1,y1:0,priority:7});
-    if(key==='sweet')spFinish(area,YB1+.018,{tex:'ccSweetChecker'});
+    if(key==='sweet')spFinish(area,YB1+.018,checker,3.9);
     // Islands are nested inside sweet: one continuous checker surface prevents overlapping UV grids.
     else if(key!=='sweet_islands')K.hpoly(key==='hos'?{tex:'ccHosParquet',gloss:.5}:{tex:'ccB1Checker',gloss:.5},poly,YB1+.018,true);
     if(key==='hos'){
@@ -2052,6 +2023,7 @@ function buildPlace(K,facadeGround=relief) {
       // The three spring points along the rear of the first dessert islands
       // carry the cream tiled piers visible behind the cases in the operator photo.
       const pierS=s0+3*ds, pierT=t1-2*dt;
+      const drawVault=vaultRenderer(K,dt,ds);
       for(const offset of [-ds,0,ds]){
         const s=pierS+offset;
         K.phys.addPolyWalls(RECT(s-.42,pierT-.42,s+.42,pierT+.42),YB1,YB1+3.5,.025,'centralcity');
@@ -2064,7 +2036,7 @@ function buildPlace(K,facadeGround=relief) {
         const a=s0+i*ds,b=t0+j*dt;
         if([P(a+ds/2,b+dt/2),P(a+.3,b+.3),P(a+ds-.3,b+dt-.3)].some(q=>b1Reserved(...q,.65)))continue;
         K.detail({floor:'B1',y0:YB1,y1:0,poly:RECT(a,b,a+ds,b+dt),name:name+' · 볼트 '+i+'-'+j},
-          ()=>spVault(a,b,a+ds,b+dt));
+          ()=>spVault(a+ds/2,b+dt/2,drawVault));
       }
     }
     if(key==='sweet'||key==='sweet_islands')continue;
@@ -2138,7 +2110,7 @@ function buildPlace(K,facadeGround=relief) {
       [[1078,266],[1400,266]],
       [[1032,480],[1032,775]],[[1032,810],[1032,894]],[[1032,894],[1343,894]],
       [[1343,894],[1343,755]],[[1343,755],[1400,755]],[[1400,755],[1400,488]],
-    ])BWall(a,b,0xd8cdb9,BP,-.31);
+    ])BWall(a,b,a[0]===1400&&b[0]===1400?restaurantReturn:0xd8cdb9,BP,-.31);
   });
   // The public plan ends at the south restaurant row. The north approach is
   // also continuous with Sweet Park at the white passage, between the flanking cells.
@@ -3228,11 +3200,20 @@ function buildPlace(K,facadeGround=relief) {
       }
     }
   });
-  K.texture('ccHosPersian',384,512,(g,w,h)=>{
-    g.fillStyle='#914132';g.fillRect(0,0,w,h);
-    for(const [i,c,b]of [[8,'#d8bc88',13],[24,'#243c52',8],[39,'#d6b68a',5]]){g.strokeStyle=c;g.lineWidth=b;g.strokeRect(i,i,w-i*2,h-i*2);}
-    for(let y=50;y<h-40;y+=34)for(let x=45;x<w-30;x+=36){g.strokeStyle='#d4af7a';g.lineWidth=2;g.beginPath();g.moveTo(x,y-7);g.lineTo(x+6,y);g.lineTo(x,y+7);g.lineTo(x-6,y);g.closePath();g.stroke();}
-  },[2.25,1.95]);
+  // The operator's overhead image shows pale woven squares and a fine cream grid.
+  K.texture('ccHosLoungeRug',384,384,(g,w,h)=>{
+    g.fillStyle='#bb9e77';g.fillRect(0,0,w,h);
+    for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+      const n=(i*31+j*19)%7;
+      g.fillStyle=['#c4a984','#bda17b','#c7ac88','#c1a580','#bda37d','#c4aa84','#c0a47e'][n];
+      g.fillRect(i*96+2,j*96+2,92,92);
+      g.strokeStyle='#ddc9a5';g.lineWidth=2;g.strokeRect(i*96+3,j*96+3,90,90);
+    }
+    for(let i=0;i<384;i+=3){
+      g.fillStyle=i%2?'rgba(255,247,220,.07)':'rgba(102,79,50,.07)';
+      g.fillRect(i,0,1,h);g.fillRect(0,i,w,1);
+    }
+  },[1.74,1.74]);
   // Restore the already reviewed sofa/tub-chair islands, now on the correct B1
   // floor beneath the interior court. No terminal furniture is placed outdoors.
   const hosLoungeKit=K;
@@ -3251,24 +3232,26 @@ function buildPlace(K,facadeGround=relief) {
     // Rugs/furniture fill the court, with stone cross aisles and a central walnut bar.
     const table=(ss,tt,r=.43)=>{
       lcyl(ss,tt,.69,r,.07,{tex:'marble',color:0xf0e9de,gloss:.7},{seg:20});
-      lcyl(ss,tt,.10,.075,.59,0x8b7353,{seg:8,solid:false});
-      lcyl(ss,tt,.035,.26,.065,0x8c785b,{seg:12,solid:false});
+      lcyl(ss,tt,.662,r-.012,.028,0xac8d64,{seg:20,solid:false});
+      lcyl(ss,tt,.035,.245,.055,0x805c42,{seg:20,solid:false});
+      for(const offset of [-.136,.136])lbox(ss+offset,tt,.066,.237,.09,.58,
+        {tex:'wood',color:0x835735,gloss:.31},{solid:false});
       for(const d of [-.14,.14]){lcyl(ss+d,tt,.764,.105,.015,0xf4eee1,{solid:false,seg:12});lcyl(ss+d,tt+.10,.78,.043,.09,0xe4d9c5,{solid:false,seg:8});}
-      lbox(ss,tt-.14,.17,.22,.765,.018,0xc4ad89,{solid:false});
+      lcyl(ss,tt-.105,.764,.041,.080,0xc1b28e,{seg:10,solid:false});
+      for(let i=0;i<5;i++){
+        const a=i*2.40,ds=.037*Math.cos(a),dt=.037*Math.sin(a),z=.841+.013*(i%3);
+        lcyl(ss+ds,tt-.105+dt,.820,.007,z-.820,0x5d714c,{seg:5,solid:false});
+        lcyl(ss+ds,tt-.105+dt,z,.020,.019,0xf0e9ce,{seg:7,solid:false});
+      }
     };
     const visitor=(ss,tt,angle,n)=>lperson(ss,tt,0,{sit:true,rotY:angle,shirt:[0xd7c6ad,0x383c38,0xf0e6d3,0x7d6858,0x88989a,0x544e49][n%6]});
+    const seats={chair:[],sofa:[]};
     const tub=(ss,tt,angle,n)=>{
-      const q=P(ss,tt),rot=angle;
-      K.cyl({x:q[0],z:q[1],y:.14,r:.34,h:.31,mat:0xa7a53c,seg:12,solid:false});
-      // Curved back occupies the rear half, with the open side facing the table.
-      for(let k=0;k<9;k++){
-        const a=rot+PI/2+k*PI/8;
-        K.box({x:q[0]+Math.sin(a)*.30,z:q[1]+Math.cos(a)*.30,y:.40,w:.16,d:.12,h:.38,rotY:a,mat:0xa7a53c,solid:false});
-      }
+      seats.chair.push([...P(ss,tt),angle]);
       visitor(ss,tt,angle,n);
     };
     for(const [row,ss]of [101.8,106.95,112.1].entries())for(const [col,tt]of [25.7,29.9].entries()){
-      K.hpoly('ccHosPersian',RECT(ss-2.1,tt-1.45,ss+2.1,tt+1.45),.057,true);
+      K.hpoly('ccHosLoungeRug',RECT(ss-2.1,tt-1.45,ss+2.1,tt+1.45),.057,true);
       const idx=row*2+col;
       if(idx===1||idx===4){
         table(ss,tt,.54);
@@ -3276,16 +3259,13 @@ function buildPlace(K,facadeGround=relief) {
         tub(ss,tt-.95,R+PI/2,idx*4+2);tub(ss,tt+.95,R-PI/2,idx*4+3);
       }else{
         for(const d of [-1.28,1.28]){
-          lbox(ss+d,tt,.75,2.3,.10,.13,{tex:'wood',color:0x5c3c2c},{solid:false});
-          lbox(ss+d,tt,.73,2.3,.23,.22,0xa34a2f,{solid:false});
-          lbox(ss+d+Math.sign(d)*.31,tt,.14,2.3,.43,.48,0xa34a2f,{solid:false});
-          for(const side of [-1.06,1.06])lbox(ss+d,tt+side,.73,.17,.43,.24,0xa34a2f,{solid:false});
-          for(const side of [-.71,0,.71])lbox(ss+d-.03*Math.sign(d),tt+side,.58,.66,.45,.045,0xb45a3c,{solid:false});
+          seats.sofa.push([...P(ss+d,tt),d>0?R:R+PI]);
           for(const side of [-.67,.67])visitor(ss+d,tt+side,d<0?R:R+PI,idx*4+(side>0?1:0)+(d>0?2:0));
         }
         table(ss,tt-.56);table(ss,tt+.56);
       }
     }
+    foodHallSeats(hosLoungeKit,P(106.95,27.8),YB1,seats);
     lbox(106.95,27.8,3,1.1,0,1.04,{tex:'wood',color:0x805333},{top:{tex:'wood',color:0x9b6e46,gloss:.5}});
     for(const ss of [105.95,106.95,107.95]){lbox(ss,27.25,.7,.035,.18,.68,0x6a442a,{solid:false});lcyl(ss,27.8,1.05,.075,.16,0xc8ae81,{solid:false});}
     for(const [ss,tt]of [[104.85,27.8],[109.05,27.8],[98.1,29.4],[116.4,29.5]])lperson(ss,tt,0,{rotY:R+PI/2,shirt:0xb0a18b});

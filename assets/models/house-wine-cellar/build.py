@@ -21,7 +21,8 @@ for name, code, metal in [
     ('stone','E5DBC9',0), ('vein','878079',0), ('brass','C49C67',.62), ('bronze','76543A',.56),
     ('glow','FFEDC6',0), ('globe','FFF2D3',0), ('glass','405442',.18), ('red','67543F',.16),
     ('olive','77784E',.18), ('amber','8C6342',.18), ('ivory','F1E3C4',0), ('parchment','D2B695',0),
-    ('burgundy','855454',0), ('foil','A88B61',.43), ('black','433D38',.14),
+    ('sage','ADA893',.32), ('mirror trim','BAB6A2',.58), ('dark rail','312D29',.32),
+    ('price','BCA886',0), ('capsule','CF6657',.16), ('burgundy','855454',0), ('foil','A88B61',.43), ('black','433D38',.14),
 ]:
     shop.palette[name] = shop.material(name,code,metal)
 for name in ('glow','globe'):
@@ -106,6 +107,9 @@ def bottle(name,x,d,z,tint,tag,angle=0):
             for k in range(10):
                 faces.append((head+level*10+k,head+level*10+(k+1)%10,head+(level+1)*10+(k+1)%10,head+(level+1)*10+k));colors.append(finish)
         faces.append(tuple(head+(len(profile)-1)*10+k for k in range(10)));colors.append(finish)
+    if name=='비스듬한 판매 와인':
+        # The shopper sees the dark circular punt at the low end of each bottle.
+        surface([(.002,.014),(.018,.009),(.024,.002),(.031,0)],'dark rail')
     surface(rings,tint)
     surface([(.0378,.047),(.0378,.133)],tag)
     surface([(.0137,.243),(.0156,.282),(.014,.285)],'foil' if tag=='ivory' else 'burgundy')
@@ -124,7 +128,10 @@ def bottle(name,x,d,z,tint,tag,angle=0):
     for col in dict.fromkeys(colors):
         mat=shop.palette[col]
         if obj.data.materials.find(mat.name)<0:obj.data.materials.append(mat)
-    for f,col in zip(obj.data.polygons,colors):f.material_index=obj.data.materials.find(shop.palette[col].name)
+    for f,col in zip(obj.data.polygons,colors):
+        f.material_index=obj.data.materials.find(shop.palette[col].name)
+        if name=='비스듬한 판매 와인' and col in (tint,tag):
+            f.use_smooth=len(f.vertices)==4
 
 def lettering(text,x,d,z,width,size):
     curve=bpy.data.curves.new(text,'FONT')
@@ -156,24 +163,55 @@ def globe(x,d,z):
 # Straight wall cases in the public shop. Keep the glass faces recessed enough
 # to read the bottle silhouettes without reflecting a flat wall across them.
 start_part('WineSalesGallery',0)
-x=0
-panel('조명 아래 선반 뒷판',x-.84,x+.84,.218,.16,2.40,'honey')
-for edge in (-.84,.84):
-    block('원목 세로틀',x+edge,.023,.11,.080,.40,2.39,'oak',.009)
-block('하단 수납',x,.022,.035,1.68,.40,.38,'oak',.018)
-block('상부 금속 몰딩',x,.024,2.39,1.72,.41,.074,'brass',.006)
-for row,h in enumerate((.423,.88,1.34,1.79)):
-    block('진열 선반',x,.014,h,1.62,.38,.041,'honey',.006)
-    block('선반 앞 황동 테두리',x,-.185,h+.005,1.62,.018,.024,'brass')
-    block('선반 아래 선형등',x,-.143,h+.041,1.55,.021,.012,'glow')
-    for k in range(7):
-        tint=('glass','red','olive','amber')[(row+(k//3))%4]
-        bottle('진열용 병',x+(k-3)*.199,-.040+.032*(k%2),h+.045,tint,
-               ('ivory','parchment','burgundy')[(row+k//2)%3])
-area('진열장 반사광',x,-.48,2.23,x,.18,1.15,1.24,28)
-for x in (-.86,.86):
-    block('목재 끝판',x,.037,.045,.085,.44,2.40,'shadow',.008)
-area('매장 천장 확산광',0,-1.6,3.0,0,.02,.89,2.5,75,(1,.91,.76))
+# Operator photograph: a sage-backed bay with four forward-tilted bottle rows,
+# price rails and a cantilevered oval lamp attached to the timber stanchion.
+panel('세이지색 진열장 뒷판',-.81,.81,.221,.11,2.40,'sage',.065)
+for x in [-.798,.798]:
+    block('접힌 거울빛 측판',x,.031,.07,.021,.385,2.31,'mirror trim')
+for x in [-.79,.79]:
+    lathe('검은 원형 조절발',x,-.149,.008,[(.051,0),(.058,.014),(.033,.022),(.029,.104)],'dark rail',16)
+    lathe('둥근 목재 기둥',x,-.149,.109,[(.048,0),(.055,.011),(.055,2.205),(.050,2.223)],'oak',20)
+    lathe('기둥의 검은 천장 연결구',x,-.149,2.332,[(.019,0),(.019,.088),(.035,.088),(.037,.098)],'dark rail',12)
+for x in [-.49,0,.49]:
+    block('아래 수납장의 금속 문짝',x,.045,.032,.478,.30,.16,'mirror trim',.004)
+block('상단 진열의 금속 머리판',0,.024,2.343,1.61,.395,.077,'sage',.006)
+for row,h in enumerate([.245,.658,1.071,1.484]):
+    # Shallow front lip, inset finish, and separated price windows on the black fascia.
+    block('병받침 판',0,.034,h,1.51,.34,.027,'mirror trim',.003)
+    block('검정 가격표 레일',0,-.149,h+.002,1.51,.025,.061,'dark rail',.002)
+    block('선반 밑 확산 조명',0,-.101,h-.010,1.47,.021,.009,'glow')
+    for k in range(10):
+        x=(k-4.5)*.148
+        tint=('glass','olive','red','amber')[(k//3+row)%4]
+        tag=('ivory','parchment','ivory','burgundy')[(row+k//2)%4]
+        bottle('비스듬한 판매 와인',x,-.121,h+.068,tint,tag,1.06)
+        # The dark glass base faces the shopper. Clear labels face upward.
+        block('가격창 둘레',x,-.164,h+.014,.119,.005,.030,'bronze')
+        block('가격표 종이',x,-.167,h+.018,.102,.003,.019,'price')
+        block('인쇄 활자 음영',x-.014,-.169,h+.022,.047,.002,.005,'dark rail')
+block('상단 병 전시 금속 선반',0,.015,1.897,1.52,.36,.033,'mirror trim',.003)
+block('상단 선반의 가는 금속 립',0,-.166,1.902,1.52,.018,.027,'brass')
+for x,tint,tag in [(-.52,'olive','ivory'),(.06,'glass','parchment'),(.42,'red','ivory')]:
+    block('선정 와인 받침대',x,.06,1.932,.145,.181,.035,'walnut',.003)
+    bottle('세워 둔 상단 와인',x,.060,1.967,tint,tag)
+    block('상단 와인 설명 카드',x,-.082,1.930,.104,.012,.042,'ivory')
+rod('백색등 황동 짧은 팔',[(.788,-.149,1.975),(.652,-.149,1.975)],.016,'brass')
+# Flattened ovoid lens, seen on the end of the stanchion in the operator close-up.
+verts=[];faces=[];segments=18
+for j in range(11):
+    lat=pi*j/10
+    for k in range(segments):
+        lon=2*pi*k/segments
+        verts.append((bx+.606+.106*sin(lat)*cos(lon),-.151+.047*sin(lat)*sin(lon),1.975-.177*cos(lat)))
+for j in range(10):
+    for k in range(segments):
+        n=j*segments+k;q=j*segments+(k+1)%segments
+        faces.append((n,q,q+segments,n+segments))
+shop.piece('타원형 유백 유리등',verts,faces,'globe')
+for z in [.56,1.37,2.16]:
+    area('선반 앞 조명',0,-.46,z+.10,0,.19,z,.95,19,(1,.87,.71))
+area('유리등 아래 목재 반사',.58,-.33,1.97,.82,-.12,1.83,.31,8)
+area('매장 천장 확산광',0,-1.5,2.7,0,.08,.81,2.2,48,(1,.92,.80))
 
 # The jamb photographed by Shinsegae has four lines of raised letters with a
 # vertical tube light on either side, mounted on a shallow oak-panel curve.
