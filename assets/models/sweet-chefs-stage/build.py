@@ -70,6 +70,34 @@ panel("Le Soleil",0,-.37,1.347,.70,.265,.04,.038)
 letters("LE",0,-.406,1.412,.068,.036,'ECDAB9')
 letters("SOLEIL",0,-.406,1.329,.482,.084,'ECDAB9')
 
+# The case photograph shows a pale register on the left and a shallow display
+# of cream pastry cartons behind the right-hand end of the vitrine.
+box('Cream register base',-1.16,.38,1.208,.46,.270,.090,'C8BDA6',.009)
+box('Cream register casing',-1.16,.419,1.347,.418,.065,.234,'E8E0CB',.013)
+box('Register edge line',-1.16,.382,1.267,.380,.012,.009,'A59B86',.002)
+for side in [-1,1]:
+    box('Painted display case cheek',1.21+side*.53,.420,1.370,.027,.236,.390,'D9CCAB',.005)
+for h in [1.181,1.367,1.562]:
+    box('Cream carton shelf',1.21,.421,h,1.084,.242,.023,'F2E7CA',.006)
+box('Carton display back',1.21,.532,1.375,1.054,.019,.390,'B8A783')
+for row in range(2):
+    for col in range(4):
+        x=.819+.259*col;z=1.268+row*.193
+        box('Pastry gift carton',x,.411,z,.237,.177,.139,'E2D3AE' if (row+col)%3 else 'E8DBC4',.003)
+        box('Fitted carton lid',x,.407,z+.056,.240,.182,.027,'EFE1BF',.003)
+        for v in range(5):
+            xp=x-.087+(v%3)*.075;zp=z-.039+(v//3)*.046
+            mark=box('Botanical print on carton',xp,.319,zp,.018,.004,.010,
+                     ['948863','987F61','AB9470'][(col+v)%3],.001)
+            mark.rotation_euler.y=(-1 if (row+v)%2 else 1)*.5
+# A small freestanding two-sided board lets customers on the opposite aisle
+# identify the shared concession without introducing another sign placement.
+def reverse_legend(title,x,y,z,w,h):
+    letters(title,x,y,z,w,h,'F4DCAD')
+    bpy.context.object.rotation_euler.z=pi
+box('Rear sign brass bead',0,.392,1.62,1.245,.008,.289,'DBB576',.009)
+box('Rear sign dark enamel',0,.399,1.62,1.21,.010,.257,'292521',.007)
+reverse_legend("CHEF'S STAGE",0,.406,1.62,1.075,.145)
 # The photograph shows green-streaked marble, a rolled brass lip and inset reflective panels.
 box("Veined counter edge",0,-.791,.758,4.12,.052,.085,'73866E',.008)
 box("Rolled brass lip",0,-.799,.705,4.10,.052,.038,'BD945D',.012)
@@ -93,6 +121,34 @@ for x in [-1.39,-.46,.46,1.39]:
     box("Inset oak moulding",x,-.719,.374,.89,.025,.46,'855538',.032)
     box("Bronze mirror bezel",x,-.736,.374,.836,.017,.413,'C09F73',.028)
     box("Smoked reflective panel",x,-.75,.374,.804,.012,.382,'8A8379',.024)
+
+# In the branch photograph the lower glass catches oblique squares of the
+# marble aisle. This low-contrast reflection is baked from a fixed shopper view.
+def clip_edge(poly,axis,limit,direction):
+    result=[]
+    for a,b in zip(poly[-1:]+poly,poly):
+        da=(a[axis]-limit)*direction;db=(b[axis]-limit)*direction
+        if da*db<0:
+            t=da/(da-db)
+            result.append(tuple(a[k]+t*(b[k]-a[k]) for k in (0,1)))
+        if db>=0:result.append(b)
+    return result
+
+for centre in [-1.39,-.46,.46,1.39]:
+    for row in range(3):
+        for col in range(-9,10):
+            # Keep the wood bezel and its rounded corners exposed.
+            x=.285*col-.110*row;z=.194+.120*row
+            poly=[(x,z),(x+.285,z),(x+.175,z+.120),(x-.110,z+.120)]
+            poly=clip_edge(poly,0,centre-.388,1)
+            poly=clip_edge(poly,0,centre+.388,-1)
+            if len(poly)<3:continue
+            face=bpy.data.meshes.new('Reflected aisle tile')
+            face.from_pydata([(u,-.7578,h) for u,h in poly],[],[tuple(range(len(poly)))])
+            silver=['B4AFA1','B9B2A5','B8B09F'][row]
+            charcoal=['716F67','78746B','827B6E'][row]
+            finish(bpy.data.objects.new('Reflected stone',face),'Stone floor in smoked glass',
+                   silver if (col+row)%2==0 else charcoal)
 
 # White trays, cream-topped petits fours, pink glazes, and the inclined cards
 # along the glass are visible in the store image. The individual recipes are unknown.

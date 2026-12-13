@@ -4,7 +4,32 @@ import {placeSingleDetail} from '../interior-architecture/single-detail.js';
 function galleryFinish(T){
   const material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:31,specular:0x54493f});
   material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`
+      #include <common>
+      float houseGrain(vec2 p){
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.-2.*f);
+        vec3 k=vec3(.1031,.1030,.0973);
+        vec3 a=fract(i.xyx*k), b=fract((i.xyx+vec3(1.,0.,1.))*k);
+        vec3 c=fract((i.xyx+vec3(0.,1.,0.))*k), d=fract((i.xyx+1.)*k);
+        a+=dot(a,a.yzx+33.33); b+=dot(b,b.yzx+33.33);
+        c+=dot(c,c.yzx+33.33); d+=dot(d,d.yzx+33.33);
+        return mix(mix(fract((a.x+a.y)*a.z),fract((b.x+b.y)*b.z),f.x),
+                   mix(fract((c.x+c.y)*c.z),fract((d.x+d.y)*d.z),f.x),f.y);
+      }`).replace('#include <opaque_fragment>',`
+      vec3 point=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+      vec3 nWorld=inverseTransformDirection(normal,viewMatrix);
+      vec2 st=vec2(dot(point.xz,vec2(.358,.934)),dot(point.xz,vec2(.934,-.358)));
+      float top=smoothstep(.85,.96,nWorld.y);
+      float floorMask=top*smoothstep(.48,.64,vColor.r)*(1.-smoothstep(.87,.98,vColor.r));
+      float sediment=houseGrain(st*vec2(1.4,4.1))+.4*houseGrain(st*vec2(8.,18.));
+      outgoingLight*=1.+floorMask*(sediment-.7)*.13;
+      float wall=(1.-abs(nWorld.y))*smoothstep(.055,.18,vColor.r-vColor.b);
+      float across=dot(point.xz,abs(nWorld.x)>.7?vec2(.358,.934):vec2(.934,-.358));
+      float brushed=houseGrain(vec2(across*8.,point.y*.82));
+      float reflection=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+      outgoingLight*=1.+wall*(brushed-.5)*.16;
+      outgoingLight+=wall*reflection*vec3(.070,.055,.039);
       float lens=smoothstep(.94,.99,vColor.r)*(1.-smoothstep(.69,.85,vColor.b));
       outgoingLight+=vColor.rgb*lens*.56;
       #include <opaque_fragment>`);

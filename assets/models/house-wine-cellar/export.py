@@ -30,7 +30,10 @@ for key,collection_name in [('gallery','WineSalesGallery'),('wall','WineInscript
     obj.select_set(True)
     bpy.context.view_layer.objects.active=obj
     try:
-        bpy.ops.object.bake(type='COMBINED',pass_filter={'DIRECT','INDIRECT','COLOR','DIFFUSE','GLOSSY','EMIT'},target='VERTEX_COLORS',use_clear=True)
+        passes={'DIRECT','INDIRECT','COLOR','DIFFUSE','EMIT'}
+        if key!='gallery':
+            passes.add('GLOSSY')
+        bpy.ops.object.bake(type='COMBINED',pass_filter=passes,target='VERTEX_COLORS',use_clear=True)
         tint=mesh.color_attributes['COLOR_0']
         low,high=10,0
         for face in mesh.polygons:
