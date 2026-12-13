@@ -41,12 +41,16 @@ export function houseEntryGallery(K,x,z,angle){
   const T=K.THREE;
   const fallback=boxSilhouette(T,[[-1.21,.021,-.934,1.76,.38,.246,0x625b49],
     [-1.21,.403,-.93,1.48,.49,.20,0x64714c]]);
+  // A fresh arrival can face the wine windows with the planter behind it.
+  // Let the draw callback request the entrance from any visible part of the alcove.
+  const alcove=new T.Box3(new T.Vector3(-2.34,0,-1.18),new T.Vector3(3.25,3.15,6.19));
+  fallback.boundingSphere=alcove.getBoundingSphere(new T.Sphere());
   const material=galleryFinish(T);
   const sin=Math.sin(angle),cos=Math.cos(angle);
   placeSingleDetail(K,{name:'하우스 오브 신세계 · 청동 벽과 식재 입구',file:'../house-entry-gallery/vestibule.glb',
     at:[x,.008,z],angle,fallback,material,fallbackMaterial:material,range:12,exitRange:15,
     eyeHeight:1.62,floorTolerance:2.15,
-    viewBounds:[new T.Box3(new T.Vector3(-2.34,0,-1.18),new T.Vector3(3.25,3.15,6.19))],
+    viewBounds:[alcove],
     closeVisibleFrom:camera=>{
       const dx=camera.x-x,dz=camera.z-z;
       const s=34.5+sin*dx+cos*dz,t=25.6+cos*dx-sin*dz;

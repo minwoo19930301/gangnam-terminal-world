@@ -1247,7 +1247,9 @@ function buildPlace(K,facadeGround=relief) {
   };
   // Round18 D4–D6: independent HOS materials, sampled from the supplied B1 frames.
   K.texture('ccHosHoney',256,512,(g,w,h)=>{
-    g.fillStyle='#c98a3e';g.fillRect(0,0,w,h);
+    const veneer=g.createLinearGradient(0,0,w,0);
+    for(const [at,shade] of [[0,'#9b6135'],[.05,'#bf8246'],[.31,'#b8793f'],[.51,'#ca9050'],[.78,'#c08749'],[1,'#ad703a']])veneer.addColorStop(at,shade);
+    g.fillStyle=veneer;g.fillRect(0,0,w,h);
     for(let i=0;i<80;i++){const x=i*3.4;g.strokeStyle=i%4?'rgba(107,66,38,.18)':'rgba(255,208,131,.2)';g.lineWidth=.8;g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+12,160,x-10,330,x+4,h);g.stroke();}
     g.fillStyle='#a76a2d';g.fillRect(0,0,2,h);
   },[1.5,3]);
@@ -1398,12 +1400,19 @@ function buildPlace(K,facadeGround=relief) {
     for(let px=x0;px<x1;px+=12)arch(px);
     for(let px=x0;px<x1;px+=12){
       const next=Math.min(px+12,x1);
-      K.quad(0xf0e8d8,[xyz(px,y0+1,3.28),xyz(next,y0+1,3.28),xyz(next,y1-1,3.28),xyz(px,y1-1,3.28)],[0,-1,0]);
+      K.quad(0xe0d2bb,[xyz(px,y0+1,3.28),xyz(next,y0+1,3.28),xyz(next,y1-1,3.28),xyz(px,y1-1,3.28)],[0,-1,0]);
+      // Recess the light ribbon between the curved ribs at the two shoulders.
+      for(const flank of [y0+1.56,y1-1.56]){
+        entryTubeWorld(xyz(px,flank,3.15),xyz(next,flank,3.15),.042,{tex:'emit',color:0xffeed0});
+      }
     }
     for(let px=x0+5;px<x1;px+=30)for(const py of [y0+.8,y1-.8]){
       const q=BP(px,py);K.cyl({x:q[0],z:q[1],y:YB1,r:.19,h:.38,mat:0xb67831,seg:16,solid:false});
       K.cyl({x:q[0],z:q[1],y:YB1+.38,r:.065,h:2.6,mat:'ccHosHoney',seg:12,solid:false});
-      K.dome({x:q[0],z:q[1],y:YB1+1.9,rx:.15,ry:.15,rz:.15,hemi:false,mat:{tex:'emit',color:0xc99862},seg:12,rings:6});
+      for(const [h,r,d] of [[.04,.195,.035],[.36,.198,.04],[1.74,.094,.03],[2.03,.094,.03]]){
+        K.cyl({x:q[0],z:q[1],y:YB1+h,r,h:d,mat:b1Brass,seg:12,solid:false});
+      }
+      K.dome({x:q[0],z:q[1],y:YB1+1.9,rx:.15,ry:.15,rz:.15,hemi:false,mat:{tex:'emit',color:0xffedce},seg:16,rings:7});
     }
     const entryX=1465; // inset portal leaves a real 2.7m standoff inside the enclosure
     // Honey panel returns anchor the portal to its wall; gaps remain at bar fronts.
@@ -1411,7 +1420,6 @@ function buildPlace(K,facadeGround=relief) {
       BPrism([a,py-.45,b,py+.45],YB1,3.28,'ccHosHoney',false);
     }
     for(const rr of [[entryX-1.1,266,entryX+1.1,y0],[entryX-1.1,y1,entryX+1.1,378]])BPrism(rr,YB1,3.44,'ccHosHoney',false);
-    BPrism([entryX-1.6,y0-1.5,entryX-1.3,y1+1.5],YB1+2.87,.37,{tex:'emit',color:0xaa743d},false);
     // Entrance portal faces the interior connection at the start of the north passage.
     for(const py of [y0,y1])BPrism([entryX-1.2,py-1.2,entryX+1.2,py+1.2],YB1,3.18,'ccHosHoney',false);
     BPrism([entryX-1.2,y0,entryX+1.2,y1],YB1+2.99,.44,'ccHosHoney',false);
@@ -1421,8 +1429,14 @@ function buildPlace(K,facadeGround=relief) {
     const m=a.map((v,i)=>(v+b[i])/2),span=Math.hypot(b[0]-a[0],b[1]-a[1]);
     let nx=(a[1]-b[1])/span,nz=(b[0]-a[0])/span;
     if(nx*(from[0]-m[0])+nz*(from[1]-m[1])<0){nx=-nx;nz=-nz;}
-    sign('HOUSE OF SHINSEGAE',{x:m[0]+nx*.065,z:m[1]+nz*.065,y:YB1+3.21,
-      w:Math.min(span-.22,2.8),h:.29,rotY:Math.atan2(nx,nz),bg:null,fg:'#5a3414',font:SERIF,pxPerM:160});
+    const axis=Math.atan2(nx,nz);
+    // Keep the lettering on the wood rather than straddling its top edge.
+    for(const [height,h,depth,mat] of [[2.935,.49,.06,'ccHosHoney'],[3.405,.048,.09,b1Brass],
+        [2.92,.04,.09,0x745033],[2.912,.012,.065,{tex:'emit',color:0xffebbc}]]){
+      K.box({x:m[0]+nx*.035,z:m[1]+nz*.035,y:YB1+height,w:span+.30,h,d:depth,rotY:axis,mat,solid:false});
+    }
+    sign('HOUSE OF SHINSEGAE',{x:m[0]+nx*.078,z:m[1]+nz*.078,y:YB1+3.114,
+      w:Math.min(span-.28,2.7),h:.25,rotY:axis,bg:null,fg:'#4d2a14',font:SERIF,pxPerM:180});
     const st=BPst(entryX-5,y1+4);lbox(st[0],st[1],.42,.12,YB1,1.48,0x4d3926,{solid:false});
     lsign(['하우스 오브 신세계','푸드홀'],st[0],st[1]+.07,YB1+1.04,.38,.6,'E',{bg:'#f1e5cc',fg:'#5c422b',font:SERIF});
     // Reeded glazing appears on the flanks without closing the corridor or any shop entry.
