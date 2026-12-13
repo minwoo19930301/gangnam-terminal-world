@@ -3550,7 +3550,18 @@ export function build(K) {
         box(u,v,w,d,y,.83,0xcfcbc0,{skip:['top','bottom','n','s','e','w']});
         return;
       }
-      const base=darkDeli?'ssg_deli_black_glaze':c.name==='카멜커피'?wood:{tex:'wood',color:wood};
+      const brothOak=c.name==='발효곳간'?K.texture('ssg_broth_counter_oak',256,256,(g,W,H)=>{
+        const rng=K.rand(5908);
+        g.fillStyle='#cba471';g.fillRect(0,0,W,H);
+        for(let i=0;i<270;i++){
+          const x=rng()*W,s=1.0+rng()*1.6,mid=x+(rng()-.5)*2.4;
+          g.strokeStyle=i%3?'rgba(122,82,51,.11)':'rgba(253,231,179,.17)';
+          g.lineWidth=.22+rng()*.47;
+          g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+s,H*.37,mid-s,H*.67,x,H);g.stroke();
+        }
+        for(const x of [0,86,174]){g.fillStyle='rgba(103,65,44,.18)';g.fillRect(x,0,1,H);}
+      },[.78,.57]):null;
+      const base=brothOak??(darkDeli?'ssg_deli_black_glaze':c.name==='카멜커피'?wood:{tex:'wood',color:wood});
       box(u,v,w,d,y,.83,boAndMie?{tex:'marble',color:0xe9d9c4}:base);
       box(u,v,w+.025,d+.025,y+.83,.06,{tex:'marble',color:darkDeli||c.name==='카멜커피'?0x292824:0xe9debf,gloss:.7},{solid:false});
       const skewers=c.name==='야키토리코우키';
@@ -3574,6 +3585,27 @@ export function build(K) {
       if(c.name==='발효곳간'){
         const [x,z]=P(u-w*.245,v); // clear the existing column on the till side
         brothWells(K,x,y,z,RA,w*.45,d*.92);
+        // The operator's stock-bar photo also shows sealed stock pouches on
+        // low pale risers. Reuse the till counter; do not add an aisle fixture.
+        const pouch=(pu,pv,pw,pd,base,high,body)=>{
+          const trim=0xf7f3e9, decor={solid:false};
+          box(pu,pv,pw*.85,pd,base,.027,trim,decor);
+          box(pu,pv,pw,pd*.78,base+.021,high-.042,body,decor);
+          box(pu,pv,pw*.90,pd*.34,base+high-.024,.024,trim,decor);
+          box(pu,pv-pd*.399,pw*.55,.003,base+high*.36,high*.24,0xb7ad98,decor);
+        };
+        if(w>=2.6&&d>=.6){
+          const left=u+w*.081, span=w*.355;
+          for(let row=0;row<2;row++){
+            const pv=v+d*(-.355+row*.205), hy=y+.892+row*.048, pd=d*.171;
+            box(left+span/2,pv,span,pd+.026,y+.892,hy-y-.854,0xede4d6,{solid:false});
+            for(let i=0;i<5;i++){
+              const pw=span*.154, pu=left+(i+.5)*span/5;
+              pouch(pu,pv,pw,pd*.47,hy+.039,.145+(i%3)*.031,[0xe8e1d3,0xf4f0e6,0xece9e0][(i+row)%3]);
+            }
+          }
+          sign('육수팩',left+span/2,v-d*.483,y+.934,'N',Math.min(.44,span*.35),.072,{bg:'#eee8dd',fg:'#5b4d3d',bold:false});
+        }
       }else if(!boAndMie&&!skewers)for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
         const uu=u-w*.4+(a+.5)*w*.8/nx,vv=v-d*.4+(b+.5)*d*.8/nz;
         if(c.kind==='cafe'&&Math.abs(uu-u)<.36&&Math.abs(vv-v)<.3)continue;
