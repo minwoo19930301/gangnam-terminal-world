@@ -4986,6 +4986,25 @@ export function build(K) {
       lcyl(lu,lv,4.56,.16,.2,{tex:'emit',color:0xe9e3c8},{seg:8,solid:false});
       for(const du of [-.17,.17])lbox(lu+du,lv,4.5,.025,.32,.3,0x85877a,{solid:false});
       lbox(u,v,3.92,.035,.035,1.65,0x6b6961,{solid:false});
+      if(b.west&&(b.n===14||b.n===15)){
+        // 2015 Seoul Institute close view: dark-profile wraparound lantern.
+        // Keep the existing hang points/height and today's operator bay labels.
+        const rim=0x28373c, trim=0x879397;
+        const cap=(r,c)=>[[-r+c,-r],[r-c,-r],[r,-r+c],[r,r-c],
+          [r-c,r],[-r+c,r],[-r,r-c],[-r,-r+c]].map(([du,dv])=>W(u+du,v+dv));
+        for(const y of [3.10,3.91]){
+          K.prism(cap(.423,.082),y,y+.07,{mat:rim,solid:false});
+          K.prism(cap(.388,.068),y+.070,y+.085,{mat:trim,solid:false});
+        }
+        lbox(u,v,3.17,.699,.699,.74,0xe3e5e1,{solid:false});
+        for(const du of [-.343,.343])for(const dv of [-.343,.343])
+          lbox(u+du,v+dv,3.17,.034,.034,.74,rim,{solid:false});
+        for(const [du,dv,dir] of [[0,.356,'+v'],[0,-.356,'-v'],[.356,0,'+u'],[-.356,0,'-u']]){
+          lsign(String(b.n),u+du,v+dv,3.754,.22,.188,dir,{bg:'#273b5b',fg:'#ffffff',padding:.06});
+          lsign(b.dest||'승차홈',u+du,v+dv,3.42,.63,.25,dir,{bg:null,fg:'#273b5b',padding:.035});
+        }
+        continue;
+      }
       lbox(u,v,3.13,.7,.7,.81,0xe3ded0,{solid:false});
       for(const y of [3.1,3.92])lbox(u,v,y,.86,.84,.07,0x9f8563,{solid:false});
       lsign([String(b.n),b.dest||'승차홈'],u+(b.west?0:-.36),v+(b.west?.36:0),3.53,.62,.65,face,{bg:'#f5f1e5',fg:'#3b4547',padding:.03});
