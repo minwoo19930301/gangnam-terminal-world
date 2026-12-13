@@ -124,6 +124,50 @@ function buildPhotoRestaurant(K, C) {
     if (beef || damun) B(u, y + (beef ? 0.97 : 0.83), depth / 2, 0.055, ceiling - y - 1.02, depth - 0.1,
       { tex: 'concrete', color: beef ? 0x93958c : 0xc0c5ba }, { solid: false });
   }
+  if (heart) {
+    // Two visitor photos show blue ceiling rectangles, warm hanging bulbs, and
+    // densely marked walls. Recreate the material, not anyone's handwriting.
+    K.texture('hearttime-visitor-wall', 384, 192, (g,w,h) => {
+      g.fillStyle = '#a69b88'; g.fillRect(0,0,w,h);
+      for (let i=0;i<510;i++) {
+        g.fillStyle = i % 3 ? '#aea28d' : '#908674';
+        g.fillRect(i*59%w,i*79%h,1+i%4,1+i%3);
+      }
+      for (let i=0;i<120;i++) {
+        const x=13+(i*117+i*i*3)%(w-48), z=8+(i*43+i*i)%(h-22);
+        const ink=['#403c3a','#5b4245','#504b67','#686055','#765f50'];
+        g.strokeStyle=ink[i%ink.length]; g.lineWidth=.6+(i%4)*.27;
+        g.beginPath(); g.moveTo(x,z);
+        for(let j=1;j<7;j++)g.lineTo(x+j*(1.25+i%4*.38),z+Math.sin(j*3.25+i)*3.8+j*(i%3-1)*.27);
+        g.stroke();
+        if(i%9===0){
+          g.beginPath();g.arc(x+2,z+2,3+i%4,0,Math.PI*2);g.stroke();
+        }
+      }
+    },[2.4,1.14]);
+    // Texture extends only between existing jamb, side wall and service counter.
+    const noteMat={tex:'hearttime-visitor-wall',color:0xe3d8c4};
+    const top=Math.min(1.37,ceiling-y-.94);
+    B(mid,y+.92,depth-.102,width-.22,top,.022,noteMat,{solid:false});
+    for(const u of [a+.09,q-.09])B(u,y+.78,depth*.53,.021,top,depth*.76,noteMat,{solid:false});
+    const ceilingY=ceiling-.145,lit={tex:'emit',color:0x4276fa};
+    for(const d of [depth*.31,depth*.68]){
+      const run=Math.min(1.24,depth*.24), span=Math.min(1.62,width-.6);
+      B(mid,ceilingY+.023,d,span+.09,.043,run+.09,0x272d3e,{solid:false});
+      for(const du of [-span/2,span/2])B(mid+du,ceilingY,d,.021,.022,run,lit,{solid:false});
+      for(const dv of [-run/2,run/2])B(mid,ceilingY,d+dv,span,.022,.021,lit,{solid:false});
+    }
+    // One sagging strand over the existing seating; no low obstacles or lights.
+    const cord=0x302628, n=11, start=depth*.14, stop=depth*.84, u=mid-Math.min(.91,width*.2);
+    const height=t=>ceiling-.105-.16*Math.sin(Math.PI*t);
+    for(let i=0;i<n;i++){
+      const t=(i+.5)/n,d=start+(stop-start)*t, gap=(stop-start)/n;
+      const yy=height(t), slope=Math.atan2(height((i+1)/n)-height(i/n),gap);
+      B(u,yy,d,.014,.014,gap+.015,cord,{solid:false,rotX:-slope*side});
+      B(u,yy-.046,d,.022,.046,.022,cord,{solid:false});
+      cyl(u,yy-.075,d,.023,.031,{tex:'emit',color:0xffb762},7);
+    }
+  }
   // Kitchen occupies the back edge, leaving both the central door and aisle open.
   const counterW = Math.min(width - 1.5, 3.5), cu = mid - 0.25, cd = depth - 0.48;
   B(cu, y, cd, counterW, 0.87, 0.66, galbi ? 0x35434a : fish ? 0xc6aa80 : wood);
@@ -350,6 +394,11 @@ function buildPhotoRestaurant(K, C) {
   if (arisu) S(['아리수', '포', '차'], a + panelW / 2, y + 1.26, -0.16, Math.min(0.70, panelW - 0.12), 1.68, '#cec4a8', { fg: '#8e2b24', offset: 0.01 });
   if (damun || heart) for (const u of panelUs) B(u, y + 0.02, -0.03, panelW, 2.20, 0.04, heart ? 'banpo-brick' : 'banpo-white-brick', { solid: false });
   if (heart) {
+    // March 2026 entrance photo: metal letters on a charcoal-blue header.
+    // Plain typographic lettering, not the copied trade dress or source image.
+    const headerW=Math.min(width-.28,2.94), headerY=Math.min(ceiling-.20,y+2.43);
+    B(mid,headerY-.16,-.116,headerW,.32,.056,0x283748,{solid:false});
+    S('하트타임',mid,headerY,-.155,headerW-.16,.25,null,{fg:'#ead6a2',offset:.012,pxPerM:170});
     for (const u of panelUs) {
       const ww = Math.max(0.25, panelW - 0.38);
       B(u, y + 0.80, -0.065, ww, 1.10, 0.04, 0x303b35, { solid: false });
