@@ -3690,12 +3690,9 @@ export function build(K) {
         return [x,y,z,RA];
       }));
       for(const v of fruitTables){
-        // Keep the original footprint and baskets beside the walk-in aisle.
+        // The stock baskets share the streamed mesh. Only the island base has collision.
         box(19.4,v,2,1.35,y,.78,0x3b2a20,{skip:['top','bottom','n','s','e','w']});
-        for(const du of[-.45,.45])cyl(19.4+du,v+.9,y,.32,.63,{tex:'wood',color:0xb18953});
       }
-      for(let i=0;i<6;i++)box(20.5,65.5-i*.32,.58,.28,y,.72,0xc33d48,{solid:false});
-      sign('제철 과일',20.82,64.7,y+.45,'E',1.45,.32,{bg:null,fg:'#641a24',bold:true});
       // Flower stand is on the viewer's left of the portal, not inferred from compass.
       box(24.1,67.0,1.0,1.8,y,.72,{tex:'wood',color:0x6a4831});
       for(let i=0;i<9;i++){

@@ -1,5 +1,6 @@
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {loadFixtureScene} from '../onebailey/load.js';
+import {relief} from '../../../js/banpo_relief.js';
 
 function shopSilhouette(T) {
   const parts = [];
@@ -32,14 +33,12 @@ export function placeHessed(K,x,y,z,angle,width,depth) {
   const placeholder=new T.Mesh(coarse,finish);
   display.addLevel(placeholder,30,.12);
   for(const [name,distance] of [['hessed',0],['distant',8.5]]){
-    const mesh=new T.Mesh(coarse,finish),eye=new T.Vector3();
+    const mesh=new T.Mesh(coarse,finish);
     mesh.name=name==='hessed'?'헤쎄드 가방 · 근거리':'헤쎄드 가방 · 중거리';
     display.addLevel(mesh,distance,.12);
     let waiting=false,retryAt=0;
-    mesh.onBeforeRender=(renderer,scene,camera)=>{
+    mesh.onBeforeRender=()=>{
       if(waiting || performance.now()<retryAt) return;
-      display.worldToLocal(eye.copy(camera.position));
-      if(eye.y<-.1 || eye.y>3.15 || eye.z<-4.15) return;
       waiting=true;
       loadFixtureScene(new URL(name+'.glb',import.meta.url)).then(library=>{
         const source=library.getObjectByProperty('isMesh',true);
@@ -54,5 +53,21 @@ export function placeHessed(K,x,y,z,angle,width,depth) {
       });
     };
   }
+  const eye=new T.Vector3();
+  display.update=function(camera) {
+    // Keep distance hysteresis independent of the wall-induced switch to the proxy.
+    const previous=this.getCurrentLevel();
+    for (const [i,level] of this.levels.entries()) level.object.visible=i===previous;
+    T.LOD.prototype.update.call(this,camera);
+    if (placeholder.visible) return;
+    camera.getWorldPosition(eye);
+    eye.y-=relief(eye.x,eye.z);
+    this.worldToLocal(eye);
+    const pastJamb=(Math.abs(eye.x)-1.33)*this.scale.x;
+    const throughOpening=pastJamb<=0 || (eye.z>=0 && pastJamb<=.45+eye.z*this.scale.z*2.5);
+    if (eye.y>=-.18 && eye.y<=3.15 && eye.z>=-3.9 && throughOpening) return;
+    this.levels[this.getCurrentLevel()].object.visible=false;
+    placeholder.visible=true;
+  };
   K.addMesh(display);
 }

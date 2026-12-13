@@ -1,5 +1,6 @@
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {boxSilhouette} from '../interior-architecture/box-silhouette.js';
+import {loadArchitecture} from '../interior-architecture/model.js';
 import {placeSingleDetail} from '../interior-architecture/single-detail.js';
 import {makeCanvas} from '../../../js/textures.js';
 
@@ -30,21 +31,32 @@ function distantPortal(T){
 
 export function ashleyEntrance(F,u,y,front,bayView){
   const {K}=F,T=K.THREE,[x,z]=F.P(u,front),name='뉴코아 1관 5층 · 애슐리퀸즈 몰딩 입구';
-  const inFront=(px,pz)=>(px-x)*Math.sin(F.angle)+(pz-z)*Math.cos(F.angle)>-.25;
+  const inFront=(px,pz)=>(px-x)*Math.sin(F.angle)+(pz-z)*Math.cos(F.angle)>-2.65;
   K.detail({name,floor:'5F',poly:F.Q(u-3.24,front-1.78,u+3.24,front+.38),y0:y,y1:y+3.45,
     visualOnly:true,silhouetteDistance:38,visibleFrom:bayView},()=>{
     const proxy=distantPortal(T);
     const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
     mat.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * .80 * smoothstep(.93,1.0,vColor.r) * smoothstep(.50,.64,vColor.g);');
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * .80 * smoothstep(.93,1.0,vColor.r) * smoothstep(.50,.64,vColor.g) * (1.0-smoothstep(.79,.96,vColor.b));');
     };
     placeSingleDetail(K,{name,file:'../newcore-ashley-entry/entrance.glb',at:[x,y,z],angle:F.angle,
-      fallback:proxy.geometry,fallbackMaterial:proxy.material,material:mat,range:16,exitRange:19,
+      fallback:proxy.geometry,fallbackMaterial:proxy.material,
+      loadSurface:async file=>{
+        const parts=await loadArchitecture(file);
+        mat.map=parts[0].material.map;
+        mat.needsUpdate=true;
+        parts[0].material=mat;
+        return parts;
+      },range:16,exitRange:19,
       eyeHeight:1.66,floorTolerance:2.95,closeVisibleFrom:p=>inFront(p.x,p.z)});
   });
+  for(const dx of [-2.48,2.48]){
+    K.phys.addWall(...F.P(u+dx,front+.06),...F.P(u+dx,front-(dx>0?1.17:1.90)),y,y+2.7,.10);
+  }
+  K.phys.addWall(...F.P(u-2.43,front-1.87),...F.P(u-1.09,front-1.87),y,y+2.7,.12);
   for(const [dx,d,w,depth,h] of [[-2.8,0,.72,.57,3.37],[2.8,0,.72,.57,3.37],
-                                   [2.04,-.83,.65,.46,1.05],[-2.17,.02,.42,.32,1.32]]){
+                                   [2.04,-.83,.65,.46,1.05],[-2.17,.02,.42,.32,1.32],[-2.09,-1.60,.37,.22,1.62],[-1.48,-1.60,.37,.22,1.62]]){
     K.phys.addWall(...F.P(u+dx-w/2,front+d),...F.P(u+dx+w/2,front+d),y,y+h,depth);
   }
 }

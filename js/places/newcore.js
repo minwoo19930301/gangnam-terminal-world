@@ -1,7 +1,7 @@
 import {registerNewcoreSamples} from './newcore_merchandise.js';
 import {ashleyEntrance} from '../../assets/models/newcore-ashley-entry/model.js';
 import {oksobanReception} from '../../assets/models/newcore-oksoban-entry/model.js';
-import {placeCafeFront} from '../../assets/models/newcore-mamas/model.js';
+import {placeCafeFront,placeHallOneEntrance} from '../../assets/models/newcore-mamas/model.js';
 import {yucheonDining} from '../../assets/models/newcore-yucheon/model.js';
 import {registerAshleyDessert} from '../../assets/models/newcore-dessert/model.js';
 import {akGolfSalesFloor} from '../../assets/models/newcore-akgolf/model.js';
@@ -86,6 +86,24 @@ function textures(K) {
     for (let row = 0; row < 4; row++) {
       const y = row * 128; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
       for (let col = -1; col < 3; col++) { const x = col * 256 + (row % 2) * 128; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 128); g.stroke(); }
+    }
+    // Pale cut stone in the Hall 1 entrance photograph has pinholes, water tracks
+    // below the mortar and softly worn upper edges on the projecting mouldings.
+    let seed=3211;
+    const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<3100;i++){
+      const x=random()*w,y=random()*h;
+      g.fillStyle=i%4?'rgba(100,88,67,.09)':'rgba(255,250,225,.21)';
+      g.fillRect(x,y,.45+random()*1.55,.45+random()*1.35);
+    }
+    for(let row=0;row<4;row++){
+      const y=row*128;
+      g.fillStyle='rgba(255,252,234,.30)';g.fillRect(0,y+2,w,1.3);
+      for(let i=0;i<13;i++){
+        const x=random()*w,run=5+random()*33,drip=g.createLinearGradient(0,y,0,y+run);
+        drip.addColorStop(0,'rgba(116,104,83,.11)');drip.addColorStop(1,'rgba(116,104,83,0)');
+        g.fillStyle=drip;g.fillRect(x,y+3,1+random()*3,run);
+      }
     }
   }, [2.4, 1.2]);
   K.texture('newcore-blue-tile', 512, 256, (g, w, h) => {
@@ -187,7 +205,7 @@ function textures(K) {
   foodTextures(K);
 }
 
-function arch(F, u, span, label, awning = C.black, height = 9.65, opaque = false) {
+function arch(F, u, span, label, awning = C.black, height = 9.65, opaque = false, hallOneEntry = false) {
   const cafeFront = label === 'café MAMAS';
   const { K, P, B, S, angle } = F, r = span / 2 - 0.65, spring = height - r;
   // Roadview01/03: pale green glazing ABOVE the black boutique windows.
@@ -230,10 +248,10 @@ function arch(F, u, span, label, awning = C.black, height = 9.65, opaque = false
   }
   if (opaque) B(u, height - 0.3, -0.53, 0.8, 0.85, 0.7, C.trim, { solid: false });
   const aw = span - 1.6;
-  const awningTop = cafeFront ? 6.03 : opaque ? 4.3 : 3.7;
+  const awningTop = hallOneEntry ? 5.97 : cafeFront ? 6.03 : opaque ? 4.3 : 3.7;
   K.quad(awning, [pt(u - aw / 2, awningTop, -0.3), pt(u + aw / 2, awningTop, -0.3), pt(u + aw / 2, 2.95, -2), pt(u - aw / 2, 2.95, -2)], [0, 1, 0]);
   B(u, 2.70, -1.98, aw, 0.25, 0.08, awning, { solid: false });
-  S(label, u, 2.84, -2.04, cafeFront ? 2.02 : Math.min(aw - 0.5, 6), 0.29, null, cafeFront ? {font:'Georgia, serif'} : {});
+  if (!hallOneEntry) S(label, u, 2.84, -2.04, cafeFront ? 2.02 : Math.min(aw - 0.5, 6), 0.29, null, cafeFront ? {font:'Georgia, serif'} : {});
 }
 function doors(F, u, w = 4.4) {
   for (const side of [-1, 1]) {
@@ -396,7 +414,9 @@ function streetFront(F, number, roof) {
       : ['NEWCORE OUTLET', 'OLIVE YOUNG', 'NEWCORE'][i % 3];
     const awning = number === 3 && i === 1 ? 0xa32e42 : C.black;
     const doorW = Math.min(4.4, bay - 2.2);
-    arch(F, u, bay, label, awning, Math.min(9.65, roof - 1.15), number !== 2); doors(F, u, doorW);
+    const hallOneEntry=number===1&&i===Math.floor(n/2);
+    arch(F, u, bay, label, awning, Math.min(9.65, roof - 1.15), number !== 2, hallOneEntry); doors(F, u, doorW);
+    if(hallOneEntry)placeHallOneEntrance(F,u);
     if (label === 'café MAMAS') placeCafeFront(F,u);
     if (number === 2) {
       // Dark fixed shop windows beside the unchanged walk-through doorway.
@@ -420,7 +440,7 @@ function streetFront(F, number, roof) {
     }
     // The source shows raised numerals on the slate infill, not a floating
     // two-line placard or a round medallion. The 3 belongs by the P tower.
-    if ((number === 3 && i === 0) || (number === 1 && i === Math.floor(n / 2))) {
+    if (number === 3 && i === 0) {
       S(String(number), u, 7.15, -0.35, 1.05, 1.22);
       S('뉴코아 ' + number + '관', u, 6.38, -0.35, 1.5, 0.28);
     }
