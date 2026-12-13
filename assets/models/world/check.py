@@ -26,6 +26,13 @@ for image in bpy.data.images:
         assert image.packed_file and image.filepath.startswith("//textures/")
 # Refresh must preserve existing placements and must not duplicate shelves.
 collections = [o.instance_collection for o in gallery.objects if o.instance_collection]
+# The six commuter pairs live directly in the source scene, outside its empty Collection.
+people = here.parent / "people"
+profiles = json.loads((people / "street-people.json").read_text())["models"]
+crowd_library = next(lib for lib in libs if lib.filepath == "//../people/seoul-midseason.blend")
+visible_people = {obj.name for group in collections for obj in group.all_objects
+                  if obj.type == "MESH" and obj.library == crowd_library}
+assert {f"{profile['name']} • {lod}" for profile in profiles for lod in ("close", "distance")} <= visible_people
 bridge = next(c for c in city.collection.children if c.name.startswith("반포천1교 · 신반포로16길"))
 bays = [o for o in bridge.objects if o.instance_collection]
 assert len(bays) == 36 and all(o.instance_collection.name == "BanpoStreamRail" for o in bays)
