@@ -254,11 +254,19 @@ async function boot() {
           const t=(145.3-84.7+2)/length; // 2m outside the retail apron
           const lerp=(a,c,t)=>[a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t];
           const south=[se,lerp(ne,se,t),lerp(nw,sw,t),sw];
+          // Below the hotel's 4F the east tenth of the cut steps 19 m further south: the JW store-link
+          // hall, its flights and lift (hotel local u>26.6, v<21) stand there and are seen from the store door.
+          // West of that, to local u 22.4, it steps 1.5 m back, behind the gallery's timber at v 3.
+          const cutE=lerp(ne,se,t), cutW=lerp(nw,sw,t), deepE=lerp(ne,se,t+19/length), deepW=lerp(nw,sw,t+19/length);
+          const stepE=lerp(ne,se,t+1.5/length), stepW=lerp(nw,sw,t+1.5/length);
+          const notched=[se,deepE,lerp(deepE,deepW,.1),lerp(stepE,stepW,.1),lerp(stepE,stepW,.164),lerp(cutE,cutW,.164),cutW,sw];
           const opts={mat:{tex:'concrete',color:0xd3cbbf},solid:false};
           if(t>0&&t<1) {
             try {
               K.prism(b.poly,b.minHeight||0,7,{...opts,top:false});
-              K.prism(south,7,Math.min(55,h),{...opts,top:h<=55?opts.mat:false,bottom:false});
+              K.prism(notched,7,16.5,{...opts,top:false,bottom:false});
+              K.wall(cutE[0],cutE[1],deepE[0],deepE[1],7,16.5,{mat:opts.mat,thick:.02,solid:false}); // the notch's east side
+              K.prism(south,16.5,Math.min(55,h),{...opts,top:h<=55?opts.mat:false});
               if(h>55)K.prism(b.poly,55,h,{...opts,bottom:false});
               continue;
             } catch(e) { console.warn('Shinsegae/JW LOD cut failed; keeping full mass',e); }

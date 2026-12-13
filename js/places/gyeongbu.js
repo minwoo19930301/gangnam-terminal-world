@@ -341,14 +341,14 @@ export function build(K) {
     const [du,dv]=FDIR[e.face];
     return [e.u-1.4+Math.min(0,du*2.2),e.v-1.4+Math.min(0,dv*2.2),e.u+1.4+Math.max(0,du*2.2),e.v+1.4+Math.max(0,dv*2.2)];
   })];
-  excluded.push([35.5,8,40.5,20],[265.5,.7,278,5.2],[206.5,9,214.5,24],[30,67,48,84],[54,27,63,84],[66,17,76,28],[164,11,168,21],[102.8,12.2,116,17.25]); // stair beside the B1 escalator, photos 38/41
+  excluded.push([35.5,8,40.5,20],[265.5,.7,278,5.2],[206.5,9,214.5,24],[30,67,48,84],[54,27,63,84],[66,17,76,28],[164,11,168,21],[102.8,14,116,17.25]); // north-wing B1-1F stair (operator annex B1 plan)
   const inRect=(r,u,v,m=0)=>u>r[0]-m&&u<r[2]+m&&v>r[1]-m&&v<r[3]+m;
   const blocked=(u,v,m=0)=>excluded.some(r=>inRect(r,u,v,m));
   function holes(poly,y,escalators=true){
     const out=[];
     for(const c of cores)if(y>c.levels[0]&&y<=c.levels.at(-1))out.push(rect(c.u,c.v,c.u+4.4,c.v+8.4));
     for(const e of upEscs)if(escalators&&y===e.yb)out.push(rect(...e.hole));
-    if(y===0)out.push(rect(30,67,48,79.7),rect(265.5,.8,278,3),rect(206.5,10.5,214.5,23),rect(164,11,168,21),rect(102.8,12.2,116,17.25));
+    if(y===0)out.push(rect(30,67,48,79.7),rect(265.5,.8,278,3),rect(206.5,10.5,214.5,23),rect(164,11,168,21),rect(102.8,14,116,17.25));
     if(y===NORTH_2F)out.push(rect(265.5,3.2,273,5.2));
     if(y===6)out.push(rect(35.5,8,40.5,20));
     // Elevator car supplies its own floor; keep the shaft clear of intervening slabs.
@@ -1180,7 +1180,7 @@ export function build(K) {
         placeAssembly(street?{from:[u,22],to:[u,.5],angle:PI,sx:1,sz:.7}:short?{from:[u,22],to:[u,17.5],sz:.6}: {from:[u,10.4],to:[u,10.4]},()=>{
         // Shells rise to the north wing's 3.6 m ceiling so no bare top shows from the hall.
         lwall(a,10.4,b,10.4,0,3.6,{mat:0xe3dfd4,thick:.14});for(const uu of [a,b])lwall(uu,10.4,uu,22,0,3.6,{mat:0xe3dfd4,thick:.14,...(uu>=102.8&&uu<=118?{openings:[{at:6.98,w:8.45,y0:0,y1:3.3}]}:{})});
-        // Units 38 and 39 stand over the B1 escalator well: no shop floor, front or stock there.
+        // Units 38 and 39 stand over the B1-1F stair well: no shop floor, front or stock there.
         if(unit===38||unit===39)return;
         // The westmost short unit's side faces the open hall: give it the same dark fascia and name as its front.
         if(a===86)furnish(()=>{lbox(a-.09,16,2.5,.04,11.4,.8,0x3a3634,{solid:false});lsign(name,a-.12,16,2.9,8,.5,'-u',{bg:null,fg:'#fff',pxPerM:160});});
@@ -1247,6 +1247,10 @@ export function build(K) {
         });
         });
     }
+    // Unit 38 (공차) keeps only 1.7 m of floor north of the B1-1F stair, and its photographed front faced the
+    // hall where the stair now stands: its shell is closed toward the 1F strip beside the well, in the shell finish.
+    // Unit 39 stays open to the strip and the hall as the emart24 / ZZANG GAMES corner (sign and claw machines).
+    lwall(103,12.2,108,12.2,0,3.6,{mat:0xe3dfd4,thick:.14});
     // The street-facing restaurant and the three-metre-high Gate 3 stair
     // enclosure share a bay. Its customer entrance sits beside the stair end.
     {
@@ -1580,7 +1584,7 @@ export function build(K) {
     // Bulkheads (3.3-5.7) close the edges of the 3.3 m ceiling around the well and over the 1F->2F foot.
     for(const [a,b,c,d] of [[46.2,79.7,46.2,84],[49.1,79.7,49.1,84],[46.2,79.7,49.1,79.7],[33,84,46.2,84],[33,83,33,84],[30,83,33,83],[30,67.15,30,83]])
       lwall(a,b,c,d,3.3,5.7,{mat:0xe9e6dd,thick:.12,solid:false});
-    K.slab(rect(115,12.2,118,17.25),0,{mat:white,thick:.15});
+    K.slab(rect(115,14,118,17.25),0,{mat:white,thick:.15});
     K.slab(rect(136,15.8,138,18.3),4.2,{mat:0xe8e6df,thick:.15});
     K.slab(rect(168,20,170,22),4.2,{mat:0xe8e6df,thick:.15});
     for(const v of [68.8,71])lesc(32,v,47,v,{ya:-6,yb:0,w:v===68.8?1.3:1.1,dir:v===71?'down':'up',sideMat:{tex:'wood',color:0xc9a26b}});
@@ -1778,8 +1782,9 @@ export function build(K) {
       for(const v of [68.8,71])for(let k=0;k<15;k++)lbox(32.5+k,v,-6+k*.4-.2,1,1.2,.16,0xb9bcbe,{solid:false});
       for(let v=67.5;v<79.6;v+=.3)lbox(47.05,v,.035,.15,.15,.035,Math.round(v*10)%2?0xf0c832:0x242625,{solid:false});
       // GB1F-33 moved 4 m north to the south end of the shortened well, flush on the ice-cream stall's back.
-      // Navy face toward the well; a wall-coloured back so the stall glass does not show a navy slab.
-      lbox(48.885,78,.2,.03,3,5,0x1c3b7a);lbox(48.915,78,.2,.03,3,5,0xe9e6dd,{solid:false});lsign('서울고속버스터미널',48.85,78,3.2,2.8,3.7,'-u',{bg:'#146ec2',fg:'#e4efff'});
+      // Navy face toward the well only: the side toward the stall has no face (a flat back read as a grey slab above
+      // the stall's back wall), so the stall looks past it to the well, as beside it.
+      lbox(48.885,78,.2,.03,3,5,0x1c3b7a,{skip:['e']});lsign('서울고속버스터미널',48.85,78,3.2,2.8,3.7,'-u',{bg:'#146ec2',fg:'#e4efff'});
       // The wide north oval is a separate feature from the southern sculpted ceiling.
       const oval=(rx,rz,y)=>Array.from({length:64},(_,k)=>{const a=k*PI/32,[x,z]=W(58+rx*Math.cos(a),58+rz*Math.sin(a));return[x,y,z];});
       const outer=oval(3.8,8.8,4.6),inner=oval(3.2,8.2,4.6),lit=oval(3.08,8.08,4.61);
@@ -2088,12 +2093,15 @@ export function build(K) {
     for(const u of [122.65,129.15])lbox(u,-.35,y,1.1,.045,2.55,doorGlass,{solid:false});
     K.hpoly({tex:'wood',color:0x5a4636,gloss:.5},rect(121.7,.2,130,2.8),y+.018);
     // The former u103..111 cross-corridor core is rotated into the south side bay.
-    for(const v of [13.2,14.8])lesc(103,v,115,v,{ya:y,yb:0,w:1.1,dir:v<14?'up':'down'});
-    lstairs(103,16.2,115,16.2,{ya:y,yb:0,w:1.65,steps:36,mat:0xbcb5a7,rails:true});
-    for(const v of [12.2,17.2])lwall(103,v,115,v,y,1.05,{mat:0xc6bda9,thick:.12});
-    // The west end of the 1F well is guarded above the B1 foot of the flights.
-    lwall(102.85,12.2,102.85,17.25,0,1.05,{mat:0xc6bda9,thick:.12});
-    lzone('대합실 연결 계단','B1','경부선 · 영동선',102.5,12,116,17.3,y,0,4);
+    // Round 21: the operator's annex B1 plan shows a stair here and no escalator, and no photo shows the old
+    // pair. One 3 m stair keeps the south half of the old well; the 1F slab closes over v12.2..14.
+    lstairs(103,15.6,115,15.6,{ya:y,yb:0,w:3,steps:36,mat:0xbcb5a7,rails:true});
+    for(const v of [14,17.2])lwall(103,v,115,v,y,1.05,{mat:0xc6bda9,thick:.12});
+    // Below the top landing both well walls run on to unit 37·38's west wall, so no slot leads under the flight.
+    for(const v of [14,17.2])lwall(115,v,116,v,y,-.16,{mat:0xc6bda9,thick:.12});
+    // The west end of the 1F well is guarded above the B1 foot of the flight.
+    lwall(102.85,14,102.85,17.25,0,1.05,{mat:0xc6bda9,thick:.12});
+    lzone('대합실 연결 계단','B1','경부선 · 영동선',102.5,13.9,116,17.3,y,0,4);
     // The 8 down / 11 up stair counts are observed. The remaining +1.46 m datum
     // adjustment is an inferred shallow grade in the jewelry approach, not a surveyed slope.
     lstairs(137.5,9.5,140.5,9.5,{ya:y,yb:-7.44,w:5,steps:8,mat:'gb_b1_granite',rails:true});
@@ -2241,11 +2249,19 @@ export function build(K) {
     add('입점 준비 중','37·38',[100,9.4,102.5,21.5],[116,12,122,24],'-v','retail',PI/2);
     const transform=u=>{const a=u.old,b=u.r,turn=Math.abs(Math.sin(u.angle))>.9;return {from:[(a[0]+a[2])/2,(a[1]+a[3])/2],to:[(b[0]+b[2])/2,(b[1]+b[3])/2],angle:u.angle,sx:(turn?b[3]-b[1]:b[2]-b[0])/(a[2]-a[0]),sz:(turn?b[2]-b[0]:b[3]-b[1])/(a[3]-a[1])};};
     function shell(unit){const {name,no,r,face}=unit,[a,b,c,d]=r,fu=face==='+u'?c:face==='-u'?a:(a+c)/2,fv=face==='+v'?d:face==='-v'?b:(b+d)/2,span=face.endsWith('u')?d-b:c-a;
-      for(const [u0,v0,u1,v1,side] of [[a,b,c,b,'-v'],[c,b,c,d,'+u'],[c,d,a,d,'+v'],[a,d,a,b,'-u']]){const open=face===side||(no>=10&&no<=14&&side==='+u')||(no===10&&side==='+v');lwall(u0,v0,u1,v1,y,y+2.8,{mat:open?doorGlass:0xe7e2d9,thick:open?.035:.13,openings:open?[{at:no===23?24.5:Math.hypot(u1-u0,v1-v0)/2,w:no===23?4:Math.min(2.4,span-1),y0:y,y1:y+2.45}]:[]});}
+      for(const [u0,v0,u1,v1,side] of [[a,b,c,b,'-v'],[c,b,c,d,'+u'],[c,d,a,d,'+v'],[a,d,a,b,'-u']]){const open=face===side||(no>=10&&no<=14&&side==='+u')||(no===10&&side==='+v')||(no===16&&side==='+v');lwall(u0,v0,u1,v1,y,y+2.8,{mat:open?doorGlass:0xe7e2d9,thick:open?.035:.13,openings:open?[{at:no===23?24.5:Math.hypot(u1-u0,v1-v0)/2,w:no===23?4:Math.min(2.4,span-1),y0:y,y1:y+2.45}]:no===16&&side==='-v'?[{at:3.8,w:4.7,y0:y,y1:y+2.45}]:[]});}
       lzone(name,'B1',`공식 ${no}호`,a,b,c,d,y,y+3.05,5);
       return {fu,fv,span};
     }
     for(const unit of units)shell(unit);
+    // The central lifts' B1 doors face each other inside unit 16. A short lift lobby (as on 3F, u42.8-47.8)
+    // is cut from its north half and opens on the v40-46 corridor that the '화장실 · 엘리베이터' sign follows.
+    for(const u of [42.8,47.8]){
+      lwall(u,47,u,58,y,y+2.85,{mat:0xe7e7df,thick:.16,openings:[{at:8,w:2.6,y0:y,y1:y+2.45}]});
+      for(const v of [53.7,56.3])lwall(u,v,u<45?43.1:47.5,v,y,y+2.45,{mat:0xaab0b4,thick:.035});
+    }
+    lwall(42.8,58,47.8,58,y,y+2.85,{mat:0xe7e7df,thick:.16});
+    lzone('엘리베이터 홀','B1','중앙 엘리베이터',42.8,47,47.8,58,y,y+3.05,6);
     buildGroceryShelves({K,W,box:lbox,sign:lsign,zone:lzone,spawn:lspawn,face:FACE},y);
     // NoBrand's south-west arm and KB inset keep the T-junction fully open.
     lwall(0,40,9,40,y,y+2.8,{mat:doorGlass,thick:.04,openings:[{at:4.5,w:4,y0:y,y1:y+2.5}]});lwall(9,33,9,37,y,y+2.8,{mat:0xf1d330});lwall(14,33,14,41,y,y+2.8,{mat:0xf1d330});
@@ -2274,8 +2290,24 @@ export function build(K) {
         }else{lbox(uc,b+.5,y,c-a-.5,.5,2.05,0xe5dfcf,{side:'gb_shelf'});for(let v=b+2;v<d-1;v+=3)lbox(uc,v,y,.8,1.8,1.5,0xd7cfbd,{side:'gb_shelf'});}
         lbox(uc,vc,y+2.76,Math.min(c-a-1,3),.4,.03,'emit',{solid:false});
       };
+      // Unit 16 (나인블럭) keeps the room south of the lift lobby (u41.5-50, v58-62) and the strips beside the east
+      // lift behind its front glass. Its tables and counter stand there at natural size; the room opens on the
+      // v62-67 passage by the escalators through a glass side front, as on the operator plan (16 beside 15).
+      const nineBlock=name=>{
+        const table=(u,v,turn)=>{const a=turn?'u':'v',o=(du,dv)=>turn?[u+dv,v+du]:[u+du,v+dv],tw=turn?.8:1.25,td=turn?1.25:.8;
+          lbox(u,v,y+.73,tw,td,.06,{tex:'wood',color:0xad825b});
+          for(const k of [-.42,.42]){const [pu,pv]=o(k,0);lbox(pu,pv,y,turn?.6:.06,turn?.06:.6,.73,0x48423c,{solid:false});}
+          for(const k of [-.75,.75]){const [cu,cv]=o(0,k),[bu,bv]=o(0,k*1.2);lbox(cu,cv,y+.42,turn?.42:.45,turn?.45:.42,.06,0x775a40);lbox(bu,bv,y+.48,a==='u'?.06:.45,a==='u'?.45:.06,.38,0x775a40,{solid:false});}
+          lbox(u,v,y+.8,.17,.15,.12,0xe8e2d7,{solid:false});
+        };
+        lbox(43.4,58.5,y,3.2,.7,.95,0xc1ac8a);lsign(['메뉴 안내',name],43.4,58.13,y+1.55,3,.6,'+v',{bg:'#f4eee3',fg:'#46382f'});
+        table(42.75,60.65);table(48.6,60.4);table(48.9,57.1,true);
+        for(const v of [48.4,50.4,52.4])table(48.9,v,true);
+        lbox(45.75,60,y+2.76,3,.4,.03,'emit',{solid:false});lbox(48.9,50.4,y+2.76,.4,3,.03,'emit',{solid:false});
+        lbox(45.75,62,y+2.42,8.5,.2,.44,0x2b2d2f,{solid:false});lsign(name,45.75,62.14,y+2.65,8.2,.32,'+v',{bg:null,fg:'#fff',pxPerM:110});
+      };
       for(const unit of units){const{name,no,r,face,kind}=unit,[a,b,c,d]=r,isU=face.endsWith('u'),f=FDIR[face],fu=isU?(f[0]>0?c:a):(a+c)/2,fv=isU?(b+d)/2:(f[1]>0?d:b),span=isU?d-b:c-a;
-        if(kind!=='market') placeAssembly(transform(unit),()=>stock(name,unit.old,kind));
+        if(no===16)nineBlock(name);else if(kind!=='market') placeAssembly(transform(unit),()=>stock(name,unit.old,kind));
         const col=name==='놀부부대찌개'?0x152b46:0x2b2d2f;
         lbox(fu,fv,y+2.42,isU?.2:span,isU?span:.2,.44,col,{solid:false});lsign(name==='서브웨이'?'SUBWAY':name,fu+f[0]*.14,fv+f[1]*.14,y+2.65,Math.min(span-.3,10),.32,face,{bg:null,fg:name==='서브웨이'?'#f2d531':name==='놀부부대찌개'?'#ffb4dd':'#fff',pxPerM:110});
         for(const t of [-span/2+.3,span/2-.3]){const pu=fu+(isU?0:t),pv=fv+(isU?t:0);lbox(pu,pv,y,isU?.3:.8,isU?.8:.3,2.4,0xc9bea8,{solid:false});for(let k=0;k<10;k++)lbox(pu+(isU?f[0]*.17:-.36+k*.08),pv+(isU?-.36+k*.08:f[1]*.17),y,isU?.025:.018,isU?.018:.025,2.4,0xafa28b,{solid:false});}
