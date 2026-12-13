@@ -8,6 +8,14 @@ from mathutils import Vector
 
 
 SHELVES = {
+    "seoul-midseason": "반포 보행자 · 근거리와 원거리",
+    "banpo-luxury-workshop": "반포 도로 · 승용차 차체",
+    "gotomall-market": "고투몰 · 점포별 상품",
+    "terminal-groceries": "터미널 상점 · 식료품",
+    "wholesale-textiles": "경부선 상가 · 원단과 실",
+    "flower-market": "경부선 상가 · 절화와 주얼리",
+    "wild-strawberry-peony": "웨지우드 · 와일드 스트로베리 찻잔과 받침",
+    "products": "매장 · 쇼핑 상품",
     "gotomall-anytime": "고투몰 A-008 · 애니타임",
     "gotomall-g11": "고투몰 · G11 중앙광장 유리문",
     "daiso-aisle-directory": "다이소 · 게이트별 매장 안내도",
@@ -248,35 +256,29 @@ def link_asset_gallery(world_dir, source_paths=None):
             label = f"신세계 {retail['floor'].removesuffix('F')}층 · {retail['nativeLabel']}"
         else:
             label = SHELVES.get(path.stem, SHELVES.get(path.parent.name, path.stem))
-        shelf = bpy.data.collections.new(label + " · 모델")
-        gallery.collection.children.link(shelf)
-        added_shelves.append(shelf)
-        with bpy.data.libraries.load(str(path), link=True, relative=True) as (
-            available,
-            selected,
-        ):
-            if available.collections:
-                selected.collections = sorted(available.collections)
-            else:
+        with bpy.data.libraries.load(str(path), link=True, relative=True) as (available, selected):
+            selected.collections = sorted(available.collections)
+        nested = {child for group in selected.collections for child in group.children_recursive}
+        groups = [group for group in selected.collections if group not in nested
+                  and any(obj.type in {"MESH", "CURVE", "FONT"} for obj in group.all_objects)]
+        # A scene's master collection isn't a linkable datablock. In some sources
+        # (the six street people) every mesh lives there beside an empty Collection.
+        if not groups:
+            with bpy.data.libraries.load(str(path), link=True, relative=True) as (available, selected):
                 selected.objects = sorted(available.objects)
-        if selected.collections:
-            nested = {
-                child
-                for group in selected.collections
-                for child in group.children_recursive
-            }
-            groups = [group for group in selected.collections if group not in nested]
-        else:
+            objects = [obj for obj in selected.objects if obj and obj.type not in {"CAMERA", "LIGHT"}]
+            if not any(obj.type in {"MESH", "CURVE", "FONT"} for obj in objects):
+                continue
             group = bpy.data.collections.new(path.stem + " · 원본")
-            for obj in selected.objects:
-                if obj and obj.type not in {"CAMERA", "LIGHT"}:
-                    group.objects.link(obj)
+            for obj in objects:
+                group.objects.link(obj)
             groups = [group]
         if path.parent.name == "visitors":
             groups = grouped_visitors(groups)
+        shelf = bpy.data.collections.new(label + " · 모델")
+        gallery.collection.children.link(shelf)
+        added_shelves.append(shelf)
         for group in groups:
-            if not any(o.type in {"MESH", "CURVE", "FONT"} for o in group.all_objects):
-                continue
             instance = bpy.data.objects.new(group.name, None)
             instance.instance_type = "COLLECTION"
             instance.instance_collection = group

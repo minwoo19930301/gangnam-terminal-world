@@ -269,6 +269,47 @@ def clutch(color):
     return s
 
 
+def smile_tote():
+    s=Form()
+    bag_body(s,[(0,.335,.075,0),(.032,.394,.125,0),(.121,.354,.140,0),
+                (.205,.295,.105,0),(.254,.205,.062,0)],'ink',n=16)
+    for d in [-.021,.024]:
+        s.band([(-.106,d,.239),(-.081,d,.337),(-.036,d,.431),
+                (.002,d,.447),(.036,d,.432),(.081,d,.337),(.106,d,.239)],.024,.005,'ink')
+    s.keep=False
+    def face(x,z):
+        # Lay the motif on the convex front panel.
+        return (x,-.075+.021*(x/.12)**2+.035*(z-.141),z)
+    badge=[face(.004+.073*cos(i*2*pi/20),.137+.076*sin(i*2*pi/20)) for i in range(20)]
+    s.add(badge+[face(.004,.137)],[(i,(i+1)%20,20) for i in range(20)],'card')
+    for x in [-.022,.026]:
+        s.band([(x,-.078,.174),(x+.001,-.078,.146)],.008,.002,'ink')
+    s.pipe([(x,-.079+.014*(x/.10)**2,z) for x,z in
+            [(-.045,.137),(-.035,.118),(-.020,.105),(0,.099),(.022,.103),(.041,.117),(.050,.136)]],
+           .004,'ink',5)
+    return s.mesh('Oversized black tote with round smile motif')
+
+
+def brim_hat(crown,band):
+    form=Form()
+    n=18
+    # A shallow brim with a slight side lift and a dark ribbon around the crown.
+    rows=[(.088,.095,.008),(.154,.146,0),(.154,.146,.005),(.105,.102,.029),
+          (.099,.097,.045),(.098,.095,.068),(.083,.080,.120),(.060,.059,.128)]
+    vertices=[]
+    for row,(rx,ry,z) in enumerate(rows):
+        for i in range(n):
+            a=i*2*pi/n
+            lift=.014*cos(a)**2 if row in (1,2) else 0
+            vertices.append((rx*cos(a),ry*sin(a),z+lift))
+    for row in range(len(rows)-1):
+        lower=row*n
+        form.add(vertices[lower:lower+2*n],[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)],
+                 band if row==4 else crown)
+    form.add(vertices[-n:],[tuple(range(n))],crown)
+    return form.mesh('Ribbon brim hat · '+crown)
+
+
 def shop_frame():
     s=Form()
     # Two mobile display rails leave a continuous passage between them.
@@ -348,11 +389,30 @@ hook(-.92,.68,1.747,.028)
 
 # The public shop photograph shows a line of dark backpacks hung high above the entrance.
 for x,style,col,scale in [(-1.13,'tote','ink',.94),(-.68,'backpack','denim',.93),(-.28,'backpack','port',.91),
-                          (.10,'backpack','ink',.95),(.48,'backpack','navy',.90),(.83,'backpack','forest',.89),(1.15,'tote','ink',.78)]:
+                          (.10,'backpack','ink',.95),(.48,'backpack','navy',.90),(1.145,'backpack','forest',.89)]:
     height=.465 if style=='tote' else .417
     z=2.48-height*scale
     stock(style,col,upper,x,.22,z,scale,.05 if x>0 else -.07)
     hook(x,.23,2.52,2.52-(z+height*scale))
+
+place(smile_tote(),upper,'Right entrance · oversized smile tote',.835,.19,2.075,.91,.07)
+hook(.835,.23,2.52,.039)
+
+# The photo shows three brimmed hats on heads behind the right entrance table.
+hat_display=group('Right entrance · hats on display heads')
+for x,d,h,hat,ribbon,angle in [(.49,.86,1.40,'brick','ink',-.14),
+                               (.79,.91,1.46,'cream','edge',.09),
+                               (1.09,.94,1.43,'sand','tobacco',-.10)]:
+    stand=Form()
+    stand.box(0,0,.024,.17,.16,.048,'rail')
+    stand.pipe([(0,0,.03),(0,0,h-.19)],.012,'satin',8)
+    bag_body(stand,[(h-.23,.068,.071,0),(h-.172,.071,.077,0),
+                    (h-.157,.114,.130,-.018),(h-.102,.142,.155,-.012),
+                    (h-.036,.153,.158,0),(h+.016,.132,.142,.005)],
+             'warm',n=12)
+    place(stand.mesh('Display head and post'),hat_display,'Head form · '+hat,x,d,0)
+    ob=place(brim_hat(hat,ribbon),hat_display,'Brim hat · '+hat,x,d,h-.028,1,angle)
+    ob.rotation_euler[1]=angle
 
 # The exact arrangement deeper into the store is illustrative. The source confirms shelves on both sides.
 for j,h in enumerate([.325,1.055,1.775]):

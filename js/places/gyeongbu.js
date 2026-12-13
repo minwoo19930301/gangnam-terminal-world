@@ -928,6 +928,7 @@ export function build(K) {
   lspawn('다이소 홈웨어 · 잠옷 매대',193.3,7.95,-4,0,-1,{floor:'B1',mapDestination:true,pitchDeg:-9,arrivalType:'매장 내부',aliases:['다이소 잠옷','홈웨어']});
   lspawn('다이소 헤어소품 · 집게핀 매대',241,6.25,-4,0,1,{floor:'B1',mapDestination:true,pitchDeg:-10,arrivalType:'매장 내부',aliases:['다이소 집게핀','다이소 머리띠','다이소 헤어롤']});
   lspawn('다이소 문구 · 사무용품 매대',179.4,6.75,-4,0,-1,{floor:'B1',mapDestination:true,pitchDeg:-10,arrivalType:'매장 내부',aliases:['다이소 문구','다이소 사무용품','다이소 볼펜','다이소 메모보드','다이소 화이트보드']});
+  lspawn('다이소 조리도구 · 홈바 잔',270.6,9.55,-4,0,1,{floor:'B1',mapDestination:true,pitchDeg:-6,arrivalType:'매장 내부',aliases:['다이소 고블렛','다이소 홈바','다이소 조리도구']});
   lspawn('다이소 생활용품 매장',230,6.5,-4,-1,0);
   lspawn('다이소 고투몰 쪽 4번 출입구',250,-13,-4,0,1);
   lspawn('경부선 주차장',174,110,6,0,-1);
