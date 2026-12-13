@@ -22,3 +22,15 @@ blender -b -P assets/models/daiso-merchandise/build.py
 blender -b assets/models/daiso-merchandise/merchandise.blend -P assets/models/architectural-retail/export.py
 node assets/models/daiso-merchandise/pack.mjs
 ```
+
+## GATE 1 옆 사무보드와 마카
+
+2026년 4월 6일 지점 방문 기록의 ‘사무보드 / 마카’ 사진을 바탕으로 문구 매대의 눈높이 선반에 메모판을 놓았다. 사진에서 확인되는 형태는 위가 둥글게 솟은 노란 보드의 작은 하트 장식과 마카 받침, 검은 미니 보드, 노란 원형 자석 두 개가 붙은 흰 보드, 상품 앞의 굽은 철사 가드다. 게임에서는 세 종류를 두 장씩 겹쳐 놓았다. 매대의 위치, 치수, 수량, 선반별 상품 조합은 추정이다. [지점 방문 사진](https://noopy0402.tistory.com/464) · [같은 시점의 게임 화면](memo-boards.jpg)
+
+Blender의 기존 `DaisoStationeryEndcap` 안에 ‘사무보드 · 자석 메모판과 선반 앞 철사’ 컬렉션을 추가했다. 필기면, 테두리, 마카, 자석과 철사를 포함한 신규 메시 55개를 편집할 수 있다. 문구 매대만 다시 내보내려면 저장소 루트에서 다음 명령을 실행한다.
+
+```sh
+blender -b assets/models/daiso-merchandise/merchandise.blend --python-exit-code 1 -P assets/models/daiso-merchandise/export_stationery.py
+```
+
+게임용 문구 매대는 메시 하나이며 36,036바이트에서 40,720바이트로, 7,493삼각형에서 8,700삼각형으로 늘었다. 1080×720 헤드리스 Chromium에서 먼 곳과 매대를 등진 시점의 상품 파일 요청은 0건, 접근 후 다시 방문할 때까지 문구 파일 요청은 1건이었다. 낮 모드의 같은 정면 시점에서 90프레임을 측정한 결과 전체 장면의 중앙 드로콜은 전후 146회, 프레임 간격의 95백분위는 16.7ms와 16.8ms였다. [게임에서 매대 앞에 서기](https://minwoo19930301.github.io/gangnam-terminal-world/?pitch=-4#/gyeongbu/B1?p=172.053,-4,-117.569,21)
