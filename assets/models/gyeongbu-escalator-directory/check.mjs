@@ -6,8 +6,8 @@ const server=await serve(0),browser=await chromium.launch({headless:true,channel
 const name='경부선 1층 에스컬레이터 · 혼수와 홈패션';
 try{
   for(const [label,floor,pose] of [
-    ['back','1F',[40.532,0,-14.93,20.806]],['upper','2F',[47.20976,6,2.64424,200.806]],
-    ['up','1F',[39.38222,0,-15.56288,200.806]]
+    ['back','1F',[84.58568,0,-3.15998,290.806]],['upper','2F',[61.21568,6,5.72002,110.806]],
+    ['up','1F',[76.43144,0,-0.97088,110.806]]
   ]){
     const page=await browser.newPage({viewport:{width:960,height:600}});
     const errors=[],requests=[];

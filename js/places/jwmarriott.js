@@ -562,7 +562,8 @@ export function build(K) {
     if (k === '6F') h.push([-19.3,.1,3,32]);
     if (k === 'B3') h.push(POOL, KIDS, SCUBA);
     if (k === '2F') h.push(HALL);
-    if (k === '3F') h.push([24.4,1.82,26.9,29.1],upperWell);
+    // Escalator and stair well up from the 7m store-link hall (the stair lane runs on past its landing), and the link lift.
+    if (k === '3F') h.push([27.30,11.20,32.95,19.00],[27.30,19.00,29.75,20.50],[30.85,.30,32.85,2.30],upperWell);
     if (k === '9F') h.push([3.0, 48.8, 5.2, 57]);
     return h;
   };
@@ -788,30 +789,103 @@ export function build(K) {
     SG('호텔 상층 엘리베이터 →',{u:-11,v:29.6,y:13.6,w:3,h:.3,f:'S',bg:'#3d3028',fg:'#eee3cc'});
   }
   // The hotel directions show the department store 2F entering hotel 1F.
-  // An entrance gallery meets that threshold at 7m. The short interior grade
-  // fits the existing restaurant lobby datum at 6m; its slope is schematic.
+  // An entrance gallery meets that threshold at 7m and turns at dark timber, as in
+  // the visitor photographs: west to the boutiques and the short interior grade to
+  // the 6m restaurant lobby (its slope is schematic), east into a level hall.
+  // Hotel and store use different floor datums, so the hall's escalator pair, stair
+  // and two-stop lift take the 4.5m to the 3F prefunction. Bay, flights and lift
+  // positions are model fits; the store's lobby-escalator route guide supports the type.
   {
     const stone = { tex: 'marble', color: 0xe8dfcf, gloss: .4 };
     const timber = { tex: 'wood', color: 0x50392d };
     const threshold = [24.58, -.14, 26.72, .02];
-    const entrance = [17.97, 0, 26.72, 1.77];
-    const turn = [17.97, 1.75, 22.50, 3.45];
+    // The strip runs 3m deep to the timber, so a visitor who comes through the store door
+    // (the page reloads 1.5m past it) stands well back from the timber and reads its signs.
+    const entrance = [17.97, 0, 26.72, 3.00];
+    const turn = [17.97, 3.00, 22.50, 3.45];
     const grade = [1.94, .85, 18.05, 3.45];
+    // East of the entrance strip to the podium wall, south to the foot of the flights.
+    const hall = [[26.72,0],[33,0],[33,11.2],[27.3,11.2],[27.3,3.00],[26.72,3.00]].map(([u,v])=>P(u,v));
+    const flights = [27.30, 11.20, 32.95, 20.50], liftCar = [30.85, .30, 32.85, 2.30];
     for (const rect of [threshold, entrance, turn]) {
       SLAB(rect, 7, { mat: stone, under: WARM, thick: .13 });
     }
-    for (const rect of [entrance, turn, grade]) {
+    K.slab(hall, 7, { mat: stone, under: WARM, thick: .13, holes: [RECT(...liftCar)] });
+    for (const rect of [entrance, turn, grade, hall]) {
       ZN('백화점 연결 갤러리', '1F', 'JW 메리어트 · 백화점 2층 연결', rect, rect === grade ? 5.97 : 6.93, 10.37, 16);
       HP(0xeae2d5, rect, 10.37, false);
-      K.phys.addCeiling(RECT(...rect), 10.37, {});
+      K.phys.addCeiling(Array.isArray(rect[0]) ? rect : RECT(...rect), 10.37, {});
     }
+    LIGHTS([26.72, 0, 33, 11.2], 10.37, 3, .22, 0xfff3dc, (u, v) => (u < 27.3 && v > 3.00) || inR(u, v, liftCar, .4));
     K.ramp(...P(1.94, 2.15), ...P(18.05, 2.15), { ya: 6, yb: 7, w: 2.6, mat: stone, sideMat: WARM, rails: false });
-    // The entrance photograph shows the art corridor ending at dark timber.
-    WL(22.50, 1.77, 26.72, 1.77, 6.86, 10.38, { mat: timber, thick: .10, openings:[{at:3.15,w:2.1,y0:7,y1:10.2}] });
+    // The entrance photograph shows the art corridor ending at dark timber; the gallery turns there.
+    // Both runs overlap at the outer corner and keep timber end caps (no pale stripe at the turn).
+    WL(22.50, 3.00, 27.30, 3.00, 6.86, 10.38, { mat: timber, thick: .10, capMat: 0x50392d });
+    WL(27.30, 2.95, 27.30, 20.50, 6.86, 11.20, { mat: timber, thick: .10, capMat: 0x50392d });
     for (const [a,b,c,d] of [
-      [26.72,0,26.72,1.77], [22.50,1.77,22.50,3.45], [2,3.45,18.15,3.45], [21.05,3.45,22.50,3.45],
+      [22.50,3.00,22.50,3.45], [2,3.45,3.65,3.45], [21.05,3.45,22.50,3.45],
       [2,.85,17.97,.85], [17.97,0,17.97,.85], [17.97,0,24.58,0],
     ]) WL(a,b,c,d,5.98,10.38, { mat: WARM, thick: .10 });
+    // The boutique aisle opens over the grade behind a kerb and glass balustrade.
+    WL(3.65, 3.45, 18.15, 3.45, 5.98, 7.00, { mat: WARM, thick: .10 });
+    WL(3.65, 3.45, 18.15, 3.45, 7.00, 8.10, { mat: GL, thick: .04 });
+    WL(3.65, 3.45, 18.15, 3.45, 8.10, 8.16, { mat: BRONZE, thick: .08, solid: false });
+    // Framed art and a timber dado on the podium wall carry the art corridor into the hall.
+    WL(32.99, 2.45, 32.99, 11.20, 7.00, 7.95, { mat: timber, thick: .03, solid: false });
+    for (const [v, c] of [[4.1, 0xb9a27f], [6.5, 0x7d8c8a], [8.9, 0xc7b8a0]]) {
+      B({ u: 32.96, v, y: 8.15, w: .05, d: 1.6, h: 1.2, mat: 0x2a211b, solid: false });
+      B({ u: 32.93, v, y: 8.25, w: .02, d: 1.36, h: 1.0, mat: c, solid: false });
+    }
+    // Escalator pair and a stair with a half landing: foot on the hall floor at v 11.2, heads on the 3F prefunction.
+    ESCL(30.55, 11.20, 30.55, 19.00, 7, Y['3F'], 'up');
+    ESCL(32.15, 11.20, 32.15, 19.00, 7, Y['3F'], 'down');
+    STR(28.60, 11.20, 28.60, 15.10, 7, 9.25, 2.0, { mat: stone, sideMat: WARM });
+    // The half landing runs from the timber to the escalator glass, so no slot opens beside it.
+    SLAB([27.35, 15.10, 29.85, 16.60], 9.25, { mat: stone, under: WARM, thick: .13 });
+    STR(28.60, 16.60, 28.60, 20.50, 9.25, Y['3F'], 2.0, { mat: stone, sideMat: WARM });
+    for (const [a,b,c,d] of [[29.75,19,32.95,19], [29.75,19,29.75,20.5], [27.30,20.5,29.75,20.5]]) {
+      WL(a,b,c,d,5.60,11.20, { mat: WARM, thick: .10 });
+    }
+    WL(27.30, 11.20, 32.95, 11.20, 10.37, 11.50, { mat: WARM, thick: .10, solid: false });
+    HP(0x3a2f28, [27.30, 11.20, 32.95, 19.00], 6.84);
+    HP(0x3a2f28, [27.30, 19.00, 29.75, 20.50], 6.84);
+    for (const [a,b,c,d] of [[27.30,11.20,32.95,11.20], [27.30,11.20,27.30,20.50], [32.95,11.20,32.95,19.00], [29.75,19.00,29.75,20.50]]) {
+      RAIL(a, b, c, d, Y['3F']);
+    }
+    // A bulkhead over the heads of the flights carries the 3F signs.
+    WL(27.30, 19.00, 32.95, 19.00, 14.00, Y['4F'] - .3, { mat: WARM, thick: .10, solid: false });
+    {
+      // A map search for the flights lands at their foot, facing up them.
+      const [x, z] = P(30.13, 10.3);
+      K.zone({ name: '호텔 연결 에스컬레이터', floor: '1F', sub: '3F 연회장 · 신세계백화점 2층', poly: RECT(...flights),
+        y0: 6.93, y1: 9.40, priority: 16, mapArrival: { x, z, y: 7, yaw: yawTo(0, 1) } });
+      // Above the half landing the HUD already names the floor the flights arrive at.
+      ZN('호텔 연결 에스컬레이터', '3F', '3F 연회장 · 신세계백화점 2층', flights, 9.40, 11.45, 16);
+    }
+    {
+      const [x, z] = P((liftCar[0] + liftCar[2]) / 2, (liftCar[1] + liftCar[3]) / 2);
+      // Finished like the tower lift (photo 06): flush bronze doors and a dark shaft drawn here,
+      // without the kit's red floor displays and pale caps. The shaft runs out to the store
+      // wall and the podium wall, so no slot opens beside it.
+      K.elevator({ name: 'JW 메리어트 연결 엘리베이터', x, z, rotY: FACE.W, w: 2.0, d: 2.0, shaft: false, mat: 0x3e342c, doorMat: 0x3e342c,
+        floors: [{ label: '1F', y: 7, name: '백화점 연결 갤러리 · 신세계 2층' }, { label: '3F', y: Y['3F'], name: '연회장 프리펑션 · 현관 라운지' }] });
+      const top = Y['4F'] - .3, style = { mat: 0x3e342c, capMat: 0x3e342c, thick: .15 }, door = 1.30;
+      WL(30.85, .08, 32.95, .08, 7, top, style);
+      WL(32.95, .08, 32.95, 2.30, 7, top, style);
+      WL(32.95, 2.30, 30.85, 2.30, 7, top, style);
+      WL(30.85, 2.30, 30.85, .08, 7, top, { ...style, openings: [7, Y['3F']].map(y => ({ at: 2.30 - door, w: 1.2, y0: y, y1: y + 2.4 })) });
+      for (const [y, text] of [[7, '3F 연회장 · 현관 라운지'], [Y['3F'], '신세계백화점 2층 · 불가리']]) {
+        SLAB(liftCar, y, { mat: 'jwGreyStone', under: 0x3e342c, thick: .05, edge: false, ceil: false });
+        for (const dv of [-0.68, 0.68]) B({ u: 30.75, v: door + dv, y, w: 0.1, d: 0.14, h: 2.32, mat: 0x544739, solid: false });
+        B({ u: 30.75, v: door, y: y + 2.2, w: 0.1, d: 1.5, h: 0.14, mat: 0x544739, solid: false });
+        B({ u: 30.79, v: 2.12, y: y + 0.95, w: 0.04, d: 0.16, h: 0.36, mat: 0x544739, solid: false });
+        for (const dy of [1.04, 1.2]) B({ u: 30.76, v: 2.12, y: y + dy, w: 0.03, d: 0.07, h: 0.07, mat: { tex: 'emit', color: 0xffd890 }, solid: false });
+        SG(['엘리베이터', text], { u: 30.73, v: door, y: y + 2.8, w: 1.9, h: .5, f: 'W', bg: '#2b241d', fg: '#e8d6b0' });
+      }
+    }
+    // Flowers by the timber and a few visitors make the hall a hotel arrival, not a stair hall.
+    FLOWERS(28.15, 6.6, 7, .8);
+    CROWD([29.3, 2.7, 32.4, 10.4], 7, 3, 303);
     // The shorter zone covers the corner, where its centre faces a flat panel.
     // Both indexed arrivals look down the open customer aisle toward the lift.
     for(const [bounds,u,v,y] of [[[21.04,4.54,23.87,6.70],22.84,5.75,7],
@@ -820,14 +894,17 @@ export function build(K) {
       K.zone({name:'하우스 전용 승강기 연결통로',floor:'1F',sub:'호텔 로비 · 하우스 오브 신세계',
         poly:RECT(...bounds),y0:6.94,y1:10.97,priority:17,mapArrival:{x,z,y,yaw:R+Math.PI}});
     }
-    // Hotel and store use different floor datums. Land directly in the
-    // existing Bulgari gallery at its open side, below the entrance hall.
-    K.ramp(...P(25.65,1.7),...P(25.65,29.15),{ya:7,yb:Y['3F'],w:2.6,mat:stone,rails:false});
-    SG('신세계백화점 2층 · 불가리',{u:25.65,v:30.5,y:Y['3F']+2.5,w:2.5,h:.32,f:'S',bg:'#49392f',fg:'#fff1d8'});
+    // The passage mouth sign points north to the flights down to the store link.
+    SG('신세계백화점 2층 · 불가리',{u:26.09,v:30.5,y:Y['3F']+2.5,w:1.8,h:.32,f:'S',bg:'#49392f',fg:'#fff1d8'});
+    SG('↓ 신세계백화점 2층 · 불가리',{u:30.13,v:19.07,y:Y['3F']+2.95,w:2.8,h:.32,f:'S',bg:'#49392f',fg:'#fff1d8'});
+    SG('↑ 엘리베이터 · 신세계백화점 2층',{u:30.13,v:19.07,y:Y['3F']+3.4,w:3.4,h:.3,f:'S',bg:'#49392f',fg:'#f2e5c9'});
+    SG('객실 엘리베이터 · 8F 체크인 →',{u:30.13,v:18.93,y:Y['3F']+2.95,w:3.0,h:.32,f:'N',bg:'#49392f',fg:'#f2e5c9'});
     // Keep the north doorway opposite the pastry shop; its threshold is 1m higher.
     WL(-15.5,.35,1.99,.35,6,9.38, { mat: WARM, thick: .10, openings: [{ at: 10.5, w: 7, y0: 7, y1: 9.38 }] });
     ZN('호텔 식당층 연결통로', '2F', '호텔 현관 · 승강기', [-15.55,.35,2,3.5], 6,9.4,2);
-    SG(['JW MARRIOTT','현관 로비 · 승강기 →'], { u: 23.75, v: 1.70, y: 8.65, w: 1.70, h: .43, f: 'N', bg: '#49392f', fg: '#f2e5c9' });
+    SG(['JW MARRIOTT','현관 로비 · 승강기 →'], { u: 23.75, v: 2.93, y: 8.65, w: 1.70, h: .43, f: 'N', bg: '#49392f', fg: '#f2e5c9' });
+    SG(['← 3F 연회장','에스컬레이터 · 엘리베이터'], { u: 26.55, v: 2.93, y: 8.65, w: 1.40, h: .43, f: 'N', bg: '#49392f', fg: '#f2e5c9' });
+    SG('3F 연회장 · 현관 라운지 ↑', { u: 30.13, v: 11.14, y: 10.18, w: 3.4, h: .3, f: 'N', bg: '#49392f', fg: '#f2e5c9' });
     SG('← 로비 하행 · 승강기', { u: -15.34, v: 2.95, y: 7.65, w: 2.1, h: .3, f: 'E', bg: '#3c332d', fg: '#f2e5c9' });
   }
   // =====================================================================
@@ -1443,7 +1520,7 @@ export function build(K) {
     fit=ID;
     BOH([-33.1,53.5,-1.6,60.4],y,yc-y);
     // prefunction (east band + corridor between rows)
-    for (const [u, v, f] of [[10, 15.5, 'E'], [10, 21.5, 'E'], [26, 45.5, 'W'], [26, 51.5, 'W'], [10, 50, 'E']]) SOFA(u, v, y, 3.2, f, 0xbfae92);
+    for (const [u, v, f] of [[10, 15.5, 'E'], [10, 21.5, 'E'], [22, 21.5, 'E'], [22, 25.5, 'E'], [10, 50, 'E']]) SOFA(u, v, y, 3.2, f, 0xbfae92);
     for (const v of [19.5, 45.5]) { B({ u: 12, v, y, w: 1.0, d: 4.2, h: 0.76, mat: 0xf2ede4, solid: true }); MAN(12.9, v, y, { rotY: FACE.W, shirt: 0x1d2433 }); }
     SG(['오늘의 행사 안내', '살롱 1 · 기업 세미나 10:00', '살롱 4 · 돌잔치 12:00', '그랜드 볼룸(5F) · 웨딩 13:00'], { u: 4.9, v: 0, y: y + 1.9, w: 2.8, h: 2.0, f: 'E', bg: '#1c1a18', fg: '#efe2c4' });
     FLOWERS(20, 30.5, y, 1.2); FLOWERS(20, 10, y, 1.0);
@@ -1454,7 +1531,7 @@ export function build(K) {
     DOORP(4.93, 10, y, 'E', 1.2, 0xbcae98); DOORP(4.93, 14, y, 'E', 1.2, 0xbcae98); SG(['화장실'], { u: 5.0, v: 12, y: y + 2.75, w: 2.2, h: 0.45, f: 'E', bg: '#2b241d', fg: '#f0e2c4' });
     LIGHTS([3.5, 0, 33, 60.4], yc, 4.5, 1.0, 0xfff0d6, (u, v) => inR(u, v, [8.8, 24.2, 15.9, 39.5], 0.6) || inR(u, v, [21, 29, 30, 42]) || (u < 4.9 && v > -12));
     LIGHTS([-31, 27.5, 3.5, 33.5], yc, 3, 0.8);
-    CROWD([6, 0, 32, 25], y, 18, 301); CROWD([-30, 28, 3, 33], y, 5, 302);
+    CROWD([6, 0, 27, 25], y, 18, 301); CROWD([-30, 28, 3, 33], y, 5, 302);
     SUBZ('행사 안내 · 등록 데스크', '3F', '살롱 행사 접수', [10, 17.5, 14, 47.5]); SUBZ('화장실', '3F', '연회장 층', [2.5, 8, 4.9, 16]);
     SUBZ('연회장 프리펑션', '3F', '살롱 1–6 로비', [3.5, 0, 33, 60.4]);
   }
@@ -2823,8 +2900,9 @@ export function build(K) {
     K.slab([[24.25,29.15],[27.05,29.15],[27.05,56.5],[24.25,56.5],[24.25,42],
       [25.12,41.4],[25.12,31],[24.25,30.2]].map(([u,v])=>P(u,v)),deck+3.46,soffit);
     registerRetailGallery(baseKit,P,RECT,R,deck);
-    for(const x of [24.25,27.05]) WL(x,1.76,x,29.25,7,deck+3.7,{mat:passageMat});
-    WL(24.25,1.76,27.05,1.76,deck,deck+3.7,{mat:passageMat});
+    // Below the 3F floor these partitions still close the House 1M side of the former ramp slot.
+    WL(24.25,3.00,24.25,29.25,7,deck-.3,{mat:passageMat});
+    WL(27.05,20.5,27.05,29.25,7,deck-.3,{mat:passageMat});
     // The escalator bank rises entirely outside the podium slabs and meets
     // the actual ballroom foyer at its south doorway.
     const upper=Y['5F'], lowU=u+7.15, highU=23.6;

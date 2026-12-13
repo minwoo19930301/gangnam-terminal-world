@@ -10,7 +10,7 @@ const views=[
   ['plant shop',35.66,131.12,11,1,0,-.12,'day'],
   ['ribbon shop',50.32,103.18,11,0,-1,-.12,'day'],
   ['glass candleholders',50.12,96.85,11,0,1,-.13,'night'],
-  ['escalator opening',20,89.4,11,0,-1,-.45,'day'],
+  ['escalator opening',49,70.9,11,-1,0,-.45,'day'],
   ['perimeter',12.40,96.2,11,-1,0,-.3,'sunset'],
   ['window',69.7,105,11,1,0,-.39,'day'],
   ['2F gallery',62.8,42,6,-1,0,-.31,'day'],

@@ -635,7 +635,9 @@ export function build(K) {
   // resume at once (rattan shop first); only the door bay itself stays open.
   addKeep(RUV(350, -3.6, G13_DROW_U0, 14.1), 'G13-east-hall');
   addKeep(RUV(300.8, lay(301).fD, 302.8, vS(301)), 'mai-neighbour-shutter');
-  { const [x, z] = P(355, vS(355)); envOpen.push({ x, z, w: 13, y0: FL, y1: CY }); }
+  // The door bay starts at u 350 (the last south-row shop's side, see G13-east-hall): the envelope stays shut behind
+  // that shop, which is open to walk into again, so its back corner no longer leads out of the mall.
+  { const [x, z] = P(355.75, vS(355.75)); envOpen.push({ x, z, w: 11.5, y0: FL, y1: CY }); }
   // Walk _5/_20/_40: the east food street opens into the Banpo (Line 7)
   // approach, not the separate Express Bus Terminal Line 7 hall to the south.
   // Only the mall-side vestibule is in this module; the unbuilt station continuation
@@ -1010,8 +1012,11 @@ export function build(K) {
     },
     acc(S, W, D) {
       shelfStock(S, W, D, 'acc'); bagStands(S, W);
-      lbox(S, 0.45, W - 0.45, 0.5, 1.0, FL, 0.85, 0xece8e1);
-      lbox(S, 0.45, W - 0.45, 0.5, 1.0, FL + 0.85, 0.25, 'glass', { solid: false });
+      // Leave a 1.2 m way in on the left of the glass counter, past a corner pilaster (the cash desk stands on the right)
+      // so customers reach the wall shelves.
+      const c0 = Math.min(1.6, W - 0.9);
+      lbox(S, c0, W - 0.45, 0.5, 1.0, FL, 0.85, 0xece8e1);
+      lbox(S, c0, W - 0.45, 0.5, 1.0, FL + 0.85, 0.25, 'glass', { solid: false });
     },
     cosme(S, W, D) {
       lbox(S, 0.2, W - 0.2, D - 0.42, D - 0.05, FL, 2.3, { tex: 'gt_cosme' });
@@ -1055,7 +1060,7 @@ export function build(K) {
         }
       }
     },
-    phone(S, W, D) { lbox(S, 0.1, W - 0.1, D - 0.15, D - 0.04, FL + 0.4, 2.0, { tex: 'gt_pegs', color: 0xdde6ff }, { solid: false }); lbox(S, 0.4, W - 0.4, 0.4, 0.95, FL, 1.0, 0x23262b, { top: 'glass' }); },
+    phone(S, W, D) { lbox(S, 0.1, W - 0.1, D - 0.15, D - 0.04, FL + 0.4, 2.0, { tex: 'gt_pegs', color: 0xdde6ff }, { solid: false }); lbox(S, Math.min(1.6, W - 0.9), W - 0.4, 0.4, 0.95, FL, 1.0, 0x23262b, { top: 'glass' }); }, // way in on the left, as acc
     bedding(S, W, D, r) {
       lbox(S, 0.08, 0.95, 0.4, D - 0.1, FL, 1.4 + r * 0.6, { tex: 'gt_bedding' });
       lbox(S, W - 0.95, W - 0.08, 0.4, D - 0.1, FL, 1.2 + r * 0.8, { tex: 'gt_bedding' });
@@ -1100,8 +1105,11 @@ export function build(K) {
       if (S.line === 'B' && S.uc >= -270 && S.uc <= -254) { homewareTables(S, W, D); return; }
       lbox(S, 0.2, W - 0.2, D - 0.4, D - 0.05, FL, 2.3, { tex: 'gt_frames' });
       lbox(S, 0.05, 0.4, 0.5, D - 0.45, FL, 1.9, { tex: 'gt_dishes', color: 0xf3e6d6 });
-      lbox(S, W / 2 - 0.65, W / 2 + 0.65, 0.8, 1.6, FL, 0.75, 0x9a7b55);
-      for (const k of [-0.35, 0.05, 0.4]) { const [u, v] = Lp(S, W / 2 + k, 1.2); const [x, z] = P(u, v); K.cyl({ x, z, y: FL + 0.75, r: 0.09 + Math.abs(k) * 0.1, h: 0.25 + Math.abs(k) * 0.4, seg: 8, mat: [0x6f8fae, 0xd9c7a0, 0x9c4d3b][(k * 10 + 5) % 3 | 0], solid: false }); }
+      // A narrow stall moves its centre table aside so a 1 m way stays open past it,
+      // on the side away from frontDisplay's table (its side follows the same (r * 13.7) % 1).
+      const tc = W >= 3.4 ? W / 2 : (S.r * 13.7) % 1 < 0.4 ? 1.05 : Math.min(2.05, W - 0.71);
+      lbox(S, tc - 0.65, tc + 0.65, 0.8, 1.6, FL, 0.75, 0x9a7b55);
+      for (const k of [-0.35, 0.05, 0.4]) { const [u, v] = Lp(S, tc + k, 1.2); const [x, z] = P(u, v); K.cyl({ x, z, y: FL + 0.75, r: 0.09 + Math.abs(k) * 0.1, h: 0.25 + Math.abs(k) * 0.4, seg: 8, mat: [0x6f8fae, 0xd9c7a0, 0x9c4d3b][(k * 10 + 5) % 3 | 0], solid: false }); }
       if (S.r < 0.22 || S.photo === 'christmas') { // 20: seasonal displays are confined to a few decor stalls.
         lbox(S, 0.1, W - 0.1, -0.1, 0.1, FL + 2.65, 0.18, 0x365238, { solid: false });
         for (const a of [0.55, W - 0.55]) {
