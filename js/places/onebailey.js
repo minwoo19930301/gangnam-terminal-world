@@ -404,8 +404,28 @@ export function build(K){
       sign(posterTitles[i%8],s,6.81,F+.93+Math.floor(i/4)*.86,.45,.63,ROT-PI/2,{bg:posterColors[i%8],fg:i%4===0?'#49545c':'#fff',bold:false});}
     for(const [a,b,base] of [[162.1,165.9,.2],[168.1,169.94,.2],[169.96,174.9,2.50]])for(let y=F+base;y<F+2.8;y+=.085)wall(a,7.2,b,7.2,y,y+.065,0xe9e9e6,{solid:false,thick:.018});
     for(const s of [166.05,167.95]){box(s,7.55,F,1.0,2.75,.035,{tex:'glass',color:0xc0d0ca});box(s,7.8,F+.9,.035,.6,.035,0xc6cac8);}
-    box(161.3,6.4,F,.65,1.85,1,0xe0662a,true);sign(['WOWPASS','환전 · 교통카드'],161.3,6.03,F+1.3,.9,.58,ROT-PI/2,{bg:'#194aa0'});
-    sign('환전',161.3,6.02,F+.5,.8,.28,ROT-PI/2,{bg:'#e78b43'});
+    // Seocho's public photo: the left kiosk is a silver-framed screen
+    // above a red lower cabinet, not a freestanding orange block.
+    const kioskS=161.3,kioskFace=6.075;
+    box(kioskS,6.4,F,.65,1.85,1,0x282e33,true); // unchanged collision envelope
+    const shell=(s,d,h,w,height,depth,mat)=>box(kioskS+s,kioskFace+d,F+h,w,height,depth,mat);
+    shell(0,.004,.038,.022,1.775,.95,0x9da6a8);
+    shell(0,-.009,.08,.02,1.68,.83,0x252b32);
+    shell(0,-.02,.11,.022,.68,.70,0xae403a);
+    shell(0,-.024,.82,.021,.82,.75,0x10141c);
+    shell(0,-.038,.946,.019,.54,.57,0x205ab1);
+    shell(0,-.038,1.547,.019,.06,.63,0x273f7b);
+    shell(0,-.04,.737,.025,.024,.46,0xdac7bd);
+    shell(.12,-.04,.335,.025,.041,.22,0x252b32);
+    shell(-.17,-.04,.534,.022,.065,.11,0x20252b);
+    shell(-.17,-.055,.552,.01,.013,.063,0xcfdcbe);
+    for(const s of [-.387,.387])shell(s,-.03,.085,.018,1.665,.04,0xb3b9b8);
+    sign('WOWPASS',kioskS,kioskFace-.049,F+1.587,.48,.072,ROT-PI/2,
+      {pxPerM:260,bg:null,fg:'#edf2f4'});
+    sign(['관광객 환전','교통카드 안내'],kioskS,kioskFace-.050,F+1.236,.51,.215,ROT-PI/2,
+      {pxPerM:250,bg:'#205ab1',fg:'#f4f9ff',bold:false});
+    sign('환전 · 교통카드',kioskS,kioskFace-.047,F+.679,.51,.076,ROT-PI/2,
+      {pxPerM:230,bg:null,fg:'#fff4e8',bold:false});
     const [x,z]=P(167.5,14.73);K.person(x,F+.12,z,{shirt:0xeeeeed,pants:0x293c4a,rotY:ROT-PI/2});
   });
   detail('대나무 중정',182,7,210,23,()=>{

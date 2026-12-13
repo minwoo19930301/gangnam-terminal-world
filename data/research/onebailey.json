@@ -1,4 +1,10 @@
 {
+  "sebit_front_kiosk": {
+    "operator": "https://www.seocho.go.kr/site/seocho/04/10404081200002017101702.jsp",
+    "photo": "https://www.seocho.go.kr/images/seocho/m4/tour/dobo17_20241122.png",
+    "observation": "서초구 정면 사진에서 왼쪽 기기의 은색 테두리와 파란 화면, 빨간 하단이 확인된다.",
+    "fit": "기존 외부 환전 안내기 한 대의 마감과 화면만 사진을 바탕으로 재구성했다. 화면 문구는 게임용이며 거래 기능이나 실제 치수는 재현하지 않았다. 기존 위치와 충돌은 보존했다."
+  },
   "street_gallery_entry_ceiling": {
     "photo_2024": "https://mediahub.seoul.go.kr/uploads/mediahub/2024/07/bwIeiyDwAIEplTDgVYBfDGYWjvSwXtga.jpg",
     "gallery_photo_2026": "https://mediahub.seoul.go.kr/uploads/mediahub/2026/01/zGKxLyNpGrEgslEgmyPazLAzYsosjnuV.jpg",
