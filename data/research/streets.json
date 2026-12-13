@@ -1,4 +1,9 @@
 {
+  "goter_keep_clear_border_20251210": {
+    "source": "https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=406159&cbIdx=61",
+    "observation": "서초구 보도자료 HWP 첨부의 횡단보도 설치 후 항공사진에서 네 방향 횡단보도 안쪽에 노란 사각 실선과 안쪽을 향한 짧은 사선 해칭이 보인다. 사각형 중앙에는 노란 격자 없이 흰색 점선과 별도 분홍 유도선이 지난다.",
+    "model": "게임의 기존 차선과 횡단보도 위치를 유지하고 그 사이에 비충돌 노란 테두리 도색을 추가했다. 현장 실측 또는 재도색 여부는 확인하지 않았다. 첨부 이미지는 참조만 하고 게임에 포함하지 않았다."
+  },
   "seoul_st_mary_south_canopy_shuttle": {
     "official_boarding": "https://www.cmcseoul.or.kr/hospitalguide.map.sp",
     "boarding_photo": "https://blog.naver.com/ranuu9493/221590253284?viewType=pc",

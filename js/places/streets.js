@@ -1090,6 +1090,19 @@ export function build(K) {
       // In road coordinates u is ENE and v is SSE; u-v=4 crosses the
       // north sightline at v=-4 and the east sightline at u=4.
       const P=(u,v)=>[j.x+j.u*u-j.v*v,j.z+j.v*u+j.u*v];
+      // Seocho's December 2025 post-opening aerial shows a narrow yellow
+      // hatched keep-clear border, not a yellow grid across the centre.
+      // Relative positions are photo-fit within the existing zebra crossings.
+      const yellowBorder=0xdeb542;
+      const keepClear=[[-11.7,-14.4],[11.1,-14.4],[11.1,13.8],[-11.7,13.8]];
+      for(let e=0;e<keepClear.length;e++){
+        const [x,z]=keepClear[e],[bx,bz]=keepClear[(e+1)%keepClear.length];
+        const len=Math.hypot(bx-x,bz-z),dx=(bx-x)/len,dz=(bz-z)/len;
+        const coord=(t,inset)=>P(x+dx*t-dz*inset,z+dz*t+dx*inset);
+        flat(coord(0,0),coord(len,0),.19,ROAD+.030,yellowBorder);
+        for(let t=1.12;t<len-1.0;t+=1.09)
+          flat(coord(t,.06),coord(t+.80,.91),.125,ROAD+.030,yellowBorder);
+      }
       const mint=path([[-19,-23],[-7,-11],[4,0],[13,9],[23,19]].map(([u,v])=>P(u,v)));
       // junction_02/03: pink is a shallow far-side crossing, not the old
       // foreground semicircle. Keep it at least 17 m from the camera.
