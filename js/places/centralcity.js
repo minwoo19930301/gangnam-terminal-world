@@ -423,7 +423,7 @@ function buildPlace(K,facadeGround=relief) {
   function elev(name, s, t, face, floors, levels) {
     const [x, z] = P(s, t);
     const lift = K.elevator({ name, x, z, rotY: F[face], w: 2.2, d: 2.2, floors, mat: 0xb4b8bc, doorMat: 0x9ca4ab });
-    const hp = RECT(s - 1.15, t - 1.15, s + 1.15, t + 1.15); hole(levels, hp);
+    const hp = RECT(s - 1.1, t - 1.1, s + 1.1, t + 1.1); hole(levels, hp); // = the 2.2 m car, no sill gap
     return lift;
   }
 
