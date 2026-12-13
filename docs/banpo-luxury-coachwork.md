@@ -40,3 +40,5 @@ Blender 연락판용 렌더는 `node tools/build_luxury_workshop.mjs --contacts 
 ### 플래그십 세단 측면
 
 [제네시스 외장·편의 사양](https://www.genesis.com/kr/ko/support/pr-center/detail.html?seq=0000000331)과 [2024 G90 매뉴얼의 앞 펜더 방향지시등](https://www.genesis.com/content/dam/genesis-web-eu/site/document/global/owners-manuals/en/owner-manual_2024_g90_en.pdf#page=15)을 참고했다. 네 문에 차체 곡면을 따르는 매립형 손잡이를, 앞바퀴 뒤 양쪽에는 얇은 이중 렌즈를 만들었다. 길이·높이는 게임 차체에 맞춘 창작값이며 손잡이 돌출 애니메이션이나 방향지시등 점멸은 구현하지 않았다. 새 모델 로더나 드로우 배치를 추가하지 않고 기존 차체·트림 배치를 쓴다.
+
+패밀리 MPV의 도어 뒤 C필러는 [기아 카니발 외장](https://www.kia.com/kr/vehicles/carnival/features)의 측후면 사진을 형태 참고로 삼았다. 가는 검은 실과 테이퍼진 새틴 금속을 곡면 메시로 만들었으며, 제조사 사진·차종 표장·실측 치수는 사용하지 않았다. 중·근거리 기존 trim 배치에만 들어가며 차체 폭·승하차 위치·램프와 주행 물리는 변경하지 않았다.

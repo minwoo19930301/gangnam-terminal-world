@@ -237,6 +237,37 @@ export function addExteriorHardware(THREE,k,anchors) {
     }
   }
   if(!lvl)return;
+  if(s.type==='familyMpv') {
+    // A satin C-pillar buckle distinguishes the passenger and cargo
+    // glazing, using Kia's family-MPV construction as a visual reference.
+    const nz=lvl===2?6:4, nr=lvl===2?8:5;
+    const p=new THREE.Vector3(),n=new THREE.Vector3();
+    const centre=k.zD2-.09, face=[.52,.56,.59], seal=[.064,.074,.082];
+    for(const side of [-1,1]){
+      const patchPillar=(g,margin,bottom,top,off,col,bevel)=>{
+        const ids=[];
+        for(let row=0;row<=nr;row++){
+          const h=row/nr,rf=mix(k.jBelt+bottom,k.jRail-top,h);
+          const hm=mix(.127,.072,h)+margin;
+          for(let a=0;a<=nz;a++){
+            const w=a/nz, edge=Math.min(1,w*5,(1-w)*5,h*6,(1-h)*6);
+            const z=centre+mix(-.048,.066,h)+(2*w-1)*hm;
+            k.surf(z,rf,p,side);k.surfN(z,rf,n,side);
+            p.addScaledVector(n,off+bevel*edge);
+            const tint=.86+.14*edge;
+            ids.push(g.v(p.x,p.y,p.z,n.x,n.y,n.z,col.map(c=>c*tint)));
+          }
+        }
+        for(let r=0;r<nr;r++)for(let a=0;a<nz;a++){
+          const i=r*(nz+1)+a,j=i+nz+1;
+          if(side>0)g.quad(ids[i],ids[j],ids[j+1],ids[i+1]);
+          else g.quad(ids[i],ids[i+1],ids[j+1],ids[j]);
+        }
+      };
+      patchPillar(parts.get('matte'),.014,.05,.05,lvl===2?.006:.016,seal,.002);
+      patchPillar(parts.get('metal'),0,.15,.14,lvl===2?.013:.024,face,.007);
+    }
+  }
   const molding = {
     belt:[.035,.012,'metal',GRAY],rubstrip:[.20,.031,'trim',W],rocker:[.27,.041,'trim',W],
     chrome:[.246,.023,'metal',CHROME],aero:[.26,.032,'trim',W],step:[.305,.044,'matte',BLACK],
