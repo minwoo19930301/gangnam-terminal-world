@@ -17,7 +17,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
   const normal = camera.fov;
   const rig = { distance: 4, side: .55, up: 1.72 };
   const damp = (a,b,k,dt) => a + (b-a) * (1-Math.exp(-k*dt));
-  let aiming = false, pending = false, held = false, drawn = true, active = false;
+  let aiming = false, pending = false, held = false, lastSlot = 1, active = false;
   let fired = false, scoped = false, hitTime = 0, wheel, fx;
   function release() {
     aiming = held = pending = false;
@@ -26,7 +26,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
   const acceptsMouse = e => mouseActive() && available() && !e.sourceCapabilities?.firesTouchEvents;
   canvas.addEventListener('contextmenu', e => { if (acceptsMouse(e)) e.preventDefault(); });
   canvas.addEventListener('mousedown', e => {
-    if (!acceptsMouse(e) || wheel?.open || !drawn) return;
+    if (!acceptsMouse(e) || wheel?.open) return;
     const key = { code: `Mouse${e.button}` };
     if (keyIs('aim', key)) aiming = true;
     if (keyIs('fire', key)) held = pending = true;
@@ -39,7 +39,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
 
   function equip(index) {
     W.equip(index);
-    drawn = true;
+    if (index) lastSlot = index;
     held = pending = false;
   }
   function choose(index) {
@@ -64,12 +64,12 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
       }
       return true;
     }
-    const i = W.items.findIndex((_, i) => keyIs('weapon'+(i+1), e));
+    const i = W.items.findIndex((_, i) => keyIs(i ? 'weapon'+i : 'unarmed', e));
     if (i >= 0) {
       if (!e.repeat) choose(i);
       return true;
     }
-    if (!drawn || !keyIs('reload', e)) return false;
+    if (W.current.melee || !keyIs('reload', e)) return false;
     if (!e.repeat && !wheel?.open) W.reload();
     return true;
   }
@@ -78,7 +78,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
     const i = wheel.index;
     wheel.close();
     if (!available()) return;
-    if (drawn && i === W.index && performance.now()-openedAt < 180) drawn = false;
+    if (i === W.index && performance.now()-openedAt < 180) equip(i ? 0 : lastSlot);
     else equip(i);
   });
   function project(fov) {
@@ -87,7 +87,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
   function step(dt, avatar, driving) {
     const canUse = available();
     if (!canUse && (active || wheel?.open)) release();
-    if (!canUse || !drawn) {
+    if (!canUse) {
       if (active) {
         if (!driving) project(normal);
         avatar?.setAction(null);
@@ -116,7 +116,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
     rig.up = damp(rig.up, aiming ? 1.92 : 1.72, 12, dt);
     rig.kick = W.kick;
     project(scoped ? W.current.scope : damp(camera.fov, aiming ? 46 : 58, 8, dt));
-    avatar.setAction(W.current.id, aiming || fired || W.age < .2, Math.max(0,.1-W.age), W.progress);
+    avatar.setAction(W.current.id, aiming || fired || W.age < .2, Math.max(0,.1-W.age), W.current.melee ? W.age : W.progress);
     return rig;
   }
 
@@ -125,13 +125,36 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
     const d = W.current;
     fx ??= createEffects(scene);
     camera.getWorldDirection(forward);
+    if (d.melee) {
+      start.set(player.x,player.y+world.relief(player.x,player.z)+1.22,player.z);
+      const hit = cast(start,forward,1.55);
+      if (hit.walker) {
+        world.pedestrians.react(hit.walker,35);
+        hitTime = .15;
+        audio.panic(world.pedestrians.scatter(player));
+        response.notify();
+      }
+      return;
+    }
     if (scoped || !avatar.shotOrigin(start)) {
       start.copy(camera.position).addScaledVector(forward,.6);
       start.y -= .1;
     }
     fx.start(start,forward);
+    if (d.id === 'launcher') {
+      const focus = cast(camera.position,forward,d.range);
+      dir.subVectors(focus.point,start).normalize();
+      fx.launch(start,dir,d.range,(from,heading,len) => {
+        const hit = cast(from,heading,len);
+        if (hit.hit) {
+          audio.burst();
+          if (hit.walker) { world.pedestrians.react(hit.walker,100); hitTime = .19; }
+        }
+        return hit;
+      });
+    }
     const spread = scoped ? 0 : aiming ? d.spreadAim : d.spread;
-    for (let i=0; i<d.pellets; i++) {
+    for (let i=0; i<(d.pellets ?? 0); i++) {
       dir.copy(forward);
       if (spread) jitter(dir,spread);
       const focus = cast(camera.position, dir, d.range);
@@ -157,7 +180,8 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
     document.body.classList.toggle('action-hit', hitTime > 0);
     const name = W.reloading ? '재장전 중' : W.current.name;
     if (label.textContent !== name) label.textContent = name;
-    const ammo = String(W.current.ammo);
+    const ammo = W.current.melee ? '' : String(W.current.ammo);
+    count.nextElementSibling.hidden = !!W.current.melee;
     if (count.textContent !== ammo) count.textContent = ammo;
     const uri = wheel.icon(W.index);
     if (uri && icon.getAttribute('src') !== uri) icon.src = uri;
@@ -172,7 +196,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
     },
     get scoped() { return scoped; },
     get choosing() { return !!wheel?.open; },
-    get id() { return drawn ? W.current.id : null; },
+    get id() { return W.current.id; },
     get ammo() { return W.current.ammo; },
     get aiming() { return aiming; },
     get reloading() { return W.reloading; }

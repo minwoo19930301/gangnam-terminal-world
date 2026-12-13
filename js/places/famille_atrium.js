@@ -276,7 +276,7 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
   // No. 12 is behind the Hoho / See’s row. Its counter faces diagonally
   // towards the right-hand aisle and its tables share the open stair court.
   const room=diningRoom(K,[-55.37,205.7],2.55,7.4,7.5,0,12);
-  registerFourbCounter(K,room,2.55,cafeDatum);
+  const cafeArrival = registerFourbCounter(K,room,2.55,cafeDatum);
   K.detail({name:'포비 강남',floor:'1F',poly:room.poly,y0:0,y1:roofY},()=>{
     buildFourb(room);
   });
@@ -290,7 +290,7 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
                     [courtX+3.1,201.8,1.9,.86],[courtX+2.1,199.35,-.7,.88]]);
     });
   K.zone({place:'famille',name:'포비 · 파미에 중앙광장',floor:'1F',sub:'FOURB',
-    poly:room.poly,y0:-.1,y1:4.7,priority:12});
+    poly:room.poly,y0:-.1,y1:4.7,priority:12,mapArrival:cafeArrival});
   const memorial={x:courtX,wallZ:landingZ,birdsZ:205.2,galleryWidth:7.65};
   buildAtriumArt(K,{cx,cz,y2,y3,roofY,round,cafeDeck,voidPoly,memorial,entryTubeWorld});
   for(const [name,floor,sub,y0,y1,priority] of [
@@ -306,9 +306,6 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
     K.zone({place:'famille',name,floor,sub,poly:round,y0,y1,priority,mapArrival,shop:floor !== '1F'});
   }
   K.sign(['지하철 7호선 연결','파미에스테이션 1층 ↑'],{x:-45,z:200.2,y:basement+3,w:6,h:.9,bg:'#282923',fg:'#f0e6c8'});
-  const [cafeX,cafeZ]=P(204.8,10.1);
-  const [barLeft,barRight]=room.poly.slice(2);
-  const cafeYaw=Math.atan2(cafeX-(barLeft[0]+barRight[0])/2,cafeZ-(barLeft[1]+barRight[1])/2);
-  K.spawn({place:'famille',group:'파미에스테이션',name:'포비 · 중앙광장',x:cafeX,z:cafeZ,y:0,yaw:cafeYaw});
+  K.spawn({place:'famille',group:'파미에스테이션',name:'포비 · 중앙광장',...cafeArrival});
   K.spawn({place:'famille',group:'파미에스테이션',name:'스타벅스 파미에파크R · 3층',x:cx,z:cz+7.7,y:y3,yaw:0});
 }

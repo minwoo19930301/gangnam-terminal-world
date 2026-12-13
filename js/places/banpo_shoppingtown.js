@@ -790,32 +790,50 @@ export function build(K) {
   // pictures of inaccessible floors on a solid exterior prism.
   const tile = (key, base, colors, grout) => K.texture(key, 256, 256, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
+    const random = K.rand(1981);
     for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
-      g.fillStyle = colors[(i * 13 + j * 7 + i * j) % colors.length];
+      g.fillStyle = colors[Math.floor(random() * colors.length)];
       g.fillRect(i * 32, j * 32, 32, 32);
       g.fillStyle = grout; g.fillRect(i * 32, j * 32, 32, 1); g.fillRect(i * 32, j * 32, 1, 32);
+      g.fillStyle = '#ffffff32'; g.fillRect(i*32+1,j*32+1,30,1);
+      g.fillStyle = '#412e261f'; g.fillRect(i*32+1,j*32+31,30,1);
+    }
+    for(let i=0;i<2400;i++) {
+      g.fillStyle=i%2?'#523f3512':'#fff8ec1c';
+      g.fillRect(random()*w,random()*h,random()*2+.4,random()*3+.3);
     }
   }, [1.6, 1.6]);
   // bp01/bp02: 20cm pink glazed squares, not beige checkerboard. cc02
   // separately confirms light western blocks; photo23 resolves 5동 below.
-  tile('banpo-tile', '#cdb7b5', ['#d4bfbd', '#c8b0ae', '#c1aaa9', '#d0bcb8'], '#e3d8d6');
+  tile('banpo-tile', '#cdb7b5', ['#c5b3b0', '#c3b0ae', '#bdaba8', '#c9b7b3'], '#96837d');
   tile('banpo-tile-pier', '#d8c5c3', ['#d8c5c3', '#d7c3c1'], '#e3d8d6');
   tile('banpo-light-tile', '#d8d6d0', ['#d8d6d0', '#d3d2cd', '#deddd7'], '#e8e7e1');
   // Photo23 resolves 5동: small ochre/brown ceramic tiles, distinct from
   // both 3·4동's pink squares and the eastern blocks' running-bond brick.
   K.texture('banpo-ochre-tile', 192, 256, (g, w, h) => {
-    g.fillStyle = '#78654f'; g.fillRect(0, 0, w, h);
+    const random=K.rand(5525);
+    g.fillStyle = '#75604b'; g.fillRect(0, 0, w, h);
     for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
-      g.fillStyle = ['#a57c54', '#9b7049', '#b08a5f', '#98734f', '#ac8053'][(i * 7 + j * 3) % 5];
+      g.fillStyle = ['#a57c54', '#9b7049', '#aa805b', '#98734f', '#ac8053'][Math.floor(random()*5)];
       g.fillRect(i * 12 + 1, j * 16 + 1, 10, 14);
+      g.fillStyle='#5f4e3d4a'; g.fillRect(i*12,j*16+15,12,1);
+      g.fillStyle='#eed9ac42'; g.fillRect(i*12,j*16+1,11,1);
     }
   }, [0.96, 1.28]);
   const brick = (key, colors, mortar) => K.texture(key, 368, 120, (g, w, h) => {
+    const random=K.rand(748);
     g.fillStyle = mortar; g.fillRect(0, 0, w, h);
     // Four 230mm bricks by four 75mm courses, half-brick running bond.
     for (let row = 0; row < 4; row++) for (let col = -1; col < 4; col++) {
       g.fillStyle = colors[((col + 1) * 7 + row * 5) % colors.length];
-      g.fillRect(col * 92 + (row % 2) * 46 + 2, row * 30 + 2, 88, 26);
+      const x=col*92+(row%2)*46+2;
+      g.fillRect(x,row*30+2,88,26);
+      g.fillStyle='#5721115e'; g.fillRect(x,row*30+27,88,2);
+      g.fillStyle='#f9b38b72'; g.fillRect(x,row*30+1,88,1.5);
+    }
+    for(let i=0;i<1300;i++){
+      g.fillStyle=i%2?'#f9deca29':'#471e1629';
+      g.fillRect(random()*w,random()*h,1+random()*3,1+random());
     }
   }, [0.92, 0.30]);
   brick('banpo-brick', ['#b5603f', '#a8513a', '#bf6a48'], '#caa58c');
@@ -841,6 +859,58 @@ export function build(K) {
     g.fillStyle = '#a7aaa5'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < h; y += 8) { g.fillStyle = '#707773'; g.fillRect(0, y, w, 2); g.fillStyle = '#d0d2ca'; g.fillRect(0, y + 2, w, 1); }
   }, [1, 1.4]);
+
+  // An exterior-only film over the existing glass. Upper bays take one of
+  // twelve blind positions / finishes. The last row is the clearer storefront
+  // glass seen in photos 11 and 23. All eight blocks share one draw material.
+  K.texture('banpo-glazing', 768, 768, g => {
+    const random=K.rand(8215);
+    for(let i=0;i<16;i++) {
+      const x=i%4*192, y=Math.floor(i/4)*192, store=i>=12;
+      const tint=g.createLinearGradient(x,y,x,y+192);
+      tint.addColorStop(0,'#101e2aed');
+      tint.addColorStop(.18,store?'#23354498':['#688ba5df','#435d6beb','#87a8c5d9'][i%3]);
+      tint.addColorStop(.61,store?'#66859578':'#3e5f70dc');
+      tint.addColorStop(1,store?'#14202a94':'#192837eb');
+      g.fillStyle=tint; g.fillRect(x,y,192,192);
+      // Broken silhouettes and window rows in the reflected skyline.
+      for(let j=0;j<4;j++) {
+        const l=x+j*48, t=y+Math.round((store?42:90)+random()*60);
+        g.fillStyle=store?'#17273530':j%2?'#14283b55':'#21344773'; g.fillRect(l,t,48,y+192-t);
+        g.fillStyle=store?'#b6c9d819':'#b6c9d829';
+        for(let a=t+3;a<y+184;a+=10) g.fillRect(l+1,a,46,3);
+        g.fillRect(l+2,t,2,y+192-t);
+      }
+      for(let j=0;j<2;j++) {
+        const l=x+j*96, drop=store?0:[0,0,0,40,92,134,166][Math.floor(random()*7)];
+        if(drop) {
+          g.fillStyle=['#e4deccbc','#acb6bdc5','#698e86c9'][i%3];
+          g.fillRect(l,y,96,drop);
+          g.fillStyle='#2639424a';
+          for(let a=3;a<=drop;a+=5) g.fillRect(l,y+a,96,1.25);
+          g.fillStyle='#172634ba'; g.fillRect(l,y+drop,96,3);
+        }
+        if(drop<20 && i%3===0) {
+          g.fillStyle='#fff7c89e'; g.fillRect(l+20,y+31,56,2);
+        }
+        g.fillStyle='#d4ebfa32'; g.fillRect(l+72,y,14,192);
+        g.fillStyle='#eff5ff62'; g.fillRect(l+86,y,1.4,192);
+      }
+      const recess=g.createLinearGradient(x,y,x,y+25);
+      recess.addColorStop(0,'#07121de9'); recess.addColorStop(1,'#07121d00');
+      g.fillStyle=recess; g.fillRect(x,y,192,25);
+      g.fillStyle='#14233173'; g.fillRect(x,y,6,192);
+      g.fillStyle='#101e2ebd'; g.fillRect(x,y+185,192,7);
+    }
+  }, [1,1], {transparent:true});
+  function reflection([x,z], y, nx, nz, w, h, store=false) {
+    const seed=Math.floor(x*19+z*7+y*31);
+    const i=Math.abs(seed*seed%997)%(store?4:12)+(store?12:0);
+    const u=(i%4*192+3)/768, v=1-(Math.floor(i/4)*192+3)/768, d=186/768;
+    const dx=nz*w/2, dz=-nx*w/2;
+    K.quad('banpo-glazing', [[x-dx,y,z-dz],[x+dx,y,z+dz],[x+dx,y+h,z+dz],[x-dx,y+h,z-dz]],
+      [nx,0,nz],[[u,v-d],[u+d,v-d],[u+d,v],[u,v]]);
+  }
 
   K.texture('banpo-fan',128,128,(g,w,h)=>{
     const x=w/2,y=h/2;
@@ -943,6 +1013,7 @@ export function build(K) {
     function endWindow(e, at, y, w, h) {
       const [x, z] = edgePoint(e, at), frame = isBrick ? 0xe8e8e2 : 0x4a4f52;
       K.box({ x, y, z, w, h, d: 0.035, rotY: e.rotY, mat: { tex: 'glass', color: 0x91aaa7 }, solid: true });
+      reflection(edgePoint(e,at,.021),y,e.nx,e.nz,w,h);
       for (const du of [-w / 2, w / 2]) K.box({ x: x + Math.cos(e.rotY) * du, y: y - 0.035, z: z - Math.sin(e.rotY) * du, w: 0.065, h: h + 0.07, d: 0.06, rotY: e.rotY, mat: frame, solid: false });
       for (const yy of [y, y + h]) K.box({ x, y: yy - 0.035, z, w: w + 0.07, h: 0.07, d: 0.06, rotY: e.rotY, mat: frame, solid: false });
     }
@@ -1088,10 +1159,13 @@ export function build(K) {
       // looking up from the public sidewalk (entrance photos 11, 18 and 23).
       const header = n === 4 ? 4.35 : 5.30;
       panel(entryU,2.66,.40,header,.76,.96,steel);
+      face(entryU,2.711,front+.889,header,.036,0x535856);
+      face(entryU,3.27,front+.889,header,.028,0x595e5c);
+      face(entryU,3.298,front+.89,header,.022,0xe2dfd8);
       panel(entryU,3.38,.42,header+.08,.065,1.03,lip);
       panel(entryU,2.65,.43,header+.05,.065,1.00,charcoal);
       sign(`반포쇼핑타운 ${n}동`,entryU,3.01,front+.90,header-.34,.50,null,
-        {fg:'#b19257',pxPerM:220,offset:.012});
+        {fg:'#cba965',pxPerM:220,offset:.012});
       for (const du of [-1.34,1.34]) {
         panel(entryU+du,.03,.07,.17,2.63,.40,steel);
         panel(entryU+du,.04,.277,.13,2.60,.025,lip);
@@ -1104,6 +1178,7 @@ export function build(K) {
       for (const [a,b] of sidelights) {
         const mid=(a+b)/2, width=b-a, panels=Math.round(width/1.26);
         box(mid,.10,front-.08,width,2.49,.035,'glass',{solid:true});
+        reflection(P(mid,front-.054),.10,s,c,width,2.49,true);
         for(let j=0;j<=panels;j++) panel(a+j*width/panels,.06,.025,.055,2.56,.10,steel);
         for (const y of [.09,.87,2.36]) panel(mid,y,.03,width,.042,.11,lip);
         panel(mid,.032,.015,width,.073,.27,charcoal);
@@ -1152,9 +1227,10 @@ export function build(K) {
             face(entryU+u-.055,3.47+j*.50,front+.656,size,size,'banpo-fan');
           }
         }
-        for (const du of [-2.95,3.55]) {
-          panel(entryU+du,4.41,.17,.085,7.35,.105,lip);
-          panel(entryU+du+.18,4.38,.17,.44,.077,.11,lip);
+        // Drain runs use the free piers between panes, beside the clinic lettering.
+        for (const u of [-W/Math.round(W/7), W/Math.round(W/7)]) {
+          panel(u,4.41,.30,.085,7.35,.105,lip);
+          panel(u+.18,4.38,.30,.44,.077,.11,lip);
         }
         // The directory sits on the dark ribs beside the steel portal.
         // Individual agent names are legible in the source; telephone numbers are omitted.
@@ -1291,10 +1367,19 @@ export function build(K) {
             // Two fixed windows surround a genuinely open 1.5m door.
             for (const sg of [-1, 1]) {
               const paneW = (right - left - 1.7) / 2;
-              box(mid + sg * (0.75 + paneW / 2), y, front - 0.08, paneW, 2.7, 0.035, 'glass', { solid: true });
+              const centre=mid+sg*(.75+paneW/2);
+              box(centre, y, front - 0.08, paneW, 2.7, 0.035, 'glass', { solid: true });
+              reflection(P(centre,front-.054),y,s,c,paneW,2.7,true);
+              box(centre,y,front-.03,paneW,.12,.19,0x343c3f,{solid:false});
+              face(centre,y+.10,front+.068,paneW,.025,0xc1c2ba);
+              face(centre,y+2.23,front-.02,paneW,.046,0x515454);
+              if(paneW>1.6) face(centre,y+.10,front-.018,.043,2.6,0x42474b);
+              face(centre,y+.92,front-.015,paneW,.023,0xb1b9b6);
               face(mid + sg * 0.76, y, front + 0.01, 0.06, 2.72, 0x607366);
             }
             face(mid, y + 2.68, front + 0.01, right - left - 0.15, 0.07, 0x607366);
+            box(mid,y+2.23,front-.03,1.51,.06,.12,0x454e4c,{solid:false});
+            face(mid,y+2.29,front-.03,1.5,.39,{tex:'glass',color:0x74878c});
           }
         }
       }
@@ -1338,6 +1423,13 @@ export function build(K) {
         const streetBay = glazedEntrance && f >= 2 && v === front;
         box(u, y + low, v - sg * (streetBay ? .12 : .04), w, high - low, .035,
           {tex:'glass',color:streetBay ? 0x7895a2 : 0x88a8a5}, {solid:true});
+        reflection(P(u,v-sg*(streetBay?.095:.014)),y+low,sg*s,sg*c,w,high-low);
+        if(v>0) {
+          // Black upper reveal and the aluminium drip edge of each sash.
+          face(u,y+high-.084,v+.008,w,.075,0x222729);
+          face(u,y+low-.047,v+.018,w+.09,.025,0xa4a9a8);
+          face(u,y+low-.090,v+.008,w+.09,.043,0x796961);
+        }
         for (const du of (isBrick || w < 1 ? [-w / 2, w / 2] : [-w / 2, 0, w / 2])) face(u + du, y + low - 0.04, v + sg * 0.015, 0.065, high - low + 0.08, frame);
         for (const h of [low, high]) face(u, y + h - 0.035, v + sg * 0.015, w + 0.10, 0.07, frame);
         if(streetBay) {
@@ -1360,7 +1452,10 @@ export function build(K) {
         if (f >= 2 && wi % 7 === 0 && !transom) {
           // Sparse condensers beside the window, below the upper signbox.
           box(u + w / 2 + 0.43, y + 1.05, v + sg * 0.21, 0.64, 0.50, 0.40, 0xd4d3cc, { solid: false });
-          face(u + w / 2 + 0.43, y + 1.12, v + sg * 0.42, 0.53, 0.33, 'banpo-shutter');
+          const unit=u+w/2+.43;
+          face(unit-.077,y+1.067,v+sg*.42,.47,.47,'banpo-fan');
+          face(unit+.208,y+1.28,v+sg*.42,.145,.20,'banpo-shutter');
+          for(const du of [-.23,.23]) box(unit+du,y+.996,v+sg*.22,.046,.054,.47,0x575f61,{solid:false});
         }
       });
       // bp01/bp02: stacked individual signboxes dominate floors 1–3; the
@@ -1393,24 +1488,37 @@ export function build(K) {
           if (n === 3 && f === 1 && j === count - 1) { text = 'JEWELRY'; bg = '#2e6b46'; }
           if (n === 3 && f === 3 && j === 0) bg = '#e2662c';
           if (n === 5 && f === 3 && j === 0) { text = '경희나은한의원'; bg = '#263640'; }
+          const style=(n*13+j*7+f*3+Math.floor(j*j*.37))%5;
+          const bookshop=n===3 && f===2 && j===count-1, clinic=n===5 && f===3 && j===0;
+          const custom=bookshop || clinic;
+          if(!custom && !names[j]) bg=['#304638','#e5e3d8','#f2f2ee','#354766','#7b3d34'][style];
           const standOff = isBrick ? 0.15 : 0.25, signV = front + standOff + 0.075;
           for (const du of [-1, 1]) box(u + du * (step - 0.55) / 2, sy - 0.04, front + standOff / 2, 0.05, 0.08, standOff, 0x666867, { solid: false });
-          if (!(n === 7 && f === 1)) box(u, sy - sh / 2, signV, step - 0.3, sh, 0.15, Number(bg.replace('#', '0x')), { solid: false });
-          if (n === 3 && f === 2 && j === count - 1) {
+          box(u, sy - sh / 2, signV, step - 0.3, sh, 0.15, Number(bg.replace('#', '0x')), { solid: false });
+          face(u,sy-sh/2-.064,signV+.064,step-.3,.064,0x424342);
+          face(u,sy+sh/2,signV+.065,step-.3,.026,0xc6c7be);
+          if (bookshop) {
             // Navy and narrower vermilion lower rail from bp01/bp02, with
             // the branch name and storey apart instead of one template label.
             box(u, sy-sh/2-.10, signV+.015,step-.3,.12,.19,0x9c302a,{ solid:false });
             sign('생명의말씀사',u-(step-.3)*.055,sy+.03,signV+.081,(step-.3)*.78,sh*.78,null,{offset:.008});
             box(u+(step-.3)*.408,sy-sh*.39,signV+.097,(step-.3)*.138,sh*.77,.056,0xb83b32,{ solid:false });
             sign('2층',u+(step-.3)*.408,sy,signV+.128,(step-.3)*.12,sh*.59,null,{offset:.009});
-          } else if(n===5 && f===3 && j===0) {
+          } else if(clinic) {
             // Identified clinic and storey; dimensions and typographic
             // treatment are an interpretation of the recorded street photo.
             box(u,sy-sh/2,signV+.081,step-.31,.029,.036,0x94998e,{ solid:false });
             sign(text,u-.22,sy+.035,signV+.085,step-.92,sh*.72,null,{offset:.009});
             sign('3층',u+(step-.3)*.40,sy-.02,signV+.085,.47,sh*.48,'#e6e4d6',{fg:'#344047',offset:.009});
           } else {
-            sign(text, u, sy, signV + 0.085, step - 0.3, sh, bg, { fg: bg === '#f2f2ee' ? '#303638' : '#ffffff', offset: 0.01 });
+            const pale=bg==='#f2f2ee' || bg==='#e5e3d8';
+            const fg=pale?(style===1?'#323e50':'#23382f'):(style===4?'#ffdb93':'#fffdf6');
+            const accent=pale?0x8b553f:0xeee2c8;
+            if(style===0 || style===1) face(u,sy-sh/2+.054,signV+.081,step-.39,.029,accent);
+            if(style===3) {
+              sign(f+'층',u-step*.38,sy,signV+.089,.47,sh*.84,'#f2f2ed',{fg:'#303d4a',offset:.016,pxPerM:160});
+            }
+            sign(text,u+(style===3?.21:0),sy+.014,signV+.085,step-(style===3?1.1:.5),sh*(style%2?.78:.91),null,{fg,offset:.01});
           }
         }
         // Short-edge signs use actual OSM edge normals, including the 8동
@@ -1539,7 +1647,15 @@ export function build(K) {
                 else for(const dy of [.05,.64]) box(mid,2.82+dy,fv+.32,width-.04,.021,.025,0x9c9f96,{ solid:false });
               }
               const awning = name === 'KFC' ? 0x8d2225 : n === 2 ? 0x6d6563 : n <= 2 ? 0x6b7773 : n === 5 ? 0x595c55 : 0x3e4945;
+              if(n!==2 && !hasTenant) {
+                // Recessed, unlettered extruded aluminium fascia.
+                face(mid,2.84,fv+.31,width,.046,0x292f31);
+                face(mid,3.49,fv+.31,width,.028,0xb1b1a9);
+                for(let j=1;j<5;j++) face(mid+width*(j/5-.5),2.86,fv+.313,.021,.64,0x424747);
+              }
               box(mid, 2.73, fv + 0.50, width, 0.10, 1.02, awning, { solid: false });
+              face(mid,2.57,fv+1.04,width,.043,0x252c2c);
+              face(mid,2.715,fv+1.04,width,.026,0x878f87);
               box(mid, 2.57, fv + 1.00, width, 0.18, 0.07, awning, { solid: false });
               box(mid, 2.70, fv + 0.50, width - 0.35, 0.025, 0.55, 0xb8b7a6, { solid: false });
               box(mid, 2.675, fv + 0.35, Math.min(1.15, width - 0.5), 0.025, 0.11, { tex: 'emit', color: 0xfff4db }, { solid: false });
@@ -1552,6 +1668,32 @@ export function build(K) {
                 box(mid + du, 0.92, fv - 0.07, 0.025, 0.55, 0.04, 0xc5c9c4, { solid: false });
               }
               box(mid, 0.018, fv + 0.13, 1.49, 0.014, 0.50, 0x969b93, { solid: false });
+              // Small displays behind the fixed glazing stay visible while the
+              // furnished floor is culled. Leave the two opening leaves clear.
+              if(!hasTenant && width>4.8) {
+                const centre=mid+(serial%2?1:-1)*(width/2-.73);
+                const trim=[0x674638,0x444947,0x324a50][serial%3];
+                if(kind==='grocery') {
+                  box(centre,.04,fv-.32,1.04,.47,.36,trim,{solid:false});
+                  for(let shelf=0;shelf<2;shelf++) {
+                    const level=.51+shelf*.33;
+                    box(centre,level,fv-.32,1.04,.04,.37,0xd5cdbd,{solid:false});
+                    for(let i=0;i<5;i++)
+                      box(centre+(i-2)*.186,level+.04,fv-.28,.15,.11+.046*((i+serial+shelf)%3),.15,
+                        [0xcea354,0x9c5835,0xbcb084,0x7e9159,0xa33e2f][(i+serial+shelf)%5],{solid:false});
+                  }
+                } else if(kind==='laundry') {
+                  box(centre,1.91,fv-.31,1.07,.045,.044,trim,{solid:false});
+                  for(let i=0;i<4;i++) {
+                    const u=centre+(i-1.5)*.22;
+                    face(u,1.79,fv-.32,.02,.12,0x383835);
+                    box(u,1.02-(i%2)*.12,fv-.32,.178,.78+(i%2)*.12,.31,
+                      [0x374563,0xdad0bf,0x8b7164,0x455361][i],{solid:false});
+                  }
+                }
+                // Keep the full, unverified trade name off the fascia.
+                sign(room,mid,2.46,fv+.012,.62,.17,'#344141',{offset:.015,fg:'#f6f3e6'});
+              }
               if (kind === 'optical') K.hpoly({ tex: 'wood', color: 0xa38a68 }, rect(a + 0.15, fv + 0.05, q - 0.15, fv + 0.95), 0.032);
               if (name === 'KFC' || name === 'GS25' || name === 'KT') {
                 sign(name === 'KFC' ? ['KFC', '치킨 · 버거'] : name === 'KT' ? ['KT', '휴대폰 상담'] : ['GS25', '생활 속 편의점'], a + 0.68, 1.41, fv + 0.05, 0.88, 1.25, bg, { fg, offset: 0.02 });
@@ -1725,6 +1867,12 @@ export function build(K) {
     const roofMat = [3, 4, 6, 8].includes(n) ? 0x5f9a6e : [5, 7].includes(n) ? 0xc9c9c3 : 'roofgravel';
     K.slab(poly, roof, { mat: roofMat, under: 'ceiling', thick: 0.25, edge: false });
     K.polyWalls(poly, roof, roof + 0.65, { mat: facadeMat, thick: 0.2 });
+    // Folded coping follows the actual chamfers and stair volume returns.
+    for(const e of edges) {
+      const [x,z]=edgePoint(e,e.L/2,-.074);
+      K.box({x,y:roof+.624,z,w:e.L+.08,h:.066,d:.31,rotY:e.rotY,mat:0x8d8a83,solid:false});
+      K.box({x,y:roof+.562,z,w:e.L+.03,h:.062,d:.235,rotY:e.rotY,mat:0x514742,solid:false});
+    }
     box(0, roof, -4, 3, 2.6, 3, 0xd0ceca);
     box(0, roof + 2.6, -4, 3.15, 0.10, 3.15, roofMat, { solid: false });
     // Plain condensers and a compact tank: fixture identities/positions cannot

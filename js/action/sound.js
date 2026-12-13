@@ -2,8 +2,9 @@
 // src/audio/oneshots.js and src/audio/index.js, with pitch, gain and timing from src/game/weapons.js.
 // Licence: LICENSES/GTA-Times-Square-MIT.txt
 import { TAU, voiced, smooth, makeRand, N, filt, filtSweep, noise, envExp, burst, sweepTone, ring, put, drive, normalize, fade } from '../sound/dsp.js';
+import { createCrowdAudio } from './crowd-audio.js';
 
-function scream(sr, v) {
+function fallbackScream(sr, v) {
   const rng = makeRand(900 + v * 31), len = 1.05 + 0.15 * v;
   const base = v === 0 ? 560 : 430;
   const f0 = (t) => base * (0.62 + 0.5 * smooth(0, 0.14, t) - 0.16 * smooth(0.55, 1.05, t)) * (1 + 0.022 * Math.sin(TAU * 6.3 * t) * smooth(0.25, 0.55, t));
@@ -68,6 +69,7 @@ function shellCasing(sr, v) {
 
 // The original procedural mix uses the same three variants for every slot.
 const MIX = {
+  launcher: { rate: .32, gain: 1.1, duration: 2.2 },
   pistol:  { rate: 1,    gain: 1,    duration: 1.3 },
   shotgun: { rate: 0.58, gain: 1.35, duration: 2.0 },
   rifle:   { rate: 0.85, gain: 1.05, duration: 1.9 },
@@ -76,7 +78,7 @@ const MIX = {
 
 export function createActionSound(mixer) {
   const cache = new Map();
-  let variant = 0, lastCry = -Infinity, voice = 0;
+  let variant = 0;
 
   // Use the city's context only after its first input gesture. Its master handles
   // volume and mute, including any delayed cues already scheduled here.
@@ -101,17 +103,8 @@ export function createActionSound(mixer) {
   }
 
   return {
-    panic(response) {
-      const ctx = mixer?.ctx;
-      if (!response?.count || !ctx || ctx.state === 'closed' || !mixer.sfx || mixer.muted || ctx.currentTime - lastCry < 2.4) return;
-      lastCry = ctx.currentTime;
-      const gain = .85 / (1 + response.nearest / 16);
-      // Stagger the voices across the crowd so the initial sound does not cover them.
-      play(scream, voice, .6, gain, 1, .21);
-      if (response.count > 1) play(scream, 1-voice, .6, gain*.8, .93, .49);
-      if (response.count > 4) play(scream, voice, .6, gain*.55, .79, .87);
-      voice = 1-voice;
-    },
+    panic: createCrowdAudio(mixer, (voice, gain, rate, delay) => play(fallbackScream, voice, .6, gain, rate, delay)),
+    burst() { play(pistol, variant, .9, .95, .22); },
     shot(id) {
       const mix = MIX[id];
       if (!mix) return;

@@ -8,7 +8,7 @@ import { makeStep, drawStepRails } from '../assets/models/staircase/render.js';
 import { createEscalatorRenderer } from '../assets/models/escalator/render.js';
 import { treeInstances } from './streetscape.js';
 import { createRiverWater } from './river-water.js';
-import { fleetInstances, vehicleContacts, vehicleSize, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty, carMaterials } from './fleet.js';
+import { fleetInstances, vehicleContacts, vehicleSize, vehicleShadows, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty, carMaterials } from './fleet.js';
 import { CAR_SPECS } from './cars/specs.js';
 import { relief, terrainPieces } from './banpo_relief.js';
 import { wheelContacts } from './vehicle_ground.js';
@@ -20,7 +20,7 @@ import { pointInPoly, polyBBox, polyArea, distanceToPolygonSq } from './physics.
 export const LEVELS = { B1: -6, B2: -11, B3: -16, B4: -21, B5: -26, B6: -31 };
 const TILE = 320;
 
-export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, mayKeep = null, canSkip = null, streetView = false, interiorView = false, interiorOwners = null } = {}) {
+export function createKit(THREE, scene, { osm, phys, asphalt = null, maxAniso = 8, maxTex = 4096, low = false, keep = null, keepDetail = null, mayKeep = null, canSkip = null, streetView = false, interiorView = false, interiorOwners = null } = {}) {
   // Area loading (js/areas.js): keep(owner, x, y, z, ny) drops primitives/meshes/trees/people outside the loaded area,
   // keepDetail(group) skips lazy detail groups the area does not show. Both null = build everything.
   // mayKeep(owner, x0, z0, x1, z1, y0, y1, sharedShell) is false only when keep() would drop every face in that box.
@@ -28,7 +28,7 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   const staticVisibility = streetBatchView(THREE,scene,deckVisibility);
   const streetVisibility = streetView ? staticVisibility : null;
   const clipStaticInstances=visitorView(THREE,scene,relief);
-  const T = createTextures(THREE, { maxAniso });
+  const T = createTextures(THREE, { maxAniso, asphalt, low });
   // big atlas pages mean fewer materials → fewer draw calls (the bottleneck on slow CPUs); low tier draws signs
   // at a lower pixel density (resolution only — every sign is still there)
   const PAGE = Math.min(4096, maxTex);
@@ -37,7 +37,9 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   const materials = new Map();
   const tmpC = new THREE.Color();
   const frameFns = [], interactables = [], spawns = [], zonesList = [], elevators = [], claims = new Set(), mapMarks = [];
-  const trees = [], people = [], parked = [];
+  const trees = [], people = [], parked = [], parkedInstances = [];
+  const parkedParts = new WeakMap();
+  let buildingVehicle = null;
   const groundHoles = [];
   const stats = { boxes: 0, quads: 0, signs: 0 };
   let current = null; // current place id (for attribution in stats/errors)
@@ -121,7 +123,15 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
   // angles, snow lies on up-facing outdoor surfaces. Only the materials (or texture-array layers) named in
   // WET_TEX / COVER_TEX, and only faces that look up; at wet 0 and cover 0 the output is unchanged.
   const ground = { wet: { value: 0 }, cover: { value: 0 }, sky: { value: new THREE.Color() } };
-  const WET_TEX = { asphalt: 1, sidewalk: 0.85, 'streets-pavers': 0.85, concrete: 0.7 }, COVER_TEX = { asphalt: 0.55, sidewalk: 0.9, 'streets-pavers': 0.9, concrete: 0.85, grass: 0.95, roofgravel: 1 };
+  const WET_TEX = {
+    asphalt: 1, sidewalk: .85, concrete: .7, 'streets-pavers': .85, 'streets-arch-pavers': .85,
+    'streets-granite': .8, 'streets-tactile': .75, 'streets-grate': .78, 'streets-paint': .87, 'streets-iron': .9
+  };
+  const COVER_TEX = {
+    asphalt: .55, sidewalk: .9, concrete: .85, grass: .95, roofgravel: 1,
+    'streets-pavers': .9, 'streets-arch-pavers': .9, 'streets-granite': .88, 'streets-tactile': .85,
+    'streets-grate': .82, 'streets-paint': .55, 'streets-iron': .55
+  };
   const groundName = key => key.replace(/^c?tex:/, '');
   function groundMask(m, key, layers) {
     const name = key ? groundName(key) : null;
@@ -131,7 +141,22 @@ export function createKit(THREE, scene, { osm, phys, maxAniso = 8, maxTex = 4096
       return terms.join(' + ');
     };
     const wet = expr(WET_TEX), cover = expr(COVER_TEX);
-    if (wet || cover) m.userData.groundWeather = { wet: wet || '0.0', cover: cover || '0.0' };
+    if (wet || cover) m.userData.groundWeather = { wet: wet || '0.0', cover: cover || '0.0',
+      road: !!asphalt && (name === 'asphalt' || layers?.asphalt !== undefined) };
+  }
+  // Break up straight scan seams with a second, turned sample. The same projection
+  // crosses lane boundaries, sloped aprons and triangulated road junctions.
+  function roadMap(g, atlas) {
+    const sample = uv => atlas ? `texture(uTexArr, vec3(${uv}, vLayer))` : `texture2D(map, ${uv})`;
+    return `
+    vec4 roadTexel = ${sample('vMapUv')};
+    if ((${g.wet}) > .98) {
+      vec2 road = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz;
+      vec2 second = mat2(.8,.6,-.6,.8) * road * .316 + vec2(.32,.73);
+      float tint = smoothstep(.22, .78, gNoise(.34 * road));
+      roadTexel = mix(roadTexel, ${sample('second')}, .14 + .72 * tint);
+    }
+    diffuseColor *= roadTexel;`;
   }
   // gN: a world-space value noise (from the view position, no extra varying) for puddles and patchy snow
   const GROUND_PARS = `
@@ -143,15 +168,33 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   const GROUND_COLOR = (g) => `
   float gUp = smoothstep(0.75, 0.95, -vDown);
   float gWet = uGroundWet * (${g.wet}) * gUp, gCover = uGroundCover * (${g.cover}) * gUp, gPud = 0.0;
+  vec3 gW = cameraPosition - vViewPosition * mat3(viewMatrix);
+  if (gUp * (${g.wet}) > .98) {
+    float stains = .65 * gNoise(gW.xz * .145) + .35 * gNoise(gW.xz * .58);
+    diffuseColor.rgb *= .70 + .60 * stains;
+  }
   if (gWet + gCover > 0.0) {
-    vec3 gW = cameraPosition + transpose(mat3(viewMatrix)) * (-vViewPosition);
     float gN = gNoise(gW.xz * 0.31) * 0.65 + gNoise(gW.xz * 1.9) * 0.35;
     gPud = smoothstep(0.52, 0.7, gN) * uGroundWet;
     gCover *= smoothstep(0.15, 0.55, gN + uGroundCover * 0.45 - 0.2);
     diffuseColor.rgb *= 1.0 - (0.38 + 0.22 * gPud) * gWet;
     vec3 gSnow = vec3(0.86, 0.88, 0.93) * (0.82 + 0.5 * dot(diffuseColor.rgb, vec3(0.333)));
     diffuseColor.rgb = mix(diffuseColor.rgb, gSnow, gCover * (1.0 - 0.5 * gWet));
-  }`;
+  }
+#ifdef STREET_SHADE
+  if (gUp > .5 && (${g.cover}) > .0 && gW.y > -2.) {
+    vec2 st = (gW.xz - uShadeArea.xy) * uShadeArea.z;
+    float fade = 1. - smoothstep(.40, .49, max(abs(st.x), abs(st.y)));
+    vec3 field = texture2D(uStreetShade, st + .5).rgb * fade;
+    float shadow = field.r * uShadeArea.w;
+    if (gUp * (${g.wet}) > .98) {
+      float rubber = field.g * (.16 + .28*gNoise(gW.xz * .44));
+      diffuseColor.rgb *= 1. - (rubber + .42*field.b)*(1. - gCover);
+    }
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.53,.60,.71), shadow);
+  }
+#endif
+  `;
   const GROUND_SHEEN = `
   if (gWet > 0.0) { vec3 gV = normalize(vViewPosition); float gF = 0.03 + 0.97 * pow(1.0 - clamp(dot(normal, gV), 0.0, 1.0), 5.0);
     outgoingLight += uGroundSky * gF * gWet * (0.45 + 0.6 * gPud); }
@@ -173,6 +216,11 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       if (withEnvmap()) sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_fragment>', envmap);
       sh.uniforms.uBounce = bounce;
       if (gw) {
+        if (gw.road) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', roadMap(gw, isAtlas));
+        if (ground.shade) {
+          Object.assign(sh.uniforms, ground.shade);
+          sh.fragmentShader = '#define STREET_SHADE\nuniform sampler2D uStreetShade;\nuniform vec4 uShadeArea;\n' + sh.fragmentShader;
+        }
         Object.assign(sh.uniforms, { uGroundWet: ground.wet, uGroundCover: ground.cover, uGroundSky: ground.sky });
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + GROUND_PARS)
           .replace('#include <color_fragment>', '#include <color_fragment>' + GROUND_COLOR(gw))
@@ -188,7 +236,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDown;\nuniform float uBounce;')
         .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uBounce * smoothstep(0.35, 0.95, vDown);\n' + extra + '#include <opaque_fragment>');
     };
-    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? 'w' + gw.wet + '|' + gw.cover : '') + (withEnvmap() ? (envmap === GLOSS_NIGHT ? 'n' : 'f') : '');
+    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? (ground.shade ? 'shade' : 'w') + (gw.road ? 'scan' : '') + gw.wet + '|' + gw.cover : '') + (withEnvmap() ? (envmap === GLOSS_NIGHT ? 'n' : 'f') : '');
   }
   const customTex = new Map();
   const customMats = new Map();
@@ -272,7 +320,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     N[3*f] = normal[0]; N[3*f+1] = normal[1]; N[3*f+2] = normal[2];
     C[3*f] = c[0]; C[3*f+1] = c[1]; C[3*f+2] = c[2];
     bucket.prim.push(signedCount);
-    bucket.own.push(current);
+    bucket.own.push(buildingVehicle ?? current);
   }
 
   // Bucket vertex data lives in growing Float64 arrays (exactly what plain number arrays held) so the per-face
@@ -884,6 +932,54 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   // fitted to (JS % keeps the sign, so it spans 1.35 to 1.85 m).
   function person(x, y, z, o = {}) { if (keep && !keep(current, x, y, z, 1)) return; people.push({ place: current, x, y:y + (anchorHeight===null ? 0 : terrainAt(anchorHeight,x,z)-relief(x,z)), z, rotY: o.rotY ?? ((x * 7 + z * 3) % 6.28), shirt: o.shirt, pants: o.pants, outfit: o.outfit, h: o.h ?? (o.sit ? 1.6 + ((x * 31 + z * 17) % 0.25) : null), sit: !!o.sit, browse: !o.sit && (o.browse ?? o.rotY === undefined) }); }
   function crowd(poly, y, n, o = {}) { const rnd = rand(o.seed ?? (poly[0][0] * 1000 + poly[0][1])); const bb = polyBBox(poly); let k = 0, guard = 0; while (k < n && guard++ < n * 30) { const x = bb[0] + rnd() * (bb[2] - bb[0]), z = bb[1] + rnd() * (bb[3] - bb[1]); if (pointInPoly(x, z, poly)) { person(x, y, z, { rotY: rnd() * 6.28, browse: true }); k++; } } }
+  // Keep the physics, authored geometry and fleet instances together. Only the
+  // vehicle the player takes needs to be promoted to a separate driving model.
+  function parkedModel(o, build) {
+    const { x, y = 0, z, rotY = 0, kind, color } = o;
+    const [W, H, L] = o.size ?? vehicleSize(kind);
+    if (keep && !keep(current, x, y + H / 2, z, 0)) { build(); return; }
+    // An authored stall is stable across district filters and lazy build order.
+    // Use the actual supporting plane for driving, including anchored decks.
+    const id = [current, x.toFixed(3), y.toFixed(3), z.toFixed(3)].join(':');
+    const pos = { x, y: y + terrainAt(anchorHeight,x,z) - relief(x,z), z };
+    const pose = { id, x, y, z, pos, rotY, heading: rotY, kind, color, spec: { W, H, L },
+      place: current, lamps: !!o.lamps, promoted: false, setPromoted };
+    const parts = {}, previous = buildingVehicle;
+    parkedParts.set(pose, parts);
+    buildingVehicle = pose;
+    try {
+      parts.collision = phys.collisionGroup(() => {
+        const object = build(pose);
+        if (object?.isObject3D) parts.object = object;
+      });
+    } finally { buildingVehicle = previous; }
+    parked.push(pose);
+    return pose;
+  }
+  function setPromoted(active) {
+    if (this.promoted === active) return;
+    this.promoted = active;
+    const parts = parkedParts.get(this);
+    parts.collision(!active);
+    if (parts.batch) packParked(parts.batch, true);
+    if (parts.object) parts.object.visible = !active;
+    if (parts.faces) for (const span of parts.faces) hideParkedFaces(span, active);
+  }
+  // Hand-built vehicles and route signs share the ordinary static material
+  // tiles. Collapse only their triangles and retain their indices for reuse.
+  function hideParkedFaces(span, hidden) {
+    const { index, start, end } = span;
+    if (hidden) {
+      span.saved = index.array.slice(start, end);
+      index.array.fill(index.array[start], start, end);
+    } else {
+      index.array.set(span.saved, start);
+      span.saved = null;
+    }
+    index.addUpdateRange(start, end - start);
+    index.needsUpdate = true;
+  }
+
   // Parked vehicles share the traffic meshes. kind: car|suv|hatch|taxi|taxiPrivate|bus|cityBus|truck|van
   // A plain 'car' is a saloon, an SUV or a hatchback as on a Seoul street (o.body picks one); a 'taxi' given a
   // light colour is a private cab (white with the 개인 roof sign), otherwise the orange company cab.
@@ -893,23 +989,26 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     let kind = o.kind ?? 'car';
     if (kind === 'car') kind = o.body ?? seoulBody(u(1));
     if (kind === 'taxi' && o.color !== undefined) { const r = (o.color >> 16) & 255, g = (o.color >> 8) & 255, b = o.color & 255; if (Math.min(r, g, b) > 150) kind = 'taxiPrivate'; }
-    const [w, h, d] = vehicleSize(kind), [halfTrack, halfAxle] = vehicleContacts(kind);
+    const size = vehicleSize(kind), [w, h, d] = size, [halfTrack, halfAxle] = vehicleContacts(kind);
     const c = Math.cos(rotY), s = Math.sin(rotY);
     const color = o.color ?? ({ taxi: CAR_SPECS.taxi.fixedColor, taxiPrivate: CAR_SPECS.taxiPrivate.fixedColor, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? seoulPaint(u(2)));
     return withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
-      let pose;
-      if (!keep || keep(current, x, y + h / 2, z, 0)) {
-        pose = { x, y, z, rotY, kind, color, wheels, tilt, place: current, lamps: !!o.lamps };
-        parked.push(pose);
-      }
-      if (o.label && (kind === 'bus' || kind === 'cityBus')) {
-        sign(o.label, { x: x + (d / 2 + .09) * s, y: y + h - .30, z: z + (d / 2 + .09) * c, w: 1.9, h: .27, rotY, bg: '#111', fg: '#ffb000' });
-      }
-      if (o.solid !== false) {
-        const P = (lx,lz) => [x + lx*c + lz*s, z - lx*s + lz*c];
-        const poly = [P(-w/2,-d/2), P(w/2,-d/2), P(w/2,d/2), P(-w/2,d/2)];
-        phys.addPolyWalls(poly, y, y+h, .02, current);
-        phys.addSurface(poly, y+h, {});
+      const pose = parkedModel({ x, y, z, rotY, kind, color, size, lamps: o.lamps }, kept => {
+        if (kept && o.label && (kind === 'bus' || kind === 'cityBus')) {
+          sign(o.label, { x: x + (d / 2 + .09) * s, y: y + h - .30, z: z + (d / 2 + .09) * c, w: 1.9, h: .27, rotY, bg: '#111', fg: '#ffb000' });
+        }
+        if (kept) o.decorate?.();
+        if (o.solid !== false) {
+          const P = (lx,lz) => [x + lx*c + lz*s, z - lx*s + lz*c];
+          const poly = [P(-w/2,-d/2), P(w/2,-d/2), P(w/2,d/2), P(-w/2,d/2)];
+          phys.addPolyWalls(poly, y, y+h, .02, current);
+          phys.addSurface(poly, y+h, {});
+        }
+      });
+      if (pose) {
+        pose.wheels = wheels;
+        pose.tilt = tilt;
+        parkedInstances.push(pose);
       }
       return pose;
     });
@@ -1065,7 +1164,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     // Share visibility across each car's parts. Track its tire LOD even while
     // hidden so a camera turn preserves the original distance hysteresis.
     for (const group of wheelBatches) {
-      const {paint,trim,near,far,source,vehicles,close,bodies,bodyLevel,plates} = group;
+      const {near,vehicles,close,bodyLevel} = group;
       if (frustum && !group.bounds) prepareParkedBounds(group);
       let changed = false, bodyChanged = false;
       for (let i=0;i<vehicles.length;i++) {
@@ -1084,33 +1183,39 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
           if (group.shown[i] !== shown) { group.shown[i] = shown; bodyChanged = changed = true; }
         }
       }
-      if (!changed) continue;
-      near.count = far.count = 0;
-      if (bodyChanged) { paint.count = trim.count = 0; if (bodies) for (const [p, t] of bodies) p.count = t.count = 0; }
-      for (let i=0;i<vehicles.length;i++) {
-        if (group.shown && !group.shown[i]) continue;
-        if (bodyChanged) {
-          const matrix = group.bodyMatrices.subarray(16*i, 16*(i+1));
-          const [bp, bt] = bodies ? bodies[bodyLevel[i]] : [paint, trim];
-          bp.instanceMatrix.array.set(matrix, 16*bp.count);
-          bt.instanceMatrix.array.set(matrix, 16*bt.count);
-          bp.instanceColor.array.set(group.bodyColors.subarray(3*i, 3*(i+1)), 3*bp.count);
-          if (plates) bt.instanceColor.array.set(plates.subarray(3*i, 3*(i+1)), 3*bt.count);
-          bp.count++;
-          bt.count++;
-        }
-        if (bodyLevel && bodyLevel[i] === 2) continue;   // (the far body carries its own wheels)
-        const batch = close[i] ? near : far;
-        batch.instanceMatrix.array.set(source.subarray(64*i,64*(i+1)),16*batch.count);
-        batch.count += 4;
-      }
-      near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true;
+      if (changed) packParked(group, bodyChanged);
+    }
+  }
+
+  function packParked(group, bodyChanged) {
+    const {paint,trim,near,far,source,vehicles,close,bodies,bodyLevel,plates,shadows} = group;
+    near.count = far.count = shadows.count = 0;
+    if (bodyChanged) { paint.count = trim.count = 0; if (bodies) for (const [p, t] of bodies) p.count = t.count = 0; }
+    for (let i=0;i<vehicles.length;i++) {
+      if (vehicles[i].promoted || (group.shown && !group.shown[i])) continue;
       if (bodyChanged) {
-        for (const m of bodies ? bodies.flat() : [paint, trim]) {
-          if (!m) continue;
-          m.instanceMatrix.needsUpdate = true;
-          if (m.instanceColor) m.instanceColor.needsUpdate = true;
-        }
+        const matrix = group.bodyMatrices.subarray(16*i, 16*(i+1));
+        const [bp, bt] = bodies ? bodies[bodyLevel[i]] : [paint, trim];
+        bp.instanceMatrix.array.set(matrix, 16*bp.count);
+        bt.instanceMatrix.array.set(matrix, 16*bt.count);
+        bp.instanceColor.array.set(group.bodyColors.subarray(3*i, 3*(i+1)), 3*bp.count);
+        if (plates) bt.instanceColor.array.set(plates.subarray(3*i, 3*(i+1)), 3*bt.count);
+        bp.count++;
+        bt.count++;
+      }
+      if (bodyLevel && bodyLevel[i] === 2) continue;   // (the far body carries its own wheels)
+      if (close[i]) shadows.instanceMatrix.array.set(group.bodyMatrices.subarray(16*i,16*(i+1)),16*shadows.count++);
+      const batch = close[i] ? near : far;
+      batch.instanceMatrix.array.set(source.subarray(64*i,64*(i+1)),16*batch.count);
+      batch.count += 4;
+    }
+    near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true;
+    if (shadows.count) shadows.instanceMatrix.needsUpdate = true;
+    if (bodyChanged) {
+      for (const m of bodies ? bodies.flat() : [paint, trim]) {
+        if (!m) continue;
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
       }
     }
   }
@@ -1260,7 +1365,8 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       const nv = Math.abs(signedCount);
       let cx = 0, cy = 0, cz = 0; for (let k = 0; k < nv; k++) { cx += P[(vo + k) * 3]; cy += P[(vo + k) * 3 + 1]; cz += P[(vo + k) * 3 + 2]; }
       cx /= nv; cy /= nv; cz /= nv;
-      const owner = b.own[pi];
+      const source = b.own[pi], car = typeof source === 'object' && source;
+      const owner = car ? car.place : source;
       const cell = cy >= -1.5 ? 'o' : classify(cx, cy, cz, owner);
       if (byOwner) byOwner[owner] = (byOwner[owner] || 0) + (nv === 4 ? 2 : 1);
       // Buckets already group by the first vertex's tile. Most successive
@@ -1275,6 +1381,13 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
           subs.set(key, sub);
         }
         previousCell = cell; previousX = tileX; previousZ = tileZ;
+      }
+      // fillBucket writes indices in this same order, including across tiles.
+      if (car) {
+        const spans = sub.parked ??= [], previous = spans.at(-1);
+        const end = sub.ni + (nv === 4 ? 6 : 3);
+        if (previous?.car === car && previous.end === sub.ni) previous.end = end;
+        else spans.push({ car, start: sub.ni, end });
       }
       sub.nv += nv; sub.ni += nv === 4 ? 6 : 3; which[pi++] = sub; vo += nv;
     }
@@ -1384,6 +1497,11 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
         staticVisibility.attach(m,!streetView || s.cell !== 'o');
         if (deckVisibility) m.userData.deckBounds = g.boundingBox;
       }
+      if (s.parked) for (const span of s.parked) {
+        span.index = g.index;
+        (parkedParts.get(span.car).faces ??= []).push(span);
+        if (span.car.promoted) hideParkedFaces(span, true);
+      }
       scene.add(m); out.push(m); track(m, s.cell);
     }
     pruneMeshes();
@@ -1454,17 +1572,17 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   }
   function buildInstanced() {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color();
-    if (parked.length > parkedDone) {
+    if (parkedInstances.length > parkedDone) {
       const start = parkedDone;
-      parkedDone = parked.length;
+      parkedDone = parkedInstances.length;
       const axis = new THREE.Vector3(0, 1, 0);
-      const groups = groupBy(parked.length - start, i => {
-        const v = parked[start + i]; return [v.x, v.y, v.z, v.place];
+      const groups = groupBy(parkedInstances.length - start, i => {
+        const v = parkedInstances[start + i]; return [v.x, v.y, v.z, v.place];
       });
       for (const group of groups) {
         const kinds = new Map();
         for (const i of group.idx) {
-          const v = parked[start + i];
+          const v = parkedInstances[start + i];
           // (cars standing in a traffic lane, o.lamps, keep their lamps on after dusk: a batch of their own)
           const key = v.kind + (v.lamps ? '/lit' : '');
           if (!kinds.has(key)) kinds.set(key, []);
@@ -1480,7 +1598,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
           const farBody = isCarBody(kind) ? [...fleetInstances(THREE, kind, list.length, {separateWheels:true, level:CAR_FAR_LEVEL}).slice(0,2), ...fleetInstances(THREE, kind, list.length, {level:CAR_FAR2_LEVEL})] : null;
           if (farBody) for (const [k, n] of ['distant paint','distant trim','far paint','far trim'].entries()) farBody[k].name = kind + ' ' + n;
           // a parked car's lamps are off, day and night (not those standing in a lane, o.lamps)
-          if (farBody && !list[0].lamps) for (const m of [trim, farBody[1], farBody[3]]) m.material = carMaterials(THREE).parked;
+          if (!list[0].lamps) for (const m of farBody ? [trim,farBody[1],farBody[3]] : [trim]) m.material = carMaterials(THREE).parked;
           const plate = new THREE.Color();
           const [halfTrack,halfAxle] = vehicleContacts(kind);
           const hubTurn = new THREE.Quaternion().setFromAxisAngle(axis, Math.PI);
@@ -1491,7 +1609,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
             M.compose(V.set(v.x,v.wheels.height,v.z),Q,S);
             paint.setMatrixAt(i,M); trim.setMatrixAt(i,M);
             paint.setColorAt(i,C.setHex(v.color));
-            if (farBody) trim.setColorAt(i,plateColor(kind,v.x*7.31+v.z*3.17,plate));   // its own number plate
+            trim.setColorAt(i,plateColor(kind,v.x*7.31+v.z*3.17,plate));
             leftFacing.copy(Q).multiply(hubTurn);
             const sin=Math.sin(v.rotY), cos=Math.cos(v.rotY);
             for (let j=0; j<4; j++) {
@@ -1515,7 +1633,12 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
               scene.add(far);
               track(far,group.cell);
               far.count = 0;
-              const batch = {paint,trim,near:mesh,far,source:mesh.instanceMatrix.array.slice(),vehicles:list,close:new Uint8Array(list.length).fill(255),
+              const shadows = vehicleShadows(THREE,list.length,kind);
+              shadows.instanceMatrix.array.set(paint.instanceMatrix.array);
+              shadows.userData.parkedFleet = shadows.userData.split = true;
+              scene.add(shadows);
+              track(shadows,group.cell);
+              const batch = {paint,trim,near:mesh,far,shadows,source:mesh.instanceMatrix.array.slice(),vehicles:list,close:new Uint8Array(list.length).fill(255),
                 bodyMatrices:paint.instanceMatrix.array.slice(),bodyColors:paint.instanceColor.array.slice(),plates:trim.instanceColor?.array.slice()};
               if (farBody) {
                 for (const m of farBody) {
@@ -1533,6 +1656,8 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
                 batch.bodyLevel = new Uint8Array(list.length).fill(0);
               }
               wheelBatches.push(batch);
+              for (const v of list) parkedParts.get(v).batch = batch;
+              if (list.some(v => v.promoted)) packParked(batch, true);
             }
           }
         }
@@ -1724,7 +1849,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   const K = {
     THREE, scene, phys, osm, LEVELS, T, withTerrainAnchor, withTerrainSurface, withParkedVehicle, withSharedShell,
     box, prism, slab, wall, polyWalls, ramp, stairs: (ax, az, bx, bz, o = {}) => ramp(ax, az, bx, bz, { ...o, steps: true }), escalator, escalatorTreads, cyl, stockCylinders, stockEllipsoids, dome, sign, floorText,
-    tree, person, crowd, vehicle, zone, spawn, interact, portal, elevator, groundHole, onFrame, addMesh, texture, material, mapMark, detail,
+    tree, person, crowd, vehicle, parkedModel, zone, spawn, interact, portal, elevator, groundHole, onFrame, addMesh, texture, material, mapMark, detail,
     osmBuilding, osmFind, claim, rand, quad: (mat, p, n, uvs) => quad(spec(mat), p, n, uvs || [[0, 0], [1, 0], [1, 1], [0, 1]]), hpoly: (mat, poly, y, up = true, holes, rotUV = 0) => hpoly(spec(mat), poly, y, up, holes, rotUV),
     triangle: (mat, points, normal, uv) => tri(spec(mat), points, normal, uv),
     pointInPoly, polyBBox, polyArea, orient,
@@ -1745,7 +1870,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     // own buildings and of the buildings drawn on a street page.
     areaMayKeep: (x0, z0, x1, z1, y0 = -Infinity, y1 = Infinity) => !keep || !mayKeep || !canSkip?.(current) || mayKeep(current, x0, z0, x1, z1, y0, y1, sharedShell),
     // internals for engine
-    _: { bounce, ground, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
+    _: { bounce, ground, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, parked, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
   };
   return K;
 }

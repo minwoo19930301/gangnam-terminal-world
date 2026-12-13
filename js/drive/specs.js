@@ -17,5 +17,5 @@ const IZZ = SEDAN.mass * (4.7 * 4.7 + 1.85 * 1.85) / 12 * 1.05;
 // kind: a fleet kind of js/fleet.js ('car', 'suv', 'hatch', 'taxi', ...)
 export function driveSpec(kind = 'car') {
   const [W, H, L] = vehicleSize(kind), [halfTrack, halfWheelbase] = vehicleContacts(kind);
-  return { ...SEDAN, izz: IZZ, type: kind, L, W, H, wb: 2 * halfWheelbase, track: 2 * halfTrack };
+  return { ...SEDAN, izz: L > 6 ? IZZ * (L / 4.7) ** 2 : IZZ, type: kind, L, W, H, wb: 2 * halfWheelbase, track: 2 * halfTrack };
 }

@@ -7,23 +7,26 @@
 // would recompile every material). Ground contact uses js/vehicle_ground.js, so the body pitches and rolls on
 // the surveyed terrain exactly like the traffic does.
 // Heights: car.pos.y is the local storey height of js/physics.js; the mesh and the camera add relief(x, z).
-import { fleetInstances, isCarBody, carMaterials } from '../fleet.js';
+import { fleetInstances, isCarBody, carMaterials, plateColor, vehicleShadows } from '../fleet.js';
 import { carGeometries } from '../cars/bake.js';
 import { wheelContacts } from '../vehicle_ground.js';
 import { initPhysics, H_STEP } from './physics.js';
 import { driveSpec } from './specs.js';
 
-export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', color = 0xb0202a, x, y = 0, z, heading = 0, name = '차' }) {
+export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', color = 0xb0202a, x, y = 0, z, heading = 0, name = '차', plateSeed = x*7.31 + z*3.17 }) {
   const spec = driveSpec(kind);
   const meshes = fleetInstances(THREE, kind, 1, { separateWheels: true, level: 2 });
   const [paint, trim, wheels] = meshes;
-  const body = isCarBody(kind) ? carGeometries(THREE, kind, 2) : null, lamps = body ? carMaterials(THREE).ownTrim() : null;
+  const body = isCarBody(kind) ? carGeometries(THREE, kind, 2) : null, lamps = carMaterials(THREE).ownTrim();
+  trim.setColorAt(0,plateColor(kind,plateSeed,new THREE.Color()));
+  trim.material = lamps;
   if (body) {
-    trim.material = wheels.material = lamps;
+    wheels.material = lamps;
     const glass = new THREE.InstancedMesh(body.glass, carMaterials(THREE).glass, 1);
     glass.name = kind + ' glass'; glass.renderOrder = 2; meshes.push(glass);
   }
   wheels.count = 4;
+  meshes.push(vehicleShadows(THREE,1,kind));
   const wheelGeo = wheels.geometry; wheelGeo.computeBoundingBox();
   spec.wr = (wheelGeo.boundingBox.max.y - wheelGeo.boundingBox.min.y) / 2 || spec.wr;
   const group = new THREE.Group(); group.name = 'drivable ' + kind;
@@ -41,7 +44,7 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
   scene.add(group);
 
   const v = {
-    name, kind, color, spec, group, seat: body ? body.anchors.seat : null, pos: { x, y, z }, heading, speed: 0, vel: { x: 0, y: 0, z: 0 },
+    name, kind, color, plateSeed, spec, group, seat: body ? body.anchors.seat : null, pos: { x, y, z }, heading, speed: 0, vel: { x: 0, y: 0, z: 0 },
     controls: { throttle: 0, brake: 1, steer: 0, handbrake: true, analog: true },
     dims: { length: spec.L, height: spec.H, width: spec.W }, acc: 0,
   };
@@ -53,15 +56,17 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
   v.update = (dt, driven) => {
     const moving = Math.abs(v.ph.vx) > 1e-3 || Math.abs(v.ph.vy) > 1e-3 || Math.abs(v.ph.r) > 1e-4;
     v.driven = driven;
-    if (!driven && !moving) { v.acc = 0; return; }
+    if (!driven && !moving) { v.acc = 0; return false; }
     v.acc += Math.min(dt, 0.1);
     let n = 0;
     while (v.acc >= H_STEP && n++ < 24) { sys.step(v); v.acc -= H_STEP; }
+    return n > 0;
   };
 
   // ---- drawing: body on the four wheel contacts, wheels turned and spun ------------------------------
   const contacts = [], up = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(), Q = new THREE.Quaternion(), yaw = new THREE.Quaternion();
-  const M = new THREE.Matrix4(), W = new THREE.Matrix4(), T = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4();
+  const inverseTilt = new THREE.Quaternion(), contact = new THREE.Vector3();
+  const W = new THREE.Matrix4(), T = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4();
   const flip = new THREE.Matrix4().makeRotationY(Math.PI);
   const halfTrack = spec.track / 2, halfBase = spec.wb / 2;
   v.render = () => {
@@ -72,11 +77,15 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
     Q.multiply(yaw.setFromAxisAngle(up, v.heading));
     group.position.set(v.pos.x, height, v.pos.z);
     group.quaternion.copy(Q);
-    // the driver's left is +x in the car's own frame (it faces +z)
+    // Keep each tread on its own road sample, including the long wheelbase
+    // of a coach crossing a ramp. The group's pitch and roll are already set.
+    inverseTilt.copy(Q).invert();
     const steer = v.ph.steer, spin = v.ph.spin, wr = spec.wr;
     for (let i = 0; i < 4; i++) {
-      const left = i % 2 === 0, front = i >= 2;
-      W.makeTranslation(left ? halfTrack : -halfTrack, 0, front ? halfBase : -halfBase);
+      const left = i % 2 === 1, front = i >= 2;
+      const across = left ? halfTrack : -halfTrack, along = front ? halfBase : -halfBase;
+      contact.set(across*ch+along*sh, contacts[i]-height, along*ch-across*sh).applyQuaternion(inverseTilt);
+      W.makeTranslation(contact.x,contact.y,contact.z);
       if (front) W.multiply(R.makeRotationY(steer));
       // the Blender tyre is the +x one (hub face outward); a half turn about Y makes the -x one, and its spin reverses
       if (!left) W.multiply(flip);
@@ -84,13 +93,11 @@ export function createDriveCar({ THREE, scene, phys, relief, sys, kind = 'car', 
       wheels.setMatrixAt(i, W);
     }
     wheels.instanceMatrix.needsUpdate = true;
-    if (lamps) {
-      // a car nobody drives has its lamps off (the player's car parked at night)
-      const L = lamps.userData.lamps, c = v.controls, vx = v.ph.vx;
-      L.uLampsOn.value = v.driven ? 1 : 0;
-      L.uBrake.value = v.driven && (c.brake > 0.05 || (c.throttle < 0 && vx > 0.6)) ? 1 : 0;
-      L.uReverse.value = v.driven && vx < -0.2 ? 1 : 0;
-    }
+    // A car nobody drives has its lamps off (the player's car parked at night).
+    const L = lamps.userData.lamps, c = v.controls, vx = v.ph.vx;
+    L.uLampsOn.value = v.driven ? 1 : 0;
+    L.uBrake.value = v.driven && (c.brake > 0.05 || (c.throttle < 0 && vx > 0.6)) ? 1 : 0;
+    L.uReverse.value = v.driven && vx < -0.2 ? 1 : 0;
     if (beam) { const n = v.driven ? carMaterials(THREE).night.value : 0; beam.visible = n > 0.02; beam.material.opacity = 0.85 * n; beam.userData.glare.opacity = n; }
   };
   v.render();

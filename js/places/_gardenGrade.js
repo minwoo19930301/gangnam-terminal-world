@@ -52,11 +52,27 @@ export function gardenKerb(s) {
   }
   return profile.at(-1)[2]-3.05;
 }
+// Inner footway edge along OSM 907930149. Each row is the station and
+// offset of a point 5.35 m from the centreline, then the corresponding road
+// station. At the turn the two stations are over 4 m apart. Taking both
+// heights at the same station used to leave a ledge across the pavement.
+export const gardenBend = [
+  [373.5,42.80,373.75],[376.68,42.66,377.18],[380.24,42.15,381.23],
+  [382.40,41.64,383.90],[384.73,40.82,386.92],[386.44,39.88,389.35],
+  [387.87,38.80,391.07],[390.32,37.00,393.87],[391.36,35.91,395.40],
+  [393.86,32.73,398.06],[396.5,29.37,400.71],
+];
+function bendAt(s,column) {
+  for(let i=1;i<gardenBend.length;i++){
+    const a=gardenBend[i-1], b=gardenBend[i];
+    if(s<=b[0])return a[column]+(b[column]-a[column])*(s-a[0])/(b[0]-a[0]);
+  }
+  return gardenBend.at(-1)[column];
+}
 export function gardenTerrainEdge(s) {
   if(s<=372) return Math.min(46.5,gardenKerb(s)-1.45);
-  // Match the tighter radius round the stone garage end.
-  const a=gardenKerb(372)-1.45;
-  return s<=390?a+(40.8-a)*(s-372)/18:40.8-(s-390)*6.3/6.5;
+  if(s<373.5) return 42.8+(gardenKerb(372)-1.45-42.8)*(373.5-s)/1.5;
+  return bendAt(s,1);
 }
 function roadLevel([s,rise,v,absolute]) {
   if (!exteriorReliefEnabled()) return rise;
@@ -80,10 +96,6 @@ export function gardenSurface(s,v) {
   const road=gardenGrade(s,v);
   // Carry the full parking aisle to its mapped dead end at station 372.
   // Only a pedestrian strip continues along the building beyond that bay.
-  const end = clamp((s-373.5)/23);
-  const innerEdge = 41-6*clamp((s-196)/24)-12*end;
-  const streetEdge = 46.5-12*end;
-  const deckWeight = clamp((streetEdge-v)/(streetEdge-innerEdge));
   // The upper court follows a deck. The 19.09 m spot lies on the apron
   // at station 268.71; its west continuation passes the 19.56 m spot.
   const outdoor=exteriorReliefEnabled(), ground=relief(...gardenPoint(s,v));
@@ -92,8 +104,17 @@ export function gardenSurface(s,v) {
   // At the east corner the pedestrian ledge is retained above the
   // footway. End the parking pavement at the ledge and concentrate the
   // fall at its stone face; the planted foot of the bank is shallower.
-  const retained=.32*deckWeight+.68*clamp((deckWeight-.88)/.12);
-  const terrace=road+(top-road)*(deckWeight+(retained-deckWeight)*clamp((s-373.5)/9));
+  if(s>=373.5){
+    const t=bendAt(s,2), centre=gardenKerb(t)+3.05;
+    const low=gardenGrade(t,centre)+relief(...gardenPoint(t,centre))+.052;
+    const face=35-12*clamp((s-373.5)/23), toe=gardenTerrainEdge(s)-1;
+    const f=clamp((v-face)/(toe-face));
+    const fall=f+.68*(clamp((v-face)/1.38)-f)*clamp((s-373.5)/9);
+    return (top+ground)*(1-fall)+low*fall-ground;
+  }
+  const innerEdge = 41-6*clamp((s-196)/24);
+  const streetEdge = 46.5;
+  const terrace=road+(top-road)*clamp((streetEdge-v)/(streetEdge-innerEdge));
   // A rose granite planting bed borders a paved sidewalk at the collector.
   // The surface lot behind it rises gently back to the 4F door sill. The
   // switch from the older western terrace is outside the access driveway.

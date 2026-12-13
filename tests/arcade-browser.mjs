@@ -23,6 +23,8 @@ try {
   await page.waitForFunction(() => document.pointerLockElement === window.__world.renderer.domElement);
   await next(3);
   await next('gta');
+  assert.equal(await page.evaluate(() => __world.character.arcade.id),'fist');
+  await page.keyboard.press('Digit1');
   assert.equal(await page.evaluate(() => window.__world.character.arcade.ammo), 12);
   await page.mouse.down({ button: 'right' });
   await page.waitForFunction(initial => window.__world.character.arcade.aiming && window.__world.camera.fov < initial - 5, fov);
@@ -76,7 +78,9 @@ try {
   await page.locator('#start button').click();
   await page.waitForSelector('#arcade:visible');
   assert.equal(await page.evaluate(() => document.pointerLockElement), null);
-  assert.equal(await page.evaluate(() => window.__world.character.arcade.ammo), 12, 'start click must not fire');
+  assert.equal(await page.evaluate(() => __world.character.arcade.id),'fist');
+  await page.keyboard.press('Digit1');
+  await page.waitForFunction(() => document.querySelector('#arcade b').textContent === '권총');
   await page.mouse.move(580, 360);
   const yaw = await page.evaluate(() => window.__world.player.yaw);
   await page.keyboard.down('Alt');

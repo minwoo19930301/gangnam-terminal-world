@@ -17,6 +17,7 @@ import { lookFor } from './people-look.js';
 import { addCarry, carryType, gripAdjustment } from './people-carry.js';
 import { BONES, BONE_INDEX, REST, makeRig } from './character/rig.js';
 import { streetLook } from './seoul-wardrobe.js';
+import { surfacePars } from './character/surface.js';
 
 const base = new URL('../assets/models/people/', import.meta.url);
 const isFile = base.protocol === 'file:';
@@ -54,10 +55,10 @@ if (streetFiles) {
 const withClips = m => ({ ...m, clips: MAN.clips, bones: MAN.bones, speed: MAN.speed });
 export const crowdModels = MAN.models.map(withClips);
 const fallback = ['p67', 'p6', 'p62', 'p66', 'p11'].map(n => crowdModels.findIndex(m => m.name === n));
-async function streetAtlas() {
+async function streetAtlas(name = STREET?.atlas) {
   if (isFile || !STREET) return null;
   try {
-    const response = await fetch(new URL(STREET.atlas, base));
+    const response = await fetch(new URL(name, base));
     if (response.ok) return await createImageBitmap(await response.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   } catch {}
   return null;
@@ -67,7 +68,23 @@ async function paintedAtlas(m) {
   return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 }
 // The stock driver uses slot 0. Load the remaining stock textures only for a failed street bundle.
-const [streetImage, driverImage] = isFile ? [] : await Promise.all([streetAtlas(), paintedAtlas(crowdModels[0])]);
+const [streetImage, driverImage, portraits, occlusion] = await Promise.all([
+  streetAtlas(), isFile ? null : paintedAtlas(crowdModels[0]), streetAtlas('street-portraits.jpg'),
+  STREET ? read('street-occlusion.bin').catch(() => null) : null,
+]);
+// Packed in model order, near then far. A missing or stale bake leaves the old atlas usable.
+const shadeOffsets = new Map();
+let shadeBytes = 0;
+for (const m of STREET?.models || []) for (const part of [m, m.far]) {
+  shadeOffsets.set(part.position, shadeBytes);
+  shadeBytes += part.vertexCount;
+}
+const bakedShade = occlusion?.byteLength === shadeBytes;
+// x,y,width on the existing 1344px atlas; last component is the portrait index.
+const faceTiles = {
+  shirt: [1122,450,220,0], cardigan: [899,899,442,1], knit: [3,3,442,0],
+  blouse: [899,899,442,1], suit: [450,674,220,2], stripe: [899,899,442,1],
+};
 const hasStreet = !!STREET && (isFile || !!streetImage);
 export const streetModels = hasStreet ? STREET.models.map(withClips) : fallback.map(i => crowdModels[i]);
 const atlases = isFile ? [] : hasStreet ? [driverImage] :
@@ -194,20 +211,27 @@ function library(THREE, street = false) {
   const cache = street ? streetLibraries : libraries;
   if (cache.has(THREE)) return cache.get(THREE);
   const bones = bonesOf(THREE, street), sharedMap = street ? atlasOf(THREE, streetImage) : null;
+  const faces = street ? atlasOf(THREE, portraits) : null;
   const lib = (street ? streetModels : crowdModels).map((m, mi) => {
     const palette = paletteOf(THREE, m, mi, street);
     const map = street ? sharedMap : atlasOf(THREE, atlases[mi]);
     const bytes = street ? streetFiles[1] : bin;
     const build = far => {
       const geometry = geometryOf(THREE, far ? m.far : m, m.top, bytes);
-      return street ? addCarry(THREE, geometry, m, far) : geometry;
+      if (!street) return geometry;
+      const dressed = addCarry(THREE, geometry, m, far);
+      const part = far ? m.far : m;
+      const shade = new Uint8Array(dressed.attributes.position.count).fill(255);
+      if (bakedShade) shade.set(new Uint8Array(occlusion, shadeOffsets.get(part.position), part.vertexCount));
+      dressed.setAttribute('localShade', new THREE.BufferAttribute(shade, 1, true));
+      return dressed;
     };
     const carry = street && carryType(m);
     const entry = {
       model: m, bones, geometry: build(false), far: build(true),
-      material: material(THREE, bones, palette, map, false, carry),
+      material: material(THREE, bones, palette, map, false, carry, m.style, faces),
     };
-    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true, carry); } });
+    Object.defineProperty(entry, 'rigid', { get() { return this._rigid ??= material(THREE, bones, palette, map, true, carry, m.style, faces); } });
     return entry;
   });
   cache.set(THREE, lib);
@@ -245,7 +269,7 @@ export function prepareCrowdRun(THREE) {
 }
 
 // rigid: no terrain lift per vertex (js/banpo_relief.js), for a person whose parent already stands on the relief
-function material(THREE, bones, palette, map, rigid, carry) {
+function material(THREE, bones, palette, map, rigid, carry, style, faces) {
   const street = !!carry;
   // A cutout only for eyebrows/hair tiles. The body and clothing are opaque in the same instanced draw.
   const m = new THREE.MeshLambertMaterial({ map, ...(street ? { alphaTest: .43 } : {}) });
@@ -256,9 +280,19 @@ function material(THREE, bones, palette, map, rigid, carry) {
     shader.uniforms.crowdBones = { value: bones };
     shader.uniforms.crowdTime = crowdClock;
     shader.uniforms.peoplePalette = { value: palette };
+    if (street) {
+      shader.uniforms.eyeHeight = { value: {shirt:1.662,cardigan:1.674,knit:1.668,blouse:1.668,suit:1.645,stripe:1.672}[style] };
+      shader.uniforms.buttonFront = { value: style === 'shirt' || style === 'blouse' };
+      shader.uniforms.garment = { value: ['shirt','cardigan','knit','blouse','suit','stripe'].indexOf(style) };
+      shader.uniforms.faceTile = { value: new THREE.Vector4(...faceTiles[style]) };
+      if (faces) shader.uniforms.portraits = { value: faces };
+    }
     shader.vertexShader = `attribute vec4 skinIndex;
 attribute vec4 skinWeight;
 attribute float role;
+${street ? 'attribute float localShade; varying float vLook; uniform float eyeHeight;': ''}
+varying float vPeopleRole;
+varying vec3 vFigureRest;
 attribute float look;
 // x first frame * 100 + frames, y browsing sway (radians), z phase (cycles), w cycles per second.
 // Packed: a vertex shader has 16 attribute slots and the instance matrix takes four.
@@ -288,6 +322,8 @@ mat4 crowdSkin(float frame) {
         mat3 limbRotation = mat3(crowdA) * (1.0 - crowdBlend) + mat3(crowdB) * crowdBlend;
         objectNormal = normalize(limbRotation * objectNormal);
         int peopleRole = int(role + 0.5);
+        vFigureRest = position;
+        vPeopleRole = role;
         ${carry === 9 ? 'if (peopleRole == 9) objectNormal = normalize(mix(normal, objectNormal, .2));' : ''}
         // Browsing: a slow look along the display, a few seconds each way.
         float crowdYaw = crowdAnim.y * sin(crowdTime * .33 + crowdAnim.z * 6.2832);
@@ -298,6 +334,23 @@ mat4 crowdSkin(float frame) {
         transformed = mix((crowdA * vec4(position, 1.0)).xyz, (crowdB * vec4(position, 1.0)).xyz, crowdBlend);
         int peopleRow = int(look + 0.5);
         ${street ? `
+        // Keep eye sockets, brows, hair and face together through skinning.
+        // Seeded jaw width, cheekbones and chin length vary within each mesh.
+        vLook = look;
+        vec3 proportions = fract((look + 1.) * vec3(.7548777,.5698403,.438581)) - .5;
+        float head = smoothstep(1.49,1.575,position.y);
+        float jaw = 1. - smoothstep(1.57,1.657,position.y);
+        vec3 offsetFace = vec3(position.x*(.125*proportions.x+.17*jaw*proportions.y),
+          (position.y-1.66)*.088*proportions.z, .007*jaw*proportions.z);
+        // Close only the lid rim and iris together. Leave brows and glasses fixed.
+        float lid = position.y - eyeHeight;
+        float blinkTime = fract(crowdTime * (.22 + .06*proportions.x) + look*.482);
+        float blink = 1. - smoothstep(.002,.023,abs(blinkTime-.5));
+        if (peopleRole < 2) {
+          float eye = smoothstep(.040,.062,position.z) * (1.-smoothstep(.013,.023,abs(abs(position.x)-.031)));
+          offsetFace.y -= blink * eye * (1.-smoothstep(.008,.023,abs(lid))) * (lid+.001);
+        }
+        transformed += limbRotation * (head * offsetFace);
         // Reserved rows dress staff without luggage. Seated poses always have empty hands.
         bool hasCarry = peopleRow < ${LOOKS} && peopleRow % 7 >= 5 && crowdStart != ${MAN.clips.sit.start}.0;
         peopleRow %= ${LOOKS};
@@ -322,14 +375,115 @@ mat4 crowdSkin(float frame) {
           int col = peopleRole == 1 ? 0 : peopleRole == 2 ? 1 : peopleRole == 5 ? 2 : peopleRole == 6 ? 3 : 4;
           vPeopleTint = texelFetch(peoplePalette, ivec2(col, peopleRow), 0).rgb;
         }
+        ${street ? 'vPeopleTint *= localShade;' : ''}
         `);
-    shader.fragmentShader = `varying vec3 vPeopleTint;
+    shader.fragmentShader = `varying float vPeopleRole;
+varying vec3 vPeopleTint;
 varying float vPeopleGrey;
 ` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         if (vPeopleGrey < 0.) diffuseColor = vec4(vPeopleTint, 1.);
         else diffuseColor.rgb = mix(diffuseColor.rgb, vec3(diffuseColor.r * 2.0), vPeopleGrey) * vPeopleTint;`);
+    if (street) shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', surfacePars + `
+        varying float vLook;
+        uniform bool buttonFront;
+        uniform int garment;
+        uniform float eyeHeight;
+        uniform vec4 faceTile;
+        ${faces ? 'uniform sampler2D portraits;' : ''}
+        void main() {`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (vViewPosition.z < 15.) {
+          int part = int(vPeopleRole + .5);
+          vec3 p = vFigureRest;
+          float closeup = 1. - smoothstep(5.,13.,vViewPosition.z);
+          float variety = fract(vLook * .61803);
+          if (part == 0) {
+            // Corneal reflection only where the dark iris is exposed.
+            vec2 light = (vec2(abs(p.x+.0018)-.031,p.y-eyeHeight-.002) * vec2(740.,810.));
+            float glint = exp(-dot(light,light)) * smoothstep(.03,.32,ambientLightColor.r);
+            diffuseColor.rgb = diffuseColor.rgb * vec3(.58,.92,1.05) + vec3(.012,.012,.013);
+            totalEmissiveRadiance += vec3(.65,.71,.78) * (glint * closeup);
+          }
+          if (part == 1) {
+            ${faces ? `
+            // A skin UV square is rotated clockwise on MPFB's base mesh.
+            vec2 uv = ((vMapUv*1344.-faceTile.xy)/faceTile.z-vec2(.75,.375))*4.;
+            vec2 bounds = min(uv,1.-uv);
+            float blend = smoothstep(.005,.065,min(bounds.x,bounds.y)) * smoothstep(1.50,1.55,p.y);
+            vec2 sampleAt = vec2(uv.x,(uv.y+faceTile.w)/3.);
+            vec3 detail = texture2D(portraits,sampleAt).rgb;
+            diffuseColor.rgb = mix(diffuseColor.rgb, detail*vPeopleTint, blend*closeup);
+            float lipstick = bell((uv.x-.635)/.045)*bell((uv.y-.566)/.075)*closeup;
+            diffuseColor.rgb *= 1. - vec3(.08,.39,.30) * lipstick * (.46+.53*variety);
+            ` : ''}
+            complexion(diffuseColor.rgb);
+          }
+          if (part == 2) {
+            vec2 root = vec2(p.x + p.z*.61 + .014*sin(34.*p.y+18.*p.x),p.y);
+            float lock = grain(root*vec2(218.,40.));
+            float fibre = grain(root*vec2(975.,60.))*(1.-smoothstep(.001,.004,length(fwidth(p))));
+            diffuseColor.rgb *= 1. + (.83*lock + .75*fibre)*closeup;
+            totalEmissiveRadiance += strandSheen(normal, normalize(vViewPosition)) * (.85 + lock);
+          }
+          if (part == 3 || part == 4 || (part == 6 && garment == 1)) {
+            fabricDetail(diffuseColor.rgb,normal);
+            float filterWidth = length(fwidth(p));
+            float textile = (1.-smoothstep(.004,.015,filterWidth))*closeup;
+            // Woven shirting follows the rest pose. Staff retain their assigned uniform colours.
+            if (part == 3 && vLook < ${LOOKS}. && garment < 3 && variety > .57) {
+              vec2 weave = vec2(p.x+.7*p.z,p.y+.08*p.z) + .003*sin(32.*p.xy);
+              vec2 repeatUV = fract(weave/.052)-.5;
+              float stripe = bell(repeatUV.x*7.) + .77*bell(repeatUV.y*7.);
+              float trim = bell((abs(repeatUV.x)-.22)*28.) + bell((abs(repeatUV.y)-.22)*28.);
+              diffuseColor.rgb *= 1. + textile*(.16 - .39*stripe + .29*trim);
+            }
+            if ((part == 3 || part == 6) && garment == 1 && p.z > .04) {
+              float d = length(vec2(p.x, mod(p.y-.934,.086)-.043));
+              float button = 1.-smoothstep(.005,.008,d);
+              diffuseColor.rgb *= 1. + textile*(.25*fold((abs(p.x)-.017)/.003)-.42*bell((d-.008)/.003));
+              diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.17,.116,.08),textile*button);
+            }
+            if (part == 4 && garment != 3) {
+              float seam = abs(p.z+.011)/.0045;
+              diffuseColor.rgb *= 1. + .34*textile*fold(seam);
+            }
+          }
+          // Stitching and buttons on the front of the shirt. Fade to the atlas
+          // as the diameter of a button drops below a pixel.
+          if (buttonFront && part == 3) {
+            vec3 p = vFigureRest;
+            float front = smoothstep(.052,.097,p.z) * smoothstep(.94,.98,p.y) * (1. - smoothstep(1.316,1.329,p.y));
+            float fade = 1. - smoothstep(.005,.012,fwidth(p.x));
+            float d = length(vec2(p.x, mod(p.y-.947,.08)-.04));
+            float button = 1. - smoothstep(.003,.006,d);
+            diffuseColor.rgb *= 1. + front*fade*(.33*fold((p.x+.013)/.0035) - .38*bell((d-.006)/.002));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.38,.35,.29), front*fade*button);
+          }
+        }`);
   };
   return m;
+}
+
+// The same 3x4 skin matrices animate both the skinned foot and its contact on
+// the pavement. Project the centre of the sole, not the ankle joint itself.
+function soleComponent(data, i, x) {
+  return data[i]*x + data[i+2]*.046 + data[i+3];
+}
+export function footContacts(THREE, anim, left, right) {
+  const { data, width } = library(THREE, true)[0].bones.image;
+  const stride = width * 4, n = anim[0] % 100, start = Math.floor(anim[0] / 100);
+  const t = anim[2] + crowdClock.value * anim[3], f = (t - Math.floor(t)) * n;
+  const a = Math.floor(f), b = (a+1) % n, u = f-a;
+  for (let s = 0; s < 2; s++) {
+    const bone = s ? BONE_INDEX.footR : BONE_INDEX.footL;
+    const point = s ? right : left, x = s ? -.102 : .102;
+    for (let k = 0; k < 3; k++) {
+      const i = start*stride + bone*12 + k*4;
+      const lo = soleComponent(data, i + a*stride, x);
+      point.setComponent(k, lo + u*(soleComponent(data, i+b*stride, x) - lo));
+    }
+  }
 }
 
 export const modelFor = hash => hash % crowdModels.length;

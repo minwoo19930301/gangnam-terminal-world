@@ -1,7 +1,7 @@
 // The bus aisle keeps the low datum at the east end of the parking building.
 // Naver's January 2026 cameras turn south past its glass stair and follow the
 // wall uphill. The outer slip lane and inner hotel lane fork after that climb.
-import { gardenGrade, gardenPoint, gardenStation, gardenSurveyY } from './_gardenGrade.js';
+import { gardenGrade, gardenPoint, gardenStation, gardenSurveyY, gardenSurface, gardenTerrainEdge } from './_gardenGrade.js';
 
 import { exteriorReliefEnabled, relief, surveyElevation } from '../banpo_relief.js';
 import { gardenForkProfile } from '../garden_fork.js';
@@ -239,11 +239,11 @@ function buildForkSurfaces(K) {
   // Raised pavement on the parking side. The level car/bus aisle enters on
   // the other side of its corner, before these guardrails start.
   const sidewalk=up.slice(1,entry.length);
-  ribbon(sidewalk.map(s=>[s(3.5,.11),s(5.35,.11)]),'sidewalk',true);
+  ribbon(sidewalk.map(s=>[s(3.5,.11),s(5.35,.11)]),'garden-grey-paving',true);
   for(let i=1;i<sidewalk.length;i++){
     const a=sidewalk[i-1](5.1,.11), b=sidewalk[i](5.1,.11);
     const n=Math.max(1,Math.ceil(length(a,b)/2.4));
-    for(let j=0;j<n;j++){
+    for(let j=0;j<n+(i===sidewalk.length-1?1:0);j++){
       const p=mix(a,b,j/n);
       K.box({x:p[0],z:p[2],y:p[1],w:.065,d:.065,h:.89,mat:0x7f8787,solid:false});
     }
@@ -281,10 +281,14 @@ function buildForkSurfaces(K) {
     K.quad(0x988b80,[p,q,[q[0],relief(q[0],q[2])-.06,q[2]],[p[0],relief(p[0],p[2])-.06,p[2]]],norm);
     K.phys.addWall(p[0],p[2],q[0],q[2],Math.min(relief(p[0],p[2]),relief(q[0],q[2]))-.1,Math.min(p[1],q[1]),.04,'streets');
   }
-  const tipRows=[[raised(bank.at(-1)),raised(lip.at(-1))],[
-    vertex(gardenPoint(396.5,34.5),collectorY(gardenPoint(396.5,34.5))),vertex(gardenPoint(403,26),collectorY(gardenPoint(403,26)))]];
-  ribbon(tipRows,planted,true,true);
-  guardEdges(tipRows);
+  // Taper the planting to a point at the garage wall. The previous folded
+  // quad crossed the rail and covered the rising entrance lane with grass.
+  const toe=gardenPoint(396.5,gardenTerrainEdge(396.5));
+  const tip=vertex(toe,gardenSurface(396.5,gardenTerrainEdge(396.5))+relief(...toe)), corner=raised(lip.at(-1));
+  const tipRows=[[raised(bank.at(-1)),corner],[tip,tip]];
+  ribbon(tipRows,planted,false,true);
+  const finish=lip.at(-1);
+  K.quad('garden-rose-granite',[corner,tip,finish,finish],[1,0,0]);
 
   // Match both kerbs at the same station. Equal fractions of the two road
   // lengths join different stations around the bend and fold the island

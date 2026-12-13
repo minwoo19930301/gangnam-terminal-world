@@ -37,7 +37,10 @@ export function makeChaseCam() {
   }
   const geo = (v) => {
     const L = v.dims?.length ?? 4.6, H = v.dims?.height ?? 1.45;
-    return { dist: 1.95 + 0.9 * L, h: H + 0.92, look: 0.35 + 0.62 * H, pivot: 0.8 * H, ahead: 0.55 * L };
+    // Keep the near bumper and the road in view over a coach roof.
+    const tall = sstep(1.95, 3.05, H);
+    return { dist: 1.95 + 0.9 * L + 2.9 * tall, h: H + 0.92 + 1.7 * tall,
+      look: 0.35 + 0.62 * H - .6 * tall, pivot: 0.8 * H + .32 * tall, ahead: (0.55 - .36 * tall) * L };
   };
   function targets(v, g, sS, aS) {
     const k = speedEase(sS), lag = clamp(aS * CHASE.accelLag, -CHASE.brakeIn, CHASE.lagMax), brk = clamp(-aS / 9, 0, 1);

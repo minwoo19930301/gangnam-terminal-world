@@ -34,6 +34,8 @@ npm run serve -- 8765
 
 | 선반 | 게임에 반영되는 부분 |
 | --- | --- |
+| [고투몰 · 점포별 상품](../shopping-goods/gotomall-market.blend) | 고투몰 호수별 매장에 진열된 상품 견본 |
+| [반포 보행자 · 근거리와 원거리](../people/seoul-midseason.blend) | 거리·매장 방문객 여섯 명의 근거리·원거리 메시 |
 | [공통 에스컬레이터](../escalator/README.md) | 디딤판의 리브, 승하차 빗살판, 손잡이와 곡선 반환부 |
 | [경부선 1층 대합실 천장](../gyeongbu-waiting-ceiling/README.md) | 좌석 위 목재 루버, 기둥을 감싸는 곡면, 선형 매입등과 환기구 |
 | [센트럴시티 1층 오픈 스테이지 천장](../open-stage-coffer/README.md) | 격자 한 칸의 동심원·치형 몰딩과 보를 따라가는 매입등 |

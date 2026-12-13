@@ -94,11 +94,19 @@ export function build(K) {
   K.texture('ge-brick', 256, 256, (g, w, h) => {
     const r = K.rand(818); g.fillStyle = '#b4a28a'; g.fillRect(0, 0, w, h);
     const colors = ['#96634a', '#9c644b', '#b17e59', '#775845', '#ae8063', '#bd9675'];
-    for (let row = 0; row < 16; row++) for (let col = -1; col < 5; col++) {
-      const x = col * 64 + (row % 2) * 32, y = row * 16;
-      g.fillStyle = colors[Math.floor(r() * colors.length)]; g.fillRect(x + 1, y + 1, 62, 14);
-      g.fillStyle = 'rgba(238,218,182,.18)'; g.fillRect(x + 3, y + 2, 54, 2);
-      for (let j = 0; j < 5; j++) { g.fillStyle = 'rgba(55,39,31,.16)'; g.fillRect(x + r() * 60, y + r() * 14, 4, 1); }
+    const dx=w/6, dy=h/16;
+    for (let row = 0; row < 16; row++) for (let col = 0; col < 6; col++) {
+      const x = (col + (row%2)*.5)*dx, y = row*dy;
+      const tone=colors[Math.floor(r()*colors.length)];
+      for(let a=x;a+dx>0;a-=w) {
+        g.fillStyle='#6b5847'; g.fillRect(a+.7,y+.5,dx-1.4,dy-1.3);
+        g.fillStyle=tone; g.fillRect(a+1,y+1.4,dx-2,dy-3);
+        g.fillStyle='#f7dfbd40'; g.fillRect(a+1,y+1.4,dx-2,1);
+      }
+    }
+    for(let i=0;i<2400;i++){
+      g.fillStyle=i%2?'#37281e28':'#ffe5cb1f';
+      g.fillRect(r()*w,r()*h,.6+r()*3,.6+r());
     }
   }, [1.5, 1.2]);
   let doorCanvas;
@@ -296,8 +304,22 @@ export function build(K) {
       g.fillStyle=n%2?'#c7c3bf':'#9a9693';
       g.fillRect(rng()*w,rng()*h,1,1);
     }
-    g.fillStyle='#7f8080';g.fillRect(0,0,w,1);g.fillRect(0,0,1,h);
+    const shade=g.createLinearGradient(0,0,0,h);
+    shade.addColorStop(0,'#443f3930');shade.addColorStop(.06,'#443f3900');shade.addColorStop(1,'#ddd9d534');
+    g.fillStyle=shade;g.fillRect(0,0,w,h);
+    g.fillStyle='#73716e';g.fillRect(0,0,w,2);g.fillRect(0,0,2,h);
+    g.fillStyle='#d2ceca';g.fillRect(2,2,w-2,1);g.fillRect(2,2,1,h-2);
   },[1.6,.8]);
+  K.texture('ge-arcade-glass',256,256,(g,w,h)=>{
+    const sky=g.createLinearGradient(0,0,0,h);
+    for(const [t,c] of [[0,'#27383b'],[.29,'#51686d'],[.51,'#718488'],[.62,'#435558'],[1,'#233336']]) sky.addColorStop(t,c);
+    g.fillStyle=sky;g.fillRect(0,0,w,h);
+    for(let i=0;i<8;i++){
+      g.fillStyle=i%3?'#b8c8b712':'#071c2626';
+      g.fillRect(i*32,108+(i%3)*14,31,158);
+    }
+    g.fillStyle='#c5d5d31c';g.fillRect(8,0,19,h);g.fillRect(34,0,4,h);
+  },[1.22,2.64]);
   const stone='ge-stone-panel', glassBlue=0x3c666e, mullion=0x939fa1;
   wall(64.35,17.2,104.86,17.2,-.1,gardenLevel,{mat:stone,thick:.22});
   // The hall's south wall (v=16.8) and this wing wall (v=17.2) are offset; close the corner between them.
@@ -339,7 +361,13 @@ export function build(K) {
   wall(104.78,5,104.78,16.7,gardenLevel,gardenLevel+3.35,{mat:stone});
   for(let u=65.1;u<104.7;u+=4.3){
     box(u,16.63,gardenLevel,.54,.49,3.05,stone);
-    if(u+4.3<104.7)box(u+2.15,16.31,gardenLevel+.18,3.66,.14,2.64,0x374944);
+    if(u+4.3<104.7) {
+      const mid=u+2.15;
+      box(mid,16.31,gardenLevel+.18,3.66,.14,2.64,'ge-arcade-glass');
+      for(const dx of [-.61,.61]) box(mid+dx,16.40,gardenLevel+.18,.055,.075,2.64,steel,{solid:false});
+      for(const h of [.16,2.21,2.82]) box(mid,16.40,gardenLevel+h,3.66,.075,.065,steel,{solid:false});
+      box(mid,16.42,gardenLevel+.07,3.72,.27,.095,stone,{solid:false});
+    }
   }
   slab(63.94,4.65,105.22,17.55,gardenLevel+3.48,{mat:0x8c8c84,under:0x8b877d,thick:.29,walk:false});
   zone('경부선 동측 주차빌딩','4F','정원 쪽 상점 · 회랑',64.4,5,104.78,17.55,gardenLevel,gardenLevel+3.47,2);
@@ -1019,8 +1047,12 @@ function buildYardEdge(K) {
       }
       D.dome({x,z,y:h-1.2,rx:.85,rz:.8,ry:1.35,mat:'ge-airy-leaves',hemi:false,seg:10,rings:5});
     }
-    function coach(t,off,index){
-      const p=(u,h,v)=>xyz(t+u,off+v,h), body=0xf2f2ee, window=0x23303a;
+    function coach(t,off){
+      const [x,z]=P(t,off), color=0xf2f2ee;
+      D.parkedModel({x,z,rotY:Math.atan2(ux,uz),kind:'bus',color,size:[2.5,3.45,12]},()=>drawCoach(t,off,color));
+    }
+    function drawCoach(t,off,body){
+      const p=(u,h,v)=>xyz(t+u,off+v,h), window=0x23303a;
       const shape=[[-6,-.92],[-5.65,-1.25],[5.65,-1.25],[6,-.92],[6,.92],[5.65,1.25],[-5.65,1.25],[-6,.92]].map(([u,v])=>P(t+u,off+v));
       D.prism(shape,.44,3.45,{mat:body,solid:true});
       bp(D,t-.9,off,3.45,2.3,1.7,.16,0xd8deda);
@@ -1056,7 +1088,7 @@ function buildYardEdge(K) {
     }
     // Retain the eight original coaches per row and add three to the WSW end.
     // Exact count and fleet allocation remain approximate.
-    for(let i=-3;i<8;i++){coach(-6+i*12.4,-4,i+3);coach(-3+i*12.4,-8,i+14);}
+    for(let i=-3;i<8;i++){coach(-6+i*12.4,-4);coach(-3+i*12.4,-8);}
   });
   K.spawn({name:'버스 차고지 생울타리 · 남서',x:364.9,y:0,z:-20.1,yaw:80*PI/180});
   K.spawn({name:'버스 차고지 생울타리 · 북동',x:364.9,y:0,z:-20.1,yaw:334*PI/180});

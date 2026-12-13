@@ -180,7 +180,11 @@ export function placeSeoulCityBus(K,stop,roadY,route){
     };
     const s=Math.sin(rot),c=Math.cos(rot),p=(u,v)=>[x+c*u+s*v,z-s*u+c*v];
     const poly=[p(-1.245,-5.4975),p(1.245,-5.4975),p(1.245,5.4975),p(-1.245,5.4975)];
-    K.phys.addPolyWalls(poly,roadY,roadY+3.40,.02,'streets');K.phys.addSurface(poly,roadY+3.4,{});
+    K.parkedModel({x,y:roadY,z,rotY:rot,kind:'cityBus',color:0x2167a8,size:[2.49,3.4,10.995]},()=>{
+      K.phys.addPolyWalls(poly,roadY,roadY+3.40,.02,'streets');
+      K.phys.addSurface(poly,roadY+3.4,{});
+      return root;
+    });
     return K.addMesh(root);
   });
 }

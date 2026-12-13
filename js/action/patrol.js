@@ -77,15 +77,15 @@ function approaches(roads, at) {
   return options.sort((a,b) => a.score-b.score);
 }
 
-export function createPatrol({ scene, player, phys, relief, osm, traffic, parked, camera }) {
+export function createPatrol({ scene, player, phys, relief, osm, traffic, parked, camera, driveSys }) {
   const group = new THREE.Group();
   group.name = '현장 출동';
   group.visible = false;
   scene.add(group);
-  let state = 'idle', age = 0, quiet = 0, incident, lane, car, officer, shadows;
-  let box = null, person = null, lights;
+  let state = 'idle', age = 0, lost = 0, incident, lane, car, officer, shadows;
+  let box = null, person = null;
   const sample = {}, focus = new THREE.Vector3(), probe = {};
-  const sys = createDriveWorld(phys);
+  const sys = driveSys ?? createDriveWorld(phys);
   const cars = [];
   function obstacles() {
     cars.length = 0;
@@ -97,7 +97,11 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     probe.x = x; probe.z = z;
     phys.resolve(probe,r,y,y+1.8,.28);
     if (Math.hypot(x-probe.x,z-probe.z) > .03 || phys.ceilingAbove(x,z,y+.2,y+1.85) < Infinity) return false;
-    return Math.abs(y) > 2 || cars.every(o => boxDist(x,z,o) > r+.12);
+    for (const o of cars) {
+      if (Math.abs(x-o.x)>o.hl+o.hw+r+.12 || Math.abs(z-o.z)>o.hl+o.hw+r+.12) continue;
+      if (Math.abs(y-(o.ref?.pos?.y ?? 0))<2 && boxDist(x,z,o)<=r+.12) return false;
+    }
+    return true;
   }
   function laneAt(path,t) {
     const p = routeAt(path.route,t,0,sample);
@@ -129,10 +133,13 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
       lane = path;
       lane.t = lane.start;
       if (!car) {
-        car = createDriveCar({ THREE, scene:group, phys, relief, sys, x:sample.x, z:sample.z, color:0xffffff });
-        car.driven = true;
-        lights = markCar(car);
+        // The vehicle's physics and disposal stay with the driving scene.
+        // Only its presentation and motion belong to the incident until F.
+        car = createDriveCar({ THREE, scene, phys, relief, sys, x:sample.x, z:sample.z, color:0xffffff });
+        group.add(car.group);
+        markCar(car);
       }
+      car.driven = true;
       car.group.visible = true;
       box = {ref:car, hw:car.spec.W/2, hl:car.spec.L/2, fwd:1};
       renderCar(0,11);
@@ -140,20 +147,22 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     }
     return false;
   }
-  function foot(x,z,y) {
+  function foot(x,z,y,pad=0) {
+    if (box && boxDist(x,z,box)<.4+pad) return null;
     const ground = phys.support(x,z,y+.32);
-    if (Math.abs(ground.y-y)>.35 || ground.s?.move || !clear(x,z,ground.y,.31)) return null;
+    if (Math.abs(ground.y-y)>.35 || ground.s?.move || !clear(x,z,ground.y,.31+pad)) return null;
     return {x,z,y:ground.y,surface:ground.s};
   }
   function sendOfficer() {
     if (box) {
-      // Pick a clear door on the side facing the incident.
-      const side = Math.sign((incident.x-box.x)*box.ch-(incident.z-box.z)*box.sh) || 1;
-      for (const k of [side,-side]) {
-        person = foot(box.x+box.ch*k*1.45,box.z-box.sh*k*1.45,car.pos.y);
-        if (person) break;
+      // Prefer a clear door on the side facing the player's current position.
+      const side = Math.sign((player.x-box.x)*box.ch-(player.z-box.z)*box.sh) || 1;
+      for (const [k,t] of [[side,.25],[-side,.25],[side,-1],[-side,-1],[0,-3.2],[0,3.2]]) {
+        const p = foot(box.x+box.ch*k*1.54+box.sh*t,box.z-box.sh*k*1.54+box.ch*t,car.pos.y);
+        if (p && distance(p,player)>.8) { person=p; break; }
       }
-    } else {
+    }
+    if (!person) {
       // Trace back from the incident to guarantee a clear corridor on this storey.
       for (let i=0; i<24; i++) {
         const a = incident.yaw+Math.ceil(i/2)*(i%2 ? 1 : -1)*Math.PI/12;
@@ -170,35 +179,126 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     }
     if (!person) return false;
     officer ??= createOfficer(group);
-    person.yaw = Math.atan2(incident.x-person.x,incident.z-person.z);
-    person.walked = 0;
+    person.yaw = Math.atan2(player.x-person.x,player.z-person.z);
+    person.speed = person.phase = person.retry = 0;
+    person.path = [];
     return true;
   }
-  function walk(dt) {
-    const remaining = distance(incident,person)-2.1;
-    const step = Math.min(2.15*dt,remaining);
-    let moving = false, yaw = Math.atan2(player.x-person.x,player.z-person.z);
-    if (step>.0001) {
-      const goal = Math.atan2(incident.x-person.x,incident.z-person.z);
-      // Step around poles and the nose of the car. Every candidate must
-      // still move closer and stay on the same supported floor.
-      for (const angle of [0,.54,-.54,1,-1,1.48,-1.48]) {
-        const a = goal+angle;
-        const x = person.x+Math.sin(a)*step, z = person.z+Math.cos(a)*step;
-        const next = foot(x,z,person.y);
-        if (!next || (box && boxDist(x,z,box)<.36) || distance(next,player)<.95) continue;
-        Object.assign(person,next);
-        person.walked += step;
-        moving = true; yaw = a;
-        break;
+  // Probe the whole step, including the middle of diagonal grid edges.
+  // A thin wall or a missing section of floor must block the same shortcut
+  // that would be blocked for the walker.
+  // Leave a small margin in the plan so the shorter animation steps don't
+  // catch a corner that lay between two probes.
+  function trace(from,to,limit=Infinity,pad=.06) {
+    const range = distance(from,to), length = Math.min(limit,range);
+    const n = Math.ceil(length/.32);
+    let point = from;
+    for (let i=1; i<=n; i++) {
+      const t = length/range*i/n;
+      point = foot(from.x+(to.x-from.x)*t,from.z+(to.z-from.z)*t,point.y,pad);
+      if (!point) return null;
+    }
+    return point;
+  }
+
+  // Only plan when a direct step is blocked. The search is local and split
+  // across frames, as each edge probes the live collision and support grids.
+  function* detour(start,target) {
+    const root = {x:start.x,y:start.y,z:start.z,i:0,j:0,cost:0,score:0};
+    const open = [root], visited = new Set([0]);
+    const radius = Math.max(1.35,distance(root,target)-3);
+    for (let count=0; open.length && count<240; count++) {
+      if (count && count%20===0) yield;
+      let best = 0;
+      for (let k=1; k<open.length; k++) if (open[k].score < open[best].score) best = k;
+      const [node] = open.splice(best,1);
+      if (distance(node,target)<=radius) {
+        const path = [];
+        for (let n=node; n.parent; n=n.parent) path.push(n);
+        return path.reverse();
+      }
+      for (let u=-1; u<=1; u++) for (let v=-1; v<=1; v++) {
+        const i=node.i+u, j=node.j+v, key=i*1024+j;
+        if (visited.has(key)) continue;
+        const next = trace(node,{x:root.x+i*.62,z:root.z+j*.62});
+        if (!next) continue;
+        visited.add(key);
+        const cost = node.cost + distance(node,next);
+        open.push({...next,i,j,cost,parent:node,score:cost+1.5*distance(next,target)});
       }
     }
-    if (!box && dt>0 && (remaining<.01 || age>5)) state = 'arrived';
-    person.yaw += Math.atan2(Math.sin(yaw-person.yaw),Math.cos(yaw-person.yaw))*Math.min(1,dt*8);
-    officer.draw(person,relief(person.x,person.z),moving);
-    shadows.add(person.x,person.y,person.z,person.surface,person.yaw,.38);
-    if (!box) focus.set(person.x,person.y+relief(person.x,person.z),person.z);
+    return [];
   }
+
+  function waypoint(p,remaining) {
+    if (remaining<=.01) { p.search = null; p.path.length = 0; return null; }
+    if (p.target && distance(p.target,player)>3) {
+      p.search = null; p.path.length = 0; p.retry = 0;
+    }
+    while (p.path.length && distance(p,p.path[0])<.05) p.path.shift();
+    if (!p.path.length) {
+      if (trace(p,player,Math.min(remaining,1.35))) {
+        p.search = null;
+        return player;
+      }
+      if (age < p.retry) return null;
+      if (!p.search) {
+        p.target = {x:player.x,z:player.z};
+        p.search = detour(p,p.target);
+      }
+      const result = p.search.next();
+      if (!result.done) return null;
+      p.search = null;
+      p.path = result.value;
+      if (!p.path.length) { p.retry = age+.55; return null; }
+    }
+    // Smooth the grid turns without cutting through a corner.
+    for (let i=Math.min(4,p.path.length-1); i>0; i--) {
+      if (trace(p,p.path[i])) { p.path.splice(0,i); break; }
+    }
+    return p.path[0];
+  }
+
+  function pursue(dt) {
+    const p = person, range = distance(player,p);
+    // Once the player boards, stop outside the body instead of trying to
+    // route to a point inside the cabin.
+    const occupied = cars.find(o=>o.ref?.driven && boxDist(player.x,player.z,o)<.01);
+    const remaining = occupied ? boxDist(p.x,p.z,occupied)-.75 : range-1.35;
+    const goal = waypoint(p,remaining), face = goal ?? player;
+    const yaw = Math.atan2(face.x-p.x,face.z-p.z), delta = yaw-p.yaw;
+    const turn = Math.atan2(Math.sin(delta),Math.cos(delta));
+    p.yaw += THREE.MathUtils.clamp(turn,-dt*7,dt*7);
+    const speed = goal ? Math.min(5.6,Math.sqrt(16*remaining))*Math.max(0,Math.cos(turn)) : 0;
+    p.speed += THREE.MathUtils.clamp(speed-p.speed,-dt*9,dt*6);
+    let travel = 0;
+    if (goal && dt>0 && Math.abs(turn)<1.25) {
+      const step = Math.min(p.speed*dt,goal===player ? remaining : distance(p,goal));
+      const next = trace(p,goal,step,0);
+      if (next) {
+        travel = distance(p,next);
+        Object.assign(p,next);
+      } else {
+        // A moving car may have closed a gap since the path was planned.
+        p.path.length = 0;
+        p.speed = 0;
+      }
+    }
+    const rise = relief(p.x,p.z);
+    officer.draw(p,rise,travel);
+    shadows.add(p.x,p.y,p.z,p.surface,p.yaw,.38);
+    focus.set(p.x,p.y+rise,p.z);
+  }
+
+  function availableCar() { return box && !lane ? car : null; }
+  function takeCar(v) {
+    if (!v || availableCar()!==v) return false;
+    v.patrolLights(age,camera,false);
+    scene.add(v.group);
+    car = box = null;
+    return true;
+  }
+
   function reset() {
     state = 'idle'; group.visible = false;
     box = lane = person = null;
@@ -206,19 +306,21 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     if (car) car.group.visible = false;
   }
   function notify() {
-    quiet = 0;
+    lost = 0;
     if (state !== 'idle') return;
     incident = {x:player.x,y:player.y,z:player.z,yaw:player.yaw};
     age = 0; obstacles();
     if (!sendCar() && !sendOfficer()) return;
     if (!shadows) { shadows = groundShadows(THREE,2,'출동 그림자'); group.add(shadows.mesh); }
-    state = 'approaching'; group.visible = true;
+    state = lane ? 'approaching' : 'pursuing'; group.visible = true;
     update(0);
   }
   function update(dt) {
     if (state === 'idle') return;
-    age += dt; quiet += dt;
-    if (quiet>22 || distance(incident,player)>95) return reset();
+    age += dt;
+    const origin = person ?? incident;
+    lost = Math.abs(origin.y-player.y)>3 || distance(origin,player)>85 ? lost+dt : 0;
+    if (lost>5) return reset();
     obstacles();
     if (box) {
       if (lane && dt>0) {
@@ -230,16 +332,24 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
           renderCar(travel,speed);
         } else lane.stop = lane.t;
         if (lane.t >= lane.stop) {
-          state = 'arrived'; lane = null; box.speed = 0;
-          sendOfficer();
+          lane = null; box.speed = 0;
+          car.controls.brake = 1;
+          car.render();
+          if (sendOfficer()) state = 'pursuing';
         }
       }
       shadows.add(box.x,car.pos.y,box.z,null,car.heading,.65,1.3,2.95);
-      lights(age,camera,!person);
+      car.patrolLights(age,camera,!person);
     }
-    if (person) walk(dt);
+    if (person) pursue(dt);
     shadows.draw();
   }
-  return { notify, update, reset, get state(){return state;}, get car(){return box;},
-    get position(){return state==='idle'?null:focus;} };
+  return {
+    notify, update, reset, takeCar,
+    get state(){ return state; },
+    get car(){ return box; },
+    get availableCar(){ return availableCar(); },
+    get officer(){ return person; },
+    get position(){ return state==='idle' ? null : focus; },
+  };
 }

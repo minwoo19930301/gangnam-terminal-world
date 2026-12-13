@@ -4427,16 +4427,14 @@ export function build(K) {
         return [x,y,z,RA];
       }));
       for(const v of fruitTables){
-        // Keep the original footprint and baskets beside the walk-in aisle.
+        // The stock baskets share the streamed mesh. Only the island base has collision.
         box(19.4,v,2,1.35,y,.78,0x3b2a20,{skip:['top','bottom','n','s','e','w']});
-        for(const du of[-.45,.45])cyl(19.4+du,v+.9,y,.32,.63,{tex:'wood',color:0xb18953});
       }
-      // The 2026 report locates the scanner in produce but does not survey
-      // its counter. Mount the model within the existing table's collision box.
-      const [scannerX,scannerZ]=P(20.15,61.68);
-      placeRipenessScanner(K,scannerX,y+.74,scannerZ,FACE.E);
-      for(let i=0;i<6;i++)box(20.5,65.5-i*.32,.58,.28,y,.72,0xc33d48,{solid:false});
-      sign('제철 과일',20.82,64.7,y+.45,'E',1.45,.32,{bg:null,fg:'#641a24',bold:true});
+      // A shallow bracket at the end of the existing produce table keeps
+      // the scanner out of the fruit baskets and leaves the aisle collision unchanged.
+      box(20.37,61.68,.29,.34,y+.674,.042,0x74513c,{solid:false});
+      const [scannerX,scannerZ]=P(20.39,61.68);
+      placeRipenessScanner(K,scannerX,y+.716,scannerZ,FACE.E);
       // Flower stand is on the viewer's left of the portal, not inferred from compass.
       box(24.1,67.0,1.0,1.8,y,.72,{tex:'wood',color:0x6a4831});
       for(let i=0;i<9;i++){

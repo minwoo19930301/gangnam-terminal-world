@@ -6,7 +6,7 @@ const one = (...p) => [p];
 const tiers = (...p) => p.map(([x0,x1,y]) => [[x0,y],[x1,y]]);
 const pixels = (y,x0=.47,n=4,dx=.102) => tiers(...Array.from({length:n},(_,i)=>[x0+dx*i,x0+dx*i+.053,y]));
 const tail = {
-  boomerang: one([.37,.35],[.63,.42],[.87,.74]),
+  boomerang: one([.38,.48],[.62,.50],[.79,.67],[.89,.73],[.98,.76]),
   separated: one([.39,.83],[.85,.82],[.86,.33],[.59,.27]),
   c: one([.43,.8],[.86,.8],[.88,.25],[.52,.24]),
 };
@@ -24,7 +24,7 @@ const DESIGN = {
 };
 export const EXTERIOR_DESIGN = Object.freeze(DESIGN);
 export const carExterior = (s) => DESIGN[s.taxiPlate ? 'car' : s.type] || DESIGN.car;
-const W=[1,1,1], BLACK=[.012,.014,.017], HOUSING=[.085,.096,.11], GLASS=[.28,.29,.31], RED=[.19,.006,.009], SMOKED_RED=[.035,.006,.009], GRAY=[.26,.28,.30], CHROME=[.53,.57,.61];
+const W=[1,1,1], BLACK=[.012,.014,.017], HOUSING=[.085,.096,.11], GLASS=[.28,.29,.31], RED=[.19,.006,.009], SMOKED_RED=[.064,.003,.007], GRAY=[.26,.28,.30], CHROME=[.53,.57,.61];
 const mix=(a,b,t)=>a+(b-a)*t;
 
 // A chamfered light guide extruded into a backing on the cap, with enough samples
@@ -41,17 +41,22 @@ export function addLightArchitecture(THREE,k) {
   // a whole lamp (usually the rolled hood or trunk) pulls the entire fascia inward.
   const point=(end,x,v)=>{
     const [bot,top,cap]=end>0?[f0,f1,frontCap]:[r0,r1,rearCap];
-    const y=mix(bot,top,v), w=Math.max(.02,cap.xe(y)-.018);
+    const y=mix(bot,top,v), w=Math.max(.02,cap.xe(y)-.002);
     return [x*w,y];
   };
   const caseW=(end,side,a,b,off,col,slot,shape)=>{
-    const cap=k.caps[end], g=parts.get(slot), ids=[], rows=[2,3,4][lvl], cols=[3,7,9][lvl];
+    const cap=k.caps[end], g=parts.get(slot), ids=[], rows=[2,3,8][lvl], cols=[3,7,12][lvl];
     const flip=end*side<0;
     for(let j=0;j<=rows;j++){
       const v=mix(a,b,j/rows), c=shape(j/rows);
       for(let i=0;i<=cols;i++){
         const u=mix(c[0],c[1],i/cols)*side,[x,y]=point(end,u,v);
-        cap.nAt(x,y,n); ids.push(g.v(x,y,cap.zAt(x,y)+end*off*[3,2,1.4][lvl],n.x,n.y,n.z,col));
+        // Round the clear cover where it meets its surround. A hard step in
+        // the normal made every lens look flat from the chase camera.
+        const edge = Math.pow(2*j/rows-1,4);
+        cap.nAt(x,y,n);
+        if (slot==='lens') { n.y += .42*edge*Math.sign(2*j-rows); n.normalize(); }
+        ids.push(g.v(x,y,cap.zAt(x,y)+end*(off-.001*edge)*[3,2,1.4][lvl],n.x,n.y,n.z,col));
       }
     }
     for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
@@ -62,10 +67,10 @@ export function addLightArchitecture(THREE,k) {
   const housing=(end,side)=>{
     const box=design.pixel || design.square;
     const round=(t)=>Math.pow(2*t-1,2);
-    const plan=(t)=>[.39+(.10+(box?.06:0))*round(t),.995-.043*round(t)];
-    const bezel=(t)=>[.41+(.09+(box?.06:0))*round(t),.993-.041*round(t)];
-    caseW(end,side,.14,.96,.005,BLACK,'matte',plan);
-    caseW(end,side,.18,.93,.007,end>0?HOUSING:SMOKED_RED,'lens',bezel);
+    const plan=(t)=>[.36+(.09+(box?.06:0))*round(t),1-.014*round(t)];
+    const bezel=(t)=>[.37+(.095+(box?.06:0))*round(t),.999-.013*round(t)];
+    caseW(end,side,.08,.95,.005,BLACK,'matte',plan);
+    caseW(end,side,.115,.915,.007,end>0?HOUSING:SMOKED_RED,'lens',bezel);
     // Follow the true side shell beyond the cap seam (not a panel drawn flat on
     // the nose). Production lamps carry a corner reflector/optic into the fender.
     const reach=(end>0?{
@@ -75,18 +80,18 @@ export function addLightArchitecture(THREE,k) {
       car:.40,hatch:.30,suv:.36,executive:.34,grandSuv:.32,sportback:.40,cityEv:.19,
       squareSuv:.20,familyMpv:.26,touring:.29,
     })[s.taxiPlate?'car':s.type];
-    const zTip=(end>0?zF:zR)-end*.004,zAway=zTip-end*reach, zMin=Math.min(zTip,zAway),zMax=Math.max(zTip,zAway);
+    const zTip=end>0?zF:zR,zAway=zTip-end*reach, zMin=Math.min(zTip,zAway),zMax=Math.max(zTip,zAway);
     const upper=k.jS1+(end>0?.23:.55);
     const tipY=(end>0?f0:r0)+.021;
     const bottom=k.rowAtY(zTip,tipY);
     const ax=(t)=>end>0?t:1-t, low=(t)=>mix(upper-.20,bottom,ax(t)**.72);
     const top=(t)=>mix(upper-.06,upper,ax(t));
     const tint=end>0?HOUSING:SMOKED_RED;
-    k.patch(parts.get('matte'),zMin,zMax,t=>low(t)-.09,t=>top(t)+.08,[2,4,7][lvl],2,.003,BLACK,side);
-    k.patch(parts.get('lens'),zMin,zMax,low,top,[2,4,7][lvl],2,.004,tint,side);
+    k.patch(parts.get('matte'),zMin,zMax,t=>low(t)-.09,t=>top(t)+.08,[2,4,14][lvl],2,.004,BLACK,side);
+    k.patch(parts.get('lens'),zMin,zMax,low,top,[2,4,14][lvl],2,.006,tint,side);
     const trace0=(t)=>mix(low(t),top(t),end>0?.72:.62);
     const trace1=(t)=>mix(low(t),top(t),end>0?.94:.88);
-    k.patch(parts.get(end>0?'lamp_drl':'lamp_tail'),zMin,zMax,trace0,trace1,[2,4,7][lvl],1,.006,W,side);
+    k.patch(parts.get(end>0?'lamp_drl':'lamp_tail'),zMin,zMax,trace0,trace1,[2,4,14][lvl],1,.008,W,side);
   };
   const stroke=(end,slot,path,hw,off,col)=>{
     const c=k.caps[end], g=parts.get(slot), spans=[];
@@ -139,15 +144,28 @@ export function addLightArchitecture(THREE,k) {
         stroke(1,'lamp_ind',mirror([[.83,.11],[.91,.12]]),.01,.012,W);
         anchors.head.push([x,y,zF+.16]);
       } else {
-        stroke(-1,'lamp_brake',mirror([[.52,.23],[.75,.24]]),.017,.011,W);
-        stroke(-1,'lamp_ind',mirror([[.68,.10],[.83,.11]]),.010,.012,W);
-        stroke(-1,'lamp_rev',mirror([[.39,.13],[.48,.13]]),.012,.012,W);
+        stroke(-1,'lamp_brake',mirror([[.50,.33],[.69,.34],[.87,.44]]),.011,.015,W);
+        stroke(-1,'lamp_ind',mirror([[.71,.19],[.88,.22]]),.007,.012,W);
+        stroke(-1,'lamp_rev',mirror([[.45,.19],[.56,.20]]),.009,.012,W);
+        if (lvl && design===DESIGN.car) {
+          for (let i=0;i<6;i++) {
+            const u = .51+i*.059;
+            stroke(-1,'lens',mirror([[u,.62+i*.017],[u+.026,.80+i*.007]]),.008,.009,RED);
+          }
+          stroke(-1,'metal',mirror([[.42,.82],[.56,.85],[.82,.86]]),.003,.011,CHROME);
+        }
         const [x,y]=point(-1,side*.72,.66);
         anchors.tail.push([x,y,zR-.1]);
       }
     }
   }
   anchors.tailY=[r0,r1]; anchors.tailXi=point(-1,.45,.70)[0];
+  if (design===DESIGN.car) {
+    // Recessed rear light bar with an unbroken line across the boot lid.
+    const y=point(-1,0,.48)[1], w=point(-1,.41,.48)[0];
+    k.capPatch(parts.get('lens'),-1,-w,w,y-.022,y+.02,6,1,.008,SMOKED_RED);
+    k.capPatch(parts.get('lamp_tail'),-1,-w,w,y-.005,y+.005,6,1,.011,[.5,.5,.5]);
+  }
   // Preserve the upper stop lamp and the driven car's separately addressable light slots.
   if(lvl) k.capPatch(parts.get('lamp_brake'),-1,-.13,.13,r1+.018,r1+.034,2,1,.01,W);
   return anchors;
@@ -208,8 +226,31 @@ export function addExteriorHardware(THREE,k,anchors) {
   const pocketEdge=Math.min(pocketW,r.xe(pocketY+pocketH)-.02);
   if(pocketEdge>.27){
     // This layer sits underneath the existing legal-size plate, not over its atlas.
-    patch('matte',-1,-pocketEdge,pocketEdge,pocketY-pocketH,pocketY+pocketH,.004,BLACK);
-    patch(finish,-1,-pocketEdge,pocketEdge,pocketY+pocketH-.015,pocketY+pocketH,.006,finish==='metal'?GRAY:W);
+    const g=parts.get('matte'), n=new THREE.Vector3(), rows=[1,2,5][lvl], cols=[4,8,12][lvl];
+    const start=g.count;
+    for (let j=0;j<=rows;j++) {
+      const t=j/rows, y=pocketY+pocketH*(2*t-1);
+      const width=mix(s.taxiPlate?.213:.272,pocketEdge,Math.sin(t*2.1));
+      for (let i=0;i<=cols;i++) {
+        const u=i/cols, x=width*(2*u-1);
+        r.nAt(x,y,n);
+        g.v(x,y,r.zAt(x,y)-.004*[3,2,1.4][lvl],n.x,n.y,n.z,BLACK);
+        const b=start+j*(cols+1)+i;
+        if (i && j) g.quad(b-cols-2,b-1,b,b-cols-1);
+      }
+    }
+    const w=pocketEdge*.92;
+    patch(finish,-1,-w,w,pocketY+pocketH-.011,pocketY+pocketH,.006,finish==='metal'?CHROME:W);
+  }
+  if (lvl && d.valance==='lip') {
+    for (const side of [-1,1]) {
+      const x=side*rearW*.83, y=ry+.09;
+      patch('trim',-1,x-.063,x+.063,y-.014,y+.014,.005,W);
+      patch('lens',-1,x-.055,x+.055,y-.008,y+.008,.008,RED);
+      if (lvl===2) for (const u of [.35,.81]) {
+        k.capDisc(parts.get('trim'),-1,side*u*rearW,ry+.05,.012,10,.005,.001,[[0,GRAY],[.75,GRAY],[1,BLACK]]);
+      }
+    }
   }
   if(['guard','shield','concealed','diffuser'].includes(d.valance))for(const side of [-1,1]){
     const xs=(a,b)=>side>0?[a,b]:[-b,-a];
