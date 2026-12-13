@@ -25,11 +25,41 @@ export function displayRows(K,rows) {
     }));
     const bounds=new T.Box3(new T.Vector3(-.85,0,-1.94),new T.Vector3(.85,1.4,.39));
     placeSingleDetail(K,{
-      name:displayName,nativeInstanceName:displayName,file:'../concourse-jewelry/jewelry-tray.glb',
+      name:'르본시티 · 진열대 열',nativeInstanceName:displayName,file:'../concourse-jewelry/jewelry-tray.glb',
       at:[x,.78,z],angle:0,rigidGround:ground,instances,
       viewBounds:instances.map(p=>bounds.clone().applyMatrix4(p.matrix)),
       fallback,fallbackMaterial:cloth,material:finish,
       range:10,exitRange:12,floorTolerance:2,eyeHeight:.65
     });
   }
+}
+
+// Two soft footprints share one small texture and one transparent batch per cell.
+// This follows the same floor relief as the drawn counter and has no collision.
+export function caseFootprints(K,at){
+  const key=K.texture('lebonSeatAndCounterShade',256,128,(g)=>{
+    g.clearRect(0,0,256,128);
+    g.fillStyle='rgba(45,26,16,.06)';
+    for(let i=0;i<14;i++){
+      const w=62-i*1.15,h=62-i*1.9;
+      g.fillRect(64-w,64-h,2*w,2*h);
+    }
+    const disc=g.createRadialGradient(192,64,3,192,64,62);
+    disc.addColorStop(0,'rgba(36,22,14,.72)');
+    disc.addColorStop(.44,'rgba(41,26,17,.49)');
+    disc.addColorStop(.72,'rgba(48,30,17,.12)');
+    disc.addColorStop(1,'rgba(48,30,17,0)');
+    g.fillStyle=disc;g.fillRect(128,0,128,128);
+  },[1,1],{transparent:true});
+  const finish=K.material('lebonContact',new K.THREE.MeshBasicMaterial({
+    map:K.T.surface(key).tex,transparent:true,depthWrite:false
+  }));
+  return (u,v,w,d,across=false,round=false)=>{
+    const dx=(across?d:w)/2,dz=(across?w:d)/2;
+    const uv=[[0,0],[.5,0],[.5,1],[0,1]];
+    if(across)uv.push(uv.shift());
+    if(round)for(const t of uv)t[0]+=.5;
+    K.quad(finish,[at(u-dx,v-dz,.013),at(u+dx,v-dz,.013),
+      at(u+dx,v+dz,.013),at(u-dx,v+dz,.013)],[0,1,0],uv);
+  };
 }

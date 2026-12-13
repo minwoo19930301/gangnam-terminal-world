@@ -1,4 +1,4 @@
-import {displayRows} from '../../assets/models/concourse-jewelry/model.js';
+import {displayRows,caseFootprints} from '../../assets/models/concourse-jewelry/model.js';
 import {jewelleryTrays,flowerTrays,placeMarketGoods} from './flower-market-retail.js';
 // 르본시티, round 13. OSM shell; photo-relative shop groups, NOT a measured shop plan.
 // s7's terminal/subway frames do not depict this building. Keep its separate 3F–6F flower market.
@@ -398,11 +398,12 @@ export function build(K) {
   const shopGlass=K.material('lebonDisplayGlass',new K.THREE.MeshPhongMaterial({
     color:0xe2f6fc,transparent:true,opacity:.11,depthWrite:false,specular:0xffffff,shininess:72
   }));
-  const booth=(b,i)=>{
+  const booth=(b,i,shade)=>{
     const {u,v,face}=b, ns=face==='E'?1:face==='W'?-1:0, vs=face==='S'?1:face==='N'?-1:0;
     const cu=u+ns*1.15,cv=v+vs*1.15,wide=ns?1.7:2.65;
     const dims=ns?[.78,wide]:[wide,.78], backdims=ns?[.24,wide]:[wide,.24];
     const nm=jewelleryName(b,i);
+    shade(cu,cv,wide+.46,1.23,!!ns);
     // The walkable top and rear partition keep the same collision envelopes.
     box(cu,cv,0,...dims,.72,wood);box(cu,cv,.72,...dims,.06,metal);
     box(cu,cv,.78,...dims,.4,shopGlass,{solid:false});
@@ -423,7 +424,7 @@ export function build(K) {
     trim(0,-1.885,1.01,wide-.045,.109,1.18,0x46342d);
     for(let j=0;j<3;j++)trim(0,-1.817,1.352+j*.385,wide-.085,.025,.014,light);
     // Behind the detailed necklaces the card silhouettes stay lit down the aisle.
-    const rear=(a,h)=>at(cu+vs*a-ns*1.835,cv-ns*a-vs*1.835,h);
+    const rear=(a,h)=>at(cu+vs*a-ns*1.826,cv-ns*a-vs*1.826,h);
     for(let j=0;j<3;j++)for(let k=0;k<12;k++){
       const a=(k-5.5)*wide*.077,b=wide*.035,h=1.02+.385*j;
       K.quad({tex:'emit',color:(i+j+k)%5?0xd1bc98:0xad9475},
@@ -444,6 +445,7 @@ export function build(K) {
     }else sign('귀금속',cu+ns*.46,cv+vs*.46,2.47,.5,.25,face,{bg:'#273445',fg:'#dec377'});
     for(const t of [-.43,.43]){
       const su=cu+ns*.84+(ns?0:t),sv=cv+vs*.84+(ns?t:0);
+      shade(su,sv,.86,.86,false,true);
       cyl(su,sv,.72,.25,.1,0x804332,{seg:18});cyl(su,sv,0,.035,.72,0x2c2926);
       cyl(su,sv,.817,.234,.009,0x985945,{solid:false,seg:18});
       cyl(su,sv,.706,.23,.015,metal,{solid:false,seg:16});
@@ -479,7 +481,8 @@ export function build(K) {
       if(fi===1){
         directory(9.15,4.4,0,'S',1.18);
         cases.length=0;
-        booths.forEach(booth);
+        const shade=caseFootprints(K,at);
+        booths.forEach((b,i)=>booth(b,i,shade));
         displayRows(K,cases);
         // Photo07's white square tiles belong to the wider shop-group aisle;
         // photo06's beige main aisle and both black inlay lines remain intact.
