@@ -75,7 +75,7 @@ try{
     }
     return [ceiling(4,137,-3.65),ceiling(1.3,135.1,-3.65),ceiling(20.74,138.43,-.5),ceiling(21.72,141.51,-.5)];
   });
-  for(const y of ceilings.slice(0,2))assert.ok(Math.abs(y-9.1)<.15,'three-storey lounge ceiling '+y);
+  for(const y of ceilings.slice(0,2))assert.ok(Math.abs(y-7.9)<.15,'three-storey lounge ceiling '+y);
   for(const y of ceilings.slice(2))assert.ok(y>2&&Number.isFinite(y),'open escalator landing '+y);
   await lounge.close();
   assert.deepEqual(errors,[]);

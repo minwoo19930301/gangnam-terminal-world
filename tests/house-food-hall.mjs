@@ -74,7 +74,7 @@ walk([5.15,118.57],food);
 walk([2.10,123],food);
 walk([-1.2,127.9],food);
 walk(court(-3,0),food);
-assert.ok(phys.ceilingAbove(...court(-3,0),food+.1,20)>9,'three-storey lounge');
+assert.ok(phys.ceilingAbove(...court(-3,0),food+.1,20)>7.8,'three-storey lounge');
 walk(court(-3,13.7),food);
 walk(court(1.3,14.01),food);
 walk(court(8.02,14.01),food/2);

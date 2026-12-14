@@ -58,18 +58,22 @@ export function houseEntryGallery(K,x,z,angle){
     }});
 }
 
-export function houseEntryRamp(K,point,angle,start,end,mid,foot){
+export function houseEntryRamp(K,point,angle,start,end,mid,foot,rise=2.1){
   const T=K.THREE,material=galleryFinish(T),length=(end-start)/6;
-  const floorAt=s=>.008+(2.1-.008)*(s-foot)/(end-foot);
-  const slope=(2.1-.008)/(end-foot);
-  const coarse=boxSilhouette(T,[[0,3,0,2.54,.025,length*Math.hypot(1,slope),0xd3c4b1,-Math.atan(slope)]]);
+  // bay.glb (and the coarse stand-in) are built on a 2.1 m rise from foot to end. Another rise keeps
+  // the height at start, where the vestibule paving ends, and shears each bay onto the new line.
+  const built=(2.1-.008)/(end-foot),base=.008+built*(start-foot);
+  const slope=(rise-base)/(end-start),shear=slope-built;
+  const floorAt=s=>base+slope*(s-start);
+  const coarse=boxSilhouette(T,[[0,3,0,2.54,.025,length*Math.hypot(1,built),0xd3c4b1,-Math.atan(built)]]);
   // Each pair shares a draw. The distant bay is represented by the corridor
   // walls and existing roof until the visitor looks into its part of the ramp.
   for(let i=0;i<6;i+=2){
     const s=start+length*(i+1),[x,z]=point(s,mid),y=floorAt(s);
     const shifts=[-.5,.5].map(k=>[0,floorAt(s+length*k)-y,length*k]);
+    const instances=shifts.map(([a,b,c])=>({matrix:new T.Matrix4().set(1,0,0,a,0,1,shear,b,0,0,1,c,0,0,0,1)}));
     placeSingleDetail(K,{name:'하우스 오브 신세계 · 경사 통로 천장과 벽',file:'../house-entry-gallery/bay.glb',
-      at:[x,y,z],angle,translations:shifts,fallback:coarse,material,fallbackMaterial:material,
+      at:[x,y,z],angle,translations:shifts,instances,fallback:coarse,material,fallbackMaterial:material,
       range:14,exitRange:17,floorTolerance:2.8,eyeHeight:1.62,
       viewBounds:[new T.Box3(new T.Vector3(-1.29,-.37,-length),new T.Vector3(1.29,3.41,length))],
       closeVisibleFrom:p=>{

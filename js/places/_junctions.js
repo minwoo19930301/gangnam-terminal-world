@@ -44,8 +44,8 @@ export const JUNCTIONS = [
     note: 'Retained unnumbered west-side 1F auxiliary connection at (-82.640,39.138), 신세계 local (u=0,v=68). No numbered gate appears here on the rotated plan. Real 3GATE is J5; B1 9GATE is J_CC_9GATE.' },
   { id: 'J9', a: 'centralcity', b: 'shinsegae', y: 7, pa: [-27.63, 89.62], pb: [-26.9235, 91.1825], width: 3.4, owner: 'none', streamOnly: true,
     note: '광장 상행기 → 신세계 2층 명품관.' },
-  { id: 'J_HOS_JW_LOBBY', authoredDoor: true, a: 'centralcity', b: 'jwmarriott', y: 7.52, pa: [3.083,105.601], pb: [2.724,104.668], width: 2, owner: 'centralcity',
-    note: '하우스 오브 신세계 전용 승강기 L층 ↔ JW 메리어트 로비 부티크 공용 통로. 아래층 매장과 분리된 모델 경사로 중간.' },
+  { id: 'J_HOS_JW_LOBBY', authoredDoor: true, a: 'centralcity', b: 'jwmarriott', y: 7, pa: [3.083,105.601], pb: [2.724,104.668], width: 2, owner: 'centralcity',
+    note: '하우스 오브 신세계 전용 승강기 L층 ↔ JW 메리어트 로비 부티크 공용 통로. 호텔 로비 높이의 평평한 홀 서쪽 2m. 아래 1M 오크 통로에 닿지 않게 좁게 둠.' },
   { id: 'J_SSG_JW_ARCADE', a: 'shinsegae', b: 'jwmarriott', y: 7, pa: [-0.205, 89.336], pb: [0.400, 90.925], width: 2.1, owner: 'jwmarriott',
     note: '신세계 2층 불가리 옆 통로 ↔ JW 메리어트 현관층 연결 갤러리.' },
   // The plaza also loads the neighboring hotel structure for its views.
@@ -64,7 +64,7 @@ export const JUNCTIONS = [
     note: '보행통로 끝 → 반포나들목 지하차도 → 반포한강공원.' },
   // ---- famille (round 20) ----
   { id: 'JF1', a: 'famille', b: 'centralcity', y: 0, pa: [20.033,148.919], pb: [18.517,145.002], width: 4, owner: 'famille',
-    note: '사진 #273 HOUSE OF SHINSEGAE 문 (19.6,147.8): 파미에 벽돌 홀 → 문 안 3 m 로비. 홀 바닥 y0; HOS 1F y+2.1 계단은 centralcity 소유.' },
+    note: '사진 #273 HOUSE OF SHINSEGAE 문 (19.6,147.8): 파미에 벽돌 홀 → 문 안 3 m 로비. 홀 바닥 y0; HOS 1F y+1.05 반층 계단은 centralcity 소유.' },
   { id: 'JF2', a: 'famille', b: 'centralcity', y: 0, pa: [-32.206,172.918], pb: [-37.794,175.082], width: 4.5, owner: 'famille',
     note: 'JW 남면 평행 v≈5 갤러리 이음 (-35,174). 동쪽은 famille, 서쪽은 centralcity. 11.5 m 볼트 갤러리 내 보행 중심선.' },
 ];
