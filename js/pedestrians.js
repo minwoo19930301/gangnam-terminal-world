@@ -224,34 +224,76 @@ export function createPedestrians({ THREE, scene, phys, osm, sun, onDown, count 
     return null;
   }
   let firstFrame = true;
-  // Temporarily transfer nearby visitors into the moving batches. Keep their
-  // original clothes and stature. Leave people in place if there is no floor
-  // to stand on or no clearance (e.g. a seat inside a fixed restaurant booth).
-  function leaveDisplays(from) {
-    for (const row of placedVisitors(scene)) {
-      const { mesh, matrices, away } = row, mi = mesh.userData.visitorModel;
-      if (!mesh.parent || !mesh.visible || guests[mi] >= GUESTS_PER_MODEL) continue;
-      const ids = mesh.userData.visitorIds, model = streetModels[mi];
-      for (let i = 0; i < ids.length && guests[mi] < GUESTS_PER_MODEL; i++) {
-        const j = 16 * i, x = matrices[j+12], y = matrices[j+13], z = matrices[j+14];
-        if (away.has(i) || Math.abs(y-from.y) > 2 || (x-from.x)**2 + (z-from.z)**2 > HEARING**2) continue;
-        const floor = ground(x, z, y);
-        if (floor === null || !clear(x, floor, z)) continue;
-        const hash = ids[i] * 2654435761 >>> 0, height = matrices[j+5] * model.height;
-        const depth = Math.hypot(matrices[j+8], matrices[j+10]);
-        const facing = Math.atan2(matrices[j+8], matrices[j+10]);
-        const w = { mi, model, hash, height, depth, facing, heading: facing, x, y: floor, z,
-          alive: true, hp: 100, down: 0, flee: 0, far: false, phase: Math.random(),
-          speed: model.speed * depth, stride: model.speed * depth * model.clips.walk.duration,
-          waitCar: 0, stopped: 0, dodged: 0, anim: [0, 0, 0, 0], m: new Float32Array(16),
-          look: row.look[i], top: row.top.subarray(3*i, 3*i+3), bottom: row.bottom.subarray(3*i, 3*i+3),
-          home: { row, i, x, y, z } };
-        idle(w);
-        row.setAway(i, true);
-        guests[mi]++;
-        walkers.push(w);
+  // Keep the authored instance as the visitor's identity, including when its
+  // draw slot changes. Index each new batch once as interiors stream in.
+  const cells = new Map(), affected = new Set();
+  let indexed = 0;
+  function indexVisitors() {
+    const rows = placedVisitors(scene);
+    while (indexed < rows.length) {
+      const row = rows[indexed++], { mesh, matrices, anim } = row;
+      const mi = mesh.userData.visitorModel;
+      for (let i = 0; i < mesh.userData.visitorIds.length; i++) {
+        const j = 16*i, x = matrices[j+12], y = matrices[j+13], z = matrices[j+14];
+        const seated = anim[i*4] === mesh.userData.seatedClip;
+        // The baked seated rig lowers the hips from .98 to .56 m.
+        const height = (streetModels[mi].height - (seated ? .42 : 0)) * matrices[j+5];
+        const key = Math.floor(x/CELL)*100003 + Math.floor(z/CELL);
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push({ row, i, mi, x, y, z, seated, height, alive: true, hp: 100, down: 0 });
       }
     }
+  }
+  function visitStationary(visit, from, dir, length) {
+    indexVisitors();
+    const local = from && Number.isFinite(length);
+    const dx = local && dir ? dir.x*length : 0, dz = local && dir ? dir.z*length : 0;
+    const len2 = dx*dx + dz*dz, radius = dir ? .6 : length;
+    function scan(cell) {
+      if (!cell) return;
+      for (const w of cell) {
+        if (!w.alive || w.down || w.row.away.has(w.i)) continue;
+        const mesh = w.row.mesh;
+        if (!mesh.parent || !mesh.visible) continue;
+        if (local) {
+          const x = w.x-from.x, z = w.z-from.z;
+          const t = len2 ? Math.max(0, Math.min(1, (x*dx + z*dz)/len2)) : 0;
+          if ((x-t*dx)**2 + (z-t*dz)**2 > radius*radius) continue;
+        }
+        visit(w);
+      }
+    }
+    if (!local) { for (const cell of cells.values()) scan(cell); return; }
+    const x0 = Math.floor((from.x+Math.min(0,dx)-radius)/CELL), x1 = Math.floor((from.x+Math.max(0,dx)+radius)/CELL);
+    const z0 = Math.floor((from.z+Math.min(0,dz)-radius)/CELL), z1 = Math.floor((from.z+Math.max(0,dz)+radius)/CELL);
+    for (let x=x0; x<=x1; x++) for (let z=z0; z<=z1; z++) scan(cells.get(x*100003 + z));
+  }
+
+  // Only a successful escape needs a moving slot. Visitors blocked by a booth,
+  // or in a full batch, can still react in their original pose.
+  function leaveDisplays(from) {
+    visitStationary(visitor => {
+      const { row, i, mi, x, y, z } = visitor;
+      if (guests[mi] >= GUESTS_PER_MODEL || Math.abs(y-from.y) > 2) return;
+      const floor = ground(x, z, y);
+      if (floor === null || !clear(x, floor, z)) return;
+      restorePose(visitor);
+      affected.delete(visitor);
+      const model = streetModels[mi], j = 16*i, { matrices, mesh } = row;
+      const hash = mesh.userData.visitorIds[i] * 2654435761 >>> 0, height = matrices[j+5] * model.height;
+      const depth = Math.hypot(matrices[j+8], matrices[j+10]);
+      const facing = Math.atan2(matrices[j+8], matrices[j+10]);
+      const w = { mi, model, hash, height, depth, facing, heading: facing, x, y: floor, z,
+        alive: true, hp: visitor.hp, down: 0, flee: 0, far: false, phase: Math.random(),
+        speed: model.speed * depth, stride: model.speed * depth * model.clips.walk.duration,
+        waitCar: 0, stopped: 0, dodged: 0, anim: [0, 0, 0, 0], m: new Float32Array(16),
+        look: row.look[i], top: row.top.subarray(3*i, 3*i+3), bottom: row.bottom.subarray(3*i, 3*i+3),
+        home: visitor };
+      idle(w);
+      row.setAway(i, true);
+      guests[mi]++;
+      walkers.push(w);
+    }, from, null, HEARING);
   }
   function returnVisitors(player) {
     for (let i = walkers.length - 1; i >= poolSize; i--) {
@@ -259,6 +301,7 @@ export function createPedestrians({ THREE, scene, phys, osm, sun, onDown, count 
       // Never pop a shopper back beside the player after they run out of sight.
       if (Math.abs(h.y-player.y) < 3 && (Math.hypot(h.x-player.x, h.z-player.z) < LOSE ||
           (w.alive && Math.hypot(w.x-player.x, w.z-player.z) < LOSE))) continue;
+      h.hp = 100;
       h.row.setAway(h.i, false);
       guests[w.mi]--;
       walkers.splice(i, 1);
@@ -312,14 +355,61 @@ export function createPedestrians({ THREE, scene, phys, osm, sun, onDown, count 
     return w.facing;
   }
   function react(w, amount) {
-    if (!w.alive || w.down > 0) return;
+    if (!w.alive || w.down > 0 || w.row?.away.has(w.i)) return;
+    if (w.row) {
+      affected.add(w);
+      w.original ??= w.row.matrices.slice(w.i*16,w.i*16+16);
+      w.flinch = .32;
+    }
     if ((w.hp -= amount) <= 0) {
       w.down = 3;
-      idle(w);
+      if (!w.row) idle(w);
       onDown?.(w);
     }
   }
   const tip = new THREE.Quaternion(), right = new THREE.Vector3(1,0,0);
+  const tilt = new THREE.Matrix4();
+  function restorePose(w) {
+    if (w.original) w.row.pose(w.i,w.original);
+    w.original = null;
+    w.flinch = 0;
+  }
+  function updateStationary(dt, player) {
+    for (const w of affected) {
+      // Leave the slot empty until the player has left the area. Don't
+      // immediately respawn a distant visitor still visible to the camera.
+      if (!w.down && (Math.hypot(w.x-player.x,w.z-player.z) > LOSE || Math.abs(w.y-player.y) > 3)) {
+        sphere.center.set(w.x,w.y + relief(w.x,w.z) + .9,w.z);
+        if (!frustum.intersectsSphere(sphere)) {
+          restorePose(w);
+          w.row.setAway(w.i,false);
+          w.alive = true; w.hp = 100;
+          affected.delete(w);
+          continue;
+        }
+      }
+      if (!w.original) continue;
+      let angle;
+      if (w.down) {
+        w.down = Math.max(0, w.down-dt);
+        if (!w.down) {
+          w.alive = false;
+          w.row.setAway(w.i,true);
+          restorePose(w);
+          continue;
+        }
+        angle = Math.min(1,(3-w.down)/.4)*Math.PI/2;
+      } else {
+        w.flinch = Math.max(0, w.flinch-dt);
+        if (!w.flinch) { restorePose(w); continue; }
+        angle = .15*Math.sin(Math.PI*w.flinch/.32);
+      }
+      // Roll sideways so the seated pose keeps its knees above the floor.
+      matrix.fromArray(w.original).multiply(tilt.makeRotationZ(angle));
+      if (w.down) matrix.elements[13] += .2*Math.sin(angle);
+      w.row.pose(w.i,matrix.elements);
+    }
+  }
   function update(dt, player, camera, cars = null) {
     dt = Math.min(dt, .1);
     // The normal 26 m respawn exclusion extends past the entire near LOD.
@@ -436,8 +526,9 @@ export function createPedestrians({ THREE, scene, phys, osm, sun, onDown, count 
       place(w);
     }
     pack(camera);
+    updateStationary(dt,player);
   }
-  return { update, walkers, batches, react, scatter, stats: () => ({ ...stat,
+  return { update, walkers, batches, react, scatter, visitStationary, stats: () => ({ ...stat,
     alive: walkers.filter(w => w.alive).length,
     fleeing: walkers.filter(w => w.alive && !w.down && w.flee > 0).length }) };
 }

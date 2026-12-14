@@ -42,19 +42,60 @@ export function createResponse(options) {
   const { player, camera, sound } = options;
   const status = document.getElementById('response');
   const arrow = status.querySelector('svg'), label = status.querySelector('span');
-  let patrol, siren;
+  const stamina = document.getElementById('stamina');
+  const health = document.getElementById('health');
+  const down = document.getElementById('down-screen');
+  let patrol, siren, checkpoint, elapsed = 0;
+  function onContact() {
+    if (down.hidden === false) return;
+    health.value = Math.max(0, health.value - 25);
+    if (!health.value) {
+      elapsed = 0;
+      down.hidden = false;
+      document.body.classList.add('player-down');
+      stopSiren();
+      options.onDown();
+    }
+  }
+  function recover() {
+    stamina.hidden = down.hidden = true;
+    document.body.classList.remove('player-down');
+    health.value = 100;
+    elapsed = 0;
+  }
   function stopSiren() { siren?.stop(); siren = null; }
   function reset() {
     patrol?.reset();
+    recover();
     status.hidden = true;
     stopSiren();
   }
   return {
     notify() {
-      patrol ??= createPatrol(options);
+      if (!down.hidden) return;
+      patrol ??= createPatrol({...options,onContact});
+      if (patrol.state === 'idle') {
+        checkpoint = {x:player.x, y:player.y, z:player.z, yaw:player.yaw};
+        health.value = 100;
+      }
       patrol.notify();
     },
     reset, stopSiren,
+    react(amount) { patrol?.react(amount); },
+    get down() { return !down.hidden; },
+    get health() { return health.value; },
+    // Use the simulation clock, so pausing freezes the recovery as well.
+    recovery(dt) {
+      if (down.hidden) return;
+      elapsed += dt;
+      if (elapsed >= 3) {
+        const {x,y,z,yaw} = checkpoint;
+        reset();
+        player.teleport(x,y,z,yaw);
+        player.pitch = 0;
+      }
+      return Math.min(1,elapsed/.68);
+    },
     get car() { return patrol?.car; },
     get availableCar() { return patrol?.availableCar ?? null; },
     takeCar(v) { return patrol?.takeCar(v) ?? false; },
@@ -63,10 +104,11 @@ export function createResponse(options) {
     get position() { return patrol?.position; },
     get audible() { return !!siren; },
     update(dt) {
-      if (!patrol) return;
+      if (!patrol || !down.hidden) return;
       patrol.update(dt);
       const pos = patrol.position;
-      if (!pos || patrol.state === 'idle') {
+      if (!pos || patrol.state === 'idle' || patrol.state === 'down') {
+        if (!stamina.hidden) recover();
         if (!status.hidden) status.hidden = true;
         stopSiren();
         return;
@@ -80,6 +122,7 @@ export function createResponse(options) {
         siren.update(range, Math.sin(angle));
       } else stopSiren();
       if (status.hidden) status.hidden = false;
+      stamina.hidden = false;
       const text = approaching ? '경찰 출동 중' : '경찰 추격 중';
       if (label.textContent !== text) label.textContent = text;
       arrow.style.transform = 'rotate('+Math.round(angle*180/Math.PI)+'deg)';

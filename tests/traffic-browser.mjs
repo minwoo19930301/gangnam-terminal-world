@@ -23,7 +23,7 @@ await page.evaluate(() => window.__world.setTimeMode('day'));
 assert.ok(await page.evaluate(() => !!window.__world.traffic), 'traffic is on');
 await page.keyboard.press('BracketRight');   // a key press: the sound starts (horns are counted by the sound probe)
 
-// 1) pick a city car on a major road east of the terminal, moving, and stand the player's car 40 m ahead in its lane
+// 1) pick a city car on a major road east of the terminal, moving, and stand the player's car ahead in its lane
 const pick = await page.evaluate(async () => {
   const { routeAt } = await import('/js/traffic-react.js');
   const w = window.__world, T = w.traffic, P = {};
@@ -36,12 +36,13 @@ const pick = await page.evaluate(async () => {
   }
   if (!best) return null;
   const c = best.c; window.__npc = c;
-  // the spot: 30 to 80 m ahead of it on its route where the lane runs straight for 20 m behind the spot (so the car
-  // reverses straight back into it), far enough from the route ends
+  // Fit the player's car in the gap ahead of this NPC. With dense traffic the
+  // next car can be only 28 m away. A fixed 30 m puts the player inside it.
   if (c.t > c.route.L - 100) c.t = 5;
   const Q = {};
-  let at = c.t + 45;
-  for (let s = c.t + 30; s < Math.min(c.t + 90, c.route.L - 5); s += 1) {
+  let at = c.t + 20;
+  for (let s = c.t + 20; s < Math.min(c.t + 90, c.route.L - 5); s += 1) {
+    if (T.cars.some(o => o.route === c.route && o !== c && o.t > c.t && o.t < s + 7)) break;
     routeAt(c.route, s, 0, P); routeAt(c.route, s - 20, 0, Q);
     if (Math.abs(Math.atan2(P.dx * Q.dz - P.dz * Q.dx, P.dx * Q.dx + P.dz * Q.dz)) < 0.02) { at = s; break; }
   }
@@ -55,7 +56,8 @@ const pick = await page.evaluate(async () => {
 assert.ok(pick, 'a city car to stop');
 await page.waitForTimeout(200);
 await page.keyboard.press('KeyF');
-assert.ok(await page.evaluate(() => window.__world.drive.active), 'in the car');
+// Third person walks the last steps to the door before driving.
+await page.waitForFunction(() => __world.drive.active);
 const N = () => page.evaluate(async () => {
   const { routeAt } = await import('/js/traffic-react.js');
   const w = window.__world, c = window.__npc, v = w.drive.car || w.drive.cars[0], P = routeAt(c.route, c.t, c.lat, {});
@@ -72,7 +74,7 @@ for (let i = 0; i < 6; i++) { await lookBack(); await page.waitForTimeout(100); 
 await shot('1-stopped-behind');
 await page.waitForTimeout(600);
 n = await N(); assert.ok(n.horns >= 1, 'it honked: ' + n.horns);
-assert.ok(n.lat < 0.5, 'still waiting behind while the player sits in the car: ' + n.lat);
+assert.ok(Math.abs(n.lat) < 0.5, 'still waiting behind while the player sits in the car: ' + n.lat);
 console.log(`horns so far ${n.horns}`);
 
 // 2) reverse into it
@@ -95,7 +97,7 @@ for (let i = 0; i < 4; i++) { await lookBack(); await page.waitForTimeout(80); }
 await shot('2-after-hit');
 // it goes round the standing car in the end
 const t2 = Date.now(); let round = false;
-while (Date.now() - t2 < 25000) { n = await N(); if (n.lat > 2 || n.along > 3) { round = true; break; } await page.waitForTimeout(150); }
+while (Date.now() - t2 < 25000) { n = await N(); if (Math.abs(n.lat) > 2 || n.along > 3) { round = true; break; } await page.waitForTimeout(150); }
 assert.ok(round, 'went round the standing car: ' + JSON.stringify(n));
 console.log('it pulled out and went round');
 
@@ -129,7 +131,7 @@ const P0 = await page.evaluate(({ x, z, h }) => {
 }, spot);
 await page.waitForTimeout(200);
 await page.keyboard.press('KeyF');
-assert.ok(await page.evaluate(() => window.__world.drive.active), 'in the car on the pavement');
+await page.waitForFunction(() => __world.drive.active);
 const PED = () => page.evaluate(() => {
   const v = window.__world.drive.car, p = window.__ped, sh = Math.sin(v.heading), ch = Math.cos(v.heading), ex = p.x - v.pos.x, ez = p.z - v.pos.z;
   return { along: ex * sh + ez * ch, across: ex * ch - ez * sh, kmh: v.speed * 3.6, hl: v.spec.L / 2, hw: v.spec.W / 2, dodged: p.dodged, stopped: p.stopped };

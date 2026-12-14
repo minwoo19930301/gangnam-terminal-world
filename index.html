@@ -161,6 +161,8 @@
   <div id="response" role="status" hidden>
     <i></i><span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 17 18 10 14 3 18Z"/></svg>
   </div>
+  <div id="stamina" hidden><label for="health">체력</label><meter id="health" min="0" max="100" low="35" high="60" optimum="100" value="100"></meter></div>
+  <div id="down-screen" hidden role="status"><div><strong>쓰러졌습니다</strong><p>잠시 후 추격이 시작된 곳에서 다시 일어납니다.</p></div></div>
   <div id="action-cross"><i></i><i></i><i></i><i></i></div>
       <div id="action-scope"><svg viewBox="-100 -100 200 200">
       <line class="fat" x1="-96" y1="0" x2="-34" y2="0"/><line class="fat" x1="34" y1="0" x2="96" y2="0"/><line class="fat" x1="0" y1="34" x2="0" y2="96"/>
@@ -182,6 +184,10 @@
       <button type="button" data-panel="keys" id="settings-keys-tab">키 설정</button>
     </nav>
     <section id="settings-general">
+    <fieldset class="mode-field"><legend>플레이 모드</legend>
+      <div class="play-mode"></div>
+      <p id="mode-info" aria-live="polite"></p>
+    </fieldset>
     <button type="button" id="settings-map">
       <canvas width="208" height="136" aria-hidden="true"></canvas>
       <span>지도 · 순간이동<small></small></span>
@@ -243,7 +249,10 @@
     <p class="small">OpenStreetMap 실측 배치 위에 블로그·공식 안내를 참고해 층별 내부까지 재현했습니다.</p>
     <p class="keys" id="start-keys"></p>
     <p class="touch-keys">왼쪽 원을 움직여 이동하고, 화면을 드래그해 둘러보세요.</p>
-    <button>들어가기</button>
+    <div class="entry-actions">
+      <button type="button">들어가기</button>
+      <a id="start-explore" href="?view=explore">맵 탐방 · 비행</a>
+    </div>
   </div></div>
   <div id="loading"><div id="loading-box"><div id="loading-text">불러오는 중…</div><div id="loading-bar"><i></i></div></div></div>
 </div>

@@ -109,8 +109,19 @@ export function visitorView(T,scene,relief){
       const sources = new Map(inputs);
       const data = name => sources.get(mesh.geometry.attributes[name]);
       batch.away = new Set();
-      placed.push({ mesh, matrices: sources.get(mesh.instanceMatrix),
+      const matrices = sources.get(mesh.instanceMatrix);
+      placed.push({ mesh, matrices, anim: data('crowdAnim'),
         top: data('topColor'), bottom: data('bottomColor'), look: data('look'), away: batch.away,
+        // Instance order changes with the camera. Invalidate the old draw slot
+        // so even a stationary camera copies this pose on its next render.
+        pose(i, values) {
+          matrices.set(values, i*16);
+          // Slots past mesh.count can still cache this visitor from an older view.
+          for (let slot=0; slot<capacity; slot++) {
+            if (batch.drawn[slot] === i) batch.drawn[slot] = 0xffffffff;
+          }
+          batch.seen = -1;
+        },
         setAway(i, moving) {
           moving ? batch.away.add(i) : batch.away.delete(i);
           batch.seen = -1;

@@ -36,7 +36,6 @@ await page.evaluate(([[x0, z0], [x1, z1]]) => {
 await page.waitForTimeout(300);
 // rain and the third-person view: both go along with the car to the next district
 await page.keyboard.press('KeyY');
-await page.keyboard.press('KeyV');
 await page.waitForFunction(() => window.__world.character.view === 3, null, { timeout: 120000 });
 await page.keyboard.press('KeyF');
 await page.waitForFunction(() => window.__world.drive.active, null, { timeout: 10000 });

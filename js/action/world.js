@@ -2,7 +2,7 @@
 // LICENSES/GTA-Times-Square-MIT.txt. Distances and positions are in the rendered scene.
 import * as THREE from 'three';
 
-export function createActionWorld({ sweep, relief, pedestrians, traffic, parked }) {
+export function createActionWorld({ sweep, relief, pedestrians, traffic, parked, response }) {
   const ray = new THREE.Ray(), box = new THREE.Box3(), point = new THREE.Vector3();
   const side = new THREE.Vector3(), local = new THREE.Ray();
   const base = o => (o.ref?.pos?.y || 0) + relief(o.x, o.z);
@@ -20,15 +20,18 @@ export function createActionWorld({ sweep, relief, pedestrians, traffic, parked 
   function cast(from, dir, maxDist) {
     let dist = maxDist, walker = null;
     ray.set(from,dir);
-    for (const w of pedestrians?.walkers ?? []) {
-      if (!w.alive || w.down > 0) continue;
+    function consider(w) {
+      if (!w.alive || w.down > 0) return;
       const y = w.y + relief(w.x,w.z);
       box.min.set(w.x-.25,y,w.z-.25);
       box.max.set(w.x+.25,y+w.height,w.z+.25);
-      if (!ray.intersectBox(box,point)) continue;
+      if (!ray.intersectBox(box,point)) return;
       const d = point.distanceTo(from);
       if (d < dist) { dist = d; walker = w; }
     }
+    for (const w of pedestrians?.walkers ?? []) consider(w);
+    if (response?.officer) consider(response.officer);
+    pedestrians?.visitStationary?.(consider, from, dir, dist);
     for (const cars of [traffic?.near, parked()]) {
       if (!cars) continue;
       for (const o of cars) {

@@ -18,6 +18,10 @@ try {
   };
   const position = () => page.evaluate(() => [window.__world.player.x, window.__world.player.z]);
   const fov = await page.evaluate(() => window.__world.camera.fov);
+  // Wait for the shoulder view to settle near its 46° target. An initial
+  // 5° change can occur while the 220 ms equip animation is still playing.
+  const aimed = () => page.waitForFunction(initial => window.__world.character.arcade.aiming &&
+    window.__world.camera.fov < initial - 5 && window.__world.camera.fov < 47, fov);
   assert.equal(await page.evaluate(() => window.__world.character.view), 1);
   await page.mouse.click(640, 360);
   await page.waitForFunction(() => document.pointerLockElement === window.__world.renderer.domElement);
@@ -27,7 +31,7 @@ try {
   await page.keyboard.press('Digit1');
   assert.equal(await page.evaluate(() => window.__world.character.arcade.ammo), 12);
   await page.mouse.down({ button: 'right' });
-  await page.waitForFunction(initial => window.__world.character.arcade.aiming && window.__world.camera.fov < initial - 5, fov);
+  await aimed();
   await page.mouse.click(640, 360);
   await page.waitForFunction(() => window.__world.character.arcade.ammo === 11);
   await page.mouse.up({ button: 'right' });
@@ -95,7 +99,7 @@ try {
   await page.mouse.move(720, 360, { steps: 4 });
   assert.ok(await page.evaluate(y => window.__world.player.yaw < y - .05, yaw), 'mouse look works without pointer lock');
   await page.mouse.down({ button: 'right' });
-  await page.waitForFunction(() => window.__world.character.arcade.aiming);
+  await aimed();
   const pitch = await page.evaluate(() => window.__world.player.pitch);
   await page.mouse.move(720, 290, { steps: 3 });
   assert.ok(await page.evaluate(p => window.__world.player.pitch > p + .02, pitch), 'vertical look works while aiming');
