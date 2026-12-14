@@ -62,6 +62,8 @@ export function houseEntryRamp(K,point,angle,start,end,mid,foot,rise=2.1){
   const T=K.THREE,material=galleryFinish(T),length=(end-start)/6;
   // bay.glb (and the coarse stand-in) are built on a 2.1 m rise from foot to end. Another rise keeps
   // the height at start, where the vestibule paving ends, and shears each bay onto the new line.
+  // Since Dec 15 the passage uses rise 1.05. This folder's README.md and comparison.jpg, and the
+  // plain translations a Blender export reads, still show the baked 2.1 m grade.
   const built=(2.1-.008)/(end-foot),base=.008+built*(start-foot);
   const slope=(rise-base)/(end-start),shear=slope-built;
   const floorAt=s=>base+slope*(s-start);

@@ -3450,15 +3450,16 @@ function buildPlace(K,facadeGround=relief) {
     y0:foodLevel,y1:0,priority:11,streetAccess:false,shop:false});
   K.detail({name:'하우스 보이드 · 허니 우드와 앰버 업라이트',floor:'B1',y0:foodLevel,y1:0,poly:hosRoofHole},()=>{
     for(const t of [-6,6]){
-      // Stop at the underside of the gallery. The B1 aisle is open along
-      // both edges, including the two boarding areas.
+      // Stop at the underside of the gallery (the House 1F slab, HOS_Y1-.23). The B1 aisle is
+      // open along both edges, including the two boarding areas.
       const inner=t-Math.sign(t)*.11;
-      courtBox(-1.3,t,13.4,.18,-.48,2.34,'ccHosHoney',{solid:false});
+      courtBox(-1.3,t,13.4,.18,-.48,HOS_Y1+.25,'ccHosHoney',{solid:false});
       courtBox(-1.3,inner,13.4,.035,-.45,.045,{tex:'emit',color:0xffce8d},{solid:false});
       for(let ss=-7.5;ss<5.4;ss+=1.25){
-        courtBox(ss,inner,.038,.035,-.4,2.25,0x6f442c,{solid:false});
+        courtBox(ss,inner,.038,.035,-.4,HOS_Y1+.15,0x6f442c,{solid:false});
         const u=inner-Math.sign(t)*.04;
-        for(const [base,h] of [[-.38,1.6],[5.17,.4]]){
+        // The upper pair straddles the 1M slab edge (underside HOS_YM-.23).
+        for(const [base,h] of [[-.38,HOS_Y1-.5],[HOS_YM-.53,.4]]){
           const a=courtP(ss+.18,u),b=courtP(ss+.84,u);
           K.quad('ccHosUplight',[[a[0],base,a[1]],[b[0],base,b[1]],[b[0],base+h,b[1]],[a[0],base+h,a[1]]],
             [-Math.sign(t)*courtB,0,Math.sign(t)*courtA]);
@@ -5461,6 +5462,8 @@ function buildPlace(K,facadeGround=relief) {
 // correction is 0.9 m over the 26 m strip (3.4%). The soffit height keeps the
 // House end under the L hall floor above it (underside 6.86).
 const houseMezzJoin={s:-17.5,west:11.91,east:13.08};
+// House 1F and 1M floor heights (hosUpperR20), shared with the court trim of the B1 lounge.
+const HOS_Y1=1.05,HOS_YM=4.5;
 function houseMezzPassage(K,{P,RECT,R,lbox,lwall,lsign,tube}){
   const {s,west,east}=houseMezzJoin,cs=Math.cos(R),sn=Math.sin(R);
   // Project the House lift apron origin into the parallel central hall axes.
@@ -6396,7 +6399,7 @@ function hosUpperR20(K,foodLevel,gateWine) {
   // The lift's L stop and the passage to the hotel are the hotel lobby floor (store 2F, y 7):
   // 2.36 m clear above the 1M under that 14 cm floor. 1.05 is close to the largest 1F height
   // these two rules allow (1.11); it is a model choice, not a measured rise.
-  const Y1=1.05,YM=4.5;
+  const Y1=HOS_Y1,YM=HOS_YM;
   const Q=(s,t)=>[4+AX*s+EX*t,137+AZ*s+EZ*t];
   const QR=(s0,t0,s1,t1)=>[Q(s0,t0),Q(s1,t0),Q(s1,t1),Q(s0,t1)];
   const F={S:R,N:R+PI,E:R+PI/2,W:R-PI/2};
@@ -6444,8 +6447,10 @@ function hosUpperR20(K,foodLevel,gateWine) {
   K.slab(notchedDeck,Y1,{mat:{tex:'wood',color:0xc4965c,gloss:.5},under:0xf2e8d5,holes:[court],thick:.23});
   // Retaining faces close the raised floor beside the split-level lobby.
   K.prism(notchedDeck,0,Y1-.23,{mat:'ccR20HosHoney',top:false,bottom:false,holes:[court],walkTop:false});
-  // A 0.6 m hotel plinth below the west edge is now within a step of the 1F: guard that stretch.
-  rail(-15,-9.45,-12.24,-9.45,Y1);
+  // The open west edge above the hotel front lobby (a 0.6 m plinth comes within a step of the
+  // 1F near s -13) is guarded up to the first restaurant wall. In pieces, as the hotel page keeps
+  // a neighbour's faces by their centres near the junction.
+  for(let a=north;a<-12.24-.01;a+=7.69)rail(a,-9.45,Math.min(a+7.69,-12.24),-9.45,Y1);
   // Close the step from the food-hall soffit to the gallery base.
   // Each rim picks out a separate gallery when viewed from below.
   K.polyWalls(court,-.36,.02,{mat:'ccR20HosHoney',thick:.08,solid:false});
@@ -6464,9 +6469,19 @@ function hosUpperR20(K,foodLevel,gateWine) {
   // The flight reaches the edge of the mezzanine ceiling. Notch that
   // edge all the way to the L passage, leaving full headroom through the turn.
   const [mNorth,mEast]=reg(...HM(683,238)),[mSouth,mWest]=reg(...HM(1730,1348));
-  const mCeiling=[[mNorth,mEast],[mNorth,mWest],[mSouth,mWest],[mSouth,mEast],
+  // The 1M deck reaches 0.2-0.8 m past the west cell walls (outer faces t -9.64..-10.19), beside
+  // the hotel 2F floor (y 6). Fill its edge up to the hotel floor so it is no pit, stop the
+  // mezzanine ceiling there, and close the House face to its old top as seen from the hotel side.
+  const mOuter=-10.2;
+  const mCeiling=[[mNorth,mEast],[mNorth,mOuter],[mSouth,mOuter],[mSouth,mEast],
     [jwEdge,mEast],[jwEdge,jwSide],[jwS-.05,jwSide],[jwS-.05,mEast]].map(p=>Q(...p));
   K.slab(mCeiling,YM+3.6,{mat:0xc6bba3,under:0xeee0c4,walk:false,thick:.2});
+  // In 4 m pieces: the hotel page keeps a neighbour's faces by their centres near the junction.
+  for(let a=mNorth;a<mSouth-.01;a+=4){
+    const b=Math.min(a+4,mSouth);
+    K.prism(QR(a,mWest,b,mOuter),YM,6,{mat:0xd8cfc0,walkTop:true});
+    wall(a,mOuter,b,mOuter,6,8.92,{mat:'ccR20HosHoney',mat2:0xf0e5d0,thick:.12});
+  }
   for(const s of [courtStart,courtEnd])box(s,0,.28,12.24,YM+3.24,.16,0x795337,{solid:false});
   for(const t of [-6,6])box(courtMiddle,t,courtLength,.28,YM+3.24,.16,0x795337,{solid:false});
   for(let s=courtStart+1.7;s<courtEnd;s+=3.34)for(const t of [-4.55,-2.25,0,2.25,4.55]){
@@ -6925,6 +6940,19 @@ function hosUpperR20(K,foodLevel,gateWine) {
       K.zone({name:'하우스 오브 신세계',floor,sub,poly,y0:y,y1:y+3.4,priority:10,mapArrival});
     }
   }
+  // On the 1F the deck's east edge, the approach and the lift apron stand free over bare ground:
+  // guard them, leaving the Central City passage mouth (t 13.17..15.87) open, and close the
+  // ground under the apron and approach (the deck itself has its retaining faces).
+  rail(north,east,-25,east,Y1);
+  for(const edge of [[[-25,east],[-25,12.5],[-17.5,12.5],[-17.5,13.17]],
+    [[-17.5,15.87],[-17.5,16.5],[-8.5,16.5],[-8.5,12.5],[6.1,12.5]]]){
+    for(let i=1;i<edge.length;i++){
+      const [a,b]=edge[i-1],[c,d]=edge[i];
+      rail(a,b,c,d,Y1);
+      wall(a,b,c,d,0,Y1-.23,{mat:'ccR20HosHoney',thick:.08});
+    }
+  }
+  rail(6.1,12.5,6.1,12.1,Y1);rail(6.1,12.1,7,12.1,Y1);
   for (const y of [Y1,YM]) {
     // On the 1M it hangs lower, under the L lobby slab (underside 6.86).
     sig(['전용 승강기','L · JW 메리어트 로비'], -13,11.22,y+(y===YM?2.1:2.38),1.5,.35,'W',{bg:'#463a32',fg:'#eee0c3',twoSided:true});
@@ -6961,10 +6989,25 @@ function hosUpperR20(K,foodLevel,gateWine) {
       box(s,t,.55,.55,roofY-.025,.025,{tex:'emit',color:0xfff1d6},{solid:false});
     for(const t of [west+.08,wide-.08])
       box((high-40.35)/2,t,high+40.35,.04,roofY-.1,.035,{tex:'emit',color:0xffd9a6},{solid:false});
-    // Framed art on the east wall, as in the hotel's own hall beyond it.
-    for(const [s,color] of [[-35,0xb9a27f],[-26,0x7d8c8a],[-19,0xc7b8a0]]){
+    // Framed art on the east wall, as in the hotel's own hall beyond it: abstract brushwork
+    // in the hall's palette (an original pattern, not a copy of a real work).
+    for(const [i,s,base,inks] of [[0,-35,'#b9a27f',['#7a5c3a','#ece2cf','#4f5d5c']],
+      [1,-26,'#7d8c8a',['#2f3b3c','#c9b48a','#e6e0d2']],[2,-19,'#c7b8a0',['#8a6a48','#5e6f6c','#f3ecdf']]]){
+      const art=K.texture('ccHosHallArt'+i,256,192,(g,w,h)=>{
+        g.fillStyle=base;g.fillRect(0,0,w,h);
+        let r=7919*(i+3);const rnd=()=>(r=r*16807%2147483647)/2147483647;
+        g.lineCap='round';
+        for(let k=0;k<12;k++){
+          const x=w*rnd(),y=h*rnd();
+          g.strokeStyle=inks[k%inks.length];g.globalAlpha=.5+.4*rnd();g.lineWidth=5+20*rnd();
+          g.beginPath();g.moveTo(x,y);
+          g.bezierCurveTo(x+w*(rnd()-.5),y+h*(rnd()-.5),x+w*(rnd()-.5),y+h*(rnd()-.5),x+.6*w*(rnd()-.5),y+.6*h*(rnd()-.5));
+          g.stroke();
+        }
+        g.globalAlpha=1;
+      },[1.36,1]);
       box(s,wide-.075,1.6,.05,lobbyY+1.15,1.2,0x2a211b,{solid:false});
-      box(s,wide-.105,1.36,.02,lobbyY+1.25,1,color,{solid:false});
+      box(s,wide-.105,1.36,.02,lobbyY+1.25,1,art,{solid:false});
     }
     // The hotel's walnut finish already carries its own brown grain. A second
     // dark-brown tint made these panels nearly black even in daytime.
