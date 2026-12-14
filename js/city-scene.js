@@ -1419,6 +1419,7 @@ export function createTraffic(K, roadsInfo, n = 160, areaBox = null) {
   // Seoul street mix (js/cars/specs.js): saloons, SUVs and a few hatchbacks in white, black, grey and silver;
   // taxis are the orange company cab or, more often, the white private cab. body: the fleet kind drawn.
   const look = K.rand(4111);
+  const countKey = kind => kind === 'bus' ? 'cityBuses' : kind === 'minibus' ? 'villageBuses' : kind === 'taxi' ? 'taxis' : 'cars';
   function add(route, t, speed, kind, junction = false) {
     if (cars.length >= n) return;
     const body = kind === 'bus' ? 'cityBus' : kind === 'minibus' ? 'minibus' : kind === 'taxi' ? (look() < 0.4 ? 'taxi' : 'taxiPrivate') : route.streamDeck ? 'car' : banpoTrafficBody(look());
@@ -1427,9 +1428,9 @@ export function createTraffic(K, roadsInfo, n = 160, areaBox = null) {
     const [width, , length] = vehicleSize(body), hw = width / 2, hl = length / 2;
     const at = typeof t === 'function' ? t(hl) : t;
     if (at === null) return null;
-    const car = { route, t: at, speed, v: speed, cruise: speed, kind, body, color, hl, hw, lat: 0, latT: 0, stun: 0, wait: 0, plateSeed: cars.length + 1 };
+    const car = { route, t: at, speed, v: speed, cruise: speed, kind, body, color, junction, hl, hw, lat: 0, latT: 0, stun: 0, wait: 0, plateSeed: cars.length + 1 };
     cars.push(car);
-    counts[kind === 'bus' ? 'cityBuses' : kind === 'minibus' ? 'villageBuses' : kind === 'taxi' ? 'taxis' : 'cars']++;
+    counts[countKey(kind)]++;
     if (junction) counts.junctionVehicles++;
     return car;
   }
@@ -1552,7 +1553,33 @@ export function createTraffic(K, roadsInfo, n = 160, areaBox = null) {
     for (const o of n.boxes || []) if (o.ref !== 'walker' && (x - o.x) ** 2 + (z - o.z) ** 2 < R2) return true;
     return false;
   };
-  const api = { update, counts, onHonk: null, get near() { return lastNear; }, cars };
+  // Only boxes in interaction range need a boarding pose. These use storey
+  // height, as in the drive world, even on the crossing over the stream.
+  function nearby(player, visit) {
+    for (const box of lastNear) {
+      const {x,z,sh,ch,hl,hw,ref:c} = box;
+      if (Math.abs(x-player.x)>hl+4 || Math.abs(z-player.z)>hl+4) continue;
+      const target = box.boarding ??= { trafficCar:c, kind:c.body, color:c.color, plateSeed:c.plateSeed,
+        spec:{L:hl*2,W:hw*2}, pos:{x,y:0,z} };
+      target.pos.x=x; target.pos.z=z;
+      target.pos.y=c.route.streamDeck ? streamAsphalt(x,z)-relief(x,z) : .03;
+      target.heading=Math.atan2(sh,ch);
+      visit(target);
+    }
+  }
+  // Drop the collider immediately, before the first driven physics step.
+  // update() compacts the shared paint, trim, wheel and shadow batches.
+  function takeCar(c) {
+    const i = cars.indexOf(c);
+    if (i < 0) return false;
+    cars.splice(i,1);
+    const j = lastNear.indexOf(c.box);
+    if (j >= 0) lastNear.splice(j,1);
+    counts[countKey(c.kind)]--;
+    if (c.junction) counts.junctionVehicles--;
+    return true;
+  }
+  const api = { update, counts, onHonk: null, get near() { return lastNear; }, cars, nearby, takeCar };
   function update(dt, camera, near) {
     deck?.update(camera);
     counts.moving = counts.visibleMoving = 0;

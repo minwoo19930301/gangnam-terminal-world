@@ -27,6 +27,18 @@
 #settings fieldset input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
 #settings fieldset span { display:flex; align-items:center; justify-content:center; gap:6px;
   padding:11px 0; border-radius:10px; color:#ccd5e0; font-size:13px; background:#ffffff09; border:1px solid #ffffff1c; }
+#settings #mode-info { margin:7px 0 0; line-height:1.45; color:#b9c9d9; font-size:12px; font-weight:500; }
+#settings .play-mode span { flex-direction:column; padding:8px 0; }
+#settings .mode-field { margin-bottom:15px; }
+@media(max-height:780px) {
+  #settings { padding-block:15px; }
+  #settings fieldset, #settings header, #settings .sound-row, #settings #settings-map { margin-bottom:12px; }
+  #settings fieldset span { padding-block:7px; }
+  #settings fieldset legend { margin-bottom:6px; }
+  #settings .play-mode span { flex-direction:row; gap:4px; }
+  #settings .play-mode svg { width:17px; height:17px; }
+}
+@media(max-width:390px) { #settings .play-mode svg { display:none; } }
 #settings .time-mode span { flex-direction:column; }
 #settings fieldset label:hover span { background:#ffffff14; }
 #settings fieldset input:checked + span { color:var(--highlight); background:#ff9e431a; border-color:#ffae63; }

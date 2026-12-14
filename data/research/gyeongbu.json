@@ -1,4 +1,5 @@
 {
+  "1F_진입동선_보정": "게임 내 충돌 점검에 따른 추정 보정. 유니클로 옆 본관 출입구와 안쪽 유리문을 정렬하고 안내대 및 발권기를 동선 바깥으로 옮김. 부속상가 52호는 화장실 복도 u229~232를 침범하지 않게 조정. 안내 사인 및 유도선은 게임용이며 현장 실측 아님.",
   "flower_market_ceramic_shelf_20261214": {
     "market": "https://mediahub.seoul.go.kr/archives/1139258",
     "reference": "refs/interior/gb_flower/08_vase_supplies_shelves.jpg",
@@ -136,7 +137,7 @@
     "운영사": "https://exterminal.co.kr/floor.asp",
     "승차층안내": "https://exterminal.co.kr/take.asp",
     "승차홈": "운영사 페이지의 현행 안내(https://exterminal.co.kr/include/take_261106.html)에 있는 1~36번 표를 대조. 행선지 표기에서 8·12·15·17·21·22·26번 누락 보완. 작은 명판에는 대표 행선지를 사용. 37번 이상은 이 운영사 출발 승차홈 표의 확인 범위 밖.",
-    "1F부스": "기존 사진 판독의 무인발권기 5대를 Blender 모델로 교체. 기존 부스가 다이소 GATE1 계단 상부와 겹쳐 본관 로컬 좌표 u166 v22.6로 이동. 사진상 같은 대합실 안에서 계단 폭을 보전하는 재구성이며 실측 위치·기기 제조사 치수는 미확인.",
+    "1F부스": "기존 사진 판독의 무인발권기 5대를 Blender 모델로 교체. 기존 부스가 다이소 GATE1 계단 상부와 겹쳐 본관 로컬 좌표 u167 v22.95로 이동. 사진상 같은 대합실 안에서 계단 폭을 보전하는 재구성이며 실측 위치·기기 제조사 치수는 미확인.",
     "층사진": {
       "2F": [
         "https://exterminal.co.kr/images/n_floor02.jpg",

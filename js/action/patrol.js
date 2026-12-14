@@ -77,7 +77,7 @@ function approaches(roads, at) {
   return options.sort((a,b) => a.score-b.score);
 }
 
-export function createPatrol({ scene, player, phys, relief, osm, traffic, parked, camera, driveSys }) {
+export function createPatrol({ scene, player, phys, relief, osm, traffic, parked, camera, driveSys, onContact, canStrike }) {
   const group = new THREE.Group();
   group.name = '현장 출동';
   group.visible = false;
@@ -181,7 +181,7 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     officer ??= createOfficer(group);
     person.yaw = Math.atan2(player.x-person.x,player.z-person.z);
     person.speed = person.phase = person.retry = 0;
-    person.path = [];
+    Object.assign(person, {path:[], alive:true, height:1.8, hp:100, down:0, fall:0, swing:0, readyAt:age+.5});
     return true;
   }
   // Probe the whole step, including the middle of diagonal grid edges.
@@ -259,8 +259,35 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     return p.path[0];
   }
 
+  function react(amount) {
+    if (!person?.alive || person.down || !(amount>0)) return;
+    person.hp = Math.max(0,person.hp-amount);
+    if (person.hp) return;
+    Object.assign(person,{down:3,alive:false,speed:0,swing:0});
+    state = 'down';
+  }
+
+  // Check the floor and intervening walls again at contact. Stepping
+  // away during the animation, or entering a car, cancels the hit.
+  function encounter(p,dt,occupied) {
+    if (!onContact || occupied || (canStrike && !canStrike())) { p.swing=0; return; }
+    const close = () => distance(p,player)<1.65 && Math.abs(p.y-player.y)<.52 &&
+      Math.cos(Math.atan2(player.x-p.x,player.z-p.z)-p.yaw)>.65 && !!trace(p,player,Infinity,0);
+    if (!p.swing && (age<p.readyAt || !close())) return;
+    const phase = p.swing + dt/.82;
+    if (p.swing<.6 && phase>=.6 && close()) onContact();
+    p.swing = phase>=1 ? 0 : phase;
+    if (!p.swing) p.readyAt = age+.64;
+  }
   function pursue(dt) {
     const p = person, range = distance(player,p);
+    if (p.down) {
+      p.down = Math.max(0,p.down-dt);
+      p.fall = Math.min(1,p.fall+dt/.54);
+      officer.draw(p,relief(p.x,p.z),0);
+      if (!p.down) reset();
+      return;
+    }
     // Once the player boards, stop outside the body instead of trying to
     // route to a point inside the cabin.
     const occupied = cars.find(o=>o.ref?.driven && boxDist(player.x,player.z,o)<.01);
@@ -284,18 +311,27 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
         p.speed = 0;
       }
     }
+    encounter(p,dt,occupied);
     const rise = relief(p.x,p.z);
     officer.draw(p,rise,travel);
     shadows.add(p.x,p.y,p.z,p.surface,p.yaw,.38);
     focus.set(p.x,p.y+rise,p.z);
   }
 
-  function availableCar() { return box && !lane ? car : null; }
+  function availableCar() { return box ? car : null; }
   function takeCar(v) {
     if (!v || availableCar()!==v) return false;
+    if (lane) {
+      v.ph.vx = v.speed = box.speed;
+      v.vel.x = box.sh * box.speed;
+      v.vel.z = box.ch * box.speed;
+      lane = null;
+      if (sendOfficer()) state = 'pursuing';
+    }
     v.patrolLights(age,camera,false);
     scene.add(v.group);
     car = box = null;
+    if (!person) reset();
     return true;
   }
 
@@ -335,7 +371,8 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
           lane = null; box.speed = 0;
           car.controls.brake = 1;
           car.render();
-          if (sendOfficer()) state = 'pursuing';
+          if (!sendOfficer()) return reset();
+          state = 'pursuing';
         }
       }
       shadows.add(box.x,car.pos.y,box.z,null,car.heading,.65,1.3,2.95);
@@ -345,7 +382,7 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     shadows.draw();
   }
   return {
-    notify, update, reset, takeCar,
+    notify, update, reset, takeCar, react,
     get state(){ return state; },
     get car(){ return box; },
     get availableCar(){ return availableCar(); },

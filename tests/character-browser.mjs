@@ -216,20 +216,20 @@ s = await S(page);
 assert.deepEqual(s.errors, []);
 await page.close();
 
-// ---- 3c) the kept view: a building's own area opens in first person, the street brings third person back ----
+// ---- 3c) the kept view: the player's chosen camera follows through interiors and back to the street ----
 page = await open();   // (?view=3 stores the choice in this tab)
 const boot = async q => { await page.goto(`http://127.0.0.1:${port}/index.html?fixedres&${q}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__world?.ready || window.__world?.errors.some(e => e.startsWith('boot')), null, { timeout: 300000 });
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => __world.character.view === 3, null, {timeout:120000});
   return page.evaluate(() => ({ area: window.__world.area, view: window.__world.character.view, kept: sessionStorage.getItem('gtw.view'), errors: window.__world.errors })); };
 let k = await boot('#/famille/1F');
-assert.ok(k.area.startsWith('in:') && k.view === 1 && k.kept === '3', 'first person in a building, the choice kept: ' + JSON.stringify(k));
+assert.ok(k.area.startsWith('in:') && k.view === 3 && k.kept === '3', 'third person in a building, the choice kept: ' + JSON.stringify(k));
 k = await boot('pos=30,0.15,-119.5&yaw=289');
 await page.waitForFunction(() => window.__world.character.view === 3, null, { timeout: 120000 }).catch(() => { });
 k = await page.evaluate(() => ({ area: window.__world.area, view: window.__world.character.view, errors: window.__world.errors }));
 assert.ok(k.area.startsWith('out:') && k.view === 3, 'third person again on the street: ' + JSON.stringify(k));
 assert.deepEqual(k.errors, []);
-console.log('kept view: first person in 파미에 1F, third person again on the street');
+console.log('kept view: third person in 파미에 1F, third person again on the street');
 await page.close();
 
 // ---- 3d) riding an escalator stands -----------------------------------------------------------------------

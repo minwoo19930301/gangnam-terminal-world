@@ -58,7 +58,7 @@ async function pose(s,t,y,yaw,pitch) {
 const round=v=>+v.toFixed(3);
 try {
   const start=point(175.5,22);
-  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?fixedres=1#/famille/1F?p='+[start.x,0,start.z,angle*180/Math.PI].join(','));
+  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?fixedres=1&view=1#/famille/1F?p='+[start.x,0,start.z,angle*180/Math.PI].join(','));
   await page.waitForFunction(()=>window.__world?.ready,null,{timeout:100000});
   await page.locator('#start').click();
   await page.evaluate(()=>{window.__world.setTimeMode('day');document.body.classList.add('shot');});

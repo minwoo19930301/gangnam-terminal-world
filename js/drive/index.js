@@ -29,7 +29,7 @@ const EXIT_KMH = 15;           // getting out above this asks to slow down first
 // carry: the player's car as js/main.js saved it ({x, y, z, heading, kind, color, speed, driving}). It stands in
 // for the parked car of DRIVE_SPOTS when it is in this district; with driving set the player is put straight
 // back in it at that speed (the page was reloaded at a district edge while driving).
-export function createDriving({ THREE, scene, camera, phys, relief, player, osm = null, bounds = null, areaBox = null, spots = DRIVE_SPOTS, parked = [], getResponse = () => null, areaId = 'all', carry = null, notice = () => { }, audio = null, walkFov = camera.fov, onHit = null }) {
+export function createDriving({ THREE, scene, camera, phys, relief, player, osm = null, bounds = null, areaBox = null, spots = DRIVE_SPOTS, parked = [], traffic = null, getResponse = () => null, areaId = 'all', carry = null, notice = () => { }, audio = null, walkFov = camera.fov, onHit = null }) {
   const sys = createDriveWorld(phys, { bounds, blockers: osm ? carBlockers(osm) : [], onHit });
   // only the cars whose spot lies inside the loaded district ([west, north, east, south])
   const here = s => !areaBox || (s.x > areaBox[0] && s.x < areaBox[2] && s.z > areaBox[1] && s.z < areaBox[3]);
@@ -39,7 +39,14 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
   const local = saved.filter(s => (s.indoor ?? null) === indoor && here(s));
   const carried = local[0] === carry ? carry : null;
   const away = saved.filter(s => !local.includes(s)).map(({others, t, ...s}) => ({...s, driving:false, speed:0}));
-  const index = parkingIndex(parked, new Set(saved.map(s => s.sourceId).filter(Boolean)));
+  const taken = new Set(saved.map(s => s.sourceId).filter(Boolean));
+  const index = parkingIndex(parked, taken);
+  // Traffic is seeded per area. Do not respawn a car beside its saved copy
+  // when the player returns to the area where they took it.
+  const trafficId = c => 'traffic:' + areaId + ':' + c.body + ':' + c.plateSeed;
+  if (traffic && taken.size) for (const c of [...traffic.cars]) {
+    if (taken.has(trafficId(c))) traffic.takeCar(c);
+  }
   const cars = [];
   function addCar(s) {
     const kind = Object.hasOwn(CAR_SPECS,s.kind) || ['van','truck','bus','cityBus','minibus'].includes(s.kind) ? s.kind : 'car';
@@ -83,10 +90,25 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     const patrol = getResponse()?.availableCar;
     if (patrol) consider(patrol);
     index.nearby(player, consider);
+    traffic?.nearby(player, consider);
     return best;
+  }
+  function setSpeed(v, speed) {
+    v.ph.vx = v.speed = speed;
+    v.vel.x = Math.sin(v.heading)*speed;
+    v.vel.z = Math.cos(v.heading)*speed;
   }
   function promote(v) {
     if (cars.includes(v)) return v;
+    if (v.trafficCar) {
+      const c = v.trafficCar;
+      if (!traffic?.near.includes(c.box)) return null;
+      const car = addCar({...v.pos, kind:c.body, color:c.color, heading:v.heading,
+        plateSeed:c.plateSeed, sourceId:trafficId(c)});
+      traffic.takeCar(c);
+      setSpeed(car,c.v);
+      return car;
+    }
     if (v.setPromoted) {
       if (v.promoted) return null;
       v.setPromoted(true);
@@ -108,7 +130,7 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     // the boom starts where the walker's eye was, and swings round behind the car
     // The front door of a bus is almost a full vehicle length from the
     // chase view. Start the boom at the rear and blend the walker's view once.
-    const camYaw = quiet || v.spec.L > 6 ? v.heading : Math.atan2(v.pos.x - player.x, v.pos.z - player.z);
+    const camYaw = quiet || v.spec.L > 6 || Math.abs(v.speed) > .35 ? v.heading : Math.atan2(v.pos.x - player.x, v.pos.z - player.z);
     chase.reset(syncView(v), camYaw); CC.reset();
     audio?.start();
     if (!quiet) notice(`운전 · ${keyLabel('forward')} 가속 · ${keyLabel('back')} 브레이크/후진 · ${keyLabel('left')}/${keyLabel('right')} 핸들 · ${keyLabel('handbrake')} 핸드브레이크 · ${keyLabel('car')} 내리기`);
@@ -271,6 +293,7 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
   function prompt() {
     const F = keyLabel('car');
     if (st.car) return st.autoStop ? `${F} · 멈추는 중…` : Math.abs(st.car.speed) * 3.6 > EXIT_KMH ? '' : `${F} · 내리기`;
+    if (st.near?.trafficCar || st.near?.patrol && getResponse()?.car?.ref === st.near && getResponse().car.speed > 0) return `${F} · 차량 빼앗기`;
     return st.near ? `${F} · 타기` : '';
   }
   // back in the carried car, rolling at the speed it had when the page reloaded (js/main.js calls this once the
@@ -281,7 +304,7 @@ export function createDriving({ THREE, scene, camera, phys, relief, player, osm 
     player.x = v.pos.x; player.z = v.pos.z; player.y = v.pos.y;
     enter(v, true);
     const sp = Math.max(-11, Math.min(60, +carried.speed || 0));
-    v.ph.vx = sp; v.speed = sp; st.resumed = { speed: sp, x: v.pos.x, z: v.pos.z };
+    setSpeed(v, sp); st.resumed = { speed: sp, x: v.pos.x, z: v.pos.z };
     if (Math.abs(sp) > 0.3) v.controls.brake = 0, v.controls.handbrake = false;
     return true;
   }

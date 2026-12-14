@@ -7,6 +7,10 @@ import { WEATHERS, WEATHER_LABEL } from './weather/state.js';
 const rays = '<path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>';
 const horizon = '<path d="M2 17h20M5 21h14M3 12h1m16 0h1M6 7l1 1m10 0 1-1M7 17a5 5 0 0 1 10 0"/>';
 const icons = {
+  explore:'<path d="m3 11 18-8-8 18-2-8z"/>',
+  1:'<path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/>',
+  3:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/>',
+  gta:'<path d="M4 9h16l2 8a2 2 0 0 1-3 2l-4-4H9l-4 4a2 2 0 0 1-3-2l2-8ZM6 12h4m-2-2v4m7-2h.1m2.9 0h.1M8 9l2-4h4l2 4"/>',
   live: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
   sunrise: horizon + '<path d="M12 9V2M9 5l3-3 3 3"/>',
   day: '<circle cx="12" cy="12" r="5"/>' + rays,
@@ -20,7 +24,7 @@ const icons = {
 const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[id]}</svg>`;
 const timeLabels = { live:'실시간', sunrise:'아침', day:'낮', sunset:'노을', night:'밤' };
 
-export function createSettings({ daylight, weather, sound, setTimeMode, setWeather, pause, resume, map, refreshKeys }) {
+export function createSettings({ daylight, weather, sound, setTimeMode, setWeather, getMode, setMode, pause, resume, map, refreshKeys }) {
   const dialog = document.getElementById('settings');
   const volume = dialog.querySelector('input[type=range]');
   const mute = dialog.querySelector('#settings-mute');
@@ -33,9 +37,22 @@ export function createSettings({ daylight, weather, sound, setTimeMode, setWeath
     </label>`).join('');
     row.onchange = e => { action(e.target.value); sync(); };
   }
+  const descriptions = {
+    explore: () => `자유 비행 · ${keyLabel('up')} 상승 · ${keyLabel('down')} 하강 · ${keyLabel('fly')} 착지`,
+    1: () => '내 눈높이에서 좁은 매장과 실내를 둘러봅니다.',
+    3: () => '기본 모드 · 캐릭터 뒤에서 주변을 둘러봅니다.',
+    gta: () => '자유 행동 · 경찰이 출동하고 추격합니다.',
+  };
+  choices('play-mode', ['explore','1','3','gta'], {explore:'맵 탐방',1:'1인칭',3:'3인칭',gta:'GTA'}, async mode => {
+    await setMode(mode);
+    if (dialog.open) sync();
+  });
   choices('time-mode', timeModes, timeLabels, setTimeMode);
   choices('weather-mode', WEATHERS, WEATHER_LABEL, setWeather);
   function sync() {
+    const mode = getMode();
+    dialog.querySelector(`[name=play-mode][value="${mode}"]`).checked = true;
+    dialog.querySelector('#mode-info').textContent = descriptions[mode]();
     dialog.querySelector(`[name=time-mode][value="${daylight.state.mode}"]`).checked = true;
     dialog.querySelector(`[name=weather-mode][value="${weather.state.name}"]`).checked = true;
     clock.textContent = daylight.state.clock;

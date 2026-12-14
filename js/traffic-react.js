@@ -16,7 +16,7 @@ export const REACT_R = 70;            // metres from the player within which car
 export const DECEL = 5;               // m/s² a reacting car brakes at (a firm stop)
 export const ACCEL = 2.2;             // m/s² pulling away
 const GAP = 2;                        // metres left between the nose and the box in front
-const LANE = 3.2;                     // a lane change, metres to the left
+const LANE = 3.2;                     // default lane change in metres, positive to the left
 const PASS_WAIT = 3;                  // seconds behind a standing box before going round it
 export const STUN = 3.5;              // seconds a car that was hit stays put
 
@@ -72,12 +72,13 @@ export function reactCar(c, boxes, dt) {
     if (hit) {
       const room = hit.s - c.hl - GAP;
       want = Math.min(want, room <= 0 ? 0 : Math.sqrt(2 * DECEL * room));
-      // waiting behind something that does not move: honk, then go round it on the left
+      // waiting behind something that does not move: honk, then use the next open lane
       // (a car held at a red light, cruise 0, just waits: it neither honks nor pulls out)
       if (c.cruise > 0 && c.v < 0.4 && (hit.o.speed ?? 0) < 0.5) {
         c.wait += dt;
         if (c.wait > 1.2 && !c.honked) { c.honked = true; event = 'honk'; }
-        if (c.wait > (hit.o.patience ?? PASS_WAIT) && c.latT === 0 && !gapAhead(c, boxes, c.lat + LANE, c.hl + 12)) c.latT = c.lat + LANE;
+        const pass = c.route.passOffset ?? LANE;
+        if (c.wait > (hit.o.patience ?? PASS_WAIT) && c.latT === 0 && c.lat === 0 && !gapAhead(c, boxes, pass, c.hl + 12)) c.latT = pass;
       } else c.wait = 0;
     } else {
       c.wait = 0; c.honked = false;

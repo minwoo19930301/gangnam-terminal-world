@@ -13,7 +13,11 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
   const label = hud.querySelector('b'), count = hud.querySelector('strong'), icon = hud.querySelector('img');
   const audio = createActionSound(sound);
   const W = createLoadout(audio);
-  const { cast } = createActionWorld(world);
+  const { cast } = createActionWorld({...world,response});
+  function react(actor, amount) {
+    if (actor === response.officer) response.react(amount);
+    else world.pedestrians?.react(actor,amount);
+  }
   const normal = camera.fov;
   const rig = { distance: 4, side: .55, up: 1.72 };
   const damp = (a,b,k,dt) => a + (b-a) * (1-Math.exp(-k*dt));
@@ -129,9 +133,9 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
       start.set(player.x,player.y+world.relief(player.x,player.z)+1.22,player.z);
       const hit = cast(start,forward,1.55);
       if (hit.walker) {
-        world.pedestrians.react(hit.walker,35);
+        react(hit.walker,35);
         hitTime = .15;
-        audio.panic(world.pedestrians.scatter(player));
+        audio.panic(world.pedestrians?.scatter(player));
         response.notify();
       }
       return;
@@ -148,7 +152,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
         const hit = cast(from,heading,len);
         if (hit.hit) {
           audio.burst();
-          if (hit.walker) { world.pedestrians.react(hit.walker,100); hitTime = .19; }
+          if (hit.walker) { react(hit.walker,100); hitTime = .19; }
         }
         return hit;
       });
@@ -167,7 +171,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
       if (i%3 === 0) fx.tracer(start,hit.point);
       if (hit.walker) {
         hitTime = .19;
-        world.pedestrians.react(hit.walker,d.damage*falloff(d,hit.dist));
+        react(hit.walker,d.damage*falloff(d,hit.dist));
       } else if (hit.hit) fx.impact(hit.point);
     }
     audio.panic(world.pedestrians?.scatter(player));
@@ -189,6 +193,7 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
   }
   return {
     press, step, render, release,
+    reset() { release(); equip(0); },
     mouseMove(dx,dy) {
       if (!wheel?.open) return false;
       wheel.move(dx,dy);

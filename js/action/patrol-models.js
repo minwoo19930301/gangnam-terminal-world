@@ -2,6 +2,7 @@
 // and uniform are local variants, never edits to the shared meshes or atlas.
 import * as THREE from 'three';
 import { crowdBatch, prepareCrowdRun } from '../crowd.js';
+import { BONE_INDEX, REST } from '../character/rig.js';
 import { createDriverFigure } from '../drive/driver.js';
 
 function lamp(parent, shape, color, x, y, z, opt={}) {
@@ -100,40 +101,94 @@ export function markCar(car) {
   return car.patrolLights;
 }
 
-// Add a peaked cap to this batch only. It follows the existing head bone in
-// every clip, including the run and the idle turn.
-function addCap(geometry) {
-  const pieces = [
-    new THREE.CylinderGeometry(.098,.113,.084,16).scale(1,1,1.22).translate(0,1.747,-.006),
-    new THREE.CylinderGeometry(.090,.090,.012,16).scale(1,1,.79).translate(0,1.705,.093),
-    new THREE.BoxGeometry(.036,.029,.014).translate(0,1.746,.125),
-  ];
+// Attach these accents to this officer's own head and hand bones. Use the
+// accent channel (6), leaving the eye shader (7) and shopping bags untouched.
+function addAccessories(geometry) {
+  const pieces = [], add = (g,tint,bone = BONE_INDEX.head) => pieces.push({ g, tint, bone });
+  add(new THREE.CylinderGeometry(.11,.104,.067,24).scale(1,1,1.18).translate(0,1.766,-.007),.12);
+  add(new THREE.CylinderGeometry(.104,.106,.03,24).scale(1,1,1.2).translate(0,1.725,-.006),0);
+  add(new THREE.CylinderGeometry(.094,.094,.011,24).scale(1,1,.79).rotateX(.1).translate(0,1.715,.11),0);
+  add(new THREE.CylinderGeometry(.108,.108,.006,24).scale(1,1,1.19).translate(0,1.733,-.006),1);
+  add(new THREE.OctahedronGeometry(.024).scale(.9,1,.33).translate(0,1.762,.122),1);
+
+  // One simple rounded game prop. It shares all walk, run and fall poses.
+  const prop = (g,tint) => add(g.rotateX(-.54).translate(-.198,.822,.008),tint,BONE_INDEX.handR);
+  prop(new THREE.CapsuleGeometry(.023,.48,4,12).translate(0,-.16,0),0);
+  prop(new THREE.CylinderGeometry(.024,.024,.016,12).translate(0,-.36,0),.42);
   const base = geometry.attributes.position.count;
-  const count = pieces.reduce((n,g)=>n+g.attributes.position.count,base);
-  const old = geometry.index.array, indices = Array.from(old);
-  const attrs = ['position','normal','uv','skinIndex','skinWeight','role'];
-  for (const key of attrs) {
-    const a = geometry.attributes[key], array = new a.array.constructor(count*a.itemSize);
+  const count = pieces.reduce((n,{g})=>n+g.attributes.position.count,base);
+  const indices = Array.from(geometry.index.array);
+  // All per-vertex buffers must grow together, including the newer baked
+  // localShade. A short buffer makes WebGL discard the whole instanced draw.
+  for (const [key,a] of Object.entries(geometry.attributes)) {
+    if (a.isInstancedBufferAttribute) continue;
+    const array = new a.array.constructor(count*a.itemSize);
     array.set(a.array);
     geometry.setAttribute(key,new THREE.BufferAttribute(array,a.itemSize,a.normalized));
   }
   const a = geometry.attributes;
+  // The crowd's relaxed hand has straight fingers. Curl just the right
+  // fingertips in the local copy so they follow the prop through the arc.
+  for (let i=0; i<base; i++) {
+    if (a.skinIndex.getX(i)!==BONE_INDEX.handR || a.role.getX(i)!==1) continue;
+    const x=a.position.getX(i), y=a.position.getY(i), z=a.position.getZ(i);
+    const t=THREE.MathUtils.smoothstep(.857-y,0,.119);
+    const angle=t*Math.PI, r=.029+THREE.MathUtils.clamp(-x-.212,-.008,.009);
+    const mix=THREE.MathUtils.smoothstep(t,0,.32);
+    a.position.setXYZ(i, x+(-.196-r*Math.cos(angle)-x)*mix, y+(.809-r*Math.sin(angle)-y)*mix, z*(1-.25*t));
+  }
   let start = base;
-  for (const [j,g] of pieces.entries()) {
-    for (let k=0;k<g.attributes.position.count;k++) {
-      a.position.copyAt(start+k,g.attributes.position,k);
-      const n = g.attributes.normal;
-      a.normal.setXYZ(start+k,n.getX(k),n.getY(k),n.getZ(k));
-      a.skinIndex.setX(start+k,5);
+  for (const {g,tint,bone} of pieces) {
+    const {position,normal} = g.attributes;
+    for (let k=0;k<position.count;k++) {
+      a.position.copyAt(start+k,position,k);
+      a.normal.setXYZ(start+k,normal.getX(k),normal.getY(k),normal.getZ(k));
+      a.skinIndex.setX(start+k,bone);
       a.skinWeight.setX(start+k,1);
-      a.role.setX(start+k,7);
-      a.uv.setX(start+k,j===2 ? 1 : 0);
+      a.localShade?.setX(start+k,1);
+      a.role.setX(start+k,6);
+      a.uv.setX(start+k,tint);
     }
-    for (const n of g.index.array) indices.push(start+n);
-    start += g.attributes.position.count;
+    if (g.index) for (const n of g.index.array) indices.push(start+n);
+    else for (let n=0;n<position.count;n++) indices.push(start+n);
+    start += position.count;
     g.dispose();
   }
   geometry.setIndex(indices);
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+}
+
+// Blend one articulated gesture over the captured clip. Rotations are in
+// bind space, chained from the moving shoulder. The shared crowd atlas stays
+// read-only, and the rest of the body retains its original footwork.
+function gesture() {
+  const arm = { value:[new THREE.Matrix4(),new THREE.Matrix4(),new THREE.Matrix4()] };
+  const weight = { value:0 };
+  const angles = new THREE.Euler(), pivot = new THREE.Vector3();
+  function joint(i,rest,x,y,z) {
+    const m = arm.value[i];
+    m.makeRotationFromEuler(angles.set(x,y,z));
+    m.setPosition(pivot.copy(rest).applyMatrix4(m).negate().add(rest));
+    if (i) m.premultiply(arm.value[i-1]);
+  }
+  function pose(t,fall) {
+    const ease = THREE.MathUtils.smoothstep;
+    weight.value = ease(t,0,.22)*(1-ease(t,.81,1));
+    if (fall) {
+      weight.value = ease(fall,0,.65);
+      joint(0,REST.upperarmR,.05,0,-.66);
+      joint(1,REST.forearmR,-.04,0,-.31);
+      joint(2,REST.handR,.56,0,0);
+      return;
+    }
+    if (!weight.value) return;
+    const arc = ease(t,.29,.6), release = ease(t,.63,1);
+    joint(0,REST.upperarmR,-.48-1.1*arc+.94*release,-.52+.94*arc,-.78+.60*arc);
+    joint(1,REST.forearmR,-1.55+1.26*arc-.24*release,0,.16);
+    joint(2,REST.handR,.62*arc,.16,0);
+  }
+  return {arm,weight,pose};
 }
 
 export function createOfficer(group) {
@@ -142,7 +197,8 @@ export function createOfficer(group) {
   mesh.frustumCulled = false;
   mesh.userData.dynamic = true;
   batch.dress(0,17,{shirt:0x19294c,pants:0x18253c});
-  addCap(mesh.geometry);
+  addAccessories(mesh.geometry);
+  const motion = gesture();
   const original = mesh.material;
   mesh.material = original.clone();
   mesh.material.defines = {...original.defines};
@@ -156,19 +212,47 @@ export function createOfficer(group) {
   mesh.material.onBeforeCompile = s => {
     original.onBeforeCompile(s);
     s.uniforms.uniformLabel = {value:badge};
+    s.uniforms.patrolArm = motion.arm;
+    s.uniforms.patrolBlend = motion.weight;
+    s.vertexShader = s.vertexShader.replace('mat4 crowdSkin(float frame) {',`
+      uniform mat4 patrolArm[3];
+      uniform float patrolBlend;
+      mat4 patrolBone(float bone, float frame) {
+        mat4 captured = crowdBone(bone,frame);
+        int joint = int(bone) - ${BONE_INDEX.upperarmR};
+        if (patrolBlend > .0 && joint >= 0 && joint < 3) {
+          mat4 pose = crowdBone(${BONE_INDEX.clavR}.0,frame) * patrolArm[joint];
+          return captured * (1.-patrolBlend) + pose * patrolBlend;
+        }
+        return captured;
+      }
+      mat4 crowdSkin(float frame) {
+    `).replaceAll('crowdBone(skinIndex.', 'patrolBone(skinIndex.');
     s.vertexShader = 'varying vec4 outfit;\n'+s.vertexShader.replace('#include <project_vertex>',`
-      outfit = vec4(position, role);
-      if (peopleRole == 7 || peopleRole == 5) {
+      int jointIndex = int(skinIndex.x);
+      bool sleeve = jointIndex == ${BONE_INDEX.upperarmR} || jointIndex == ${BONE_INDEX.forearmR}
+                 || jointIndex == ${BONE_INDEX.upperarmL} || jointIndex == ${BONE_INDEX.forearmL};
+      outfit = vec4(position, sleeve && peopleRole == 3 ? -1. : role);
+      if (peopleRole == 6 || peopleRole == 5) {
         vPeopleGrey = -1.;
-        vPeopleTint = peopleRole == 7 && uv.x>.5 ? vec3(1.,.67,.08) : vec3(.009,.018,.049);
+        vPeopleTint = peopleRole == 5 ? vec3(.014,.021,.037) :
+          uv.x>.75 ? vec3(1.,.67,.08) : uv.x>.25 ? vec3(.45,.56,.63) :
+          uv.x>.06 ? vec3(.029,.057,.11) : vec3(.012,.02,.038);
       }
       #include <project_vertex>`);
     s.fragmentShader = 'varying vec4 outfit; uniform sampler2D uniformLabel;\n' + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        if (abs(outfit.w-3.)<.25 && abs(outfit.x)<.182 && outfit.y>1.065 && outfit.y<1.465) {
-          vec3 fabric = vec3(.73,.94,.033);
-          if (abs(outfit.y-1.185)<.023 || abs(outfit.y-1.127)<.014) fabric = vec3(.84,.93,.94);
-          if (abs(outfit.y-1.334)<.065) {
+        float ax = abs(outfit.x);
+        vec3 tape = vec3(.82,.92,.98);
+        if (outfit.w < -.8 && abs(outfit.y-1.31)<.032) {
+          diffuseColor.rgb = abs(outfit.y-1.31)<.014 ? tape : vec3(.012,.024,.085);
+        }
+        if (abs(outfit.w-3.)<.75 && outfit.y>1.05 && outfit.y<1.484) {
+          vec3 fabric = vec3(.665,.92,.046);
+          if (outfit.y>1.35 && ax<.85*(outfit.y-1.35)) fabric = vec3(.012,.024,.085);
+          if (abs(outfit.y-1.185)<.022 || abs(outfit.y-1.127)<.012) fabric = tape;
+          if (ax<.006 || abs(outfit.y-1.06)<.006) fabric = vec3(.024,.036,.053);
+          if (abs(outfit.y-1.334)<.055 && ax<.131) {
             vec2 uvTag = vec2(.5+sign(outfit.z)*outfit.x*3.45,.5+(outfit.y-1.334)*9.2);
             float ink = all(lessThan(abs(uvTag-.5),vec2(.5))) ? texture2D(uniformLabel,uvTag).a : .0;
             fabric = mix(vec3(.005,.021,.071),vec3(1.),ink);
@@ -177,21 +261,26 @@ export function createOfficer(group) {
         }`);
   };
   group.add(mesh);
-  const matrix = new THREE.Matrix4(), stride = batch.model.speed * batch.model.clips.walk.duration;
+  const matrix = new THREE.Matrix4(), tip = new THREE.Matrix4(), stride = batch.model.speed * batch.model.clips.walk.duration;
   let run;
   prepareCrowdRun(THREE).then(clip => { run = clip; });
-  return { mesh, draw(p,rise,travel) {
+  return { mesh, draw(p,rise=0,travel=0) {
     // Keep the footfalls tied to actual travel, even around a tight corner.
+    const fall = THREE.MathUtils.smoothstep(p.fall || 0,0,1);
+    if (fall) travel = 0;
+    motion.pose(p.swing || 0,fall);
     const running = run && p.speed > 2.6;
-    p.phase = (p.phase + travel / (running ? run.stride : stride)) % 1;
+    p.phase = ((p.phase ?? 0) + travel / (running ? run.stride : stride)) % 1;
     p.clip = !travel ? 'idle' : running ? 'run' : 'walk';
     if (p.clip === 'run') {
       batch.anim.setXYZW(0,run.start * 100 + run.frames,0,p.phase,0);
       batch.anim.needsUpdate = true;
     } else if (travel) batch.play(0,'walk',p.phase,0);
-    else batch.play(0,'idle',.23);
+    else batch.play(0,'idle',.23,fall ? 0 : 1);
     mesh.visible = true;
-    matrix.makeRotationY(p.yaw).setPosition(p.x,p.y+rise+(travel ? .02 : .007),p.z);
+    matrix.makeRotationY(p.yaw);
+    if (fall) matrix.multiply(tip.makeRotationX(-fall*Math.PI/2));
+    matrix.setPosition(p.x,p.y+rise+(travel ? .02 : .007)+.18*fall,p.z);
     mesh.setMatrixAt(0,matrix);
     mesh.instanceMatrix.needsUpdate = true;
   }};

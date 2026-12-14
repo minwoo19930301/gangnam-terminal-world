@@ -14,7 +14,7 @@ const logs = [];
 page.on('console', m => { if (m.type() === 'error') logs.push(m.text()); });
 page.on('pageerror', e => logs.push('pageerror ' + e.message));
 const start = [29, 0.15, -116.5];
-await page.goto(`http://127.0.0.1:${port}/index.html?pos=${start.join(',')}&yaw=0&fixedres`, { waitUntil: 'load' });
+await page.goto(`http://127.0.0.1:${port}/index.html?view=1&pos=${start.join(',')}&yaw=0&fixedres`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__world?.ready || window.__world?.errors.some(e => e.startsWith('boot')), null, { timeout: 240000 });
 await page.evaluate(night => window.__world.setTimeMode(night ? 'night' : 'day'), A.includes('--night'));
 const W = () => page.evaluate(() => {

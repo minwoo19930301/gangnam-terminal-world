@@ -26,7 +26,7 @@ try {
   assert.ok(await page.evaluate(() => !document.pointerLockElement && !__world.character.arcade.aiming));
   if (process.argv[2]) await page.screenshot({path:process.argv[2]});
   const before = await state();
-  assert.deepEqual(await settings.locator(':checked').evaluateAll(fields=>fields.map(el=>el.value)),['night','rain']);
+  assert.deepEqual(await settings.locator(':checked').evaluateAll(fields=>fields.map(el=>el.value)),['gta','night','rain']);
   await page.keyboard.down('w');
   await page.keyboard.press('v');
   await page.keyboard.press('m');

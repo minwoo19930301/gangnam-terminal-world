@@ -27,7 +27,7 @@ const DEFAULT_KEYS = [
   { id: 'down', codes: ['KeyC', 'ControlLeft'], label: 'C', ctx: ['fly'], text: '비행 하강' },
   { id: 'handbrake', codes: ['Space'], label: 'Space', ctx: ['drive'], text: '핸드브레이크' },
   // on foot
-  { id: 'car', codes: ['KeyF'], label: 'F', ctx: PLAY, text: '차 타기/내리기' },
+  { id: 'car', codes: ['KeyF'], label: 'F', ctx: PLAY, text: '차 타기/내리기 · 주행 차량 빼앗기' },
   { id: 'fly', codes: ['KeyG'], label: 'G', ctx: FOOT, text: '비행 모드' },
   { id: 'interact', codes: ['KeyE'], label: 'E', ctx: FOOT, text: '상호작용 (엘리베이터·상점)' },
   { id: 'respawn', codes: ['KeyR'], label: 'R', ctx: ['walk', 'fly'], text: '처음 위치' },
@@ -116,7 +116,7 @@ function makeHelp() {
   return [
     ['걷기', [[movementLabel(), '이동'], ['마우스', '시점'], [L('run'), '달리기'], [L('jump'), '점프'], [L('interact'), '엘리베이터/상호작용'], [L('map'), '지도(클릭해서 순간이동)'], [`${L('zoomIn')} ${L('zoomOut')}`, '지도 확대/축소'], [L('respawn'), '처음 위치']]],
     ['비행', [[L('fly'), '비행 모드 켜기/끄기'], [`${L('up')}/${L('down')}`, '위/아래'], [L('run'), '빠르게']]],
-    ['차', [[L('car'), '차 옆에서 타기, 다시 누르면 내리기'], [L('forward'), '가속'], [L('back'), '브레이크/후진'], [`${L('left')}/${L('right')}`, '핸들'], [L('handbrake'), '핸드브레이크'], ['마우스', '카메라']]],
+    ['차', [[L('car'), '차 옆에서 타기 · 주행 차량 빼앗기 · 다시 누르면 내리기'], [L('forward'), '가속'], [L('back'), '브레이크/후진'], [`${L('left')}/${L('right')}`, '핸들'], [L('handbrake'), '핸드브레이크'], ['마우스', '카메라']]],
     ['상점', [[L('interact'), '상점에서 상품 보기'], [L('shopPick'), '상품 선택'], [L('shopBuy'), '구매'], [L('shopClose'), '닫기']]],
     ['GTA', [[L('weapon'), '길게 눌러 선택 · 짧게 눌러 꺼내기/넣기'], [L('unarmed'), '맨손'], [`${select} / 휠`, '무기 전환'], [L('aim'), '조준'], [L('fire'), '발사'], [L('reload'), '재장전']]],
     ['화면·소리', [[L('settings'), '게임 설정'], [L('night'), '밤/낮'], [L('live'), '서울 실시간'], [L('weather'), '날씨(맑음/비/눈)'], [L('view'), '1인칭/3인칭/GTA 모드'], [L('mute'), '소리 끄기/켜기'], [`${L('volDown')} ${L('volUp')}`, '음량 (소리는 첫 키나 클릭 뒤에 나요)'], [L('help'), '도움말']]],

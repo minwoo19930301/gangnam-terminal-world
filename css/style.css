@@ -3,6 +3,7 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #9cc4e8; font-family: "Noto Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif; color: var(--fg); -webkit-user-select: none; user-select: none; touch-action: none; }
 #app { position: fixed; inset: 0; }
 canvas { display: block; }
+canvas.game-look { cursor: none; }
 .hidden { display: none !important; }
 #hud { position: fixed; left: 14px; top: 14px; background: var(--panel); padding: 10px 14px; border-radius: 10px; max-width: min(420px, calc(100vw - 260px)); pointer-events: none; }
 #zone { font-size: 19px; font-weight: 700; line-height: 1.3; }
@@ -38,12 +39,16 @@ canvas { display: block; }
 .map-list { width: 240px; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
 .map-list button { background: #2b2f36; color: #fff; border: 0; border-radius: 6px; padding: 6px 8px; text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
 #start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8, 12, 20, 0.55); z-index: 30; padding: 16px; }
-#start .card { background: rgba(255, 255, 255, 0.96); color: #1b1f24; max-width: 560px; border-radius: 16px; padding: 24px 28px; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+#start .card { max-height:100%; overflow-y:auto; touch-action:pan-y; background: rgba(255, 255, 255, 0.96); color: #1b1f24; max-width: 560px; border-radius: 16px; padding: 24px 28px; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
 #start h1 { margin: 0 0 10px; font-size: 26px; }
 #start p { line-height: 1.6; margin: 8px 0; }
 #start .small { font-size: 13px; color: #555; }
 #start .keys { font-size: 13px; color: #333; background: #f1f2f4; padding: 8px 10px; border-radius: 8px; }
-#start button { margin-top: 10px; background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 12px 22px; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
+#start .entry-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:16px; }
+#start-explore { padding:11px 16px; border:1px solid #c4cdd4; background:#f2f5f7; color:#233342;
+  text-decoration:none; font-weight:700; font-size:15px; border-radius:10px; }
+#start-explore:hover, #start-explore:focus-visible { background:#e0e9ef; border-color:#90a7bc; }
+#start button { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 12px 22px; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
 #loading { position: fixed; inset: 0; background: #0e1420; display: flex; align-items: center; justify-content: center; z-index: 40; font-size: 15px; }
 #loading-box { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 #loading-bar { width: min(240px, 60vw); height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
@@ -114,5 +119,17 @@ body.night #minimap { filter: brightness(0.8); }
   font-size:13px; font-weight:700; pointer-events:none; }
 #response svg { width:17px; height:17px; fill:#fff; }
 #response i { width:15px; height:6px; border-radius:3px; background:linear-gradient(90deg,#ff5264 48%,#83baff 52%); }
-.gt-map-open #response, .action-choosing #response { visibility:hidden; }
+.gt-map-open #response, .action-choosing #response, .gt-map-open #stamina, .action-choosing #stamina { visibility:hidden; }
+#stamina { position:fixed; right:26px; bottom:156px; background:#11151ce6; color:#fff; padding:6px 11px;
+  border-radius:6px; font-size:12px; font-weight:700; pointer-events:none; z-index:5; }
+#health { width:98px; height:14px; margin-left:8px; vertical-align:middle; }
+#down-screen:not([hidden]) { position:fixed; inset:0; display:grid; place-items:center; text-align:center; z-index:20; pointer-events:none;
+  background:radial-gradient(ellipse at center,#11152255,#0a0f19e6); backdrop-filter:saturate(.18); animation:down-screen .65s ease-out; }
+#down-screen strong { letter-spacing:-.055em; line-height:1.4; font-size:clamp(30px,5vw,64px); color:#fff2dc; }
+#down-screen p { margin:10px 0; font-size:clamp(13px,2vw,17px); color:#e6eaf0; }
+#down-screen div::before { content:""; display:block; width:42px; height:4px; margin:0 auto 18px; background:#fd8844; }
+@keyframes down-screen { from { opacity:0; } to { opacity:1; } }
+@media(prefers-reduced-motion:reduce) { #down-screen { animation:none; } }
+body.player-down :is(#hud,#cross,#action-cross,#arcade,#response,#stamina,#prompt,#touch-btns,#open-settings,.gt-mini,#toast) { visibility:hidden; }
+
 @media (max-height:490px) { #response:not([hidden]) { bottom:110px; } }

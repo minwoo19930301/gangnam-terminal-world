@@ -1,4 +1,19 @@
 {
+  "house_food_hall_walk_20261214": {
+    "source": "사용자 현장 설명, 11월 7일 사진 277–292, 11월 22일 사진 1297–1309 및 1373–1423, 신세계 강남점 B1·1F·1M 안내도",
+    "floor_guide": "https://www.shinsegae.com/store/floor.do?storeCd=SC00002",
+    "mezzanine_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/07/02/pU2GDKD9YgCz.jpg",
+    "clinic": "https://an-clinic.com/sub/AN-CLINIC/Contact-Us",
+    "photos": [
+      "https://noopy0402.tistory.com/277",
+      "https://bigbread.tistory.com/90"
+    ],
+    "jaju": "JAJU에서 맞은편을 바라보면 왼쪽은 와인셀러로 오르는 검은 계단, 오른쪽은 B1 푸드홀까지 중간참 없이 이어지는 한 쌍이다. 사진 279–281 부근의 지도상 촬영 위치 (x,z) 약 (22.9,144.8), (21.1,140.1), (18.9,134.5)를 따라 축을 맞췄다.",
+    "atrium": "라운지 양옆에는 JAJU 진입부와 별도로 B1–1F, 1F–1M에 한 쌍씩 있다. 사진 285·287·290·1307·1308 및 1391–1416을 따라 아래에서 위를 볼 때 오른쪽 상행, 왼쪽 하행으로 구성했다. 키보 아츠아츠 카운터는 상행 승강장과 분리했다.",
+    "exits": "B1은 스위트 파크와 JAJU 쪽으로 이어진다. 와인층은 JAJU 계단과 스타벅스 쪽 문, 1M은 순대실록·중화가정 앞 격자문에서 꺾이는 통로와 연결된다. 1M 신세계안피부과 인근 JW 유리문과 안쪽 상행은 사진 1386을 참고했다.",
+    "model": "스위트 파크 접근부와 두 파이브가이즈 구획에 낮은 세 단을 두고 푸드홀의 비어 있던 주방 뒤 공간을 닫았다. 라운지에 B1, 1F, 1M이 보이도록 층별 난간 테두리와 목재 띠를 강조했다.",
+    "estimate": "파이브가이즈 층고 5.04m(기준 4.2m의 1.2배), 바닥 45cm와 푸드홀 48cm의 단차, 접근 계단 수, 영업 구역 경계, 에스컬레이터의 정확한 치수와 JW 상부 도착 지점은 실측하지 않았다. 1M 연결 복도는 기존 지도 양끝 높이 차 2.1m를 경사로 흡수한다. 스타벅스 쪽은 기존 두 문 사이 약 65m에 호텔 공간이 겹쳐 E키로 양방향 이동한다."
+  },
   "sweetpark_hangwa_gangjeong_20261213": {
     "floor_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
     "operator": "https://gangjeonghouse.com/shopinfo/company.html",
