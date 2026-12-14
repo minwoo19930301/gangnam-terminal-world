@@ -651,14 +651,6 @@ export function build(K) {
     mat: 'ssg_glass', floorH: 3.2, vBase: 7, top: 0x74817a, bottom: false, solid: false,
   });
   faceBox('N', ENTRY, UW - 2 * TOWER_W, 0.03, 0.15, GLASS_TOP, 0.16, 0x929d95, BAY_BACK);
-  // Two low clusters of rooftop greenery break the glass roofline in ssg_06.
-  for (const [u0, u1] of [[20, 32], [40, 47]]) {
-    boxR(u0, 9, u1, 16, GLASS_TOP, 0.6, 0x5d5a55, { solid: false });
-    boxR(u0 + 0.25, 9.25, u1 - 0.25, 15.75, GLASS_TOP + 0.6, 0.5, 0x3f593c, { solid: false });
-  }
-  for (const [u, v, h] of [[24, 11, 3.5], [27, 12.5, 4.2], [30, 11, 3.7], [42, 11, 3.6], [44, 13, 4.3], [46, 10.5, 3.8]]) {
-    const [x, z] = P(u, v); K.tree(x, z, { y: GLASS_TOP + 0.6, h, kind: 'zelkova' });
-  }
   for (const f of ['E', 'W']) {
     exWall(f, f === 'E' ? UW : 0, 0, TOWER_W, 7, YB, { mat: 'ssg_tower_stone' });
     exWall(f, f === 'E' ? UW : 0, TOWER_W, VS, 7, YB, { mat: 'ssg_granite' });
@@ -1166,7 +1158,9 @@ export function build(K) {
       K.occludingSlab({poly:floorOutline, holes:slabHoles, y:id === 'B1' ? LV.B1 : ceiling,
         eyeMin:LV.B1 + .05, eyeMax:ceiling - .05, eyeMargin:100, wholePlaceOnly:true});
     }
-    K.slab(floorOutline, LV[id], { mat: floorMat[id] ?? 'ssg_marble', thick: thick(id), holes:slabHoles, edge: false, walk:id!=='11F', under: id === 'B2' ? false : id === 'B1' ? { tex: 'concrete', color: 0xb4b2a9 } : CEIL });
+    // Recess the gravel under the 11F paving. Keep the 10F soffit elevation.
+    const recess = id === '11F' ? .08 : 0;
+    K.slab(floorOutline, LV[id]-recess, { mat: recess ? 'roofgravel' : floorMat[id] ?? 'ssg_marble', thick: thick(id)-recess, holes:slabHoles, edge: false, walk:!recess, under: id === 'B2' ? false : id === 'B1' ? { tex: 'concrete', color: 0xb4b2a9 } : CEIL });
     if (['2F','3F','4F','5F'].includes(id)) {
       // Narrow level strip at the back of the relocated elevator cars.
       K.slab(rect(29,145.1,35,146.3),LV[id],{mat:floorMat[id]??'ssg_marble',thick:.12,under:false,ceil:false,edge:false});
@@ -1364,11 +1358,6 @@ export function build(K) {
         {fg:'#81d9fc',bg:'#454547',bold:false,twoSided:true,pxPerM:200,offset:.038});
     }
     registerEscalatorLanding('본관 아트리움',id,id==='10F'?'9층 내려가는 에스컬레이터':'양쪽 승강장 · 상행과 하행',MAIN_WELL,4,false);
-  }
-  // Retain the separate roof garden atrium and its public connection.
-  for(const [a,b,c,d] of [[30,30,30,52],[38,30,38,52],[30,52,30.9,52],[37,52,38,52]]){
-    const y=LV['11F'],safe=upperSafeWall(a,b,c,d,y,1.1,{mat:'glass',thick:.04});
-    upperGuardTrim(a,b,c,d,y+1.1,.055,.055,0xb1b4b4,safe);
   }
   // The white passage beside Bulgari meets the hotel at the end of the apron.
   const [jwAisleWest] = upperPlanPoint('2F', 1658, 463);
@@ -10332,13 +10321,15 @@ export function build(K) {
   const gardenWalkRects=[gardenLink,cornerLobby,cornerLink,gardenLiftLobby,gardenServiceLink,gardenServiceEntry];
   const gardenFloor={mat:{tex:'tile',color:0xd8d4c9,gloss:.3},thick:.05,under:false,ceil:false,edge:false};
   K.slab(gardenCross.map(p=>P(...p)),LV['11F'],gardenFloor);
-  for(const r of gardenWalkRects)K.slab(rect(...r),LV['11F'],gardenFloor);
+  // The dining aisle beyond 84.65 already has a marble floor. Overlapping it
+  // with the bridge and lobby tile used to make the approach flicker.
+  for(const [u0,v0,u1,v1] of gardenWalkRects)if(v0<84.65)
+    K.slab(rect(u0,v0,u1,Math.min(v1,84.65)),LV['11F'],gardenFloor);
   // The two corner cars stand west of the lobby on the bare roof plate: give them the lobby tile too.
   K.slab(rect(cornerCarU11-1.3,Math.min(11.1,cornerCarV11-2.7),cornerFront11,Math.max(17.85,cornerCarV11+2.7)),LV['11F']+.01,gardenFloor);
   K.slab(rect(0,84.65,UW,VD),LV['11F'],{...gardenFloor,mat:floorMat['11F'],holes:[]});
   // 호경전's outlined northern edge projects 1.14m beyond the dining plate.
   for(const c of upperGuidePlans['11F'].cells)for(const r of c.model.parts)if(r[1]<84.65)K.slab(rect(r[0],r[1],r[2],Math.min(r[3],84.65)),LV['11F'],{...gardenFloor,mat:floorMat['11F']});
-  const isGardenPublic=(u,v)=>v>=84.65||inR(u,v,gardenBar)||inR(u,v,gardenArm)||gardenWalkRects.some(r=>inR(u,v,r));
   K.zone({name:'S GARDEN',floor:'11F',sub:'옥상 정원',poly:gardenCross.map(p=>P(...p)),y0:LV['11F'],y1:LV.RF+3,priority:2});
   // The open roof garden gets no room light at night: low path lamps along the edges of the cross,
   // about 18 m apart, each registered as a weak luminaire so that it does not crowd out the street below.
@@ -10355,7 +10346,10 @@ export function build(K) {
     // Open only the 6.1m dining corridor and the 2m corner-lift corridor.
     if(a[1]===gardenBar[3]&&b[1]===gardenBar[3])pieces=[[gardenBar[0],a[1],gardenLink[0],a[1]],[gardenLink[2],a[1],gardenBar[2],a[1]]];
     if(a[0]===gardenBar[0]&&b[0]===gardenBar[0]&&Math.min(a[1],b[1])<15.85&&Math.max(a[1],b[1])>17.85)pieces=[[a[0],Math.min(a[1],b[1]),a[0],15.85],[a[0],17.85,a[0],Math.max(a[1],b[1])]];
-    for(const p of pieces)wall(...p,LV['11F'],LV['11F']+1.1,{mat:'glass',thick:.05});
+    for(const p of pieces){
+      wall(...p,LV['11F'],LV['11F']+1.1,{mat:'glass',thick:.05});
+      upperGuardTrim(...p,LV['11F']+1.1,.045,.065,0x756d5f,[[0,1]]);
+    }
   }
   for(const [a,b]of[[0,gardenBar[0]],[gardenBar[2],UW]])wall(a,gardenBar[3],b,gardenBar[3],LV['11F'],LV['11F']+1.1,{mat:'glass',thick:.05});
   for(const u of[gardenLink[0],gardenLink[2]])wall(u,gardenLink[1],u,gardenLink[3],LV['11F'],LV['11F']+3.2,{mat:0xe7e1d6,thick:.15,
@@ -18511,11 +18505,13 @@ export function build(K) {
     map:K.T.surface('ssg_5f_recto_ceiling').tex
   }));
   function upperCommonDesign(id,guide) {
+    // Garden visitors are placed beside the paths and on the seats below.
+    if(id==='11F')return;
     const y=LV[id],ceiling=y+4.04,clear=upperKeepClear(id);
     const cells=guide.cells.flatMap(c=>c.model.fixtureParts ? c.model.parts : [c.model.local]);
     const insideCell=(u,v,margin=0)=>cells.some(r=>inR(u,v,r,margin));
     const outline=mainOutlineBottom[id],strip=outline?[0,7.2,upperPlanPoint(id,27,outline)[0],upperPlanPoint(id,1035,outline)[1]]:null;
-    const aisle=(u,v,m=.3)=>u>1&&u<66&&v>=8.4&&v<83.7&&!(strip&&inR(u,v,strip,m))&&(id!=='11F'||isGardenPublic(u,v))&&!(id==='11F'&&v<49)&&!(u>22.5&&u<44.5&&v<9.3)&&!insideCell(u,v,m)&&!clear.some(r=>inR(u,v,r,.45));
+    const aisle=(u,v,m=.3)=>u>1&&u<66&&v>=8.4&&v<83.7&&!(strip&&inR(u,v,strip,m))&&!(u>22.5&&u<44.5&&v<9.3)&&!insideCell(u,v,m)&&!clear.some(r=>inR(u,v,r,.45));
     // RECTO moved to the expanded 5F annex plan; the former fixed v=58
     // placed its photo-derived ceiling in the main wing near BERENICE.
     // The approximate oval straddles the current RECTO frontage and aisle.
@@ -18530,7 +18526,7 @@ export function build(K) {
     // Slab underside already supplies the uninterrupted white ceiling. Long
     // recessed black slots and warm pin lights follow only the actual whitespace.
     const slots = [], pinspots = [];
-    for(let u=2;id!=='8F'&&id!=='11F'&&u<66;u+=3.5)for(let v=id==='11F'?49:2;v<84;v+=4.2){
+    for(let u=2;id!=='8F'&&u<66;u+=3.5)for(let v=2;v<84;v+=4.2){
       if(!aisle(u,v,.15)||(rectoPanel&&intersects([u-.25,v-1,u+.65,v+1],rectoPanel)))continue;
       if (aisle(u, v - .85, .1) && aisle(u, v + .85, .1)) slots.push(finishPose(u, v, ceiling));
       pinspots.push(finishPose(u + .45, v, ceiling - .04));
@@ -18640,7 +18636,13 @@ export function build(K) {
     upperCommonDesign(id,guide);
     if(id==='8F')upperRetailCeiling(id,y);
     const crossing=bridgeAisles[id];
-    if(crossing){
+    if(id==='11F'){
+      // The passage has different destinations on its two faces.
+      box(34,90.7,4.45,.16,y+2.48,.64,0x274337,{solid:false});
+      for(const u of [32.35,35.65])box(u,90.7,.04,.04,y+3.12,.08,0x523d2e,{solid:false});
+      sign('↑   S GARDEN   옥상정원',34,90.8,y+2.8,'S',4.33,.54,{bg:'#274337',fg:'#fff5d9'});
+      sign('↑   전문식당가     ·     에스컬레이터',34,90.6,y+2.8,'N',4.33,.54,{bg:'#274337',fg:'#fff5d9'});
+    }else if(crossing){
       const [u0,v0,u1,v1]=crossing.bounds;
       sign('본관 ↔ 신관',(u0+u1)/2,(v0+v1)/2,y+2.70,'N',Math.min(2,u1-u0),.27,
         {bg:'#36322f',fg:'#fffaf3',twoSided:true});
@@ -18812,11 +18814,83 @@ export function build(K) {
   for(const edge of [[25,20,25,32.6],[31,20,31,32.6],[25,20,31,20]])
     wall(...edge,LV['11F'],LV['11F']+3.15,{mat:'glass',thick:.035});
   wall(25,32.6,31,32.6,LV['11F'],LV['11F']+3.15,{mat:'glass',thick:.035,openings:[{at:3,w:1.6,y0:LV['11F'],y1:LV['11F']+2.7}]});
-  furnish('11F',()=>{
+  // The roof is visible over the facade even before 11F retail loads.
+  // Keep trees, raised beds, the stepped lawn and the glasshouse in the shell.
+  // BE OH's Gangnam roof garden photographs inform the planting and seating.
+  // Bed outlines and tree locations are fitted estimates within the guide cross.
+  {
     const y=LV['11F'],frameMat=0xf4f3ef,colors=[0xd9479a,0xf0a53a,0xf3d34a,0x6fbf5a,0x9a7ad8];
-    hq(.8,.8,66.2,84.65,y+.006,{tex:'roofgravel',color:0x9a958c});
-    K.hpoly({tex:'tile',color:0xd8d4c9,gloss:.3},gardenCross.map(p=>P(...p)),y+.012,true);
-    for(const r of gardenWalkRects)hq(...r,y+.013,{tex:'tile',color:0xd8d4c9,gloss:.3});
+    const stone=0xd2cabb,turf={tex:'grass',color:0xe3edbb},timber={tex:'wood',color:0xb3845b};
+    K.texture('ssg_garden_leaves',128,128,(g,w,h)=>{
+      const random=K.rand(1133);
+      g.fillStyle='#808a7c';g.fillRect(0,0,w,h);
+      for(let i=0;i<2700;i++){
+        const l=118+Math.floor(random()*136);
+        g.fillStyle='rgb('+l+','+l+','+(l-15)+')';
+        g.fillRect(random()*w,random()*h,2+random()*3,2+random());
+      }
+    });
+    const rng=K.rand(11157);
+    const flowerDrifts=[];
+    // Rounded stone borders leave a continuous central walk and side paths
+    // around both groups of trees. The glasshouse doors stay clear at u=28.
+    function grove(u,v,w,d,trees){
+      const border=padding=>{
+        const ring=[],a=w/2-padding,b=d/2-padding,r=Math.min(a,b)*.85;
+        for(let k=0;k<4;k++){
+          const du=(k===0||k===3?1:-1)*(a-r),dv=(k<2?1:-1)*(b-r);
+          for(let i=0;i<=4;i++){
+            const t=(k+i/4)*PI/2;
+            ring.push(P(u+du+Math.cos(t)*r,v+dv+Math.sin(t)*r));
+          }
+        }
+        return ring;
+      };
+      K.prism(border(.08),y,y+.12,{mat:0x695d4f,bottom:false});
+      K.prism(border(0),y+.12,y+.5,{mat:stone,bottom:false});
+      K.prism(border(.19),y+.5,y+.54,{mat:0x70624a,top:turf,solid:false,bottom:false});
+      for(const[du,dv,h,kind] of trees){
+        const [x,z]=P(u+du,v+dv);
+        K.tree(x,z,{y:y+.54,h,kind});
+      }
+      // Stagger low evergreen groundcover and drifts of pale flowers.
+      for(let a=-w/2+.92;a<w/2-.55;a+=1.2)for(let b=-d/2+.92;b<d/2-.55;b+=1.15){
+        if(Math.hypot(a/w,b/d)>.48)continue;
+        const du=u+a+rng()*.45,dv=v+b+rng()*.36,[x,z]=P(du,dv);
+        const height=.35+rng()*.47;
+        const color=[0x638341,0x58733b,0x749749,0x819e56][Math.floor(rng()*4)];
+        K.dome({x,z,y:y+.53,rx:.66+rng()*.32,rz:.74,ry:height,seg:7,rings:3,mat:{tex:'ssg_garden_leaves',color}});
+        if(rng()<.22)flowerDrifts.push([du,dv,height]);
+      }
+    }
+    grove(26.5,12.9,10.5,5.65,[[-3,-1.3,5.6],[.5,.7,6.7,'cherry'],[3.4,-1,4.7]]);
+    grove(42,13.5,8,6,[[1.8,1,6.1],[-1.8,-1,5.4]]);
+    grove(41.4,25.7,7.8,12,[[1,-3,5.1],[-2,.5,6.8],[1,3.5,5.2,'cherry']]);
+    for(const u of [15,55.4]){
+      grove(u,38.6,12.3,5.9,[[-3.9,0,5.7],[.7,-.5,6.8,'cherry'],[4.2,.9,4.6]]);
+      grove(u,51.4,11.6,5.3,[[-3,.5,6.2],[1,-1.2,4.8,'maple'],[3,1,5.3]]);
+    }
+    grove(25.5,44,6.2,9,[[-.8,-1.4,6.5,'cherry'],[.8,2,4.7]]);
+    grove(27.1,60.3,8.1,11.8,[[-2,-2,6.3],[1.3,.8,7.2,'cherry'],[-1.3,3,5.2]]);
+    grove(41.8,60.8,6.7,10.2,[[.8,-2.6,5.8],[-.8,2,6.8]]);
+    grove(26.5,74.2,8.1,10.9,[[-1.5,-3,6.2,'maple'],[1.5,0,5.7],[-1.5,3,5]]);
+    grove(41.1,74,8.3,12.5,[[1.5,-3.6,6.6],[-1.7,0,6.1,'cherry'],[1.5,3,5.5]]);
+    // A lawn with timber seating on either side of broad, walkable steps.
+    boxR(40,36.8,47.6,48.3,y,.45,stone,{top:turf});
+    for(let i=0;i<3;i++){
+      const u=38.5+i*.5;
+      boxR(u,36.8,u+.5,48.3,y,.15*(i+1),stone);
+      for(const v of [37.1,44.3])for(let j=0;j<3;j++)
+        box(u+.09+j*.16,v+1.85,.15,3.7,y+.15*(i+1),.04,timber,{solid:false});
+    }
+    for(const v of [39,46])box(40.38,v,.72,3.65,y+.45,.4,timber);
+    // Slatted seats set into the path side of the stone planters.
+    for(const [edge,v,face] of [[30.55,74.2,1],[36.95,74,-1],[31.15,60.3,1],[38.45,60.8,-1]]){
+      const u=edge+face*.29;
+      box(u,v,.46,3.5,y,.39,0x766853);
+      for(let i=0;i<5;i++)box(u-.244+.122*i,v,.112,3.7,y+.39,.065,timber,{solid:false});
+      box(u+face*.237,v,.01,3.25,y+.29,.025,{tex:'emit',color:0xffdfa7},{solid:false});
+    }
     const films=colors.map((color,i)=>{
       const key=`ssg_garden_film_${i}`;
       K.material(key,new K.THREE.MeshPhongMaterial({color,emissive:color,emissiveIntensity:.13,transparent:true,opacity:.60,depthWrite:false,side:K.THREE.DoubleSide,shininess:65}));return key;
@@ -18865,44 +18939,55 @@ export function build(K) {
       K.quad(frameMat,[[a[0],a[1],a[2]-vv],[b[0],b[1],b[2]-vv],[b[0],b[1],b[2]+vv],[a[0],a[1],a[2]+vv]],[0,1,0]);
     }
     box(28,26.3,.08,12.75,y+3.8,.08,frameMat,{solid:false});
-    for(let i=0;i<50;i++){
-      const u=25.55+(i%5)*1.21,v=20.7+Math.floor(i/5)*1.18,film=films[i%5];
-      for(let k=0;k<7;k++){
-        const h=3.02-k*.29,a=.075*Math.sin(k*1.4+i),b=.075*Math.sin((k+1)*1.4+i);
-        K.quad(film,[W(u+a-.025,v,h),W(u+a+.025,v,h),W(u+b+.025,v,h-.29),W(u+b-.025,v,h-.29)],[SA,0,CA]);
-        if(k%2===0)K.quad(film,[W(u+a,v,h-.05),W(u+a+.18,v+.045,h-.17),W(u+a,v,h-.29),W(u+a-.15,v-.045,h-.17)],[SA,0,CA]);
+    // Keep the fine ribbons, panicle florets and seated visitors local to 11F.
+    furnish('11F',()=>{
+      for(let i=0;i<50;i++){
+        const u=25.55+(i%5)*1.21,v=20.7+Math.floor(i/5)*1.18,film=films[i%5];
+        for(let k=0;k<7;k++){
+          const h=3.02-k*.29,a=.075*Math.sin(k*1.4+i),b=.075*Math.sin((k+1)*1.4+i);
+          K.quad(film,[W(u+a-.025,v,h),W(u+a+.025,v,h),W(u+b+.025,v,h-.29),W(u+b-.025,v,h-.29)],[SA,0,CA]);
+          if(k%2===0)K.quad(film,[W(u+a,v,h-.05),W(u+a+.18,v+.045,h-.17),W(u+a,v,h-.29),W(u+a-.15,v-.045,h-.17)],[SA,0,CA]);
+        }
       }
-    }
-    function hydrangea(u,v){
-      upperBall(u,v,y+.4,.44,0x5f7f45,.32);
-      for(let j=0;j<3;j++){
-        const a=j*PI*2/3,uu=u+Math.cos(a)*.22,vv=v+Math.sin(a)*.22;
-        for(let k=0;k<3;k++)upperBall(uu,vv,y+.72+k*.16,.23-k*.055,k%2?0xdde6b8:0xeef0d6,.20-k*.025);
+      function hydrangea(u,v){
+        upperBall(u,v,y+.4,.44,0x5f7f45,.32);
+        for(let j=0;j<3;j++){
+          const a=j*PI*2/3,uu=u+Math.cos(a)*.22,vv=v+Math.sin(a)*.22;
+          for(let k=0;k<3;k++)upperBall(uu,vv,y+.72+k*.16,.23-k*.055,k%2?0xdde6b8:0xeef0d6,.20-k*.025);
+        }
       }
-    }
-    // Keep the original three garden beds, relocated from the closed roof
-    // corners into the official cross. Panicle heads are lime/white, never blue.
-    for(const[a,b,c,d]of[[8,24,17,32],[50,24,60,32],[22,40,29,47]]){
-      boxR(a,b,c,d,y,.3,0xc9c5b9);hq(a+.15,b+.15,c-.15,d-.15,y+.31,{tex:'grass',color:0x5a7152});
-      for(let u=a+.8;u<c-.5;u+=1.4)for(let v=b+.8;v<d-.5;v+=1.9)hydrangea(u,v);
-    }
-    for(let v=20.6;v<32.3;v+=.9)for(const u of[24.1,31.9])hydrangea(u,v);
-    for(const u of[25,25.9,26.8,29.2,30.1,31])hydrangea(u,33.45);
-    wall(23.5,18.65,32.5,18.65,y,y+2.75,{mat:{tex:'brick',color:0x9a8a79},thick:.18});
-    for(let j=0;j<6;j++)for(let i=0;i<13;i++)if((i+j)%3){
-      upperBall(23.8+i*.68,18.82,y+.4+j*.38,.22,0x627b4d,.26);
-    }
-    for(const[u,v]of[[22,15],[37,20],[37,34],[30,46]]){
-      box(u,v,2.4,.62,y,.45,{tex:'wood',color:0xa89272});box(u,v+.26,2.4,.10,y+.45,.5,{tex:'wood',color:0xa89272},{solid:false});
-    }
-    sign(['S GARDEN','에스 가든'],40,47.7,y+1.5,'S',3,.65,{bg:'#e3e0d4',fg:'#475745',bold:false});
-    box(40,47.64,3.1,.08,y+1.13,.74,0x6b6257,{solid:false});for(const du of[-1.4,1.4])box(40+du,47.64,.08,.08,y,1.13,0x6b6257,{solid:false});
-    const[x,z]=P(35,26);K.person(x,y,z,{shirt:0xc3b5a1,rotY:FACE.W});
-    const[a,b]=P(30.6,46);K.person(a,y,b,{shirt:0x59645c,sit:true});
-    sign(['11F 전문식당가','화니 · 평양면옥 · 밀화','더 키친 일 포노 · 살롱드호우섬','꼴라주 · 카테고릭 · 호경전 · 히바린 · 키사라'],42,60.5,y+1.6,'N',4,1.2,{bg:'#e9e0cd',fg:'#463b2e',bold:false});
-    // Both garden boards stand on a backing panel with two posts instead of hanging in the air.
-    box(42,60.56,4.1,.08,y+.95,1.3,0x6b6257,{solid:false});for(const du of[-1.85,1.85])box(42+du,60.56,.08,.08,y,.95,0x6b6257,{solid:false});
-  });
+      for(const [u,v,h] of flowerDrifts)for(let k=0;k<4;k++){
+        const a=k*PI/2,uu=u+.26*Math.cos(a),vv=v+.26*Math.sin(a);
+        upperBall(uu,vv,y+.53+h*.89,.17,k%2?0xe6ebc6:0xfff5dd,.17+k*.025);
+      }
+      for(let v=20.6;v<32.3;v+=.9)for(const u of[24.1,31.9])hydrangea(u,v);
+      for(const u of[25,25.9,26.8,29.2,30.1,31])hydrangea(u,33.45);
+      wall(23.5,18.65,32.5,18.65,y,y+2.75,{mat:{tex:'brick',color:0x9a8a79},thick:.18});
+      for(let j=0;j<6;j++)for(let i=0;i<13;i++)if((i+j)%3){
+        upperBall(23.8+i*.68,18.82,y+.4+j*.38,.22,0x627b4d,.26);
+      }
+      for(const[u,v]of[[35,21],[36,34],[30.7,46]]){
+        for(const side of [-.96,.96]){
+          box(u+side,v,.085,.49,y,.39,0x46443d);
+          box(u+side,v+.3,.065,.065,y,.91,0x46443d,{solid:false});
+        }
+        for(let j=0;j<5;j++)box(u,v-.24+j*.12,2.4,.11,y+.39,.06,timber,{solid:false});
+        for(let j=0;j<3;j++)box(u,v+.245,2.4,.055,y+.55+j*.13,.115,timber,{solid:false});
+      }
+      sign(['S GARDEN','에스 가든'],43.6,48.7,y+1.5,'S',3,.65,{bg:'#e3e0d4',fg:'#475745',bold:false});
+      box(43.6,48.64,3.1,.08,y+1.13,.74,0x6b6257,{solid:false});for(const du of[-1.4,1.4])box(43.6+du,48.64,.08,.08,y,1.13,0x6b6257,{solid:false});
+      const[x,z]=P(35,26);K.person(x,y,z,{shirt:0xc3b5a1,rotY:FACE.W});
+      for(const [u,v,f] of [[30.6,46,'N'],[30.85,74.6,'E'],[38.15,61.4,'W']]){
+        const [x,z]=P(u,v);K.person(x,y,z,{shirt:0x59645c,sit:true,rotY:FACE[f]});
+      }
+      for(const [u,v,f] of [[32,70,'W'],[36,64,'E'],[24,36,'E'],[29,36,'N'],[18,44,'N'],[54,46,'S'],[31,50,'N'],[42,52,'N']]){
+        const [x,z]=P(u,v);K.person(x,y,z,{rotY:FACE[f]});
+      }
+      sign(['11F 전문식당가','화니 · 평양면옥 · 밀화','더 키친 일 포노 · 살롱드호우섬','꼴라주 · 카테고릭 · 호경전 · 히바린 · 키사라'],42,55.15,y+1.6,'N',4,1.2,{bg:'#e9e0cd',fg:'#463b2e',bold:false});
+      // Both garden boards stand on a backing panel with two posts instead of hanging in the air.
+      box(42,55.21,4.1,.08,y+.95,1.3,0x6b6257,{solid:false});for(const du of[-1.85,1.85])box(42+du,55.21,.08,.08,y,.95,0x6b6257,{solid:false});
+    });
+  }
   // ================================================================= J1: 고투몰 ↔ 신세계 B1 연결통로 (owner)
   {
     const y = LV.B1, top = -2.6;
@@ -18953,7 +19038,12 @@ export function build(K) {
   }
   sp('8F 겨울 매장 · 에스컬레이터', MAIN_WELL[2]+1.1, 49.2, LV['8F'], 1, 0);
   aisleStart('4F 슈즈','4F',1476,946,1275,833); // Gianvito Rossi and Louis Vuitton shoes
-  sp('11F 전문식당가 · S GARDEN', 34, 93.5, LV['11F'], 0, 1);
+  sp('11F 전문식당가 · S GARDEN', 34, 93.5, LV['11F'], 0, -1);
+  {
+    const [x,z]=P(33.5,43.5);
+    K.spawn({name:'신세계 옥상정원 · S GARDEN',place:'shinsegae',floor:'11F',mapDestination:true,
+      aliases:['신세계 강남점 옥상정원','신세계 에스가든','에스가든','S가든','신세계 옥상'],x,y:LV['11F'],z,yaw:yawTo(-5.5,-11)});
+  }
   const retailStarts={
     '2F':[1628,666,1650,730],  // upper landing between Bulgari and Tiffany
     '3F':[1160,867,1155,920], // Omega and Breguet

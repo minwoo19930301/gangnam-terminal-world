@@ -774,6 +774,13 @@ export function build(K) {
 
   function buildNorthArcade(){
     const openings=[80,122,163,218,230.5,262];
+    // Trace the two public paths past the Daiso stairs and around Dunkin.
+    K.hpoly('gb_tactile',rect(162.85,.5,163.15,25),.055);
+    K.hpoly('gb_tactile',rect(217.85,.5,218.15,8.85),.055);
+    K.hpoly('gb_tactile',rect(217.85,8.85,221.15,9.15),.055);
+    K.hpoly('gb_tactile',rect(220.85,9.15,221.15,25),.055);
+    lsign('↑ 승차홈 · 매표소',163,10.15,2.85,3,.43,'-v',{bg:'#286ca1',fg:'#fff'});
+    lsign('← 대합실 · 승차홈',218,10.2,2.65,3.7,.48,'-v',{bg:'#286ca1',fg:'#fff'});
     const [cx,cz]=W(87.5,-.05);
     placeGyeongbuEntrance(K,'cafes',cx,cz,ROT+PI);
     // The native facade replaces the first strip of generic glazing. Carry
@@ -781,8 +788,8 @@ export function build(K) {
     const concealed={skip:['top','bottom','n','s','e','w']};
     for(const [a,b] of [[76,78.5],[81.5,cafeEnd]])lbox((a+b)/2,.50,0,b-a,.04,3.3,0,concealed);
     lwall(cafeEnd,.5,317,.5,0,3.3,{mat:'glass',thick:.04,openings:[...openings.filter(u=>u>cafeEnd).map(u=>({at:u-cafeEnd,w:u===262?7:3,y0:0,y1:3.3})),
-      // Street-facing units 53-55 have their doors in this glass line.
-      ...[240.5,247.5,254.5].map(u=>({at:u-cafeEnd,w:1.8,y0:0,y1:2.5})),
+      // Street-facing units 52-55 have their doors in this glass line.
+      ...[234.5,240.5,247.5,254.5].map(u=>({at:u-cafeEnd,w:1.8,y0:0,y1:2.5})),
       {at:278.65-cafeEnd,w:1.54,y0:0,y1:2.40}]});
     for(let u=100;u<317;u+=6){if(openings.some(x=>Math.abs(x-u)<2.8)||u>264&&u<273)continue;lbox(u,.5,0,.8,.65,3.3,{tex:'brick',color:0xc49a6a});}
     lbox((cafeEnd+317)/2,.15,3.3,317-cafeEnd,.7,.3,0xf0efea,{solid:false});
@@ -807,7 +814,9 @@ export function build(K) {
     },[.6,.6]);
     // Official #35 remains in place. The walk's portal is BESIDE its north wall,
     // opening onto the clear u66..75.7 hall, not through the UNIQLO stock room.
-    const entries=[16,38,60,70];
+    // The restroom and UNIQLO backs are solid. Only mark walk-through bays as doors.
+    const entries=[30,70];
+    for(const u of [16,38,58])lsign('← 경부선 · 매표소',u,5.78,2.7,4.8,.52,'-v',{bg:'#286ca1',fg:'#fff'});
     lwall(10,6,73,6,0,3.5,{mat:'glass',thick:.045,openings:entries.map(at=>({at:at-10,w:4,y0:0,y1:3.5}))});
     lwall(10,6.08,64,6.08,3.5,5.7,{mat:'gb_salmon_tile',thick:.16});
     lwall(64,6.08,66.4,6.08,3.5,5.7,{mat:'glass',thick:.045});
@@ -819,13 +828,13 @@ export function build(K) {
       lbox(u,5.94,4.1,1.1,.1,1.1,0xaab4b8,{solid:false});lbox(u,5.87,4.15,1,.03,1,DARK,{solid:false});
     }
     for(const u of entries){
-      for(const dx of [-2,0,2])lbox(u+dx,5.92,0,.07,.12,3.5,0xaab4b8,{solid:false});
+      for(const dx of [-2,2])lbox(u+dx,5.92,0,.07,.12,3.5,0xaab4b8,{solid:false});
       lbox(u,5.92,3.43,4,.12,.07,0xaab4b8,{solid:false});
       for(const s of [-1,1]){
-        lbox(u+s,5.96,.08,1.91,.035,3.3,'glass',{solid:false});
-        lbox(u+s*.14,5.82,1.1,.04,.06,.6,0xaab4b8,{solid:false});
+        lbox(u+s*1.74,5.96,.08,.5,.035,3.3,'glass',{solid:false});
+        lbox(u+s*1.55,5.82,1.1,.04,.06,.6,0xaab4b8,{solid:false});
       }
-      lsign('서울고속버스터미널 경부선',u,5.78,3.85,u===70?4:6,u===70?.24:.5,'-v',{bg:u===70?null:'#286ca1',fg:'#fff',padding:.02});
+      lsign(u===70?'서울고속버스터미널 경부선':'화장실 · 편의시설',u,5.78,3.85,u===70?4:6,u===70?.24:.5,'-v',{bg:u===70?null:'#286ca1',fg:'#fff',padding:.02});
     }
     // Four-sided slanted white supports, at 6m spacing, land on the open plaza.
     for(let u=9;u<72;u+=6){
@@ -942,11 +951,14 @@ export function build(K) {
     for(const du of [-1.1,1.1])lbox(34.3+du,74.3,10.58,.03,.03,.12,0x8c9290,{solid:false});
     lzone('2층 · 3층 에스컬레이터','2F','1층 ↔ 2층 · 3층 꽃도매상가',30,66,46,84.5,6,11,5);
   }
+  // Register the hall before shop spawns for both the bare place and its 1F link.
+  lspawn('1층 대합실',57.6,31.9,0,0,1,{floor:'1F',arrivalFloor:'1F'});
+  const ticketU=167, ticketV=22.95;
   buildHall();buildPhotoWalk20Hall();buildBasement();buildUpper();buildYards();buildWalk13();buildWalk15Public();buildWalk17Interiors();
   lspawn('경부선 터미널 정문',163,-16,0,0,1);
-  lspawn('1층 대합실',70.5,89,0,0,-1);
+  lspawn('1층 승차홈 앞 대합실',70.5,89,0,0,-1);
   lspawn('1층 매표·환불',58,38,0,-1,0);
-  lspawn('1층 무인발권기',166,25.3,0,0,-1);
+  lspawn('1층 무인발권기',ticketU,25.3,0,0,-1);
   lspawn('1층 할리스 아래 통로',173,25,0,0,-1);
   lspawn('승차홈과 버스 마당',77.2,98,.14,0,-1); // stands on the 14 cm bay-island kerb (u75.75..79.2)
   lspawn('3층 꽃도매상가',35,100,11,0,1);
@@ -1028,7 +1040,7 @@ export function build(K) {
     // The photographed covered west passage has inclined outer supports;
     // the generic indoor column grid should not divide this walking strip.
     // Branch photographs show the kiosk-to-freezer aisle clear at the automatic grid point (51,78).
-    columns(hallWest,0,3.28,(u,v)=>inPocket(u,v)||(u===51&&v===78)||(u>68&&u<72)||(u<10&&v<=146));columns(NORTH,0,3.55,(u,v)=>v>16||u>258&&u<280);
+    columns(hallWest,0,3.28,(u,v)=>inPocket(u,v)||(u===51&&v===78)||(u>68&&u<72)||(u<10&&v<=146));columns(NORTH,0,3.55,(u,v)=>v>16||u===231||u>258&&u<280);
     furnish(() => {
     // 600 mm T-bars align to the terminal, with 1.2 m rows of small downlights.
     const ceilStrip=(u0,v0,u1,v1,y)=>{const p=rect(u0,v0,u1,v1).map(([x,z])=>[x,y,z]);K.quad(0xc4c3bd,p,[0,-1,0]);};
@@ -1173,7 +1185,7 @@ export function build(K) {
       [112,118,'emart24 / ZZANG GAMES',39],[133,143,'버거킹',40],[143,147,'청년떡볶이',41],
       [157,162,'제주스커피',42],[189,195,'이마트24 2호점',46],[195,200,'압구정칼국수김밥',47],
       [202,207,'요쇼쿠',48],[222,229,'역전우동',49],[214,220,'던킨',51],[232,240,'북촌손만두',50],
-      [230,237,'김밥천국',52],[237,244,'약천',53],[244,251,'내고향사골순대국',54],[251,258,'청룡각',55],
+      [232,237,'김밥천국',52],[237,244,'약천',53],[244,251,'내고향사골순대국',54],[251,258,'청룡각',55],
     ];
     for(const [shopIndex,[a,b,name,unit]] of annexUnits.entries()){
         const step=b-a,u=(a+b)/2;
@@ -1376,7 +1388,7 @@ export function build(K) {
       lsign(['‹ 승차홈 17~39','경부선 · 영동선'],u+(along?0:-dir*1.35),v+(along?dir*1.35:0),2.78,2.6,.45,face,{bg:null,fg:'#fbf7ee',twoSided:true,offset:.09,padding:.01});
       lsign('승차홈 1~16 ›  ● 화장실',u+(along?0:dir*1.4),v+(along?-dir*1.4:0),2.78,2.5,.28,face,{bg:null,fg:'#fbf7ee',twoSided:true,offset:.09,padding:.01});
     }
-    for(const v of [24.5,26]){lbox(70.9,v,0,.6,.08,1.6,0x5a3f2e);lsign(['매표소 / 호남선','지하철 3·7·9호선','신세계백화점'],70.9,v-.06,1.05,.54,.9,'-v',{bg:null,fg:'#fff',pxPerM:180});}
+    for(const v of [24.5,26]){lbox(73.55,v,0,.6,.08,1.6,0x5a3f2e);lsign(['매표소 / 호남선','지하철 3·7·9호선','신세계백화점'],73.55,v-.06,1.05,.54,.9,'-v',{bg:null,fg:'#fff',pxPerM:180});}
     lsign('지하철 · 제로데이 택배 >',70.8,23.2,2.9,4.5,.4,'-v',{bg:'#cdb48c',fg:'#f8f8ed',twoSided:true,offset:.08});
     });
     placeAssembly({from:[24,137],to:[51.5,44],angle:-PI/2,sx:.4,sz:.4},()=>{
@@ -1675,7 +1687,11 @@ export function build(K) {
     lbox(66.24,22.5,4,.08,11,1.5,'gb8_foliage',{solid:false});
     lsign('UNIQLO',66.35,24.9,7.75,2.4,2.4,'+u',{bg:'#e60012',fg:'#fff'});
     lbox(66.35,19.1,1,.12,4.5,9,{tex:'gb20_art',gloss:.3},{solid:false});
-    lwall(66,17,75.7,17,0,10.7,{mat:doorGlass,thick:.04});
+    // Carry the street portal through the inner glazing; keep the upper gallery enclosed.
+    lwall(66,17,75.7,17,0,10.7,{mat:doorGlass,thick:.04,openings:[{at:4,w:4,y0:0,y1:3.25}]});
+    for(const u of [68,72])lbox(u,17,0,.09,.12,3.25,0x444b51,{solid:false});
+    lbox(70,17,3.25,4.1,.12,.09,0x444b51,{solid:false});
+    lsign('↑ 승차홈   ·   매표소 →',70,16.9,3.6,4,.5,'-v',{bg:'#286ca1',fg:'#fff'});
     lwall(66,17,66,28,6,7.1,{mat:doorGlass,thick:.05});lwall(66,28,75.6,28,6,7.1,{mat:doorGlass,thick:.05});
     // The photographed UNIQLO front is transparent across the public sightline.
     // Use its two outward faces once each and keep the existing framed opening and collision.
@@ -1741,7 +1757,7 @@ export function build(K) {
       }
       // The previous ticket pod straddled the GATE1 stair cut at u164..168.
       // Keep the public five-machine bank beyond the closed return end of the stairwell.
-      const ticketU=166, ticketV=22.6;
+      // Align its west edge with the stair so the u163 aisle remains clear.
       addMarketFixtures('Tickets','경부 1F 무인발권기',[[ticketU,ticketV,0,0]]);
       const mask={skip:['top','bottom','n','s','e','w']};
       lbox(ticketU,ticketV-.83,0,5.95,.16,2.86,0,mask);
@@ -1762,7 +1778,7 @@ export function build(K) {
       lbox(47,62,.25,.24,4,4.5,'gb20_art',{solid:false});lbox(47.4,62,.42,.06,4.2,.06,0xb5bebf,{solid:false});
       lcyl(52,56,0,1.5,1.05,0xeee9df,{seg:24});for(let k=0;k<32;k++){const a=k*PI/16;lbox(52+1.48*Math.cos(a),56+1.48*Math.sin(a),1.05,.06,.06,1.6,0x1e1e1e,{solid:false});}lsign('Lotto',53.55,56,2.5,1.8,.4,'+u',{bg:'#1e1e1e',fg:'#fff'});
       lbox(61.5,29.5,0,.6,1.2,2.1,0x24364d);lsign('종합관광안내',61.17,29.5,1.5,1,.55,'-u',{bg:'#24364d',fg:'#fff'});
-      lbox(70,29.3,0,3.4,1.5,1.1,{tex:'wood',color:0xcba577});lsign('i  종합안내',70,30.1,.7,2.7,.4,'+v',{bg:null,fg:'#fff'});
+      lbox(73.3,29.3,0,3.4,1.5,1.1,{tex:'wood',color:0xcba577});lsign('i  종합안내',73.3,30.1,.7,2.7,.4,'+v',{bg:null,fg:'#fff'});
       for(let k=0;k<6;k++){const u=34+k*2;for(const v of [73,78])lperson(u,v,-6+(u-32)/15*6+.05,{sit:true,shirt:[0x313841,0xc3b796,0x5e6c4f][k%3]});}
       rbox(258.3,19,260.3,20.5,0,1,0xc49a6c);for(let u=258.3;u<260.3;u+=.12)lbox(u,20.52,0,.045,.04,2.5,0xc49a6c,{solid:false});lsign('복권 · 담배',259.3,20.6,2.7,1.9,.35,'+v',{bg:'#4f4235',fg:'#fff'});
       lbox(264,29.3,0,.75,.4,2.1,0x1f2425);lsign('도착 안내',264,29.05,1.5,.6,1,'-v',{bg:'#213b52',fg:'#d8efff'});lsign('11:58',268,29.55,3.2,1.1,.4,'-v',{bg:'#252424',fg:'#ff3a30'});
@@ -4519,7 +4535,7 @@ export function build(K) {
         lperson(u,v,0,{h:1.65+(v%3)*.03,shirt:[0x424951,0xa8a28f,0x60716b][Math.floor(v)%3],rotY:FACE[u>72?'-u':'+v']});
         if(u>72)lbox(u+.3,v,.52,.22,.14,.3,0xcbbca4,{solid:false});
       }
-      for(const [i,u,v] of [[0,72.3,27.3],[1,73.1,28.5],[2,72.5,31.4],[3,74.2,32.2],[4,73.9,34.4],[5,74.8,29.6]])
+      for(const [i,u,v] of [[0,72.3,27.3],[1,73.1,27.9],[2,72.5,31.4],[3,74.2,32.2],[4,73.9,34.4],[5,74.8,30.75]])
         lperson(u,v,0,{h:1.65+i*.012,shirt:[0x343a3f,0xb9b3a6,0x5e7370][i%3],pants:0x343b40,rotY:FACE[i%2?'+v':'-v']});
 
       // 69B_8: broad oval coffer above the UNIQLO approach; store stays official #35.

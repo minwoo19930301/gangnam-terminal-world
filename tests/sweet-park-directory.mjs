@@ -57,6 +57,27 @@ try{
   await away.waitForTimeout(1300);
   assert.deepEqual(assets,[200],'no tea shop request facing away');
   await away.close();
+
+  // Load the full world, including the distant hotel shell which can cap these voids.
+  const lounge=await open('&view=3#/centralcity/B1?p=4.93,-5.52,142.21,20.97,20');
+  const ceilings=await lounge.evaluate(async()=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const {K,scene,relief}=window.__world,T=K.THREE;
+    function ceiling(x,z,start){
+      const h=relief(x,z);
+      const ray=new T.Raycaster(new T.Vector3(x,h+start,z),new T.Vector3(0,1,0),0,16);
+      let top=Infinity;
+      scene.traverseVisible(mesh=>{
+        if(!mesh.isMesh||mesh.isInstancedMesh)return;
+        for(const hit of ray.intersectObject(mesh,false))top=Math.min(top,hit.point.y-h);
+      });
+      return top;
+    }
+    return [ceiling(4,137,-3.65),ceiling(1.3,135.1,-3.65),ceiling(20.74,138.43,-.5),ceiling(21.72,141.51,-.5)];
+  });
+  for(const y of ceilings.slice(0,2))assert.ok(Math.abs(y-9.1)<.15,'three-storey lounge ceiling '+y);
+  for(const y of ceilings.slice(2))assert.ok(y>2&&Number.isFinite(y),'open escalator landing '+y);
+  await lounge.close();
   assert.deepEqual(errors,[]);
   console.log('Five named Sweet Park counters, cross-area and local approaches, floor, sightline and cold loading passed.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
