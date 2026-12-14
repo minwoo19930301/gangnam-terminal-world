@@ -1,8 +1,35 @@
-# 3인칭 캐릭터 만들기 (MPFB)
+# 3인칭 캐릭터 만들기
 
-`assets/characters/minjun/`의 모델은 `tools/make_hero_mpfb.py` 하나로 다시 만들 수 있습니다. 같은 입력이면 같은 `minjun.glb`가 나옵니다.
+[편집용 Blender 파일](../assets/models/people/minjun.blend)에는 텍스처 12장이 들어 있습니다. 머리와 옷은 Blender의 재질 미리보기로 확인할 수 있습니다. 실제 게임 조명과 눈동자 반사는 브라우저에서 확인하세요.
 
-## 준비
+## 다시 만들기
+
+저장소 루트에서 Blender 5.2.2와 내장 NumPy로 실행합니다. 아래 명령은 게임 파일과 편집용 파일을 함께 갱신합니다. Blender에서 수작업으로 수정한 부분은 다시 생성할 때 사라지므로 별도 파일에 저장하세요.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/build_minjun.py -- --stage build --out assets/characters/minjun --blend assets/models/people/minjun.blend
+```
+
+`minjun_sculpt.py`에 두상과 눈 감기 모양 키(`blink`), `minjun_hair.py`에 머리카락, `minjun_limbs.py`에 손과 운동화, `hero_tailoring.py`에 재킷과 바지가 있습니다. `minjun_rig.py`의 52개 뼈가 기존 게임 동작과 연결됩니다. [조형 자료와 출처](../assets/characters/minjun/CREDITS.md)는 빌드에 필요하지 않습니다.
+
+`minjun.glb`에는 거리별로 쓸 메시 세 벌이 같은 자리에 있습니다. 게임은 `js/character/hero.js`에서 한 번에 한 단계만 표시하고 `hero.json`을 읽어 부위별 재질을 연결합니다. GLB만 따로 열면 세 단계가 겹쳐 보일 수 있습니다.
+
+## 조형과 동작 확인
+
+개발 의존성 설치 후 `node tests/serve.mjs 8794`로 서버를 시작합니다. [3D 미리보기](http://127.0.0.1:8794/tools/hero_viewer.html)에서는 게임 재질과 무채색 조형을 전환하고, 모델을 회전하거나 눈 감기 정도를 조절할 수 있습니다. [게임 화면](http://127.0.0.1:8794/?view=3)에서는 V로 시점을 바꿉니다.
+
+```sh
+node tests/character.mjs
+node tests/character-browser.mjs --channel chromium --out shots/character
+node tools/hero_shots.mjs --base http://127.0.0.1:8794/ --out shots/next-hero --prefix final --views face,three_quarter,profile,body,side,back,hands --channel chromium
+node tools/hero_shots.mjs --base http://127.0.0.1:8794/ --out shots/next-hero --prefix clay --views face,three_quarter,profile --clay --channel chromium
+```
+
+얼굴 사진은 머리 뼈의 위치와 방향을 기준으로 찍습니다. `--bodyframe`은 몸의 방향으로 촬영하고 `--blink`는 눈을 감은 상태로 촬영합니다.
+
+## 보행자 모델
+
+[보행자와 직원 제작](../assets/models/people/README.md)에 쓰는 MPFB 설치 방법입니다. 주인공은 별도 확장 없이 제작할 수 있습니다.
 
 1. Blender 5.2를 씁니다. 이 저장소의 모델은 `/Applications/Blender.app`(5.2.2 LTS)으로 만들었습니다.
 2. MPFB 2.0.18 확장(`add-on-mpfb-v2.0.18.zip`)을 사용자 저장소에 설치합니다.
@@ -14,68 +41,3 @@
    - 이 저장소의 모델을 만든 파일은 280,737,770 바이트, sha256 `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107`입니다. 받은 주소는 기록하지 못했습니다.
    - 폴더는 `~/Library/Application Support/Blender/5.2/extensions/.user/user_default/mpfb/data/`입니다.
    - MPFB의 "Load pack" 버튼도 이 폴더에 zip을 푸는 일만 합니다.
-
-## 실행
-
-```sh
-# 얼굴 미리 보기 (Blender 렌더, 정면·3/4·옆·전신)
-blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage face --out /tmp/hero-face
-# 모델 만들기
-blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage build --out assets/characters/minjun
-# 기존 텍스처를 유지하면서 메시와 hero.json만 다시 만들기
-blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage mesh --out assets/characters/minjun
-# 텍스처만 다시 만들기
-blender -b --factory-startup --python tools/make_hero_mpfb.py -- --stage tex --out assets/characters/minjun
-```
-
-`build`는 10초 남짓 걸립니다. `--stage tex`는 `hero.json`을 바꾸지 않습니다. 텍스처 이름이 늘면 `build`를 돌립니다.
-
-## MPFB 설정
-
-- 체형(macro): 남성 1.0, 나이 29세(0.5308), 근육 0.6, 체중 0.42, 비례 0.6, 아시아 1.0(아프리카 0, 코카서스 0).
-- 키는 높이 슬라이더를 이분 탐색해 맨발 175 cm로 맞춥니다(약 0.604). 신발 밑창까지 넣으면 약 177.5 cm입니다.
-- 얼굴 타깃은 아시아 macro 위에 얹습니다. 목록은 스크립트의 `FACE`에 있습니다.
-  - 얼굴을 넓고 턱을 부드럽게 했습니다. 광대를 넓히고, 볼살을 조금 빼고, 턱끝을 짧게 했습니다.
-  - 콧대를 낮추고 코끝을 둥글게, 아래로 조금 내렸습니다.
-  - 아시아 macro의 두꺼운 입술을 얇게 하고 뒤로 넣었습니다. 얇아진 입술이 벌어지지 않게 가운데를 다시 붙였습니다.
-  - 양쪽 윗눈꺼풀의 높이에 미세한 차이를 주고 눈 밑의 볼륨을 살렸습니다.
-  - `--face '{}'`로 돌리면 macro만 씁니다. 바꿔 볼 때 비교 기준으로 씁니다.
-- `refine_face`에서 턱과 목, 볼의 윤곽에 면을 추가하고 눈썹을 이마 곡면에 맞춥니다. 눈을 뜬 자세의 아래 눈꺼풀만 둥글게 다듬어 눈을 감았을 때 원래처럼 위아래가 맞닿습니다.
-- 피부 정점 색에는 머리카락 아래 두피와 입술이 맞닿는 선, 턱과 귀 주변의 그림자를 담습니다. 턱과 귀 주변은 표면에서 반경 46 mm 안에서 빛을 가리는 정도를 계산합니다.
-- 눈꺼풀과 속눈썹에는 눈 감기 변형의 13.5%를 적용해 평상시 눈을 조금 내립니다. 입술 경계와 턱선은 눈을 감을 때도 같은 모양을 유지합니다.
-- `tailor_jacket`은 팔꿈치와 소매 끝, 허리의 주름을 옷 표면을 따라 만듭니다. `style_hair`는 세 단계 모두에서 가르마와 앞머리 윤곽을 조정합니다.
-- `fringe`는 가장 가까운 단계에만 앞머리 잔가닥을 추가합니다. 두 번째 UV 타일에 가닥의 너비와 길이 방향을 기록해 `hero-mat.js`에서 끝을 부드럽게 처리합니다. 이 단계는 게임용 메시를 만들 때 적용되므로 정면과 옆모습은 `hero_shots.mjs`로 확인합니다.
-- 텍스처: 입술은 피부보다 조금 짙은 장밋빛 갈색, 입 안은 짙은 적갈색, 홍채는 붉은 기 없는 짙은 갈색입니다.
-- 자산: `young_asian_male` 피부, `high-poly` 눈(`brown`), `eyebrow010`, `eyelashes01`, `short02`, `male_casualsuit05`, `shoes05`. 옷의 delete group이 옷 아래 몸을 지웁니다.
-
-## 게임 뼈대에 맞추기
-
-게임의 뼈대(`js/character/rig.js`)는 그대로 둡니다. 동작 자료, 보행자 굽기, 검사가 모두 이 뼈대에 기대기 때문입니다.
-
-1. MPFB의 `game_engine` 뼈대를 붙입니다.
-2. 이 뼈대를 게임 뼈대의 쉬는 자세로 돌립니다. 회전만 쓰고 늘이지 않습니다.
-   - 다리를 곧게 폅니다.
-   - 상체를 `spine_01`에서 뒤로 조금 젖혀 어깨를 게임 어깨 위에 둡니다.
-   - 팔을 내리고 손바닥이 허벅지를, 엄지가 앞을 보게 합니다. 비틀림은 위팔과 아래팔이 반씩 나눕니다.
-   - 손가락은 곧게 폅니다.
-3. 그 자세로 모든 메시를 굳힙니다.
-4. 가중치 이름을 게임 뼈 이름으로 바꿉니다. 몸통(`pelvis`, `spine_01~03`)의 가중치는 합친 뒤 게임 척추 관절 높이에 맞춰 다시 나눕니다. MPFB와 게임의 척추 관절은 높이가 최대 17 cm 다릅니다.
-5. 관절 위치 차이는 `hero.json`의 `built.joint_gap_m`에 남습니다. 몸통 말고는 모두 3 cm 안입니다.
-
-눈 깜빡임은 MPFB의 `asian` 눈 감기 표정 타깃 두 개로 만듭니다. 속눈썹은 눈을 감은 피부에 다시 맞춰서 같은 모양 키(`blink`)를 얻습니다. 숨쉬기는 셰이더(`hero-mat.js`)가 합니다.
-
-## 상세도와 크기
-
-- 상세도 1·2는 Decimate로 줄입니다. 비율은 `LOD_RATIO`에 있습니다.
-- 거리별 삼각형 수는 39,279개, 7,204개, 2,398개입니다.
-- 텍스처를 포함한 파일 크기는 약 3.90 MB이며 이 중 GLB가 2.10 MB입니다.
-
-## 확인
-
-- `node tests/character.mjs`: 파일, 상세도, 깜빡임, 관절 이름, 팔다리 정점이 제 뼈 위에 있는지를 봅니다.
-- `node tests/character-browser.mjs`: 실제 페이지에서 피부·머리 색, 정면 얼굴 색, 동작, 차 타고 내리기를 봅니다.
-- 검사의 한계: 얼굴이 동양인 얼굴인지는 검사로 가릴 수 없습니다. 피부색 단언은 밝은 웜톤이면 누구든 통과합니다. 얼굴 생김새는 `FACE`와 macro 값(아시아 1.0), 그리고 사진을 직접 보는 것으로만 확인합니다.
-- `node tools/hero_shots.mjs --base <url> --out <dir>`: 얼굴과 전신 사진을 찍습니다.
-  - 얼굴 사진(`face`, `three_quarter`, `profile`, `mouth`)은 머리 뼈의 위치와 방향에 맞춰 찍습니다. 서 있는 동작이 머리를 15도쯤 돌리고 7도쯤 기울이기 때문입니다. 찍을 때 머리가 몸에서 돌아간 각도를 함께 출력합니다.
-  - 눈은 사진 카메라 쪽을 봅니다. `--bodyframe`을 주면 예전처럼 몸 방향으로 찍습니다.
-- `node tools/hero_perf.mjs --urls <old>,<new>`: 3인칭 프레임 시간을 비교합니다.

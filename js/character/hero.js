@@ -1,11 +1,10 @@
 // Adapted from GTA-Times-Square by Patrick Sun (MIT)
 // Source: src/characters/hero.js (loadHeroes, makeHero). Licence: LICENSES/GTA-Times-Square-MIT.txt
 //
-// The player character at modern detail: a MakeHuman-based model (CC0: MakeHuman's base mesh and system assets through
-// MPFB 2.0.18, posed onto this skeleton, dressed and reduced in Blender by tools/make_hero_mpfb.py;
-// assets/characters/minjun/). Several skinned meshes bound to the skeleton of ./rig.js: the skin (a blink morph), the
-// clothes, the shoes, hair cards, brows, lashes (a blink morph), the eyes; at three levels of detail (about 38k, 7k and
-// 2.4k triangles). Parts without a material (hero-mat.js) are not built.
+// The player character is built directly against this skeleton in Blender by tools/build_minjun.py
+// (assets/characters/minjun/). Several skinned meshes bound to the skeleton of ./rig.js: the skin (a blink morph), the
+// clothes, the shoes, hair cards, brows, lashes (a blink morph), the eyes; at three levels of detail (about 40k, 8k and
+// 3k triangles). Parts without a material (hero-mat.js) are not built.
 // Life: blinks at irregular intervals, eyes that look at the camera when it is near and in front (with small saccades)
 // or straight ahead, and breathing that quickens after a run.
 // Changes for this repo: loaded from assets/characters/minjun/ with the r160 GLTFLoader of the importmap; the source's
@@ -13,7 +12,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BONE_INDEX, REST } from './rig.js';
-import { groundShadows } from '../ground-shadows.js';
+import { groundShadows, figureCapacity, silhouetteBones } from '../ground-shadows.js';
 import { heroMaterials, eyeMaterial } from './hero-mat.js';
 
 export const HERO_URL = 'assets/characters/minjun/';
@@ -53,8 +52,9 @@ const NO_SHADOW = ['eyes', 'lashes', 'brows'];
 
 // Broad shade under the body and a smaller, denser shadow under each shoe.
 // One draw, using the same per-vertex terrain displacement as the pavement.
-function shoeShadows(model, bones, fade, soleRise) {
-  const shadows = groundShadows(THREE, 3, 'hero ground shadows');
+function shoeShadows(model, bones, fade, soleRise, sun) {
+  const joints = silhouetteBones.map(() => new THREE.Vector3());
+  const shadows = groundShadows(THREE, figureCapacity, 'hero ground shadows');
   const { mesh } = shadows;
   mesh.matrixAutoUpdate = false;
   model.add(mesh);
@@ -76,6 +76,14 @@ function shoeShadows(model, bones, fade, soleRise) {
       shadows.add(x, floorY + rise, z, surface, yaw, .52 * Math.exp(-lift * 19), .15, .245,
         (a[12] + b[12]) * .5 - x, (a[14] + b[14]) * .5 - z);
     }
+    if (sun?.strength && floorY >= -2) {
+      for (let i = 0; i < joints.length; i++) {
+        const name = silhouetteBones[i], bone = bones[name].matrixWorld;
+        const p = joints[i].set(0, name === 'head' ? .105 : 0, 0).applyMatrix4(bone);
+        p.x -= x; p.y -= m[13]; p.z -= z;
+      }
+      shadows.silhouette(x, floorY, z, surface, sun, joints);
+    }
     mesh.material.opacity = fade.value;
     shadows.draw();
   };
@@ -84,7 +92,7 @@ function shoeShadows(model, bones, fade, soleRise) {
 // Builds the meshes of the hero on a skeleton (inside mdlG) and returns its controller. c: { bones, speed } (speed: m/s
 // over the ground, for the breathing)
 export function makeHero(H, c, mdlG, skeleton, IDENT) {
-  const shadows = shoeShadows(mdlG, c.bones, H.fade, c.soleRise);
+  const shadows = shoeShadows(mdlG, c.bones, H.fade, c.soleRise, c.sun);
   const eyeMat = eyeMaterial(H.tex, H.key, Object.assign(H.info.eyes.map((e) => e.slice()), { r: H.info.eye_r }), H.fade);
   const levels = H.lods.map((parts, li) => {
     const g = new THREE.Group(); g.name = 'hero_lod' + li; const meshes = {};
@@ -134,12 +142,16 @@ export function makeHero(H, c, mdlG, skeleton, IDENT) {
       _cam.copy(cam).applyMatrix4(_m4);                        // the camera in the head's frame (rest: +Z forward)
       _hp.set(0, 0.04, 0.08);
       const toCam = _v.copy(_cam).sub(_hp), dcam = toCam.length(); toCam.normalize();
-      const look = dcam < 4.5 && toCam.z > 0.55;
+      // Release the gaze gradually as the camera circles past the
+      // cheeks. At speed the walker keeps looking down the street.
+      const look = THREE.MathUtils.smoothstep(toCam.z, 0.58, 0.952)
+        * (1 - THREE.MathUtils.smoothstep(dcam, 2.6, 4.5))
+        * (1 - THREE.MathUtils.smoothstep(spd, 0.25, 2.3));
       for (let i = 0; i < 2; i++) {
         let yaw = st.sac.x, pitch = st.sac.y;
-        if (look) { _v.copy(_cam).sub(_hp.set(eyeC[i].x - REST.head.x, eyeC[i].y - REST.head.y, eyeC[i].z - REST.head.z)).normalize(); yaw += Math.atan2(_v.x, _v.z); pitch += Math.asin(THREE.MathUtils.clamp(_v.y, -1, 1)); }
-        yaw = THREE.MathUtils.clamp(yaw, -0.45, 0.45); pitch = THREE.MathUtils.clamp(pitch, -0.3, 0.25);
-        const k = 1 - Math.exp(-dt * 28); st.gz[i].x += (yaw - st.gz[i].x) * k; st.gz[i].y += (pitch - st.gz[i].y) * k;
+        if (look) { _v.copy(_cam).sub(_hp.set(eyeC[i].x - REST.head.x, eyeC[i].y - REST.head.y, eyeC[i].z - REST.head.z)).normalize(); yaw += look * Math.atan2(_v.x, _v.z); pitch += look * Math.asin(THREE.MathUtils.clamp(_v.y, -1, 1)); }
+        yaw = THREE.MathUtils.clamp(yaw, -0.255, 0.255); pitch = THREE.MathUtils.clamp(pitch, -0.2, 0.17);
+        const k = 1 - Math.exp(-dt * 17); st.gz[i].x += (yaw - st.gz[i].x) * k; st.gz[i].y += (pitch - st.gz[i].y) * k;
         _q.setFromEuler(_e.set(-st.gz[i].y, st.gz[i].x, 0, 'YXZ')); _m4.makeRotationFromQuaternion(_q);
         (i === 0 ? eyeMat.userData.eye.uGazeL : eyeMat.userData.eye.uGazeR).value.setFromMatrix4(_m4);
       }

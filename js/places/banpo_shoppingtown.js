@@ -1,3 +1,4 @@
+import { cladding, shopGlazing } from '../facade-finishes.js';
 import { loadArchitecture, placeArchitecture } from '../../assets/models/interior-architecture/model.js';
 
 const damunCooler = await loadArchitecture('../neighborhood-shops/damun-cooler.glb');
@@ -123,6 +124,50 @@ function buildPhotoRestaurant(K, C) {
       beef ? { tex: 'darkstone', color: 0x9ca09b } : wood, { solid: false });
     if (beef || damun) B(u, y + (beef ? 0.97 : 0.83), depth / 2, 0.055, ceiling - y - 1.02, depth - 0.1,
       { tex: 'concrete', color: beef ? 0x93958c : 0xc0c5ba }, { solid: false });
+  }
+  if (heart) {
+    // Two visitor photos show blue ceiling rectangles, warm hanging bulbs, and
+    // densely marked walls. Recreate the material, not anyone's handwriting.
+    K.texture('hearttime-visitor-wall', 384, 192, (g,w,h) => {
+      g.fillStyle = '#a69b88'; g.fillRect(0,0,w,h);
+      for (let i=0;i<510;i++) {
+        g.fillStyle = i % 3 ? '#aea28d' : '#908674';
+        g.fillRect(i*59%w,i*79%h,1+i%4,1+i%3);
+      }
+      for (let i=0;i<120;i++) {
+        const x=13+(i*117+i*i*3)%(w-48), z=8+(i*43+i*i)%(h-22);
+        const ink=['#403c3a','#5b4245','#504b67','#686055','#765f50'];
+        g.strokeStyle=ink[i%ink.length]; g.lineWidth=.6+(i%4)*.27;
+        g.beginPath(); g.moveTo(x,z);
+        for(let j=1;j<7;j++)g.lineTo(x+j*(1.25+i%4*.38),z+Math.sin(j*3.25+i)*3.8+j*(i%3-1)*.27);
+        g.stroke();
+        if(i%9===0){
+          g.beginPath();g.arc(x+2,z+2,3+i%4,0,Math.PI*2);g.stroke();
+        }
+      }
+    },[2.4,1.14]);
+    // Texture extends only between existing jamb, side wall and service counter.
+    const noteMat={tex:'hearttime-visitor-wall',color:0xe3d8c4};
+    const top=Math.min(1.37,ceiling-y-.94);
+    B(mid,y+.92,depth-.102,width-.22,top,.022,noteMat,{solid:false});
+    for(const u of [a+.09,q-.09])B(u,y+.78,depth*.53,.021,top,depth*.76,noteMat,{solid:false});
+    const ceilingY=ceiling-.145,lit={tex:'emit',color:0x4276fa};
+    for(const d of [depth*.31,depth*.68]){
+      const run=Math.min(1.24,depth*.24), span=Math.min(1.62,width-.6);
+      B(mid,ceilingY+.023,d,span+.09,.043,run+.09,0x272d3e,{solid:false});
+      for(const du of [-span/2,span/2])B(mid+du,ceilingY,d,.021,.022,run,lit,{solid:false});
+      for(const dv of [-run/2,run/2])B(mid,ceilingY,d+dv,span,.022,.021,lit,{solid:false});
+    }
+    // One sagging strand over the existing seating; no low obstacles or lights.
+    const cord=0x302628, n=11, start=depth*.14, stop=depth*.84, u=mid-Math.min(.91,width*.2);
+    const height=t=>ceiling-.105-.16*Math.sin(Math.PI*t);
+    for(let i=0;i<n;i++){
+      const t=(i+.5)/n,d=start+(stop-start)*t, gap=(stop-start)/n;
+      const yy=height(t), slope=Math.atan2(height((i+1)/n)-height(i/n),gap);
+      B(u,yy,d,.014,.014,gap+.015,cord,{solid:false,rotX:-slope*side});
+      B(u,yy-.046,d,.022,.046,.022,cord,{solid:false});
+      cyl(u,yy-.075,d,.023,.031,{tex:'emit',color:0xffb762},7);
+    }
   }
   // Kitchen occupies the back edge, leaving both the central door and aisle open.
   const counterW = Math.min(width - 1.5, 3.5), cu = mid - 0.25, cd = depth - 0.48;
@@ -350,6 +395,11 @@ function buildPhotoRestaurant(K, C) {
   if (arisu) S(['아리수', '포', '차'], a + panelW / 2, y + 1.26, -0.16, Math.min(0.70, panelW - 0.12), 1.68, '#cec4a8', { fg: '#8e2b24', offset: 0.01 });
   if (damun || heart) for (const u of panelUs) B(u, y + 0.02, -0.03, panelW, 2.20, 0.04, heart ? 'banpo-brick' : 'banpo-white-brick', { solid: false });
   if (heart) {
+    // March 2026 entrance photo: metal letters on a charcoal-blue header.
+    // Plain typographic lettering, not the copied trade dress or source image.
+    const headerW=Math.min(width-.28,2.94), headerY=Math.min(ceiling-.20,y+2.43);
+    B(mid,headerY-.16,-.116,headerW,.32,.056,0x283748,{solid:false});
+    S('하트타임',mid,headerY,-.155,headerW-.16,.25,null,{fg:'#ead6a2',offset:.012,pxPerM:170});
     for (const u of panelUs) {
       const ww = Math.max(0.25, panelW - 0.38);
       B(u, y + 0.80, -0.065, ww, 1.10, 0.04, 0x303b35, { solid: false });
@@ -739,56 +789,16 @@ function buildPhotoUpper(K, C) {
 export function build(K) {
   // Finishes have a small physical grain; windows are actual openings, not
   // pictures of inaccessible floors on a solid exterior prism.
-  const tile = (key, base, colors, grout) => K.texture(key, 256, 256, (g, w, h) => {
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    const random = K.rand(1981);
-    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
-      g.fillStyle = colors[Math.floor(random() * colors.length)];
-      g.fillRect(i * 32, j * 32, 32, 32);
-      g.fillStyle = grout; g.fillRect(i * 32, j * 32, 32, 1); g.fillRect(i * 32, j * 32, 1, 32);
-      g.fillStyle = '#ffffff32'; g.fillRect(i*32+1,j*32+1,30,1);
-      g.fillStyle = '#412e261f'; g.fillRect(i*32+1,j*32+31,30,1);
-    }
-    for(let i=0;i<2400;i++) {
-      g.fillStyle=i%2?'#523f3512':'#fff8ec1c';
-      g.fillRect(random()*w,random()*h,random()*2+.4,random()*3+.3);
-    }
-  }, [1.6, 1.6]);
-  // bp01/bp02: 20cm pink glazed squares, not beige checkerboard. cc02
-  // separately confirms light western blocks; photo23 resolves 5동 below.
-  tile('banpo-tile', '#cdb7b5', ['#c5b3b0', '#c3b0ae', '#bdaba8', '#c9b7b3'], '#96837d');
-  tile('banpo-tile-pier', '#d8c5c3', ['#d8c5c3', '#d7c3c1'], '#e3d8d6');
-  tile('banpo-light-tile', '#d8d6d0', ['#d8d6d0', '#d3d2cd', '#deddd7'], '#e8e7e1');
-  // Photo23 resolves 5동: small ochre/brown ceramic tiles, distinct from
-  // both 3·4동's pink squares and the eastern blocks' running-bond brick.
-  K.texture('banpo-ochre-tile', 192, 256, (g, w, h) => {
-    const random=K.rand(5525);
-    g.fillStyle = '#75604b'; g.fillRect(0, 0, w, h);
-    for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
-      g.fillStyle = ['#a57c54', '#9b7049', '#aa805b', '#98734f', '#ac8053'][Math.floor(random()*5)];
-      g.fillRect(i * 12 + 1, j * 16 + 1, 10, 14);
-      g.fillStyle='#5f4e3d4a'; g.fillRect(i*12,j*16+15,12,1);
-      g.fillStyle='#eed9ac42'; g.fillRect(i*12,j*16+1,11,1);
-    }
-  }, [0.96, 1.28]);
-  const brick = (key, colors, mortar) => K.texture(key, 368, 120, (g, w, h) => {
-    const random=K.rand(748);
-    g.fillStyle = mortar; g.fillRect(0, 0, w, h);
-    // Four 230mm bricks by four 75mm courses, half-brick running bond.
-    for (let row = 0; row < 4; row++) for (let col = -1; col < 4; col++) {
-      g.fillStyle = colors[((col + 1) * 7 + row * 5) % colors.length];
-      const x=col*92+(row%2)*46+2;
-      g.fillRect(x,row*30+2,88,26);
-      g.fillStyle='#5721115e'; g.fillRect(x,row*30+27,88,2);
-      g.fillStyle='#f9b38b72'; g.fillRect(x,row*30+1,88,1.5);
-    }
-    for(let i=0;i<1300;i++){
-      g.fillStyle=i%2?'#f9deca29':'#471e1629';
-      g.fillRect(random()*w,random()*h,1+random()*3,1+random());
-    }
-  }, [0.92, 0.30]);
-  brick('banpo-brick', ['#b5603f', '#a8513a', '#bf6a48'], '#caa58c');
-  brick('banpo-brick-pier', ['#8e4430', '#914832', '#89422f'], '#ad8067');
+  // bp01/bp02 and photo23: 20cm glazed tiles at 3·4동, smaller ochre
+  // ceramics at 5동, 230mm running-bond brick east of that.
+  const finish=(key,scale,cols,rows,palette,joint,brick=false)=>
+    K.texture(key,256,256,(g,w,h)=>cladding(g,w,h,{cols,rows,palette,joint,brick,depth:1.35}),scale);
+  finish('banpo-tile',[1.6,1.6],8,8,['#cbb9b6','#c5b3b0','#c6b5b2','#cfbdb9'],'#9c8a86');
+  finish('banpo-tile-pier',[1.6,1.6],8,8,['#d8c5c3','#d7c3c1','#dac8c5'],'#af9d98');
+  finish('banpo-light-tile',[1.6,1.6],8,8,['#d8d6d0','#d3d2cd','#deddd7'],'#bdbab2');
+  finish('banpo-ochre-tile',[.96,1.28],16,16,['#a57c54','#9b7049','#aa805b','#98734f','#ac8053'],'#72583e');
+  finish('banpo-brick',[1.84,1.2],8,16,['#ac5035','#934532','#b95b3f','#a74e37','#b1573d'],'#c29c86',true);
+  finish('banpo-brick-pier',[1.84,1.2],8,16,['#8e4430','#914832','#89422f'],'#ad8067',true);
   K.texture('banpo-pavers', 240, 240, (g, w, h) => {
     g.fillStyle = '#92918c'; g.fillRect(0, 0, w, h);
     for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
@@ -814,46 +824,7 @@ export function build(K) {
   // An exterior-only film over the existing glass. Upper bays take one of
   // twelve blind positions / finishes. The last row is the clearer storefront
   // glass seen in photos 11 and 23. All eight blocks share one draw material.
-  K.texture('banpo-glazing', 768, 768, g => {
-    const random=K.rand(8215);
-    for(let i=0;i<16;i++) {
-      const x=i%4*192, y=Math.floor(i/4)*192, store=i>=12;
-      const tint=g.createLinearGradient(x,y,x,y+192);
-      tint.addColorStop(0,'#101e2aed');
-      tint.addColorStop(.18,store?'#23354498':['#688ba5df','#435d6beb','#87a8c5d9'][i%3]);
-      tint.addColorStop(.61,store?'#66859578':'#3e5f70dc');
-      tint.addColorStop(1,store?'#14202a94':'#192837eb');
-      g.fillStyle=tint; g.fillRect(x,y,192,192);
-      // Broken silhouettes and window rows in the reflected skyline.
-      for(let j=0;j<4;j++) {
-        const l=x+j*48, t=y+Math.round((store?42:90)+random()*60);
-        g.fillStyle=store?'#17273530':j%2?'#14283b55':'#21344773'; g.fillRect(l,t,48,y+192-t);
-        g.fillStyle=store?'#b6c9d819':'#b6c9d829';
-        for(let a=t+3;a<y+184;a+=10) g.fillRect(l+1,a,46,3);
-        g.fillRect(l+2,t,2,y+192-t);
-      }
-      for(let j=0;j<2;j++) {
-        const l=x+j*96, drop=store?0:[0,0,0,40,92,134,166][Math.floor(random()*7)];
-        if(drop) {
-          g.fillStyle=['#e4deccbc','#acb6bdc5','#698e86c9'][i%3];
-          g.fillRect(l,y,96,drop);
-          g.fillStyle='#2639424a';
-          for(let a=3;a<=drop;a+=5) g.fillRect(l,y+a,96,1.25);
-          g.fillStyle='#172634ba'; g.fillRect(l,y+drop,96,3);
-        }
-        if(drop<20 && i%3===0) {
-          g.fillStyle='#fff7c89e'; g.fillRect(l+20,y+31,56,2);
-        }
-        g.fillStyle='#d4ebfa32'; g.fillRect(l+72,y,14,192);
-        g.fillStyle='#eff5ff62'; g.fillRect(l+86,y,1.4,192);
-      }
-      const recess=g.createLinearGradient(x,y,x,y+25);
-      recess.addColorStop(0,'#07121de9'); recess.addColorStop(1,'#07121d00');
-      g.fillStyle=recess; g.fillRect(x,y,192,25);
-      g.fillStyle='#14233173'; g.fillRect(x,y,6,192);
-      g.fillStyle='#101e2ebd'; g.fillRect(x,y+185,192,7);
-    }
-  }, [1,1], {transparent:true});
+  K.texture('banpo-glazing',768,768,shopGlazing,[1,1],{transparent:true});
   function reflection([x,z], y, nx, nz, w, h, store=false) {
     const seed=Math.floor(x*19+z*7+y*31);
     const i=Math.abs(seed*seed%997)%(store?4:12)+(store?12:0);
@@ -899,7 +870,7 @@ export function build(K) {
     g.fillStyle = '#eeeee7'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c5c5bd'; g.strokeRect(0, 0, w, h);
     const rnd = K.rand(2400); g.fillStyle = '#d3d3cb'; for (let i = 0; i < 200; i++) g.fillRect(rnd() * w, rnd() * h, 1, 1);
   }, [0.6, 0.6]);
-  brick('banpo-white-brick', ['#e7e5df', '#f3f0e8', '#d8d8d2'], '#c2c2ba');
+  finish('banpo-white-brick',[1.84,1.2],8,16,['#e7e5df','#f3f0e8','#d8d8d2'],'#c2c2ba',true);
   K.texture('banpo-plan', 768, 336, (g, w, h) => {
     g.fillStyle = '#282e38'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4f3e8'; g.font = 'bold 24px sans-serif'; g.fillText('반포쇼핑타운 지하상가 안내', 28, 40);
     g.fillStyle = '#eeeeeb'; g.fillRect(35, 163, 698, 23);
@@ -1285,13 +1256,21 @@ export function build(K) {
         isBrick ? 'banpo-brick-pier' : n === 5 ? 'banpo-ochre-tile' : n <= 2 ? 'banpo-light-tile' : 'banpo-tile-pier', { solid: false });
     }
 
+    // End suspended ceilings and upper decks inside the 24 cm wall.
+    // Their bright edges otherwise show through the cladding at grazing angles.
+    const reveal=isBrick ? 0x8b4934 : n===5 ? 0x875c39 : 0xae9e97;
+    const upperDeck=poly.map(([x,z],i)=>{
+      const a=edges[(i+edges.length-1)%edges.length], b=edges[i];
+      const inset=.09/Math.max(.6,1+a.nx*b.nx+a.nz*b.nz);
+      return [x-(a.nx+b.nx)*inset,z-(a.nz+b.nz)*inset];
+    });
     floorYs.forEach((y, f) => {
       const next = f === 5 ? roof : floorYs[f + 1], height = next - y;
       const ceiling = f === 0 ? y + 2.4 : f >= 2 ? y + 2.75 : next - 0.27;
       const furnish = [];
       const corridorHalf = f >= 2 ? 1.05 : f === 0 ? 1.6 : 1.75;
-      K.slab(poly, y, { mat: f === 0 ? { tex: 'banpo-polished-tile', scale: [0.6, 0.6] } : 'banpo-upper-tile', thick: 0.24, edge: false, holes: f === 0 ? [] : [stairHole] });
-      if (f === 0 || f >= 2) K.hpoly('banpo-acoustic', poly, ceiling, false, [stairHole]);
+      K.slab(f>=2 ? upperDeck : poly, y, { mat: f === 0 ? { tex: 'banpo-polished-tile', scale: [0.6, 0.6] } : 'banpo-upper-tile', thick: 0.24, edge: false, holes: f === 0 ? [] : [stairHole] });
+      if (f === 0 || f >= 2) K.hpoly('banpo-acoustic', f>=2 ? upperDeck : poly, ceiling, false, [stairHole]);
       const names = f === 0 ? (PHOTO_B1[n] || tenant.b) : f === 1 ? tenant.g : f === 2 ? (n === 4 ? ['장솔학원', '표준수학', ...tenant.h] : tenant.h) : f === 3 && tenant.clinic ? [tenant.clinic] : f === 4 ? tenant.fourth || [] : f === 5 ? tenant.fifth || [] : [];
       K.zone({ name: `반포쇼핑타운 ${n}동`, floor: labels[f], sub: [...names, uses[f]].join(' · '), poly, y0: y, y1: next - 0.03, priority: 2 });
       // Night room light is sampled on a coarse grid; reach one cell past the facade so rooms beside the windows stay lit.
@@ -1368,7 +1347,7 @@ export function build(K) {
           endWindow(e, at, y + 1, 1.4, 1.4);
         }
       }
-      K.polyWalls(poly, y, next, { mat: f === 0 ? 0xa29c8b : facadeMat, inner: f === 0 ? 0xd9ccb3 : 0xe6e2d5, thick: 0.24, openings });
+      K.polyWalls(poly, y, next, { mat: f === 0 ? 0xa29c8b : facadeMat, inner: f === 0 ? 0xd9ccb3 : 0xe6e2d5, thick: 0.24, vBase: 0, capMat: f>0 ? reveal : undefined, openings });
       bays.forEach(({ u, v, w, low, high, transom }, wi) => {
         const sg = Math.sign(v), frame = transom ? 0xd8d8c8 : isBrick ? 0xe8e8e2 : 0x4a4f52;
         const streetBay = glazedEntrance && f >= 2 && v === front;
@@ -1816,8 +1795,8 @@ export function build(K) {
     // Roof paint is read from bp_west/bp_34/bp_67/bp_east. 1/2 retain
     // their existing roof finish, pending an unambiguous closer aerial.
     const roofMat = [3, 4, 6, 8].includes(n) ? 0x5f9a6e : [5, 7].includes(n) ? 0xc9c9c3 : 'roofgravel';
-    K.slab(poly, roof, { mat: roofMat, under: 'ceiling', thick: 0.25, edge: false });
-    K.polyWalls(poly, roof, roof + 0.65, { mat: facadeMat, thick: 0.2 });
+    K.slab(upperDeck, roof, { mat: roofMat, under: 'ceiling', thick: 0.25, edge: false });
+    K.polyWalls(poly, roof, roof + 0.65, { mat: facadeMat, thick: 0.2, capMat: reveal, vBase: 0 });
     // Folded coping follows the actual chamfers and stair volume returns.
     for(const e of edges) {
       const [x,z]=edgePoint(e,e.L/2,-.074);

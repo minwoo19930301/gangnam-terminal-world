@@ -1532,7 +1532,9 @@ export function build(K) {
   K.slab(rect(30,-138,40,-124),B4,{mat:'station-granite'});
   // Close the flat lower landing after the inclined enclosure ends at x=30.
   K.slab(rect(30,-138,40,-124),B4+4.6,{mat:'concrete',under:'station-grid',thick:.08,walk:false});
-  sign('⑨  고속터미널  |  타는 곳 ↓',-1.1,B1+2.75,-132,7.3,.65,-Math.PI/2,'#d8d2c4','#3d3f8f');
+  // 2026 concourse photo: white bilingual Track lettering on charcoal.
+  // The old cream panel was clipped by the integrated mall soffit.
+  sign('9호선  고속터미널     |     타는 곳  Track  ↓',-1.1,B1+2.35,-132,7.3,.37,-Math.PI/2,'#292c31','#eef1ff');
   // The public flight is between registered halls. Keep each band of the
   // incline in the station page without adding intermediate stops to the map.
   for(const [x0,x1,level] of [[0,5,'B1'],[5,15,'B2'],[15,25,'B3'],[25,30,'B4']]){

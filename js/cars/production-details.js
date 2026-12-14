@@ -258,7 +258,57 @@ export function addExteriorHardware(THREE,k,anchors) {
     patch('trim',-1,...xs(c-.155,c+.025),bY,bY+.030,.008,W);
     patch('lens',-1,...xs(c-.135,c+.005),bY+.007,bY+.024,.010,RED);
   }
+  // The flagship has a separate two-tier repeater just behind the front
+  // wheel, not a bright sticker floating on the door. Same trim/lens batches.
+  if(s.type==='executive'&&lvl){
+    for(const side of [-1,1]) for(const [drop,shorten] of [[.069,0],[.107,.027]]){
+      const z0=k.zD0+.034+shorten,z1=k.zD0+.235-shorten;
+      const strip=(slot,ht,off,color)=>{
+        const row=(t,dy)=>{
+          const z=mix(z0,z1,t);
+          const bevel=.42+.58*Math.min(1,t*6,(1-t)*6);
+          return k.rowAtY(z,k.belt(z)-drop+dy*bevel);
+        };
+        k.patch(parts.get(slot),z0,z1,t=>row(t,-ht),t=>row(t,ht),lvl===2?5:3,1,off,color,side);
+      };
+      strip('matte',.012,.004,BLACK);
+      strip('lens',.007,.007,[.21,.24,.26]);
+      // Clear, unlit guides; the parked and traffic instances don't blink these.
+      strip('metal',.0038,.010,[.36,.39,.42]);
+    }
+  }
   if(!lvl)return;
+  if(s.type==='familyMpv') {
+    // A satin C-pillar buckle distinguishes the passenger and cargo
+    // glazing, using Kia's family-MPV construction as a visual reference.
+    const nz=lvl===2?6:4, nr=lvl===2?8:5;
+    const p=new THREE.Vector3(),n=new THREE.Vector3();
+    const centre=k.zD2-.09, face=[.52,.56,.59], seal=[.064,.074,.082];
+    for(const side of [-1,1]){
+      const patchPillar=(g,margin,bottom,top,off,col,bevel)=>{
+        const ids=[];
+        for(let row=0;row<=nr;row++){
+          const h=row/nr,rf=mix(k.jBelt+bottom,k.jRail-top,h);
+          const hm=mix(.127,.072,h)+margin;
+          for(let a=0;a<=nz;a++){
+            const w=a/nz, edge=Math.min(1,w*5,(1-w)*5,h*6,(1-h)*6);
+            const z=centre+mix(-.048,.066,h)+(2*w-1)*hm;
+            k.surf(z,rf,p,side);k.surfN(z,rf,n,side);
+            p.addScaledVector(n,off+bevel*edge);
+            const tint=.86+.14*edge;
+            ids.push(g.v(p.x,p.y,p.z,n.x,n.y,n.z,col.map(c=>c*tint)));
+          }
+        }
+        for(let r=0;r<nr;r++)for(let a=0;a<nz;a++){
+          const i=r*(nz+1)+a,j=i+nz+1;
+          if(side>0)g.quad(ids[i],ids[j],ids[j+1],ids[i+1]);
+          else g.quad(ids[i],ids[i+1],ids[j+1],ids[j]);
+        }
+      };
+      patchPillar(parts.get('matte'),.014,.05,.05,lvl===2?.006:.016,seal,.002);
+      patchPillar(parts.get('metal'),0,.15,.14,lvl===2?.013:.024,face,.007);
+    }
+  }
   const molding = {
     belt:[.035,.012,'metal',GRAY],rubstrip:[.20,.031,'trim',W],rocker:[.27,.041,'trim',W],
     chrome:[.246,.023,'metal',CHROME],aero:[.26,.032,'trim',W],step:[.305,.044,'matte',BLACK],

@@ -5,35 +5,78 @@ function noise(seed) {
 }
 
 function aggregate(g, w, h, seed) {
-  const rnd = noise(seed);
-  for (const tint of ['rgba(49,40,30,.21)', 'rgba(255,253,244,.35)']) {
-    g.fillStyle = tint;
-    for (let i = 0; i < w*h/18; i++) {
-      const s = .65 + rnd()**3 * 2;
-      g.fillRect(rnd()*w, rnd()*h, s, .8*s);
-    }
+  const image = g.getImageData?.(0,0,w,h);
+  if (!image || image.data.length < 4*w*h) return;
+  const rnd = noise(seed), px = image.data;
+  for (let k=0; k<px.length; k+=4) {
+    const p = rnd(), shade = (rnd()-.5)*25 + (p<.04 ? -36 : p>.96 ? 28 : 0);
+    px[k] += shade;
+    px[k+1] += shade;
+    px[k+2] += shade;
   }
+  g.putImageData(image,0,0);
 }
 
+// Unpolished granite, with 60 × 30 cm courses on the main walk and the
+// original 30 cm rose insets at the terminal. Use exact integer repeats
+// across both edges, including half a stone at each end of odd courses.
 export function pavers(g, w, h, style = 'grey', rnd = noise(381)) {
-  const s = w/8, cream = style === 'cream';
-  g.fillStyle = '#696861';
-  g.fillRect(0,0,w,h);
-  for (let j=0;j<8;j++) for (let i=0;i<8;i++) {
-    const x = s*i, y = s*j;
-    const val = Math.floor((cream ? 171 : 149) + rnd()*26);
-    const red = style === 'rose' && (i+j)%4 === 0;
-    const gap = s*.018;
-    g.fillStyle = red ? `rgb(${val},${val-27},${val-30})` : `rgb(${val},${val-3},${val-10})`;
-    g.fillRect(x+gap, y+gap, s-2*gap, s-2*gap);
-    g.fillStyle = 'rgba(255,252,236,.50)';
-    g.fillRect(x+gap,y+gap,s-2*gap,2*gap);
-    g.fillRect(x+gap,y+gap,1.6*gap,s-2*gap);
-    g.fillStyle = 'rgba(61,49,40,.26)';
-    g.fillRect(x+gap,y+s-3*gap,s-2*gap,2*gap);
-    g.fillRect(x+s-3*gap,y+gap,2*gap,s-4*gap);
+  const rose = style === 'rose', cream = style === 'cream';
+  const cols = rose ? 8 : 4, rows = 8, step = w / cols, rise = h / rows;
+  // The sidewalk shares its RNG with the other architectural finishes.
+  // Always consume one sample per original square, then switch to local noise.
+  const tone = Float32Array.from({length:64}, () => rnd() - .5);
+  // At 256 px the mortar is narrower than a texel. Average it over
+  // the adjacent pixels so the line remains continuous at that size.
+  const feather = Math.max(0, 1200/w - 2.7);
+  const image = g.createImageData?.(w, h);
+  if (!image) return [2.4, 2.4]; // The geometry tests have no raster canvas.
+  const pixels = image.data, rand = noise(cream ? 9723 : rose ? 4119 : 7735);
+  const speckle = Float32Array.from({length:64*64}, () => rand() - .5);
+  // A periodic grain field at two scales. The coarse patches span a joint
+  // while the finer flecks change at the cut face of each new slab.
+  function fleck(x, y) {
+    const col = x | 0, row = y | 0, u = x-col, v = y-row;
+    const a = col & 63, b = (col+1) & 63, r = (row & 63)*64, s = ((row+1) & 63)*64;
+    return (speckle[r+a]*(1-u) + speckle[r+b]*u)*(1-v)
+         + (speckle[s+a]*(1-u) + speckle[s+b]*u)*v;
   }
-  aggregate(g,w,h,77);
+  for (let y=0, k=0; y<h; y++) {
+    const j = y/rise | 0, dy = (y+.5) % rise;
+    const shift = (!rose && j%2) ? step/2 : 0;
+    for (let x=0; x<w; x++,k+=4) {
+      const i = ((x+shift)/step | 0) % cols, dx = (x+.5+shift) % step;
+      const n = i+cols*j, warm = tone[(n+32)%64], base = tone[n];
+      const red = rose && (i+j)%4 === 0;
+      const crystal = fleck(x*256/w + n*7, y*256/h + n*3);
+      const dust = fleck(x*64/w, y*64/h);
+      const pore = rand()-.5, chip = rand();
+      // Distances in millimetres. Blunt a few corners and nick the
+      // chamfer, keeping the open joint much narrower than the bevel.
+      const ex = Math.min(dx,step-dx)*2400/w, ey = Math.min(dy,rise-dy)*2400/h;
+      const edge = Math.min(ex,ey,(ex+ey-5)*.71) + 2.4*crystal + 2*dust
+          - (chip < .035 ? chip*155 : 0);
+      let v = (cream ? 179 : 158) + 31*base + 15*dust + 23*crystal + 28*pore;
+      if (chip < .035) v -= 32;
+      if (chip > .95) v += 24;
+      if (edge < 11) {
+        const facing = ex<ey ? dx<step/2 : dy<rise/2;
+        v += (facing ? 37 : -31)*(11-edge)/8;
+      } else {
+        // Foot traffic wears the centres paler than the dirt along the seams.
+        v += Math.min(1, (edge-11)/28) * (6 + 6*dust);
+      }
+      const mortar = 79 + 52*pore + 31*crystal + 22*dust;
+      if (edge < 2.7) v = mortar;
+      else if (edge < 2.7 + 2*feather) v += (mortar-v)*(1-(edge-2.7)/(2*feather));
+      const tint = red && edge>2.7 ? Math.min(1,edge/6) : 0;
+      pixels[k] = v + 4*warm;
+      pixels[k+1] = v - 3 - 31*tint;
+      pixels[k+2] = v - (cream ? 14 : 9) - 5*warm - 26*tint;
+      pixels[k+3] = 255;
+    }
+  }
+  g.putImageData(image, 0, 0);
   return [2.4,2.4];
 }
 
@@ -78,15 +121,35 @@ function granite(g,w,h) {
 // Faded thermoplastic lines retain the original lane colours. Larger
 // chips carry through the mip levels while the fine grit is visible on foot.
 function paint(g,w,h) {
-  g.fillStyle='#f7f6f1';g.fillRect(0,0,w,h);
+  g.fillStyle='#faf8f2';g.fillRect(0,0,w,h);
   const rnd=noise(207);
-  g.fillStyle='#847f76';
-  for(let i=0;i<420;i++){
-    const x=rnd()*w,y=rnd()*h;
-    g.fillRect(x,y,1+4*rnd(),1+2*rnd());
-    g.fillRect(x+3,y-1,2,1);
+  // Clusters of worn paint break up along short tyre scuffs. Wrap
+  // the clusters at both edges of the shared, world-aligned pattern.
+  for(let i=0;i<430;i++){
+    const x=rnd()*w,y=rnd()*h,r=.8+5.5*rnd()**3;
+    const dx=1.1+rnd(), dy=rnd()-.5;
+    g.fillStyle=rnd()<.54?'#76736b':'#c5c2b8';
+    g.beginPath();
+    for(let j=0;j<12;j++){
+      const t=(rnd()-.5)*r;
+      const cx=(w+x+t*dx)%w, cy=(h+y+t*dy+(rnd()-.5)*r)%h;
+      const radius=.5+.35*r*rnd();
+      g.moveTo(cx+radius,cy);
+      g.arc(cx,cy,radius,0,2*Math.PI);
+    }
+    g.fill();
   }
   aggregate(g,w,h,346);
+}
+
+const paintSize=1.9;
+export function registerRoadPaint(K) {
+  K.texture('streets-paint',256,256,paint,[paintSize,paintSize]);
+}
+
+// Keep the same texel density on 15 cm lane lines, 4 m crossings and arrows.
+export function paintQuad(K,color,corners) {
+  K.quad({tex:'streets-paint',color},corners,[0,1,0],corners.map(([x,,z])=>[x/paintSize,z/paintSize]));
 }
 
 function castIron(g,w,h) {
@@ -124,7 +187,7 @@ export function roadCover(K,q,y) {
 }
 
 export function registerStreetMaterials(K) {
-  K.texture('streets-paint',256,256,paint,[1.9,1.9]);
+  registerRoadPaint(K);
   K.texture('streets-iron',256,256,castIron,[.84,.84]);
   K.texture('streets-pavers',512,512,pavers,[2.4,2.4]);
   K.texture('streets-arch-pavers',512,512,(g,w,h)=>pavers(g,w,h,'cream'),[2.4,2.4]);

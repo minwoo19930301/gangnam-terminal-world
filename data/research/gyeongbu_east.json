@@ -1,4 +1,10 @@
 {
+  "devils_door_steel_portal_20250717": {
+    "operator": "https://www.shinsegaefood.com/brand/devilsDoor/index.html",
+    "field_photo": "https://kmung-tv.tistory.com/entry/%EA%B3%A0%EC%86%8D%ED%84%B0%EB%AF%B8%EB%84%90-%EC%88%98%EC%A0%9C%EB%A7%A5%EC%A3%BC-%EB%A7%9B%EC%A7%91-%EB%8D%B0%EB%B8%94%EC%8A%A4%EB%8F%84%EC%96%B4-%EB%B0%A9%EB%AC%B8-%ED%9B%84%EA%B8%B0%EF%BD%9C%EB%B8%8C%EB%A3%A8%EC%96%B4%EB%A6%AC-%EB%B6%84%EC%9C%84%EA%B8%B0-%EC%88%98%EC%A0%9C%EB%A7%A5%EC%A3%BC-4%EC%A2%85-%EB%B9%84%EA%B5%90",
+    "observed": "2025년 7월 현장 사진은 콘크리트 상부 안쪽의 작은 적색 조명 두 개, 두 짝의 세로 유리창과 좁은 보조 슬릿, 길고 짙은 사각 손잡이와 철판 이음을 보여준다.",
+    "fit": "철제 정문 기존 경첩 동작과 문틀·출입 폭을 유지하며 사진에서 확인한 부속을 모델링했다. 실제 조명 밝기, 부속 치수와 배치는 실측값이 아니다."
+  },
   "id": "gyeongbu_east",
   "name": "경부선 동측 주차빌딩 · 데블스도어",
   "updated": "2026-11-25",

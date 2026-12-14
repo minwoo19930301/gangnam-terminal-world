@@ -1,3 +1,4 @@
+import { paintQuad, registerRoadPaint } from './street-materials.js';
 import {drawStreamBridge} from '../assets/models/banpo-stream-bridge/model.js';
 import { REACT_R, STUN, reactCar, relaxCar } from './traffic-react.js';
 import { throughTraffic, replaceLaneStandIns } from './traffic-lanes.js';
@@ -107,6 +108,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
   // The ground-road index includes claimed ways and excludes flyovers; an
   // elevated carriageway's map footprint is not a lane at a sidewalk landing.
   const clearFurniture = (x, z, pad = 0.45) => !layout.allCarAt(x, z, pad) && !buildingAt(x, z, pad);
+  registerRoadPaint(K);
   K.texture('city-tactile', 64, 64, (g, w, h) => {
     g.fillStyle = '#d4ae32'; g.fillRect(0, 0, w, h); g.fillStyle = '#f6ce52';
     for (let x = 8; x < w; x += 16) for (let y = 8; y < h; y += 16) { g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill(); }
@@ -412,7 +414,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     for (let row = -R; row < R; row += 11) for (let t = -R; t < R; t += 2.5) {
       const x = cx + dir[0] * t + nx * row, z = cz + dir[1] * t + nz * row;
       if (![0,2.5,5].every(d => free(x+nx*d,z+nz*d))) continue;
-      K.quad(0xf2f2f2, [[x, 0.022, z], [x + nx * 5, 0.022, z + nz * 5], [x + nx * 5 + dir[0] * 0.12, 0.022, z + nz * 5 + dir[1] * 0.12], [x + dir[0] * 0.12, 0.022, z + dir[1] * 0.12]], [0, 1, 0]);
+      paintQuad(K, 0xf2f2f2, [[x, 0.022, z], [x + nx * 5, 0.022, z + nz * 5], [x + nx * 5 + dir[0] * 0.12, 0.022, z + nz * 5 + dir[1] * 0.12], [x + dir[0] * 0.12, 0.022, z + dir[1] * 0.12]]);
       if (rnd() < 0.55 && [0,2.5,5].every(d => free(x+nx*d+dir[0]*2.4,z+nz*d+dir[1]*2.4))) {
         const kind = rnd() < 0.15 ? 'van' : 'car', px = x + nx * 2.5 + dir[0] * 1.25, pz = z + nz * 2.5 + dir[1] * 1.25;
         if (!steep(px, pz)) K.vehicle({ y: areaY['amenity:parking'], x: px, z: pz, rotY: Math.atan2(nx, nz), kind, solid: true });
@@ -758,7 +760,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
   }
   function strip(x, z, dx, dz, ox, oz, len, wd, col, y) {
     const nx = -dz * wd / 2, nz = dx * wd / 2; const sx = x + ox, sz = z + oz;
-    K.quad(col, [[sx + nx, y, sz + nz], [sx + dx * len + nx, y, sz + dz * len + nz], [sx + dx * len - nx, y, sz + dz * len - nz], [sx - nx, y, sz - nz]], [0, 1, 0]);
+    paintQuad(K, col, [[sx + nx, y, sz + nz], [sx + dx * len + nx, y, sz + dz * len + nz], [sx + dx * len - nx, y, sz + dz * len - nz], [sx - nx, y, sz - nz]]);
   }
   function zebra(pts, hs) {
     // A surveyed crossing can have several vertices; its two landings belong
@@ -772,7 +774,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       for (let s = 0.3; s < segL - 0.2; s += 0.9) {
         const cx = x + dx * s, cz = z + dz * s, y = (hs[i] || 0) + 0.05;
         if (inWell(cx, cz)) continue;
-        K.quad(0xf6f6f6, [[cx + nx * 2.2, y, cz + nz * 2.2], [cx + nx * 2.2 + dx * 0.45, y, cz + nz * 2.2 + dz * 0.45], [cx - nx * 2.2 + dx * 0.45, y, cz - nz * 2.2 + dz * 0.45], [cx - nx * 2.2, y, cz - nz * 2.2]], [0, 1, 0]);
+        paintQuad(K, 0xf6f6f6, [[cx + nx * 2.2, y, cz + nz * 2.2], [cx + nx * 2.2 + dx * 0.45, y, cz + nz * 2.2 + dz * 0.45], [cx - nx * 2.2 + dx * 0.45, y, cz - nz * 2.2 + dz * 0.45], [cx - nx * 2.2, y, cz - nz * 2.2]]);
       }
     });
   }
@@ -867,7 +869,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     roadStats.approachArrows++;
     // Arrow polygons, not fonts: readable at grazing roadview angles.
     const nx = -dz, nz = dx, P = (u, v) => [x + nx * u + dx * v, 0.064, z + nz * u + dz * v];
-    const quad = ps => K.quad(PAINT.white, ps.map(([u, v]) => P(u, v)), [0, 1, 0]);
+    const quad = ps => paintQuad(K, PAINT.white, ps.map(([u, v]) => P(u, v)));
     quad([[-0.13, -2.5], [0.13, -2.5], [0.13, 0.6], [-0.13, 0.6]]);
     if (kind.startsWith('straight')) {
       quad([[-0.13, 0.6], [0.13, 0.6], [0.13, 1.45], [-0.13, 1.45]]);
@@ -1084,7 +1086,7 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       })))) continue;
       for (let k = 1; k < candidate.sections.length; k++) {
         const prev = candidate.sections[k - 1], next = candidate.sections[k];
-        K.quad(color, [prev[0], next[0], next[1], prev[1]], [0, 1, 0]);
+        paintQuad(K, color, [prev[0], next[0], next[1], prev[1]]);
       }
       selected.push(candidate); used.add(color); roadStats.guidePaths++;
     }

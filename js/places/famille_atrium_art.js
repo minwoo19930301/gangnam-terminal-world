@@ -16,9 +16,11 @@ function glazedRoof(K, { cx, cz, roofY, round, entryTubeWorld: beam }) {
     return [x, z];
   });
   const frame = 0x345e54;
+  const exteriorMullion = { color: 0x9bada1, gloss: .48 };
+  const exteriorCap = 0x243832;
   const timber = { tex: 'wood', color: 0x936f4a };
   const greenGlass = K.material('familleVerdigrisGlazing', new K.THREE.MeshLambertMaterial({
-    color: 0x84b6a0, transparent: true, opacity: .48, depthWrite: false, side: K.THREE.DoubleSide
+    color: 0x84b6a0, transparent: true, opacity: .57, depthWrite: false, side: K.THREE.DoubleSide
   }));
   // Each facet forms a plane. Use the same first three vertices for the
   // physical ceiling, keeping the light well open to the lantern above.
@@ -35,6 +37,12 @@ function glazedRoof(K, { cx, cz, roofY, round, entryTubeWorld: beam }) {
     K.wall(...a,...b,eave-.12,eave,{mat:frame,thick:.157,solid:false});
     const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
     K.cyl({x:cx+(x-cx)*1.041,z:cz+(z-cz)*1.041,y:eave-.13,r:.094,h:.024,seg:10,mat:light,solid:false});
+  }
+  // The two projecting shadow lines are folded flashings, not just dark
+  // glazing. Keep them on the outer skin so the timber soffit is unchanged.
+  for (const [radius,y] of [rings[1], rings[3]]) {
+    const lip=polygon(radius+.28), inner=polygon(radius-.16);
+    K.prism(lip,y-.105,y+.075,{holes:[inner],mat:exteriorCap,top:0x4d665c,bottom:0x1b2c25,solid:false});
   }
   for (let i = 0; i < ribs; i++) {
     const azimuth = (i + .5) * TAU / ribs;
@@ -54,9 +62,15 @@ function glazedRoof(K, { cx, cz, roofY, round, entryTubeWorld: beam }) {
       }
       beam(a, d, .14, frame);
       beam(a, b, .12, frame);
-      for (const frac of [.33, .66]) {
+      const mix=(p,q,t)=>p.map((v,k)=>v+(q[k]-v)*t);
+      const outer=p=>p.map((v,k)=>v+normal[k]*.041);
+      // Every structural facet reads as two narrow panes. In daylight the
+      // outer metal catches a pale highlight; at night it still divides
+      // the lit roof. Omit physical walls for these glazing profiles.
+      beam(outer(mix(a,b,.5)),outer(mix(d,c,.5)),.066,exteriorMullion);
+      for (const frac of j === 1 ? [.20,.40,.60,.80] : [.25,.50,.75]) {
         const band = [lower[0] - run * frac, lower[1] + height * frac];
-        beam(polar(i, band), polar(i + 1, band), .07, frame);
+        beam(outer(polar(i, band)), outer(polar(i + 1, band)), .062, frame);
       }
       if (j === 3) {
         const below = p => [p[0], p[1] - .20, p[2]];

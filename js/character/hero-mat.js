@@ -7,13 +7,13 @@
 //           lines from a normal map if there is one
 //   cloth   cotton, denim and trainers from their maps, two-sided
 //   hair    hair cards, brows and lashes with soft alpha and an anisotropic highlight along the strand
-//   eye     the eyeball turned to where it looks in the vertex shader, a wet clear coat, the lids' shadow over its
+//   eye     the iris turned to where it looks in the vertex shader, a wet clear coat, the lids' shadow over its
 //           top, a small catch-light so the eyes are never dead
 // The same soft ceiling on diffuse and specular light as the source, so a white top under many lamps does not bloom.
 // Changes for this repo: three.js r160 shader chunks (RE_Direct_Physical lights with BRDF_Lambert( material.diffuseColor ));
 // the source's other leads (lead2, lead3: a scanned head, a fitted jaw, a measured skin chroma) and the screens' night
-// fill are left out; brows, lashes and shoes as parts of their own, and plain values for missing maps (the model of
-// assets/characters/minjun/ has no skin roughness map); the night and indoor light reach these materials through js/night-lighting.js, which patches
+// fill are left out; brows, lashes and shoes as parts of their own, and plain values for missing maps.
+// The night and indoor light reach these materials through js/night-lighting.js, which patches
 // three's physical shader for every material.
 import * as THREE from 'three';
 import { surfacePars } from './surface.js';
@@ -77,7 +77,7 @@ export function hook(m, kind, extra = {}) {
     if (extra.breath) {   // breathing: the chest and upper back rise and widen (bind-space position = the character's rest frame)
       sh.uniforms.uBreath = extra.breath; vertPars += '\nuniform float uBreath;';
       vert += `{ float hk = exp( -pow( ( position.y - 1.29 ) / 0.12, 2.0 ) ) * ( 1.0 - smoothstep( 0.17, 0.21, abs( position.x ) ) ) * ( position.z > 0.0 ? 1.0 : 0.45 );
-        transformed += objectNormal * ( 0.0042 * hk * uBreath ); transformed.y += 0.0018 * smoothstep( 1.3, 1.45, position.y ) * ( 1.0 - smoothstep( 0.17, 0.21, abs( position.x ) ) ) * uBreath; }`;
+        transformed += objectNormal * ( 0.0042 * hk * uBreath ); transformed.y += 0.0018 * smoothstep( 1.3, 1.45, position.y ) * (1. - smoothstep(1.49,1.55,position.y)) * ( 1.0 - smoothstep( 0.17, 0.21, abs( position.x ) ) ) * uBreath; }`;
     }
     if (vert || extra.vertNormal) {
       let vs = sh.vertexShader.replace('void main() {', vertPars + '\nvoid main() {');
@@ -104,59 +104,99 @@ export function heroMaterials(T, key, fade) {
     complexion(diffuseColor.rgb);
     vec3 p = vFigureRest;
     float tZone = bell(p.x/.019) * bell((p.y-1.653)/.052) * smoothstep(.066,.092,p.z);
-    float lip = bell((p.y-1.592)/.011) * bell(p.x/.026) * smoothstep(.081,.099,p.z);
-    float jaw = (1. - smoothstep(1.588,1.613,p.y)) * smoothstep(1.533,1.565,p.y) * smoothstep(.013,.065,p.z);
-    float closeUp = 1. - smoothstep(.001,.004,length(fwidth(p)));
-    float stubble = grain(p.xy*422. + p.z*235.) * closeUp;
-    diffuseColor.rgb *= vec3(1.) - jaw * (1.-lip) * (vec3(.15,.11,.07) + .18*stubble);
-    // The lower lid rolls down into the cheek. Keep the crease below the
-    // moving part of the blink and let it disappear outside portrait range.
+    float lip = bell((p.y-1.591)/.010) * bell(p.x/.026) * smoothstep(.081,.099,p.z);
     float x = abs(p.x);
-    float width = (x-.032)/.0145;
-    float underEye = bell(width) * smoothstep(.073,.085,p.z) * closeUp;
-    float lower = p.y - 1.656 - .0028 * width*width;
-    float rim = bell(lower/.0027);
-    float trough = bell((lower+.0032)/.0022);
-    diffuseColor.rgb *= 1.+underEye*(.083*rim-.19*trough);
-    float browRoot = bell((x-.032)/.019) * bell((p.y-1.676)/.0045) * smoothstep(.074,.09,p.z);
-    float upper = bell((p.y-1.671+.0041*width*width)/.00083);
-    diffuseColor.rgb *= 1.-.31*browRoot-.25*upper*underEye;
-    float temple = bell((p.y-1.59)/.052) * smoothstep(.04,.069,x);
-    diffuseColor.rgb *= vec3(1.) - temple * vec3(.15,.10,.075);
+    float closeUp = 1. - smoothstep(.001,.004,length(fwidth(p)));
+    float underEye = bell((x-.032)/.0145) * smoothstep(.065,.077,p.z) * closeUp;
+    float lidX = (x-.0315)/.01568;
+    // Moisture along the lower rim only.
+    float lower = p.y - 1.6554 - .0031*lidX*lidX - .00085*lidX;
+    float waterline = bell((lower-.0017)/.00064) * underEye;
+    diffuseColor.rgb += vec3(.024,.005,.004)*waterline;
+    diffuseColor.rgb *= 1.+underEye*(.048*bell(lower/.0027)-.069*bell((lower+.004)/.0018));
+    roughnessFactor -= .094*waterline;
     // Soft shadow beneath the mandible and the vertical tendons of the neck.
     float throat = bell((p.y-1.523)/.057) * (1.-smoothstep(.036,.07,p.z));
     float tendon = fold((x-.034-.35*(p.y-1.51))/.009);
-    diffuseColor.rgb *= 1.-throat*(.31+.13*tendon);
-    roughnessFactor -= .083*tZone + .092*lip;
+    float jawShade = bell((p.y-1.536-4.1*x*x)/.019) * (1.-smoothstep(.025,.073,p.z));
+    diffuseColor.rgb *= 1.-throat*(.15+.10*tendon)-.23*jawShade;
+    roughnessFactor -= .069*tZone + .156*lip;
+    // Diffuse skylight falls off under plane changes even in open shade.
+    float facingUp = dot(normal, mat3(viewMatrix)[1]);
+    diffuseColor.rgb *= 1.115 + .25*facingUp;
+    // Broad, directional sky fill on the actual facial planes. Local
+    // contrast in shade should still rotate with the head.
+    vec3 skyDir = normalize(mat3(viewMatrix) * vec3(-.77, .64, -.34));
+    float planes = dot(normal, skyDir);
+    float sunlit = smoothstep(.014, .19, ambientLightColor.r);
+    diffuseColor.rgb *= 1. + .30 * sunlit * (planes - .35*facingUp);
+    float front = smoothstep(.05,.082,p.z);
+    // Warm around thinner skin and cool down the shaded jaw. Keep
+    // the saturated colour inside the silhouette of the lips.
+    float flush = bell((x-.042)/.024) * bell((p.y-1.635)/.018);
+    diffuseColor.rgb *= vec3(1.04,1.016,.986) + vec3(.02,-.005,-.005)*flush*front;
+    float corner = bell((x-.0255)/.0031)*bell((p.y-1.5923)/.00245);
+    float nose = bell((p.y-1.620)/.0058)*front;
+    float alar = bell((x-.0169+.18*(p.y-1.62))/.0014);
+    diffuseColor.rgb *= 1.-.22*nose*alar;
+    float ala = bell((x-.0148)/.0044)*bell((p.y-1.623)/.004)*front;
+    diffuseColor.rgb += vec3(.031,.023,.018)*ala;
+    float philtrum = bell((p.y-1.606)/.006)*bell(x/.004)*front;
+    diffuseColor.rgb *= 1.-.098*philtrum;
+    // A little extra colour on the lips and at the inner corner of the eye.
+    float inner = bell((x-.018)/.004)*bell((p.y-1.660)/.0032)*front;
+    diffuseColor.rgb *= vec3(1.) + vec3(.02,-.068,-.019)*(lip + 2.*inner);
+    float vermilion = bell((p.y-1.588)/.0039)*bell(x/.014)*front;
+    diffuseColor.rgb += vermilion * vec3(.020,.007,.007);
+    // Pigment and pores vary over the bridge, cheeks and chin. The
+    // finer marks fade before they shrink to a single screen pixel.
+    vec2 skinUV = p.xy + vec2(.27,-.24)*p.z;
+    float freckle = smoothstep(.175,.49,grain(skinUV*942.)) * (1.-smoothstep(.0006,.0016,length(fwidth(p))));
+    float blush = grain(skinUV*83.);
+    float cheek = bell((p.y-1.635)/.022)*bell((x-.037)/.02);
+    diffuseColor.rgb *= 1. + (vec3(.038,.077,.083)*blush - vec3(.037,.046,.052)*freckle)
+      * (1.+cheek) * front * closeUp;
+    float lipU = p.y-1.5926+.00052*pow(x/.026,3.)-.00024*p.x/.026
+        +.00054*bell(x/.005)-.00055*bell((x-.008)/.006);
+    float seam = bell(lipU/.00056) * (1.-smoothstep(.019,.026,x))*front*closeUp;
+    diffuseColor.rgb *= vec3(1.)-vec3(.43,.52,.48)*seam;
+    float lipLines = grain(vec2(p.x*1220.,p.y*235.)) * lip * closeUp;
+    float beard = bell((p.y-1.579)/.036)*front*(1.-lip)*closeUp;
+    diffuseColor.rgb *= 1.-.32*corner*front+.16*lipLines;
+    diffuseColor.rgb *= 1.-beard*(.033+.062*grain(p.xy*510. + p.z*116.));
+
   }`;
   // A window of blue sky reflected on the moist areas of the face. The
   // hemisphere light only provides diffuse irradiance in this scene.
   const skinLight = `{
     float sky = smoothstep(.12,.95,dot(reflect(-geometryViewDir, normal), mat3(viewMatrix)[1]));
-    float wet = smoothstep(.30,.53,1. - roughnessFactor);
-    reflectedLight.indirectSpecular += vec3(.035,.038,.043) * sky * wet * smoothstep(.015,.24,ambientLightColor.r);
+    float wet = smoothstep(.30,.61,1. - roughnessFactor);
+    // A wide softbox-shaped patch of sky. Use the skinned normals,
+    // so the reflection crosses the nose and cheek as the player turns.
+    vec3 halfDir = normalize(geometryViewDir + normalize(mat3(viewMatrix)*vec3(-.38,.64,.82)));
+    float shine = pow(saturate(dot(normal,halfDir)),24.);
+    float depth = smoothstep(.010,.065,vFigureRest.z) * smoothstep(1.50,1.565,vFigureRest.y);
+    float day = smoothstep(.018,.25,ambientLightColor.r);
+    float rim = pow(1.-saturate(dot(normal,geometryViewDir)),2.5);
+    reflectedLight.indirectSpecular += day*depth*vec3(.95,.94,1.) *
+        (.055*rim + (.046+.13*wet)*shine);
+
+    reflectedLight.indirectSpecular += vec3(.078,.078,.086) * sky * wet * smoothstep(.015,.24,ambientLightColor.r);
   }`;
   const skin = (a, n, r, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
-    map: tex(a, true), vertexColors: true,   // (the vertex colour darkens the scalp under the hair: tools/make_hero_mpfb.py)
-    normalMap: tex(n), normalScale: new THREE.Vector2(1.4, -1.4), roughnessMap: tex(r), aoMap: r || null, aoMapIntensity: 0.65,
+    map: tex(a, true), vertexColors: true,   // (the vertex colour darkens the scalp under the hair: tools/build_minjun.py)
+    normalMap: tex(n), normalScale: new THREE.Vector2(.52, -.52), roughnessMap: tex(r), aoMap: r || null, aoMapIntensity: 0.65,
     roughness: r ? 1 : SKIN_ROUGH, metalness: 0, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.22, 0.2),
-  }), { name })), 'skin', { surface: faceDetail, frag: skinLight, breath, fade, env: 0.48, sss: [0.32, 0.1, 0.04], amb: 1.21 });
-  // Raised stitching at the centre-back seam and below the yoke.
+  }), { name })), 'skin', { surface: faceDetail, frag: skinLight, breath, fade, env: 0.48, sss: [0.32, 0.1, 0.04], amb: 1.26 });
   const jacket = `{
-    fabricDetail(diffuseColor.rgb,normal);
-    vec3 p = vFigureRest;
-    float back = (1.-smoothstep(-.121,-.08,p.z)) * smoothstep(.91,.94,p.y) * (1.-smoothstep(1.392,1.412,p.y));
-    float pixel = max(.001, fwidth(p.x));
-    float seam = bell(p.x / (.002 + .5*pixel));
-    float stitch = bell((abs(p.x)-.005) / (.0013 + .45*pixel));
-    float dart = fold((abs(p.x)-.105 + .12*(1.25-p.y)) / .008) * bell((p.y-1.192)/.132);
-    float thread = .78 + .22 * sin(p.y*785.) * (1. - smoothstep(.001,.004,fwidth(p.y)));
-    diffuseColor.rgb *= 1. + back * (.3*stitch*thread - .42*seam + .29*dart) * (1.-smoothstep(.005,.015,pixel));
+    // The bottom row in Blender becomes the top row in glTF.
+    // Suppress tension folds on hardware and ribbing.
+    if (vMapUv.y > .66666 && vMapUv.x < .75) fabricDetail(diffuseColor.rgb,normal);
   }`;
   const cloth = (a, n, orm, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
-    // Blender bakes the folded jacket's visibility and a darker denim dye into Col.
-    vertexColors: name === 'cloth', color: name === 'cloth' ? new THREE.Color(2.55, 2.6, 2.85) : 0xffffff,
-    map: tex(a, true), normalMap: tex(n), normalScale: new THREE.Vector2(1.55, -1.55), roughnessMap: tex(orm), metalnessMap: orm || null, aoMap: orm || null, aoMapIntensity: 1,
+    // Blender bakes the visibility inside the seams and folds into Col.
+    vertexColors: name === 'cloth', color: name === 'cloth' ? new THREE.Color(1.23, 1.23, 1.23) : 0xffffff,
+    map: tex(a, true), normalMap: tex(n), normalScale: new THREE.Vector2(.54, -.54), roughnessMap: tex(orm), metalnessMap: orm || null, aoMap: orm || null, aoMapIntensity: 1,
     roughness: orm ? 1 : CLOTH_ROUGH, metalness: orm ? 1 : 0,
     side: THREE.DoubleSide, sheen: 0.12, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.3, 0.3, 0.31),
   }), { name })), 'cloth', { breath, fade, env: 0.25, key: name,
@@ -171,23 +211,16 @@ export function heroMaterials(T, key, fade) {
   // The eyelash and eyebrow cards sit directly against opaque skin. Blending
   // their edges avoids solid black spikes even without multisampling.
   const strands = (map, name, alphaTest, aniso) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
-    map: tex(map, true), vertexColors: true, alphaTest, side: THREE.DoubleSide, roughness: aniso ? 0.45 : 0.73, metalness: 0,
-    transparent: true, depthWrite: aniso, forceSinglePass: true, opacity: aniso ? 1 : name === 'lashes' ? .37 : .67,
-    anisotropy: aniso ? 0.58 : 0, anisotropyRotation: Math.PI / 2, specularIntensity: aniso ? 0.36 : 0.24,
+    map: tex(map, true), vertexColors: true, alphaTest, side: THREE.DoubleSide, roughness: aniso ? 0.58 : 0.73, metalness: 0,
+    transparent: true, depthWrite: aniso, forceSinglePass: true, opacity: aniso ? 1 : name === 'lashes' ? .88 : .83,
+    anisotropy: aniso ? 0.58 : 0, anisotropyRotation: Math.PI / 2, specularIntensity: 0.24,
   }), { name })), 'hair', { sat: 0.6, env: 0.35, fade, key: name, vertNormal: aniso ? hairNormals : '',
-    fragMap: aniso ? `
-      #ifdef USE_MAP
-      if (vMapUv.x > 1.) {
-        float across = abs(vMapUv.x - 1.5);
-        diffuseColor = vec4(.013,.010,.008,.76*(1.-smoothstep(.025,.5,across))*smoothstep(.0,.51,vMapUv.y));
-      }
-      #endif
-    ` : '',
-    surface: aniso ? 'diffuseColor.rgb *= .8 + 2.1*smoothstep(.004,.018,diffuseColor.r);' : name === 'brows' ? `
+    // Longitudinal swatches from the same atlas as the Blender groom.
+    surface: aniso ? 'diffuseColor.rgb *= .97 + .64*smoothstep(.003,.019,diffuseColor.r);' : name === 'brows' ? `
       float browX = abs(vFigureRest.x);
-      diffuseColor.a *= smoothstep(.009,.021,browX) * (1.-smoothstep(.043,.057,browX));
+      diffuseColor.a *= smoothstep(.006,.014,browX) * (1.-smoothstep(.051,.063,browX));
     ` : '',
-    frag: aniso ? 'reflectedLight.indirectSpecular += strandSheen(normal, geometryViewDir) * (1.1 + 26. * diffuseColor.r);' : '' });
+    frag: aniso ? 'reflectedLight.indirectSpecular += strandSheen(normal, geometryViewDir, vMapUv) * (.87 + 31. * diffuseColor.r);' : '' });
   const mats = {
     body: skin(T.body_albedo, T.body_normal, T.body_rough, 'body'),
     cloth: cloth(T.cloth_albedo, T.cloth_normal, T.cloth_orm, 'cloth'),
@@ -206,32 +239,39 @@ export function eyeMaterial(T, key, eyes, fade) {
   const m = new THREE.MeshPhysicalMaterial({ map: tex(T.eye, true), roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 0.6 });
   m.name = 'ch_hero_' + key + '_eye';
   hook(m, 'eye', {
-    uniforms: u, sat: 0.6, env: 0.18, amb: 1.6, fade,   // (more of the sky's light: the eyeball sits deep behind the lids)
+    uniforms: u, sat: 0.6, env: 0.18, amb: 1.53, fade,   // (more of the sky's light: the eyeball sits deep behind the lids)
     vertPars: 'uniform vec3 uEyeL;\nuniform vec3 uEyeR;\nuniform mat3 uGazeL;\nuniform mat3 uGazeR;\nvarying vec3 vHeroEye;\nvarying vec2 vIris;',
-    // The source iris is concave. Reflect light off a convex cornea over it.
-    vertNormal: 'objectNormal = ( position.x > 0.0 ? uGazeL : uGazeR ) * normalize(position - (position.x > 0.0 ? uEyeL : uEyeR));',
-    // Evaluate lid shading in the head frame as the iris turns underneath it.
-    vert: '{ vec3 d = transformed - (position.x > 0.0 ? uEyeL : uEyeR); vIris = d.xy; vHeroEye = ( position.x > 0.0 ? uGazeL : uGazeR ) * d; transformed += vHeroEye - d; }',
+    // Rotate the iris under the lids in local space. The ellipsoidal
+    // cornea stays fitted to the socket, including during a blink.
+    vert: '{ vec3 d = transformed - (position.x > 0.0 ? uEyeL : uEyeR); vHeroEye = d; vIris = (d * (position.x > 0. ? uGazeL : uGazeR)).xy; }',
     fragPars: 'varying vec3 vHeroEye;\nvarying vec2 vIris;\nuniform float uEyeR0;',
     fragMap: `{
       vec3 e = vHeroEye / uEyeR0;
-      float r = length(vIris) / (.94*uEyeR0);
-      float edge = max(.015, fwidth(r)*.56);
-      vec3 brown = vec3(.049,.024,.011) + .56*diffuseColor.rgb;
-      brown *= 1.-.76*smoothstep(.31,.418,r);
-      vec3 iris = mix(vec3(.004,.003,.002), brown, smoothstep(.184-edge,.184+edge,r));
-      vec3 white = mix(vec3(.38,.345,.325), diffuseColor.rgb, smoothstep(.44,.66,r)*.27);
-      diffuseColor.rgb = mix(iris, white, smoothstep(.435-edge,.435+edge,r));
-      diffuseColor.rgb *= (1.-.69*smoothstep(-.19,.326,e.y)) *
-          (1.-.61*smoothstep(.27,.91,abs(e.x))) * (1.-.43*smoothstep(.05,.35,-e.y));
+      // The eyelid opening is centred fractionally below the optical axis.
+      vec2 irisPos = vIris + vec2(0., -.00019);
+      float r = length(irisPos) / (1.084*uEyeR0);
+      float edge = max(.045, fwidth(r)*.69);
+      float theta = atan(irisPos.y,irisPos.x);
+      float rays = (.16*sin(41.*theta+r*6.)+.13*sin(65.*theta-r*4.))*(1.-smoothstep(.055,.115,edge));
+      vec3 brown = vec3(.063,.033,.021) * (1.+rays);
+      brown *= 1.-.77*smoothstep(.307,.421,r);
+      vec3 iris = mix(vec3(.005,.004,.004), brown, smoothstep(.18-edge,.18+edge,r));
+      vec3 white = mix(vec3(.55,.49,.48),vec3(.47,.231,.189),smoothstep(.50,1.15,abs(e.x)));
+      diffuseColor.rgb = mix(iris, white, smoothstep(.429-edge,.429+edge,r));
+      diffuseColor.rgb *= (1.-.83*smoothstep(-.22,.26,e.y)) *
+          (1.-.67*smoothstep(.25,1.12,abs(e.x))) * (1.-.24*smoothstep(.035,.34,-e.y));
     }`,
     frag: `{
       vec3 ray = reflect(-geometryViewDir, normal);
-      float window = max(dot(ray, normalize(vec3(-.245,.29,1.))),0.);
+      vec2 glint = (ray.xy - vec2(-.135,.207)) * vec2(.68,1.);
+      float window = exp(-dot(glint,glint)*87.) * smoothstep(.5,.9,ray.z);
+      vec2 skyPane = vIris / uEyeR0 - vec2(-.137,.103);
+      float pane = 1.-smoothstep(.039,.061,length(skyPane*vec2(.84,1.16)));
+      float skyArc = exp(-dot(skyPane,skyPane)*14.)*.087;
       float sky = smoothstep(.08,.73,dot(ray,mat3(viewMatrix)[1]));
       float daylight = smoothstep(.015,.24,ambientLightColor.r);
-      reflectedLight.indirectSpecular += vec3(.82,.90,1.) * (.22+.78*daylight) *
-        (.83*pow(window,340.) + .046*pow(window,27.) + .016*sky);
+      reflectedLight.indirectSpecular += vec3(.82,.90,1.) * (.29+.71*daylight) *
+        (2.8*pane + skyArc + .46*window + .04*sqrt(window) + .063*sky);
     }`,
   });
   m.userData.eye = u;

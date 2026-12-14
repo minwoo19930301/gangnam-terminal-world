@@ -30,6 +30,7 @@ import {placeUniqloFinish} from '../../assets/models/gyeongbu-uniqlo-finish/mode
 import {placeUniqloRail} from '../../assets/models/gyeongbu-uniqlo-rails/model.js';
 import { coachGlazing } from '../../assets/models/coach-cabin/windows.js';
 import {distanceToPolygonSq} from '../physics.js';
+import { placeAvron } from '../../assets/models/gyeongbu-cutflowers/avron.js';
 import { placeCutFlowers } from '../../assets/models/gyeongbu-cutflowers/model.js';
 import {placeFloristStock} from '../../assets/models/gyeongbu-florist-stock/model.js';
 import {placeTerrarium} from '../../assets/models/gyeongbu-terrarium/model.js';
@@ -2946,6 +2947,11 @@ export function build(K) {
       vase:new TH.LatheGeometry([[.16,0],[.42,.12],[.5,.55],[.33,.9],[.34,1],[.28,1],[.27,.88],[.43,.55],[.36,.17]].map(p=>new TH.Vector2(...p)),8),
       bowl:new TH.LatheGeometry([[.16,0],[.38,.16],[.5,.62],[.5,.7],[.44,.7],[.42,.59],[.32,.2],[.16,.08]].map(p=>new TH.Vector2(...p)),8)
     };
+    // Three hollow ceramic profiles share the market's existing stock batcher.
+    for(const [id,profile] of [
+      ['vaseBud',[[.23,0],[.37,.09],[.48,.36],[.43,.59],[.21,.82],[.20,.96],[.23,1],[.16,1],[.14,.95],[.16,.82],[.35,.55],[.40,.36],[.30,.09],[0,.07]]],
+      ['vaseBell',[[.29,0],[.32,.04],[.29,.43],[.35,.66],[.47,.92],[.5,.98],[.49,1],[.42,1],[.41,.93],[.29,.66],[.23,.43],[.25,.07],[0,.05]]]
+    ])geometries[id]=new TH.LatheGeometry(profile.map(p=>new TH.Vector2(...p)),10);
     geometries.glassTube=new TH.LatheGeometry([[.46,0],[.5,1],[.45,1],[.41,.06],[0,.06]].map(p=>new TH.Vector2(...p)),8);
     geometries.handle=new TH.TorusGeometry(.5,.035,3,10,PI).rotateY(PI/2);
     geometries.wreath=new TH.TorusGeometry(.4,.13,4,10).rotateY(PI/2);
@@ -3026,6 +3032,17 @@ export function build(K) {
     }
     geometries.marketBucket=new TH.LatheGeometry([[.39,0],[.51,.90],[.51,1],[.43,1],[.39,.075]].map(p=>new TH.Vector2(...p)),6);
     geometries.marketSleeve=new TH.LatheGeometry([[.22,0],[.36,.24],[.49,1]].map(p=>new TH.Vector2(...p)),6,0,PI*1.67);
+    // Folded newsprint around a horizontal cut-flower bundle. Model in
+    // normalized shelf dimensions so all three packs can share one instance batch.
+    geometries.marketPaperBundle=cutMesh([
+      [[[-.24,.05,-.47],[.24,.05,-.47],[.50,.12,.44],[-.50,.12,.44],
+        [-.22,.63,-.46],[.22,.63,-.46],[.40,.81,.43],[-.40,.81,.43]],
+        [[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]].flatMap(([a,b,c,d])=>[[a,b,c],[a,c,d]]),.87],
+      [[[-.22,.63,-.46],[-.40,.81,.43],[.075,.96,.42],[-.01,.70,-.45]],
+        [[0,1,2],[0,2,3]],.95],
+      [[[-.01,.70,-.45],[.075,.96,.42],[.40,.81,.43],[.22,.63,-.46]],
+        [[0,1,2],[0,2,3]]],
+    ]);
     let stockLimit=Infinity;
     // The retained exterior wall is u=67.7. Its new perimeter row has a shallow
     // 2.05 m footprint ending at67.5; a full4 m stall would cross the facade.
@@ -3088,15 +3105,43 @@ export function build(K) {
     // 13/14/01: the escalator and its concrete stair arrive on a tiled landing. The dark band with the
     // market's name and the full-height glass front with its 2.4 m door face the riders (photo 01).
     K.hpoly('tile',rect(45.5,66.3,50.15,75.5),fy+.015);
-    lbox(49.9,70.9,fy+2.35,.3,7.2,.45,0xe3dfd4,{solid:false});
-    lbox(49.72,70.9,fy+2.35,.17,5.08,.43,0x11151a,{solid:false});
-    lsign('3  |  꽃 도매상가(생화·조화)',49.62,70.9,fy+2.58,4.82,.27,'-u',{bg:'#10151c',fg:'#fff',pxPerM:170,padding:.01});
+    const metalFrame=0x21262a;
     for(const [a,b] of [[67.3,69.7],[72.1,74.5]]){
       lwall(49.86,a,49.86,b,fy,fy+2.35,{mat:doorGlass,thick:.025});
-      lbox(49.88,(a+b)/2,fy+.9,.02,b-a,.12,0xe8ece8);
+      lbox(49.84,(a+b)/2,fy+.99,.016,b-a,.102,0xe3e6e0,{solid:false});
+      // Frosted triangles on the fixed panes face the new landing (-u).
+      for(let v=a+.08;v<b-.07;v+=.145){
+        const l=W(49.828,v-.034),r=W(49.828,v+.034),t=W(49.828,v);
+        K.quad(0x4e554e,[[l[0],fy+1.02,l[1]],[r[0],fy+1.02,r[1]],[t[0],fy+1.067,t[1]],[t[0],fy+1.067,t[1]]],[-A[0],0,-A[1]]);
+      }
     }
-    for(const v of [67.3,69.1,69.7,72.1,72.7,74.5])lbox(49.86,v,fy,.09,.055,2.35,0x2b2f33);
-    for(const v of [69.6,72.2])lbox(50.31,v,fy+.03,.9,.035,2.25,doorGlass,{solid:false});
+    for(const v of [67.3,69.1,69.7,72.1,72.7,74.5])lbox(49.86,v,fy,.09,.055,2.35,metalFrame);
+    for(const v of [69.6,72.2]){
+      lbox(50.31,v,fy+.03,.9,.035,2.25,doorGlass,{solid:false});
+      // Recessed leaves and long pulls leave the 2.4 m passage open.
+      for(const du of [-.45,.45]){
+        lbox(50.31+du,v,fy+.67,.046,.061,.82,metalFrame,{solid:false});
+        lbox(50.31+du,v-.018,fy+.70,.049,.020,.76,0x92948e,{solid:false});
+      }
+    }
+    lbox(49.9,70.9,fy+2.35,.3,7.2,.45,0xe3dfd4,{solid:false});
+    lbox(49.804,70.9,fy+2.297,.056,7.2,.058,metalFrame,{solid:false});
+    // Re-typeset the photographed floor digit, separator and bilingual destination.
+    const entrySignV=71.21;
+    lbox(49.696,entrySignV,fy+2.406,.155,3.73,.357,0x131619,{solid:false});
+    K.texture('gb_flower_3f_bilingual_fascia',768,96,(g,w,h)=>{
+      g.fillStyle='#131619';g.fillRect(0,0,w,h);
+      g.textBaseline='middle';
+      g.fillStyle='#eef7fc';g.font='58px sans-serif';g.fillText('3',42,49);
+      g.fillStyle='#b7c4cb';g.fillRect(116,17,2,62);
+      g.fillStyle='#f3f8fb';g.font='bold 43px sans-serif';g.fillText('꽃 도매상가(생화·조화)',151,35);
+      g.font='20px sans-serif';g.fillText('Flower Wholesaler',153,72);
+    },[3.73,.357]);
+    const [signL,signR]=[W(49.613,entrySignV-1.863),W(49.613,entrySignV+1.863)];
+    K.quad('gb_flower_3f_bilingual_fascia',[
+      [signL[0],fy+2.408,signL[1]],[signR[0],fy+2.408,signR[1]],
+      [signR[0],fy+2.761,signR[1]],[signL[0],fy+2.761,signL[1]]
+    ],[-A[0],0,-A[1]],[[0,0],[1,0],[1,1],[0,1]]);
     // Photos06/07 show OPEN timber fronts. Retain the existing glass as
     // internal display partitions behind the stock, leaving the aisle fronts open.
     for(const [u,a,b] of [[42.35,109.65,125.15],[29.65,128.9,133.15]]){
@@ -3115,7 +3160,7 @@ export function build(K) {
     const matrix=new TH.Matrix4(),quat=new TH.Quaternion(),tilt=new TH.Quaternion(),pos=new TH.Vector3(),scale=new TH.Vector3(),colour=new TH.Color();
     const tiltAxis=new TH.Vector3(Math.sin(ROT),0,Math.cos(ROT));
     for(const [key,list] of instances){
-      const [kind,mode]=key.split(':'),mat=mode==='glass'?new TH.MeshPhongMaterial({color:0xe1ede7,specular:0xffffff,shininess:85,transparent:true,opacity:.3,depthWrite:false,side:TH.DoubleSide}):mode==='emit'?new TH.MeshBasicMaterial({color:0xffffff}):new TH.MeshLambertMaterial({color:0xffffff,vertexColors:kind.startsWith('marketPetals'),side:/^market(?:Petals|Stems|Sleeve)/.test(kind)?TH.DoubleSide:TH.FrontSide});
+      const [kind,mode]=key.split(':'),mat=mode==='glass'?new TH.MeshPhongMaterial({color:0xe1ede7,specular:0xffffff,shininess:85,transparent:true,opacity:.3,depthWrite:false,side:TH.DoubleSide}):mode==='emit'?new TH.MeshBasicMaterial({color:0xffffff}):new TH.MeshLambertMaterial({color:0xffffff,vertexColors:kind.startsWith('marketPetals')||kind==='marketPaperBundle',side:/^market(?:Petals|Stems|Sleeve)/.test(kind)?TH.DoubleSide:TH.FrontSide});
       const mesh=new TH.InstancedMesh(geometries[kind],mat,list.length);
       mesh.name=`gyeongbu-flower-${name}-${key}`;
       list.forEach(([u,v,y,w,d,h,col,spin,lean],i)=>{
@@ -3131,13 +3176,26 @@ export function build(K) {
       });
     }
     flowerDetail('꽃시장 천장·입구',[4,0,71.7,159],()=>{
-    // Photo01: door notices and the frosted safety band on the glass front.
-    for(const v of [68.3,73.5]){
-      lsign(['꽃도매상가','매장 안내'],49.825,v,fy+1.42,.65,.46,'-u',{bg:'#e4d5b6',fg:'#69553e',padding:.05});
-      for(let n=0;n<8;n++){
-        const q=W(49.845,v+.7-n*.2),r=W(49.845,v+.61-n*.2),t=W(49.845,v+.65-n*.2);
-        K.quad(0x34433c,[[q[0],fy+.9,q[1]],[r[0],fy+.9,r[1]],[t[0],fy+1.015,t[1]],[t[0],fy+1.015,t[1]]],[-A[0],0,-A[1]]);
+    // Signs remain on fixed panes. The matching hanging displays sit
+    // behind the glass on either side of the relocated entrance.
+    lsign(['안내','출입문을 닫아 주세요'],49.811,68.29,fy+1.38,.51,.34,'-u',
+      {bg:'#e8e9df',fg:'#464c45',padding:.03,bold:false,pxPerM:210});
+    lsign(['꽃도매상가','매장 안내'],49.811,73.5,fy+1.42,.65,.46,'-u',
+      {bg:'#e4d5b6',fg:'#69553e',padding:.05});
+    for(const [u,v,r,h,tone] of [[50.86,73.94,.222,.31,0xbca074],[51.02,73.34,.25,.36,0xb19665],
+      [50.89,72.76,.203,.27,0x8a7052],[50.97,69.17,.21,.32,0x9a8060],[51.02,68.64,.25,.29,0xbca774],
+      [50.94,67.93,.22,.37,0x947962]]){
+      const top=fy+2.19,base=top-h;
+      const point=(a,r,y)=>{const [x,z]=W(u+r*Math.cos(a),v+r*Math.sin(a));return [x,y,z];};
+      const wicker={tex:'gb_wicker',color:tone};
+      for(let i=0;i<12;i++){
+        const a=i*PI/6,b=(i+1)*PI/6,m=(a+b)/2;
+        K.quad(wicker,[point(a,r*.65,base),point(b,r*.65,base),point(b,r,top),point(a,r,top)],
+          [A[0]*Math.cos(m)+B[0]*Math.sin(m),-.1,A[1]*Math.cos(m)+B[1]*Math.sin(m)]);
       }
+      lcyl(u,v,base,r*.65,.034,tone,{seg:12,solid:false});
+      lcyl(u,v,top-.027,r+.012,.035,tone,{seg:12,caps:false,solid:false});
+      lbox(u,v,top,.018,.018,Math.max(.02,fc-top),0x686256,{solid:false});
     }
     for(const [u,v] of [[28.7,112],[35,105],[47.1,116],[58.7,70]]){
       db(u,v,fc-.1,.66,.66,.09,0xd6d6cc);
@@ -3263,6 +3321,56 @@ export function build(K) {
         const [x,z]=W(u,v);placeFloristStock(K,x,base,z,direction===1?ROT:ROT+PI,direction===1);
       });
     }
+    // Rose heads have layered cup profiles rather than single-colour disks.
+    // Batch the four buckets into one lit mesh and their wrap into one film mesh.
+    function wrappedRoseLot(stock,u,v,tone,edge,pot,lot){
+      const originY=fy+.25;
+      lcyl(u,v,fy,.135,.25,0x69635a,{seg:10,solid:false});
+      function point(x,y,z){
+        const [wx,wz]=W(u+x,v+z);return [wx,originY+y,wz];
+      }
+      function surface(dst,verts,col){
+        const color=new TH.Color(col);
+        for(const j of (verts.length===3?[0,1,2]:[0,1,2,0,2,3])){
+          dst.p.push(...point(...verts[j]));dst.c.push(color.r,color.g,color.b);
+        }
+      }
+      // Accumulate across all lots via the same lazy detail callback.
+      const p=stock.lit,f=stock.film;
+      const ring=(r,h,a,x=0,z=0)=>[x+r*Math.cos(a),h,z+r*Math.sin(a)];
+      for(let k=0;k<14;k++){
+        const a=k*PI/7,b=(k+1)*PI/7;
+        surface(p,[ring(.116,0,a),ring(.176,.323,a),ring(.176,.323,b),ring(.116,0,b)],pot);
+        surface(p,[ring(.176,.323,a),ring(.180,.331,a),ring(.180,.331,b),ring(.176,.323,b)],pot);
+        surface(p,[ring(.18,.331,a),ring(.166,.331,a),ring(.166,.331,b),ring(.18,.331,b)],pot);
+        surface(p,[ring(.166,.331,a),ring(.143,.254,a),ring(.143,.254,b),ring(.166,.331,b)],0x242823);
+      }
+      for(let k=0;k<8;k++){
+        const a=k*2.39996+.56*lot,r=k?.055+.010*k:0;
+        const x=Math.cos(a)*r-.018,z=Math.sin(a)*r,y=.66+.046*Math.sin(k*2.43+lot);
+        surface(p,[[.013,.277,.008],[-.006,.277,.008],[x-.005,y,z],[x+.005,y,z]],0x597342);
+        for(let leaf=0;leaf<2;leaf++){
+          const h=.42+.091*leaf,dx=Math.cos(a+leaf*2.5),dz=Math.sin(a+leaf*2.5);
+          surface(p,[[x,h,z],[x+dx*.035-dz*.024,h+.028,z+dz*.035+dx*.024],[x+dx*.086,h+.047,z+dz*.086],[x+dx*.036+dz*.018,h+.037,z+dz*.036-dx*.018]],leaf?0x526d43:0x5f7848);
+        }
+        for(let j=0;j<3;j++){
+          const n=j===0?6:5,rr=.055-j*.013,hh=y+.019*j;
+          for(let m=0;m<n;m++){
+            const a0=(m+.45*j)*2*PI/n+.3*k;
+            const tip=j<2?edge:tone;
+            surface(p,[ring(rr*.38,hh-.014,a0-.44,x,z),ring(rr*.96,hh+.016,a0-.52,x,z),ring(rr,hh+.019,a0+.14,x,z),ring(rr*.40,hh-.008,a0+.41,x,z)],tip);
+            surface(p,[ring(rr*.20,hh-.017,a0-.34,x,z),ring(rr*.72,hh+.010,a0-.53,x,z),ring(rr*.76,hh+.012,a0+.17,x,z),ring(rr*.24,hh-.011,a0+.38,x,z)],tone);
+          }
+        }
+      }
+      const clear=0xe8f2ed;
+      for(let k=0;k<8;k++){
+        const a=(k+.19*lot)*PI/4,b=a+PI/4;
+        const h=k%2?.624:.733,hh=k%2?.733:.624;
+        surface(f,[ring(.123,.30,a),ring(.175,h,a),ring(.175,hh,b),ring(.123,.30,b)],clear);
+        surface(f,[ring(.173,h-.013,a),ring(.175,h,a),ring(.175,hh,b),ring(.173,hh-.013,b)],0xffffff);
+      }
+    }
     // A photographed fresh-cut display on the existing eastern stall grid. All
     // three tiers stay inside the old footprint, behind the public aisle.
     const cutFlowerStall=[67.4,72];
@@ -3273,11 +3381,29 @@ export function build(K) {
       ['Ivory','Ivory','Violet','Violet','Sunflower','Sunflower','Pink','Pink'],
     ];
     ldetail({floor:'3F',y0:fy,y1:fy+2.3,poly:rect(cutU-1.93,cutV-1.96,cutU+.08,cutV+1.96),name:'생화상가 · 절화 도매 진열'},()=>{
-      const lots=[];
+      const lots=[],avron=[];
+      const wrappedStock={lit:{p:[],c:[]},film:{p:[],c:[]}};
+      // Keep the sampled wrapping and bucket types in this existing bay;
+      // the reference identifies no exact counter or tenant.
+      for(const [index,tone,edge,pot] of [
+        [0,0xe7edef,0x2e52b6,0x252d30],[1,0xf1baaa,0xbd4a63,0x252d30],
+        [2,0xcbb9dd,0xa88cae,0x9d533d],[3,0xf4c8ce,0xe3a5b2,0x9d533d],
+      ]){
+        const u=cutU-1.66,v=cutV-1.68+index*.48;
+        if(!nearColumn(u,v,.65)) wrappedRoseLot(wrappedStock,u,v,tone,edge,pot,index);
+      }
       for(let tier=0;tier<3;tier++)for(let i=0;i<8;i++){
         const u=cutU-[1.66,1.25,.85][tier],v=cutV-1.68+i*.48;
-        if(nearColumn(u,v,.65))continue;
+        if(nearColumn(u,v,.65)||(tier===0&&i<4))continue;
         const [x,z]=W(u,v);
+        // Visit Seoul identifies Avron at this market, not its exact counter.
+        // Swap two existing bucket positions inside the cut-flower bay.
+        if(tier===1&&(i===4||i===5)){
+          avron.push({x,z,y:fy+.35,yaw:ROT-PI/2+i*.63});
+          lsign(['아브론','국화'],u-.156,v,fy+.58,.196,.135,'-u',
+            {bg:'#f9f7ed',fg:'#3a2836',pxPerM:420,padding:.011,bold:false});
+          continue;
+        }
         lots.push({x,z,y:fy+(tier===0?.30:tier*.35),yaw:ROT-PI/2+.12*Math.sin(i*2.4+tier),
           type:flowerLots[tier][i],riser:tier===0,scale:.96+.06*Math.sin(i*1.8+tier)});
       }
@@ -3286,6 +3412,17 @@ export function build(K) {
         lots.push({x,z,y:fy+1.57,yaw:ROT,type:i===1?'WorkPapers':'BlackStack',scale:1});
       }
       placeCutFlowers(K,lots);
+      placeAvron(K,avron);
+      for(const [name,src] of Object.entries(wrappedStock)){
+        if(!src.p.length)continue;
+        const geometry=new TH.BufferGeometry();
+        geometry.setAttribute('position',new TH.Float32BufferAttribute(src.p,3));
+        geometry.setAttribute('color',new TH.Float32BufferAttribute(src.c,3));geometry.computeVertexNormals();
+        const material=name==='film'?new TH.MeshPhongMaterial({vertexColors:true,side:TH.DoubleSide,
+          transparent:true,opacity:.20,depthWrite:false,specular:0xe5f3f0,shininess:85}):
+          new TH.MeshLambertMaterial({vertexColors:true,side:TH.DoubleSide});
+        const m=new TH.Mesh(geometry,material);m.name='절화 도매 진열 · 포장 장미 '+name;K.addMesh(m);
+      }
     });
     // The operator's 3F photo shows a bank of horizontal cut foliage beside
     // the green sales aisle. It does not identify a tenant.
@@ -3322,7 +3459,21 @@ export function build(K) {
       }
 
       db(u,v,fy+1.52,.54,3.6,.05,0x9a8466);
-      if(u!==cutU || v!==cutV)for(let k=0;k<6;k++){
+      if(u===bankU&&v===bankV){
+        // The city visit photo shows fresh stock lying across the display
+        // rather than every bunch standing in water. Keep it inside this shelf.
+        for(const [i,dv,tone] of [[0,-1.09,0xe8e6ce],[1,0,0xe5cb63],[2,1.09,0xead7df]]){
+          const yy=fy+1.576,vv=v+dv,uu=u+(i-1)*.034;
+          deco('marketPaperBundle',uu,vv,yy,.35,.63,.143,0xd7d0be);
+          for(let j=0;j<5;j++){
+            const su=uu+(j-2)*.049,sv=vv+.34+(j%2)*.047;
+            db(su,vv-.338,yy+.036,.025,.11,.025,0x576c40);
+            flower(su,sv,yy+.092+(j%2)*.029,.080,tone);
+          }
+          for(let j=0;j<3;j++)
+            db(uu-.102+j*.026,vv+.063,yy+.105+j*.003,.008,.102-j*.013,.007,0x878173);
+        }
+      }else if(u!==cutU || v!==cutV)for(let k=0;k<6;k++){
         const bv=v-1.48+k*.59;if(nearColumn(u,bv,.7))continue;
         if(u>=55.8&&v>=66&&v<85&&k%3!==2){
           // Extra bundles lie on the stall's existing shelf, never in the
@@ -3467,7 +3618,14 @@ export function build(K) {
           for(let j=0;j<8;j++){
             if(wicker&&s===1&&k>=2)continue;
             const z=v-1.57+j*.45;if(n%2)basket(u+s*.25,z,y+.03);
-            else deco(j%3?'vase':'bowl',u+s*.25,z,y+.03,.3,.3,.33,j%3?0xf0f0e5:0x292e2e);
+            else if(u===31.6&&v===142.8&&s===1&&k>=1&&k<=3){
+              // Match the ceramic/glass mix in photo 08 without moving the shelving.
+              const shape=['bowl','vaseBell','vaseBud','vase','vaseBud','vaseBell','bowl','vase'][(j+k)%8];
+              const w={bowl:.31,vaseBell:.24,vaseBud:.27,vase:.24}[shape];
+              const h={bowl:.22,vaseBell:.337,vaseBud:.287,vase:.345}[shape];
+              const tint=[0xf0eee5,0xd7d8ce,0xf4f0df,0xe4ddca,0xf4f2e9,0xdfe1d5,0x2d302e,0xe7e5db][j];
+              deco(shape,u+s*.25,z,y+.03,w,w,h,tint);
+            }else deco(j%3?'vase':'bowl',u+s*.25,z,y+.03,.3,.3,.33,j%3?0xf0f0e5:0x292e2e);
           }
         }
         for(let dv=-1.85;dv<1.9;dv+=.925)db(u+s*.48,v+dv,fy,.04,.04,2.02,0xf1f0eb);
@@ -4919,6 +5077,25 @@ export function build(K) {
       lcyl(lu,lv,4.56,.16,.2,{tex:'emit',color:0xe9e3c8},{seg:8,solid:false});
       for(const du of [-.17,.17])lbox(lu+du,lv,4.5,.025,.32,.3,0x85877a,{solid:false});
       lbox(u,v,3.92,.035,.035,1.65,0x6b6961,{solid:false});
+      if(b.west&&(b.n===14||b.n===15)){
+        // 2015 Seoul Institute close view: dark-profile wraparound lantern.
+        // Keep the existing hang points/height and today's operator bay labels.
+        const rim=0x28373c, trim=0x879397;
+        const cap=(r,c)=>[[-r+c,-r],[r-c,-r],[r,-r+c],[r,r-c],
+          [r-c,r],[-r+c,r],[-r,r-c],[-r,-r+c]].map(([du,dv])=>W(u+du,v+dv));
+        for(const y of [3.10,3.91]){
+          K.prism(cap(.423,.082),y,y+.07,{mat:rim,solid:false});
+          K.prism(cap(.388,.068),y+.070,y+.085,{mat:trim,solid:false});
+        }
+        lbox(u,v,3.17,.699,.699,.74,0xe3e5e1,{solid:false});
+        for(const du of [-.343,.343])for(const dv of [-.343,.343])
+          lbox(u+du,v+dv,3.17,.034,.034,.74,rim,{solid:false});
+        for(const [du,dv,dir] of [[0,.356,'+v'],[0,-.356,'-v'],[.356,0,'+u'],[-.356,0,'-u']]){
+          lsign(String(b.n),u+du,v+dv,3.754,.22,.188,dir,{bg:'#273b5b',fg:'#ffffff',padding:.06});
+          lsign(b.dest||'승차홈',u+du,v+dv,3.42,.63,.25,dir,{bg:null,fg:'#273b5b',padding:.035});
+        }
+        continue;
+      }
       lbox(u,v,3.13,.7,.7,.81,0xe3ded0,{solid:false});
       for(const y of [3.1,3.92])lbox(u,v,y,.86,.84,.07,0x9f8563,{solid:false});
       lsign([String(b.n),b.dest||'승차홈'],u+(b.west?0:-.36),v+(b.west?.36:0),3.53,.62,.65,face,{bg:'#f5f1e5',fg:'#3b4547',padding:.03});

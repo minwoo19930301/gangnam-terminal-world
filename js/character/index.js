@@ -14,27 +14,37 @@ import { leadPose, leadFeet, restPose, MOCAP_READY } from './lead-pose.js';
 import { createActionPose } from '../action/pose.js';
 
 const TURN = 9;   // rad/s the body turns toward the way it walks
-// The model stands about 1.76 m (top of the hair over the soles, in the idle clip). The walkers' men stand 1.72 m on
+// The model stands about 1.79 m (top of the hair over the soles, in the idle clip). The walkers' men stand 1.72 m on
 // average as drawn (js/pedestrians.js heights through js/visitors.js visitorScale), so the player is drawn at that
 // height. The source's own way (src/characters/index.js): the model group scaled, the build height read by the foot
 // planting (lead-pose.js leadFeet) and the clips' speed (leadPose sc). rig.js REST stays as it is.
-export const HERO_SCALE = 0.977;
+export const HERO_SCALE = 0.962;
 
-// THREE, scene, relief(x, z). Returns the controller; load() fetches the model (about 3 MB, first use only).
-export function createAvatar({ THREE, scene, relief = () => 0, floorAt }) {
+// THREE, scene, relief(x, z). Returns the controller; load() fetches the model (about 6 MB, first use only).
+export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
   const IDENT = new THREE.Matrix4();
   const group = new THREE.Group(); group.name = 'player character'; group.visible = false;
   const mdlG = new THREE.Group(); mdlG.scale.setScalar(HERO_SCALE); group.add(mdlG);
   const rig = makeRig(); mdlG.add(rig.root);
   const fade = { value: 0 };
   // the character the pose code reads (ch) and its animation state (s), as in the source
-  const ch = { heading: 0, faceYaw: 0, spec: { build: { height: HERO_SCALE } }, speed: 0, bones: rig.bones };
+  const ch = { sun, heading: 0, faceYaw: 0, spec: { build: { height: HERO_SCALE } }, speed: 0, bones: rig.bones };
   ch.soleRise = [0, 0];
   const shoes = [[rig.bones.footL, rig.bones.toeL], [rig.bones.footR, rig.bones.toeR]];
   const s = { phase: 0, seed: 0.37, tread: false };
   const fingers = { L: [], R: [] };
   for (const n of ['L', 'R']) for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) fingers[n].push(rig.bones[fingerBoneName(n, i, k)]);
   const relaxed = { L: fingerQuats('relaxed', 1), R: fingerQuats('relaxed', -1) };
+  // The sculpted thumbs splay farther than the finger rig. Let them fall
+  // beside the index fingers and leave the fingertips loosely curled.
+  for (const n of ['L', 'R']) {
+    const sign = n === 'L' ? 1 : -1;
+    relaxed[n][12].premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.54, 0, sign * .30)));
+    const curl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -sign * .18);
+    for (let i = 0; i < 4; i++) {
+      relaxed[n][i * 3 + 1].multiply(curl);
+    }
+  }
   let action;
   function setAction(id, focused, flashTime, progress) {
     if (id) action ??= createActionPose(rig.bones, fingers);
@@ -51,7 +61,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt }) {
     if (st.loaded) return true;
     st.loading ??= (async () => {
       const { loadHero, makeHero } = await import('./hero.js');
-      // a Korean man in December clothes (assets/characters/minjun/, built by tools/make_hero_mpfb.py)
+      // a Korean man in December clothes (assets/characters/minjun/, built by tools/build_minjun.py)
       const H = await loadHero('minjun', { fade });
       if (!H) return false;
       st.hero = makeHero(H, ch, mdlG, rig.skeleton, IDENT);

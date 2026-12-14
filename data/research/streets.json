@@ -1,4 +1,28 @@
 {
+  "g14_slip_lane_zebra_20251210": {
+    "source": "https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=406159&cbIdx=61",
+    "observation": "서초구 준공 항공사진에서 고투몰 G14 쪽 북서측 우회전차로에 흰색 막대 다섯 개와 인접한 작은 흰 삼각형 두 개가 보인다.",
+    "model": "기존 OSM 715692644 연결 도로 위에 사진 대비 상대 위치로 도색을 배치했다. 입구·보도·차도 좌표, 충돌과 교통 제어를 바꾸지 않았다. 실측 좌표 또는 현재 도색 상태는 아니다."
+  },
+  "goter_keep_clear_border_20251210": {
+    "source": "https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=406159&cbIdx=61",
+    "observation": "서초구 보도자료 HWP 첨부의 횡단보도 설치 후 항공사진에서 네 방향 횡단보도 안쪽에 노란 사각 실선과 안쪽을 향한 짧은 사선 해칭이 보인다. 사각형 중앙에는 노란 격자 없이 흰색 점선과 별도 분홍 유도선이 지난다.",
+    "model": "게임의 기존 차선과 횡단보도 위치를 유지하고 그 사이에 비충돌 노란 테두리 도색을 추가했다. 현장 실측 또는 재도색 여부는 확인하지 않았다. 첨부 이미지는 참조만 하고 게임에 포함하지 않았다."
+  },
+  "seoul_st_mary_south_canopy_shuttle": {
+    "official_boarding": "https://www.cmcseoul.or.kr/hospitalguide.map.sp",
+    "boarding_photo": "https://blog.naver.com/ranuu9493/221590253284?viewType=pc",
+    "wayfinding": "병원 안내에서 고속터미널역 3번 출구와 서초역 7번 출구를 확인해 기존 게임 표지 양면에 추가했다. 실물 표지 문구·배치나 셔틀 운행을 재현한 것은 아니다.",
+    "observation": "운영사는 대중교통 셔틀 원내 탑승 위치를 본관 남문 앞으로 안내한다. 2019 승강장 현장 사진에서 남문 쪽 큰 회색 패널 천장, 원형 매입등과 파란 셔틀 안내를 확인했다.",
+    "fit": "기존 남문 캐노피 아래를 패널 줄눈과 조명으로 보강하고 문 옆에 텍스트 표지를 달았다. 외부 소형 승강장 지붕 및 셔틀 정차선의 정확한 위치와 현황은 확인하지 못해 새로 배치하지 않았다. 기존 문턱·보도·차로·기둥 충돌은 유지한다."
+  },
+  "mido_308_facing_approach": {
+    "photo_2024": "https://www.mt.co.kr/amp/estate/2024/04/28/2024042614133336907",
+    "second_ground_view": "https://www.dpnews.co.kr/news/articleView.html?idxno=246",
+    "aerial_comparison": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/203149/447115",
+    "ground_match": "북동 진입로에서 보이는 308동 번호와 사선 문양이 있는 막힌 콘크리트 면을 확인했다. OSM 333257775의 남동 짧은 면과 기존 진입로 방향을 맞췄다. 항공영상은 지상 도로 형상만 대조했고 작은 경비실의 위치는 확정하지 못했다.",
+    "model": "해당 끝 벽 한 면에 층마다 반복되던 가짜 창을 빼고, 사선 문양 띠·콘크리트 이음·돌출 세로 리브·308동 표기를 만들었다. 패턴과 부재 크기는 사진 근사이며 건물 윤곽, 경사, 도로는 바꾸지 않았다."
+  },
   "rear_parking_frontage": {
     "source": "https://map.naver.com/p?p=M-t110JzmFAQJ7-8qlw49g,-152.89,0.24,80,Float&c=15.00,0,0,3,adh",
     "approach": "https://map.naver.com/p?p=aCT2_emNgSI_1k6R5N2mnw,-64.33,-8.12,80,Float&c=15.00,0,0,3,adh",
@@ -29,6 +53,11 @@
       "archive_elevation_check": ["https://data.si.re.kr/node/47218", "https://data.si.re.kr/node/47219", "https://data.si.re.kr/node/47220"],
       "archive_orientation": "서울연구원 2015년 JW 메리어트·래미안퍼스티지 촬영 사진은 사평대로 쪽 곡면 코어를, 중앙디지털도서관 촬영 사진은 반대쪽의 평평한 유리 코어를 보여 준다. 방향이 뒤바뀐 곡면 코어를 바로잡았다. 두 저층 외벽에 테라코타가 있으나 서로 다른 창·돌출부 구성이고, 게임의 남쪽 저층 구성과 남문 위치는 실측 복원이 아니다.",
       "north_podium_photo_match": "JW 메리어트 촬영 사진의 사평대로 쪽 두 저층 면을 테라코타 띠와 물러난 어두운 창으로 보강했다. 서쪽 은회색 구간과 기존 OSM 꺾임은 유지했다. 창 구획과 깊이는 사진 비례 근사다. 충남공공디자인센터 2015 자료집 36쪽의 별도 루버 근접 사진은 이 면의 정확한 위치와 대조되지 않아 이곳에 복제하지 않았다.",
+      "south_ward_elevation": {
+        "source": "https://data.si.re.kr/node/47220",
+        "observation": "디지털도서관 쪽 기록사진에서 평평한 코어 양옆의 병동 유리에 밝은 수평 프레임과 층마다 위치가 다른 어두운 유리 묶음이 보인다.",
+        "fit": "두 남향 면만 하나의 원본 텍스처로 바꿨다. 층 띠는 기존 높이에 맞췄으며 어두운 창 배열과 색은 사진 근사다. 북향 곡면과 남문, 바닥 동선은 그대로다."
+      },
       "facade_case_collection": "https://www.cni.re.kr/main/contents/report/view.do?addType=3&docId=1515DE095&no=116&projectType=15",
       "model": "원래 지상 윤곽 위에서 하부동과 유리 타워를 분리하고 남측에 물러난 문틀과 지붕, 앞 보도 포장을 구현했다. 남문 주변 모델의 치수와 셔틀 승강장 경계는 실측하지 않았고 내부와 셔틀 운행은 대상이 아니다."
     },
