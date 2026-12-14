@@ -38,6 +38,7 @@ import {placePlantedColumn} from '../../assets/models/gyeongbu-planted-columns/m
 import { placeWaitingBenches } from '../../assets/models/gyeongbu-seating/model.js';
 import {placeCushionBay} from '../../assets/models/concourse-fixtures/cushions.js';
 import {placeAisleDirectory} from '../../assets/models/daiso-aisle-directory/place.js';
+import { drawHardware } from '../../assets/models/street-and-lift/draw.js';
 import {placePackingCheckout} from '../../assets/models/daiso-checkout/place.js';
 import {registerCeramics} from '../../assets/models/daiso-ceramics/model.js';
 import {homewearRail} from '../../assets/models/daiso-homewear/shelf.js';
@@ -131,7 +132,20 @@ export function build(K) {
   function lquadH(u0, v0, u1, v1, y, mat) { const p = rect(u0, v0, u1, v1).map(([x, z]) => [x, y, z]); K.quad(mat, p, [0, 1, 0]); }
   function lfloorText(t, u, v, y, w, h, face, o = {}) { const [x, z] = W(u, v); K.floorText(t, { x, y, z, w, h, rotY: FACE[face] + PI, pxPerM: 36, bg: '#2a2a2a', ...o }); }
   function lperson(u, v, y, o = {}) { const [x, z] = W(u, v); K.person(x, y, z, o); }
-  function lcrowd(u0, v0, u1, v1, y, n, seed) { K.crowd(rect(u0, v0, u1, v1), y, n, { seed }); }
+  function lcrowd(u0, v0, u1, v1, y, n, seed, avoid) {
+    if (!avoid) return K.crowd(rect(u0, v0, u1, v1), y, n, { seed });
+    // K.crowd's own draws (same seed, same order), minus the people who fall in an `avoid` rect: everyone else keeps
+    // the spot K.crowd gives them.
+    const poly = rect(u0, v0, u1, v1), rnd = K.rand(seed), xs = poly.map(p => p[0]), zs = poly.map(p => p[1]);
+    const x0 = Math.min(...xs), z0 = Math.min(...zs), x1 = Math.max(...xs), z1 = Math.max(...zs);
+    for (let k = 0, guard = 0; k < n && guard++ < n * 30;) {
+      const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
+      if (!K.pointInPoly(x, z, poly)) continue;
+      const rotY = rnd() * 6.28; k++;
+      const [u, v] = toL(x, z);
+      if (!avoid.some(r => u > r[0] && u < r[2] && v > r[1] && v < r[3])) K.person(x, y, z, { rotY, browse: true });
+    }
+  }
   function lcar(u, v, y, rot, kind = 'car', o = {}) { const [x, z] = W(u, v); K.vehicle({ x, y, z, rotY: rot, kind, ...o }); }
   function lcyl(u, v, y, r, h, mat, o = {}) { const [x, z] = W(u, v); K.cyl({ x, y, z, r, h, mat, ...o }); }
   function lelev(name, u, v, face, floors, o = {}) { const [x, z] = W(u, v); K.elevator({ name, x, z, rotY: FACE[face], w: 2.2, d: 2.2, floors, ...o }); }
@@ -325,6 +339,13 @@ export function build(K) {
     // the shafts. Registration to the old core is inferred; all floor holes move together.
     {u:42,v:55,top:9,base:-6,name:'중앙 엘리베이터',face:'+u'},
     {u:48.6,v:55,top:9,base:-6,name:'중앙 엘리베이터 2호기',face:'-u'},
+    // Operator B1 and 1F plans: LIFT | ESC | STAIR | ESC | LIFT, so a second lift box at the block's south end (on the
+    // 1F plan units 20 and 21 flank it). It serves B1 to the flower market: the drawings show B1 and 1F only, and
+    // nothing shows it higher. The plan's lift lies about v89-97; v86.6 is the nearest spot with free floor in front
+    // of the door on all four floors (unit 20 starts at v89.7 on 1F). Doors open west onto the B1 hall, the 1F front
+    // of 띤띤익스프레스, the 2F floor beside the 1F->2F arrival and the 3F cross aisle. holes() cuts the slabs and
+    // ceilings, `excluded` keeps lights and trays out of it. storeys: built one storey at a time (see the loop below).
+    {u:38.5,v:86.6,top:2,base:-6,name:'중앙 엘리베이터 3호기',face:'-u',storeys:true},
     {u:280.5,v:6,top:2,base:-4,levels:[0,NORTH_2F,NORTH_ROOF],name:'북측 동 엘리베이터',face:'+v'},
     {u:190,v:118,top:1,base:0,name:'주차장 엘리베이터',face:'-u'},
   ];
@@ -340,11 +361,16 @@ export function build(K) {
   const coreRect=c=>[c.u,c.v,c.u+4.4,c.v+10];
   const excluded=[...cores.map(coreRect),...elevs.map(e=>{
     const [du,dv]=FDIR[e.face];
+    // The south lift (storeys) stands free in the hall: only its shaft (+0.3) is kept clear, and only on the storeys
+    // it runs through, so the ceiling fittings over its door front and the grid above 3F stay. 3F stalls keep their
+    // 5.4 m distance from every lift (marketBlocked).
+    if(e.storeys)return Object.assign([e.u-1.4,e.v-1.4,e.u+1.4,e.v+1.4],{y0:e.base-1,y1:(e.levels||ys)[e.top]+3.2});
     return [e.u-1.4+Math.min(0,du*2.2),e.v-1.4+Math.min(0,dv*2.2),e.u+1.4+Math.max(0,du*2.2),e.v+1.4+Math.max(0,dv*2.2)];
   })];
   excluded.push([35.5,8,40.5,20],[265.5,.7,278,5.2],[206.5,9,214.5,24],[30,67,48,84],[54,27,63,84],[66,17,76,28],[164,11,168,21],[102.8,14,116,17.25]); // north-wing B1-1F stair (operator annex B1 plan)
   const inRect=(r,u,v,m=0)=>u>r[0]-m&&u<r[2]+m&&v>r[1]-m&&v<r[3]+m;
-  const blocked=(u,v,m=0)=>excluded.some(r=>inRect(r,u,v,m));
+  // y (optional): the height of the fitting; a rect with y0/y1 blocks only between them.
+  const blocked=(u,v,m=0,y)=>excluded.some(r=>inRect(r,u,v,m)&&!(y<r.y0||y>r.y1));
   function holes(poly,y,escalators=true){
     const out=[];
     for(const c of cores)if(y>c.levels[0]&&y<=c.levels.at(-1))out.push(rect(c.u,c.v,c.u+4.4,c.v+8.4));
@@ -369,7 +395,7 @@ export function build(K) {
   }
   function lights(poly,y,step=9){
     for(let u=5;u<317;u+=step)for(let v=5;v<158;v+=step){const [x,z]=W(u,v);
-      if(!K.pointInPoly(x,z,poly)||blocked(u,v,2))continue;
+      if(!K.pointInPoly(x,z,poly)||blocked(u,v,2,y))continue;
       lbox(u,v,y,.65,.65,.025,0xc8cac5,{solid:false});
       lbox(u,v,y-.015,.6,.6,.025,'emit',{solid:false});
     }
@@ -910,8 +936,36 @@ export function build(K) {
         K.slab(shaft,f.y,{mat:'metal',thick:.05,ceil:false});
         lsign(f.label,e.u+dir[0]*1.21,e.v+dir[1]*1.21,f.y+2.55,.6,.25,face,{bg:'#252626',fg:'#ffd6a2'});
       }
+    }else if(e.storeys){
+      // One storey at a time, like the pair above. A neighbour page keeps a face of this module only where its centre
+      // lies near the junction floor (js/areas.js keep), and J_GB_ST_WEST (80 m) looks straight down v88 at this lift:
+      // a one-piece kit shaft (-6 to 14.2, face centre 4.1) would vanish on the station page and leave the B1 door
+      // frame floating. The door hardware, floor label and call buttons are drawn as K.elevator draws them.
+      lelev(e.name,e.u,e.v,e.face,floors,{shaft:false});
+      const shaft=rect(e.u-1.1,e.v-1.1,e.u+1.1,e.v+1.1),[du,dv]=FDIR[e.face],door=W(e.u+du*1.1,e.v+dv*1.1);
+      const rotY=FACE[e.face],[cx,cz]=W(e.u,e.v),nx=Math.sin(rotY),nz=Math.cos(rotY),tx=Math.cos(rotY),tz=-nx;
+      const fx=cx+nx*1.19,fz=cz+nz*1.19,side=.795;
+      floors.forEach((f,i)=>{
+        K.polyWalls(shaft,f.y,floors[i+1]?.y??f.y+3.2,{mat:0xb9bcc0,thick:.15,openings:[{x:door[0],z:door[1],w:1.2,y0:f.y,y1:f.y+2.4}]});
+        K.slab(shaft,f.y,{mat:'metal',thick:.05,edge:false,ceil:false});
+        for(const s of [-1,1])drawHardware(K,'LiftJamb',fx+tx*s*.645,f.y,fz+tz*s*.645,rotY,s);
+        drawHardware(K,'LiftHead',fx,f.y,fz,rotY,1.35);
+        drawHardware(K,'LiftCallPlate',fx+tx*side,f.y,fz+tz*side,rotY);
+        // In front of the LiftHead lintel (depth fx +-.045): at K.elevator's fx+.02 the lintel hid the label's lower half.
+        K.sign([f.label],{x:fx+nx*.06,y:f.y+2.45,z:fz+nz*.06,w:.5,h:.25,rotY,bg:'#111',fg:'#ff5a2a'});
+        K.sign(i?(i<floors.length-1?['▲','▼']:['▼']):['▲'],{x:fx+tx*side+nx*.066,z:fz+tz*side+nz*.066,y:f.y+1.12,w:.135,h:.225,rotY,bg:'#474f55',fg:'#f1d797',padding:.01,pxPerM:160});
+        // Name board just above the floor label (y+2.585 to y+2.745): on 3F it stays under the 13.76 soffit.
+        lsign('엘리베이터',e.u+du*1.21,e.v+dv*1.21,f.y+2.665,1.5,.16,e.face,{bg:'#2f3436',fg:'#fff'});
+      });
     }else lelev(e.name,e.u,e.v,e.face,floors,e.levels?{topH:2.6}:{});
   }
+  // B1: the south lift stands free in the hall south of the escalator wall. A linear ceiling light marks its door front.
+  // A detail group of this page only: the station page keeps the B1 storey of the shaft but not the B1 ceiling, and
+  // there the light hung in mid-air.
+  ldetail({floor:'B1',y0:LEVELS.B1,y1:0,poly:rect(35.5,85.8,37.3,87.4),name:'경부 B1 남쪽 엘리베이터 앞 조명'},()=>{
+    lbox(36.3,86.6,LEVELS.B1+2.82,.2,1.45,.025,0xd2d1ca,{solid:false});
+    for(const du of [-.055,.055])lbox(36.3+du,86.6,LEVELS.B1+2.805,.045,1.3,.018,'emit',{solid:false});
+  });
   for(const e of upEscs){
     const s=Math.sign(e.ub-e.ua),run=Math.abs(e.ub-e.ua),[v0,v1]=e.under,[hu0,hv0,hu1,hv1]=e.hole;
     // Oak casing sides, as on the B1 bank of the same block.
@@ -954,6 +1008,23 @@ export function build(K) {
   // Register the hall before shop spawns for both the bare place and its 1F link.
   lspawn('1층 대합실',57.6,31.9,0,0,1,{floor:'1F',arrivalFloor:'1F'});
   const ticketU=167, ticketV=22.95;
+  // Operator 1F plan: a second 무인발권기 bank in the south hall, on the platform side of the food stalls (v≈124.7 once
+  // the plan is registered to the bus bays). The same model and collision boxes as the north-wing bank, turned to face
+  // the bays (+u). It stands east of the hall's tactile spine (u58.25-58.55) and between the tactile branches to the
+  // doors of bays 4 and 3 (v120.75, v128.28), so the cross aisle v127-132 keeps its straight line to the bay-3 door.
+  ldetail({floor:'1F',y0:0,y1:6,poly:rect(59,121.4,61.1,127.6),visibleFrom:lowerHallVisible,name:'경부 1F 남쪽 무인발권기'},()=>{
+    const mask={skip:['top','bottom','n','s','e','w']};
+    addMarketFixtures('Tickets','경부 1F 남쪽 무인발권기',[[60,124.5,0,PI/2]]);
+    lbox(59.17,124.5,0,.16,5.95,2.86,0,mask);
+    for (const side of [-1,1]) lbox(59.95,124.5+side*2.89,0,1.7,.22,2.74,0,mask);
+    for (let k=-2;k<=2;k++) lbox(60.21,124.5+k*1.08,0,.56,.64,1.8,0,mask);
+    // pxPerM 100 gives this fascia its own sign-atlas slot. Sharing the north bank's identical slot (pxPerM 96), it
+    // stayed blank in this group on the page (engine question, see the D-hall plan).
+    lsign('무인발권기',60.95,124.5,2.75,3.2,.32,'+u',{bg:null,fg:'#374854',pxPerM:100});
+    // The bank stands free in the hall: the food-stall lane and the tactile spine see its back panel, so it is named there
+    // too (pxPerM 101: an atlas slot of its own, as above).
+    lsign('무인발권기',59.07,124.5,2.75,3.2,.32,'-u',{bg:null,fg:'#374854',pxPerM:101});
+  });
   buildHall();buildPhotoWalk20Hall();buildBasement();buildUpper();buildYards();buildWalk13();buildWalk15Public();buildWalk17Interiors();
   lspawn('경부선 터미널 정문',163,-16,0,0,1);
   lspawn('1층 승차홈 앞 대합실',70.5,89,0,0,-1);
@@ -1622,6 +1693,9 @@ export function build(K) {
     lwall(32,79.76,48,79.76,-6,-.3,{mat:0xe8e6df,thick:.12});lwall(30,79.76,32,79.76,-3.15,-.3,{mat:0xe8e6df,thick:.12,solid:false});
     // The B1 bay faces this wall: the escalators up to 1F, 2F and 3F start round its west end.
     lsign('← 1층 · 2층 · 3층 에스컬레이터',40,79.83,-3.65,5.2,.48,'+v',{bg:'#6f5a47',fg:'#fff'});
+    // Riders coming down the north bank step off westward beside this wall: the south lift stands just round its
+    // west end. The board hangs under the wall's upper band and faces them (north).
+    lsign('엘리베이터 ↑',31,79.69,-3.35,1.7,.34,'-v',{bg:'#6f5a47',fg:'#fff'});
     // Close the dead-end strip between the shop row and the top of the 1F->2F pair.
     lwall(33,83,34.05,83,0,3.3,{mat:0xe7e0d3,thick:.14});    lzone('지하 식당가 에스컬레이터','1F','목재 계단식 대합실 · 지하 식당가',30,67,49,79.7,-6,4,7);
     // B&C: the north flight descends east; the adjacent dark stair rises east.
@@ -3815,8 +3889,10 @@ export function build(K) {
     }
     flowerDetail('꽃시장 보행자·운반 재고',[4,12,71.7,153],()=>{
     stockLimit=Infinity;
-    lcrowd(33.8,20,36.2,44.5,fy,12,881);lcrowd(33.8,62,36.2,145,fy,33,883);
-    lcrowd(12,86,15.8,91,fy,2,882);lcrowd(25.6,86,63,91,fy,13,884);
+    // The south lift's shaft and its door front (u33.4-37.4) stay free of standing visitors.
+    const liftFront=[[33.2,84.9,39.8,88.7]];
+    lcrowd(33.8,20,36.2,44.5,fy,12,881);lcrowd(33.8,62,36.2,145,fy,33,883,liftFront);
+    lcrowd(12,86,15.8,91,fy,2,882);lcrowd(25.6,86,63,91,fy,13,884,liftFront);
     for(const [u0,u1,seed] of [[40.4,42.2,885],[46.2,48,886],[52,53.8,887]])lcrowd(u0,98,u1,126,fy,10,seed);
     for(const [u,v] of [[8.8,34],[8.8,65],[8.8,108],[67.05,41],[67.05,73],[67.05,112],[67.05,143]]){
       for(let k=0;k<3;k++)db(u+(k%2)*.23,v+Math.floor(k/2)*.3,fy,.35,.25,.45+(k%2)*.12,0xf2f2f0);
@@ -3942,7 +4018,7 @@ export function build(K) {
     }
     ldetail({floor:'1F',y0:0,y1:6,poly:WEST,name:'가상보행 정문 · 곡선 코브 · 긴 복도'},()=>{
       // Zq_60/80: a blue guide border accompanies the yellow tactile route.
-      K.hpoly({tex:'darkstone',color:0xadb0aa,gloss:.3},rect(65.8,-17,75,-.6),.052);
+      K.hpoly({tex:'darkstone',color:0xadb0aa},rect(65.8,-17,75,-.6),.052);
       for(const u of [67.2,73.2])lquadH(u,-17,u+.12,5.7,.056,0x168bbb);
       lquadH(67.2,-16,73.32,-15.88,.057,0x168bbb);
       K.hpoly('gb_tactile',rect(69.8,-17,70.2,25),.059);
@@ -4509,13 +4585,13 @@ export function build(K) {
     lwall(98,34.6,125,34.6,0,4.5,{mat:0xb7bab3,thick:.15,
       openings:[{at:6,w:5,y0:0,y1:3.8},{at:17,w:5,y0:0,y1:3.8}]});
     ldetail({floor:'1F',y0:0,y1:6,poly:rect(58,-29,126,137),name:'15차 광장 · 로비 · 대합실 보행자'},()=>{
-      K.hpoly({tex:'gb15_wet_paving',gloss:.3},rect(61,-29,97,-.65),.061);
+      // Open sky (no canopy): the gloss reflection is a lit interior and is not dimmed at night (HELD-81), so this
+      // paving stays matte. Its texture is not in the kit's weather list either, so rain does not change it.
+      K.hpoly({tex:'gb15_wet_paving'},rect(61,-29,97,-.65),.061);
       // Continuous blue route border, with the photographed turn at the door.
       for(const u of [67.2,73.2])lquadH(u,-28,u+.12,3.2,.065,0x2a8fd0);
       lquadH(67.2,3.08,73.32,3.2,.066,0x2a8fd0);
       K.hpoly('gb_tactile',rect(69.8,-29,70.2,4.8),.067);
-      for(const [u,v,w,d] of [[79,-17,5.2,2.1],[87,-11,4,1.7],[64,-23,3,2.4]])
-        lbox(u,v,.062,w,d,.002,{color:0x899597,gloss:.7},{solid:false});
       for(const u of [67.7,72.3])lbox(u,5.53,0,.42,.7,4.8,0x454a4c,{solid:false});
       lbox(70,5.5,4.8,5.1,.7,.65,0x454a4c,{solid:false});
       lbox(63.4,5.65,1.45,1.45,.15,.9,0x313a3d,{solid:false});

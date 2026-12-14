@@ -17,7 +17,7 @@ const hotel = (u, v) => [-23.6925 + u * .933337 + v * .359001, 99.5825 - u * .35
 // From the Famille brick hall, walk up the stone stairs to the House 1F lift.
 const shops = [[21.34,152.33], house(16.3,9.81), house(5.9,9.81), house(4,10.5),
   house(-10.6,10.5), house(-10.6,13.7), house(-13,13.7)];
-// The L stop opens on the opposite side. Follow its existing grade to the hotel boutiques.
+// The L stop opens on the opposite side. Follow the level passage to the hotel boutiques.
 const gallery = [house(-13,10.4), house(-16,10.4), house(-28,10.4), house(-34.3,10.4),
   house(-39.2,10.4), house(-39.2,8.2), hotel(18,5.55)];
 const shopsArea = 'in:famille+centralcity', hotelArea = 'in:jwmarriott';

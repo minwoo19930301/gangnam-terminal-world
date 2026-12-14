@@ -66,6 +66,9 @@ export function prepareGotoStock(K, {shop,width,depth,frontOnly=false,floorY,ang
   const fixtures=[];
   const batches=new Map();
   function panel(a0,a1,d0,d1,y,h,mat) { fixtures.push([a0,a1,d0,d1,y,h,mat]); }
+  // Shelves and rails stand on the shop floor: an invisible footprint keeps a visitor out of them.
+  const footprints=[];
+  function footprint(a0,a1,d0,d1,h) { footprints.push([a0,a1,d0,d1,0,h,0,true]); }
   function place(item,a,d,y) {
     const [x,z]=point(a,d);
     if(!batches.has(item)) batches.set(item,[]);
@@ -85,6 +88,7 @@ export function prepareGotoStock(K, {shop,width,depth,frontOnly=false,floorY,ang
   const hangingArms=[];
   function rail(a,front,rear,top,size,item) {
     const half=size/2, barY=top+.153;
+    footprint(a-half,a+half,front-.06,rear+.13,barY+.026);
     panel(a-.028,a+.028,rear-.028,rear+.028,.085,barY-.085,metal);
     panel(a-half,a+half,rear-.05,rear+.05,.049,.035,metal);
     for(const side of [-1,1]) {
@@ -106,6 +110,7 @@ export function prepareGotoStock(K, {shop,width,depth,frontOnly=false,floorY,ang
     const levels=item.shape==='shoe'||item.shape==='loafer'||item.shape==='hat' ? [top,top+.35] : [top];
     const d0=front,d1=front+.56,half=width*.5;
     panel(a-half,a+half,d0,d1,.02,top-.05,wood);
+    footprint(a-half,a+half,d0,d1,levels[levels.length-1]);
     for (const y of levels) {
       if(y!==top) for(const side of [-1,1]) {
         const x=a+side*(half-.025);
@@ -151,6 +156,7 @@ export function prepareGotoStock(K, {shop,width,depth,frontOnly=false,floorY,ang
   }
   return () => {
     for(const p of fixtures) box(...p);
+    for(const p of footprints) box(...p);
     const normal=[Math.sin(angle),0,Math.cos(angle)];
     for(const vertices of hangingArms) K.quad(wood,vertices,normal);
   };
