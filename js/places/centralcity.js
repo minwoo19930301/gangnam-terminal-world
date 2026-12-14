@@ -5365,7 +5365,14 @@ function buildPlace(K,facadeGround=relief) {
       lbox(s,t+1.4,.36,.65,6.30,.025,{tex:'emit',color:0xffe4ae},{solid:false});
       {const [hx,hz]=P(s,t+1.4);K.streetLight?.(hx,6.3,hz);}
     }
-    K.zone({name:'파미에 주차장',floor:'1F',sub:'반포천 복개주차장 · 파미에스테이션 후문',poly:LOT,y0:-.2,y1:5,priority:3});
+    // Street pages: the café forecourt roofs the buried ground north of its tie line. Stop the zone there,
+    // or gen_meta reads that sealed pit as four "outside" doors and interior walkers reload into it.
+    // Interior pages (no forecourt): run the zone up to 0.4 m inside the rotunda's glass from its west to its
+    // south-east side, so the walk to the rear door never leaves a zone and never writes a '#/street' address.
+    const rimIn=ROUND&&[...ROUND.slice(13),...ROUND.slice(0,4)].map(([x,z])=>[-47.05+(x+47.05)*.975,214.45+(z-214.45)*.975]);
+    const lotZone=reserveApron?[LOT[0],LOT[1],...tie.slice(1,9),[-40,240],tie[9],...LOT.slice(5)]
+      :rimIn?[LOT[0],LOT[1],...rimIn,...LOT.slice(5)]:LOT;
+    K.zone({name:'파미에 주차장',floor:'1F',sub:'반포천 복개주차장 · 파미에스테이션 후문',poly:lotZone,y0:-.2,y1:5,priority:3});
     K.spawn({name:'파미에 주차장 · 후문 보행로',x:P(218,-81)[0],z:P(218,-81)[1],y:.06,yaw:R});
   }
 
