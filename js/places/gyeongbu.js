@@ -132,7 +132,20 @@ export function build(K) {
   function lquadH(u0, v0, u1, v1, y, mat) { const p = rect(u0, v0, u1, v1).map(([x, z]) => [x, y, z]); K.quad(mat, p, [0, 1, 0]); }
   function lfloorText(t, u, v, y, w, h, face, o = {}) { const [x, z] = W(u, v); K.floorText(t, { x, y, z, w, h, rotY: FACE[face] + PI, pxPerM: 36, bg: '#2a2a2a', ...o }); }
   function lperson(u, v, y, o = {}) { const [x, z] = W(u, v); K.person(x, y, z, o); }
-  function lcrowd(u0, v0, u1, v1, y, n, seed) { K.crowd(rect(u0, v0, u1, v1), y, n, { seed }); }
+  function lcrowd(u0, v0, u1, v1, y, n, seed, avoid) {
+    if (!avoid) return K.crowd(rect(u0, v0, u1, v1), y, n, { seed });
+    // K.crowd's own draws (same seed, same order), minus the people who fall in an `avoid` rect: everyone else keeps
+    // the spot K.crowd gives them.
+    const poly = rect(u0, v0, u1, v1), rnd = K.rand(seed), xs = poly.map(p => p[0]), zs = poly.map(p => p[1]);
+    const x0 = Math.min(...xs), z0 = Math.min(...zs), x1 = Math.max(...xs), z1 = Math.max(...zs);
+    for (let k = 0, guard = 0; k < n && guard++ < n * 30;) {
+      const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0);
+      if (!K.pointInPoly(x, z, poly)) continue;
+      const rotY = rnd() * 6.28; k++;
+      const [u, v] = toL(x, z);
+      if (!avoid.some(r => u > r[0] && u < r[2] && v > r[1] && v < r[3])) K.person(x, y, z, { rotY, browse: true });
+    }
+  }
   function lcar(u, v, y, rot, kind = 'car', o = {}) { const [x, z] = W(u, v); K.vehicle({ x, y, z, rotY: rot, kind, ...o }); }
   function lcyl(u, v, y, r, h, mat, o = {}) { const [x, z] = W(u, v); K.cyl({ x, y, z, r, h, mat, ...o }); }
   function lelev(name, u, v, face, floors, o = {}) { const [x, z] = W(u, v); K.elevator({ name, x, z, rotY: FACE[face], w: 2.2, d: 2.2, floors, ...o }); }
@@ -348,11 +361,16 @@ export function build(K) {
   const coreRect=c=>[c.u,c.v,c.u+4.4,c.v+10];
   const excluded=[...cores.map(coreRect),...elevs.map(e=>{
     const [du,dv]=FDIR[e.face];
+    // The south lift (storeys) stands free in the hall: only its shaft (+0.3) is kept clear, and only on the storeys
+    // it runs through, so the ceiling fittings over its door front and the grid above 3F stay. 3F stalls keep their
+    // 5.4 m distance from every lift (marketBlocked).
+    if(e.storeys)return Object.assign([e.u-1.4,e.v-1.4,e.u+1.4,e.v+1.4],{y0:e.base-1,y1:(e.levels||ys)[e.top]+3.2});
     return [e.u-1.4+Math.min(0,du*2.2),e.v-1.4+Math.min(0,dv*2.2),e.u+1.4+Math.max(0,du*2.2),e.v+1.4+Math.max(0,dv*2.2)];
   })];
   excluded.push([35.5,8,40.5,20],[265.5,.7,278,5.2],[206.5,9,214.5,24],[30,67,48,84],[54,27,63,84],[66,17,76,28],[164,11,168,21],[102.8,14,116,17.25]); // north-wing B1-1F stair (operator annex B1 plan)
   const inRect=(r,u,v,m=0)=>u>r[0]-m&&u<r[2]+m&&v>r[1]-m&&v<r[3]+m;
-  const blocked=(u,v,m=0)=>excluded.some(r=>inRect(r,u,v,m));
+  // y (optional): the height of the fitting; a rect with y0/y1 blocks only between them.
+  const blocked=(u,v,m=0,y)=>excluded.some(r=>inRect(r,u,v,m)&&!(y<r.y0||y>r.y1));
   function holes(poly,y,escalators=true){
     const out=[];
     for(const c of cores)if(y>c.levels[0]&&y<=c.levels.at(-1))out.push(rect(c.u,c.v,c.u+4.4,c.v+8.4));
@@ -377,7 +395,7 @@ export function build(K) {
   }
   function lights(poly,y,step=9){
     for(let u=5;u<317;u+=step)for(let v=5;v<158;v+=step){const [x,z]=W(u,v);
-      if(!K.pointInPoly(x,z,poly)||blocked(u,v,2))continue;
+      if(!K.pointInPoly(x,z,poly)||blocked(u,v,2,y))continue;
       lbox(u,v,y,.65,.65,.025,0xc8cac5,{solid:false});
       lbox(u,v,y-.015,.6,.6,.025,'emit',{solid:false});
     }
@@ -933,7 +951,8 @@ export function build(K) {
         for(const s of [-1,1])drawHardware(K,'LiftJamb',fx+tx*s*.645,f.y,fz+tz*s*.645,rotY,s);
         drawHardware(K,'LiftHead',fx,f.y,fz,rotY,1.35);
         drawHardware(K,'LiftCallPlate',fx+tx*side,f.y,fz+tz*side,rotY);
-        K.sign([f.label],{x:fx+nx*.02,y:f.y+2.45,z:fz+nz*.02,w:.5,h:.25,rotY,bg:'#111',fg:'#ff5a2a'});
+        // In front of the LiftHead lintel (depth fx +-.045): at K.elevator's fx+.02 the lintel hid the label's lower half.
+        K.sign([f.label],{x:fx+nx*.06,y:f.y+2.45,z:fz+nz*.06,w:.5,h:.25,rotY,bg:'#111',fg:'#ff5a2a'});
         K.sign(i?(i<floors.length-1?['▲','▼']:['▼']):['▲'],{x:fx+tx*side+nx*.066,z:fz+tz*side+nz*.066,y:f.y+1.12,w:.135,h:.225,rotY,bg:'#474f55',fg:'#f1d797',padding:.01,pxPerM:160});
         // Name board just above the floor label (y+2.585 to y+2.745): on 3F it stays under the 13.76 soffit.
         lsign('엘리베이터',e.u+du*1.21,e.v+dv*1.21,f.y+2.665,1.5,.16,e.face,{bg:'#2f3436',fg:'#fff'});
@@ -941,8 +960,12 @@ export function build(K) {
     }else lelev(e.name,e.u,e.v,e.face,floors,e.levels?{topH:2.6}:{});
   }
   // B1: the south lift stands free in the hall south of the escalator wall. A linear ceiling light marks its door front.
-  lbox(36.3,86.6,LEVELS.B1+2.82,.2,1.45,.025,0xd2d1ca,{solid:false});
-  for(const du of [-.055,.055])lbox(36.3+du,86.6,LEVELS.B1+2.805,.045,1.3,.018,'emit',{solid:false});
+  // A detail group of this page only: the station page keeps the B1 storey of the shaft but not the B1 ceiling, and
+  // there the light hung in mid-air.
+  ldetail({floor:'B1',y0:LEVELS.B1,y1:0,poly:rect(35.5,85.8,37.3,87.4),name:'경부 B1 남쪽 엘리베이터 앞 조명'},()=>{
+    lbox(36.3,86.6,LEVELS.B1+2.82,.2,1.45,.025,0xd2d1ca,{solid:false});
+    for(const du of [-.055,.055])lbox(36.3+du,86.6,LEVELS.B1+2.805,.045,1.3,.018,'emit',{solid:false});
+  });
   for(const e of upEscs){
     const s=Math.sign(e.ub-e.ua),run=Math.abs(e.ub-e.ua),[v0,v1]=e.under,[hu0,hv0,hu1,hv1]=e.hole;
     // Oak casing sides, as on the B1 bank of the same block.
@@ -998,6 +1021,9 @@ export function build(K) {
     // pxPerM 100 gives this fascia its own sign-atlas slot. Sharing the north bank's identical slot (pxPerM 96), it
     // stayed blank in this group on the page (engine question, see the D-hall plan).
     lsign('무인발권기',60.95,124.5,2.75,3.2,.32,'+u',{bg:null,fg:'#374854',pxPerM:100});
+    // The bank stands free in the hall: the food-stall lane and the tactile spine see its back panel, so it is named there
+    // too (pxPerM 101: an atlas slot of its own, as above).
+    lsign('무인발권기',59.07,124.5,2.75,3.2,.32,'-u',{bg:null,fg:'#374854',pxPerM:101});
   });
   buildHall();buildPhotoWalk20Hall();buildBasement();buildUpper();buildYards();buildWalk13();buildWalk15Public();buildWalk17Interiors();
   lspawn('경부선 터미널 정문',163,-16,0,0,1);
@@ -3863,8 +3889,10 @@ export function build(K) {
     }
     flowerDetail('꽃시장 보행자·운반 재고',[4,12,71.7,153],()=>{
     stockLimit=Infinity;
-    lcrowd(33.8,20,36.2,44.5,fy,12,881);lcrowd(33.8,62,36.2,145,fy,33,883);
-    lcrowd(12,86,15.8,91,fy,2,882);lcrowd(25.6,86,63,91,fy,13,884);
+    // The south lift's shaft and its door front (u33.4-37.4) stay free of standing visitors.
+    const liftFront=[[33.2,84.9,39.8,88.7]];
+    lcrowd(33.8,20,36.2,44.5,fy,12,881);lcrowd(33.8,62,36.2,145,fy,33,883,liftFront);
+    lcrowd(12,86,15.8,91,fy,2,882);lcrowd(25.6,86,63,91,fy,13,884,liftFront);
     for(const [u0,u1,seed] of [[40.4,42.2,885],[46.2,48,886],[52,53.8,887]])lcrowd(u0,98,u1,126,fy,10,seed);
     for(const [u,v] of [[8.8,34],[8.8,65],[8.8,108],[67.05,41],[67.05,73],[67.05,112],[67.05,143]]){
       for(let k=0;k<3;k++)db(u+(k%2)*.23,v+Math.floor(k/2)*.3,fy,.35,.25,.45+(k%2)*.12,0xf2f2f0);
