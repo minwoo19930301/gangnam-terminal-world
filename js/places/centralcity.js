@@ -6943,7 +6943,9 @@ function hosUpperR20(K,foodLevel,gateWine) {
   // On the 1F the deck's east edge, the approach and the lift apron stand free over bare ground:
   // guard them, leaving the Central City passage mouth (t 13.17..15.87) open, and close the
   // ground under the apron and approach (the deck itself has its retaining faces).
-  rail(north,east,-25,east,Y1);
+  // The strip between the long restaurant wall (t 7.85) and that rail ends at the deck's north edge:
+  // close its end too, so it is a railed dead end and not a 1.05 m drop onto the bare ground.
+  rail(north,east,-25,east,Y1);rail(north,7.85,north,east,Y1);
   for(const edge of [[[-25,east],[-25,12.5],[-17.5,12.5],[-17.5,13.17]],
     [[-17.5,15.87],[-17.5,16.5],[-8.5,16.5],[-8.5,12.5],[6.1,12.5]]]){
     for(let i=1;i<edge.length;i++){
