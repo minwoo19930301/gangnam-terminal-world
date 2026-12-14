@@ -682,6 +682,18 @@ export function build(K) {
   for (const u of approachColumns) { const [x, z] = P(u, 2.22); K.cyl({ x, z, y: FL, r: 0.42, h: 3, mat: { tex: 'gt_station_tile', gloss: 0.3 }, seg: 16 }); }
   // well edge railings (3 sides, open on the entry side) + fare gates
   railXZ(W3[0], W3[1], W3[0], W3[3]); railXZ(W3[0], W3[3], W3[2], W3[3]); railXZ(W3[2], W3[3], W3[2], W3[1]);
+  // Below the mall floor W3 belongs to station.js: flights, landing and the Line 3 lower hall. Station loads only with
+  // this mall (js/areas.js CLUSTERS) or on a street page. A page that borrows only this mall's first metres (the
+  // Shinsegae page, through J1) would show sky down the well. There the well gets a lining, a floor and stand-in
+  // flights on station's own lines. areaMayKeep is false only on such a page: it keeps nothing of the mall this deep.
+  if (!K.areaMayKeep(W3[0], W3[1], W3[2], W3[3], K.LEVELS.B4 - 1, K.LEVELS.B4)) {
+    const B2 = K.LEVELS.B2, lining = { mat: { tex: 'gt_station_tile' }, thick: 0.12 };
+    K.wall(W3[0], W3[1], W3[0], W3[3], B2, FL - 0.3, lining); K.wall(W3[0], W3[3], W3[2], W3[3], B2, FL - 0.3, lining);
+    K.wall(W3[2], W3[3], W3[2], W3[1], B2, FL - 0.3, lining); K.wall(W3[0], W3[1], W3[2], W3[1], B2, FL - 0.3, lining);
+    K.slab(holeW3, B2, { mat: M.floor, under: false, thick: 0.2 });
+    K.stairs(-77.2, -104, -77.2, -90, { ya: FL, yb: B2, w: 1.8, mat: 'darkstone' });
+    for (const [x, dir] of [[-80.55, 'down'], [-79, 'up']]) K.escalator(x, -90, x, -104, { ya: B2, yb: FL, w: 1.3, dir });
+  }
   railXZ(W9[0], W9[1], W9[2], W9[1]); railXZ(W9[0], W9[3], W9[2], W9[3]); railXZ(W9[2], W9[1], W9[2], W9[3]);
 
   function fareGates(axis, fixed, from, to, n, lineCol, lineNo) { // axis 'x': line along x at z=fixed ; 'z': line along z at x=fixed
@@ -1481,7 +1493,8 @@ export function build(K) {
     const stock = (!info.specialty || name==='틸다블루') && !S.photo && gotoStockFor(S.num, name);
     const buildStock = stock && prepareGotoStock(K, {shop:stock,width:W,depth:D,frontOnly:!!info.specialty,floorY:FL,
       angle:FACE[outFace(loc)],point:(a,d)=>P(...Lp(loc,a,d)),
-      box:(a,b,c,d,y,h,mat)=>lbox(loc,a,b,c,d,FL+y,h,mat,{solid:false})});
+      box:(a,b,c,d,y,h,mat,solid)=>lbox(loc,a,b,c,d,FL+y,h,mat,
+        solid ? {skip:['top','bottom','n','s','e','w']} : {solid:false})});
     // partitions (deduped per line)
     for (const [a, aw] of [[S.a0, 0], [S.a1, W]]) {
       const key = S.line + ':' + a.toFixed(2);

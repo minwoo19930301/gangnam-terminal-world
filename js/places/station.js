@@ -954,7 +954,7 @@ export function build(K) {
       const seat=frame([P(6,-4.15),P(10,-4.15)]);
       bench(seat,2,0,.025);
       const planter=P(12.7,-4.15);
-      box({x:planter[0],y:.025,z:planter[1],w:1.55,h:.45,d:1.55,mat:'darkstone',solid:true});
+      box({x:planter[0],y:.025,z:planter[1],w:1.55,h:.45,d:1.55,mat:{tex:'concrete',color:0xf0ece4},solid:true});
       box({x:planter[0],y:.475,z:planter[1],w:1.3,h:.2,d:1.3,mat:0x557043});
       const pedestrian=P(-5,-2.8);person(pedestrian[0],.025,pedestrian[1],{shirt:0x657b8c});
     }
@@ -1460,6 +1460,8 @@ export function build(K) {
   K.stairs(-77.2,-104,-77.2,-90,{ya:B1,yb:B2,w:1.8,mat:'darkstone'});
   // Clad the flight's open east side: the B2 passage beside it saw the bare step profile.
   K.wall(-76.18,-104,-76.18,-90,B2,B1,{mat:'station-panels',thick:.12});
+  // West and north sides have no flight beside them: close only the band between the lower hall's roof and the mall floor.
+  K.wall(-82,-90,-82,-104,B2+3.18,B1,{mat:'station-panels',thick:.12});K.wall(-82,-104,-76,-104,B2+3.18,B1,{mat:'station-panels',thick:.12});
   down(-80.55,-104,-80.55,-90,B1,B2,1.3);up(-79,-104,-79,-90,B1,B2,1.3);
   K.slab(rect(-83,-90,-73,-86),B2,{mat:'station-granite'});
   K.hpoly('station-marble',rect(-83,-90,-74,-83.4),B2+.05);
