@@ -107,6 +107,10 @@ export function build(K){
   // Stone cheek wall between the seat steps and the walking stair, so their step edges do not zigzag.
   for(let i=0;i<15;i++)wall(75.3,17+i*1.4,75.3,17+(i+1)*1.4,F,F+(i+1)*.4+.05,'ob-court-stone',{thick:.4});
   K.stairs(...P(77.75,17),...P(77.75,38),{w:4.5,ya:F,yb:0,mat:openStone,rails:true});
+  // Night: three low step lamps on the cheek wall light the public stair (the stage zone takes no room light).
+  // Each sits 0.15 m over the tread beside it and stays under the stepped top of the cheek wall.
+  for(const v of [22.8,29.8,36.7]){const y=F+Math.ceil((v-17)/.6)*6/35+.15,[x,z]=P(75.53,v);
+    box(75.53,v,y,.5,.08,.06,{tex:'emit',color:0xfff3d6});K.streetLight?.(x,y+.1,z,.3);}
   K.slab(R(48,38,80,42),0,{mat:openStone});
   // Covered side of the asymmetric court: _35 has a dark overhang at camera-right.
   K.slab(R(73,7,80,15),C+.25,{mat:'concrete',under:'ob-ceiling',thick:.25,walk:false});
@@ -775,10 +779,16 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
   K.slab([p(137,-3.6),p(137,3.9),p(142.4,3.9),p(142.4,-3.6)],Y0,{mat:floor});
   K.slab([pt(.1,-6.7),p(139.25,-6.7),p(139.25,-3.4),pt(.1,-3.4)],Y0,{mat:floor});
   // Two flights of 11 risers (0.169 high, 0.30 deep) with a 1.5 m half landing. The head stops at s 147.3, so the
-  // way from the stair head to the forecourt beside the stair-head wall is 1.6 m wide.
-  K.stairs(...p(139.2,-5),...p(142.5,-5),{w:2.8,ya:Y0,yb:YM,mat:floor,rails:true});
+  // way from the stair head to the forecourt beside the stair-head wall is 1.6 m wide. The first three treads have no
+  // rail, so they are entered from the landing too and the stair foot is about 1.9 m wide (0.51 m at most to step).
+  // Light side skirts, and a white-tile cheek under the railed part of the first flight, which shows its side to
+  // the landing.
+  const flight={w:2.8,mat:floor,sideMat:0xd9d9d5},r3=Y0+3*(YM-Y0)/11;
+  K.stairs(...p(139.2,-5),...p(140.1,-5),{...flight,ya:Y0,yb:r3,rails:false});
+  K.stairs(...p(140.1,-5),...p(142.5,-5),{...flight,ya:r3,yb:YM,rails:true});
+  K.wall(...p(140.1,-3.58),...p(142.5,-3.58),Y0,r3+.05,{mat:'ob-white-tile',thick:.04});
   K.slab(strip(p(142.5,-5),p(144,-5),2.8),YM,{mat:floor});
-  K.stairs(...p(144,-5),...p(147.3,-5),{w:2.8,ya:YM,yb:.07,mat:floor,rails:true});
+  K.stairs(...p(144,-5),...p(147.3,-5),{...flight,ya:YM,yb:.07,rails:true});
   // Ramp: out along the deck edge, a turning landing, and back to the forecourt.
   K.ramp(...pt(1.6,3.8),...pt(1.6,V1),{w:2.4,ya:Y0,yb:YM,mat:floor,rails:true});
   K.slab([pt(.3,V1-.1),pt(.3,V2),pt(5.5,V2),pt(5.5,V1-.1)],YM,{mat:floor});
@@ -826,23 +836,27 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
   K.wall(...pt(.15,V2),...pt(5.5,V2),Y0,1.1,tile);                   // ramp pit, east end
   K.wall(...p(len+8,-6.7),...p(len+8,-3.4),0,1.1,tile);              // stair head: the park door stays at v -3.4..3.9
   for(const [v0,v1] of [[-6.7,-3.55],[3.55,V2]])K.wall(...pt(.15,v0),...pt(.15,v1),Y0,-.05,tile);   // south face under the deck edge
-  K.wall(...pt(.15,-3.75),...pt(.15,3.75),-1.3,-.05,tile);           // portal head over the tunnel mouth
+  // Its foot is 2 cm under the roof's underside (-1.30), so the two faces do not meet in one plane.
+  K.wall(...pt(.15,-3.75),...pt(.15,3.75),-1.32,-.05,tile);          // portal head over the tunnel mouth
   // Road-side parapet along the whole pit, in the deck rail's concrete and at its height (0.93).
   K.wall(...pt(.15,-6.7),...pt(.15,V2),-.05,.93,{mat:{tex:'concrete',color:0xc8c4bc},thick:.18});
-  // Double floodgate frame (이중 육갑문) just inside the mouth, as at the park side of a 나들목.
+  // Double floodgate frame (이중 육갑문) just inside the mouth, as at the park side of a 나들목. The posts are walls
+  // (6.36 m clear between them) with no floor on top; the lintel at 2.15 is not solid.
   for(const o of [-.45,-1.45]){
-    for(const v of [-3.3,3.3]){const q=pt(o,v);K.box({x:q[0],z:q[1],y:Y0,w:.24,h:2.15,d:.24,rotY:rot,mat:0x5f666a,solid:false});}
+    for(const v of [-3.3,3.3]){const q=pt(o,v);K.phys.addPolyWalls(K.box({x:q[0],z:q[1],y:Y0,w:.24,h:2.15,d:.24,rotY:rot,mat:0x5f666a,solid:false}),Y0,Y0+2.15,.02,'onebailey');}
     const q=pt(o,0);K.box({x:q[0],z:q[1],y:Y0+2.15,w:6.84,h:.2,d:.24,rotY:rot,mat:0x5f666a,solid:false});
   }
   // Night: the open pit takes no room light (its zones stop at their floor); wall lamps light the landing, stair and ramp.
   // Every lamp sits below park grade: a lamp lights only what lies below it, so the park outside the walls stays dark.
-  for(const [q,y,face] of [[p(142.33,-2),Y0+2.6,rot],[p(143.25,-6.58),YM+1.7,rot+PI/2],[pt(5.38,8),-.15,rot],[pt(5.38,16),-.15,rot],[pt(2.4,V2-.13),YM+1.6,rot+PI/2]]){
-    K.box({x:q[0],z:q[1],y,w:.6,h:.1,d:.08,rotY:face,mat:{tex:'emit',color:0xfff3d6},solid:false});K.streetLight?.(q[0],y+.1,q[1],.3);
+  // The two at head height over the half landing and the turning landing lie flush (3 cm) on their walls.
+  for(const [q,y,face,dd=.08] of [[p(142.33,-2),Y0+2.6,rot],[p(143.25,-6.595),YM+1.7,rot+PI/2,.03],[pt(5.38,8),-.15,rot],[pt(5.38,16),-.15,rot],[pt(2.4,V2-.105),YM+1.6,rot+PI/2,.03]]){
+    K.box({x:q[0],z:q[1],y,w:.6,h:.1,d:dd,rotY:face,mat:{tex:'emit',color:0xfff3d6},solid:false});K.streetLight?.(q[0],y+.1,q[1],.3);
   }
   K.zone({name:'한강공원 나들목',floor:'B1',sub:'원베일리 · 한강공원 연결',poly:strip(a,p(len-36),7.5),y0:F,y1:F+3.7,priority:4});
   K.zone({name:'한강공원 연결 경사로',floor:'B1',sub:'올림픽대로 아래',poly:[p(len-36,-3.75),pt(0,-3.75),pt(0,3.75),p(len-36,3.75)],y0:F,y1:-1.2,priority:4});
-  for(const poly of [[pt(0,-6.9),p(142.5,-6.9),p(142.5,3.9),pt(0,3.9)],[p(142.5,-6.9),p(147.3,-6.9),p(147.3,-3.4),p(142.5,-3.4)]])
-    K.zone({name:'한강공원 출구 계단',floor:'1F',sub:'세빛섬 방향 · 지상 연결',poly,y0:Y0,y1:3,priority:5}).roofLimit=Y0;
+  // The second part (half landing and upper flight) starts at the half landing's floor; both stay unlit as rooms.
+  for(const [poly,y0] of [[[pt(0,-6.9),p(142.5,-6.9),p(142.5,3.9),pt(0,3.9)],Y0],[[p(142.5,-6.9),p(147.3,-6.9),p(147.3,-3.4),p(142.5,-3.4)],YM]])
+    K.zone({name:'한강공원 출구 계단',floor:'1F',sub:'세빛섬 방향 · 지상 연결',poly,y0,y1:3,priority:5}).roofLimit=Y0;
   K.zone({name:'한강공원 연결 경사로',floor:'1F',sub:'공원 출입구',poly:[pt(0,3.9),pt(0,V2),pt(5.6,V2),pt(5.6,3.9)],y0:Y0,y1:3,priority:5}).roofLimit=Y0;
   K.zone({name:'원베일리 · 한강공원 입구',floor:'1F',sub:'지하 보행로',poly:court,y0:0,y1:3.5,priority:3});  // J_ONEBAILEY_PARK pa / exit spawn p(len+8) lie on its north edge
   // Canopy over the forecourt: on the panel wall in the west, on two slim posts in the east (one stands on the end of
@@ -895,8 +909,9 @@ function buildParkPassage(K,{F,C,P,L,strip,floor,corridor,paintStrip}){
     // Over the park door, for visitors leaving: 세빛섬 lies to the west, on the left. Its top meets the canopy underside.
     const e=p(len+7.9,.25);K.sign('← 세빛섬 · 반포한강공원',{x:e[0],z:e[1],y:2.9,w:3,h:.6,rotY:rot+PI,bg:'#267557',fg:'#fff'});
   });
-  const q=p(len+8.55,-5.05);K.sign(['원베일리 공공보행통로','고투몰 · 관광안내센터 ↓'],{x:q[0],z:q[1],y:1.9,w:2.2,h:.55,rotY:rot,bg:'#d5d8d2',fg:'#244957',twoSided:true});
-  for(const v of [-5.9,-4.2]){const q=p(len+8.55,v);K.box({x:q[0],z:q[1],y:0,w:.045,h:2.15,d:.045,mat:0x828885,solid:false});}
+  // Its board starts 2.13 m up, so it hangs over the walking line beside the stair-head wall; the posts are walls.
+  const q=p(len+8.55,-5.05);K.sign(['원베일리 공공보행통로','고투몰 · 관광안내센터 ↓'],{x:q[0],z:q[1],y:2.4,w:2.2,h:.55,rotY:rot,bg:'#d5d8d2',fg:'#244957',twoSided:true});
+  for(const v of [-5.9,-4.2]){const q=p(len+8.55,v);K.phys.addPolyWalls(K.box({x:q[0],z:q[1],y:0,w:.045,h:2.6,d:.045,mat:0x828885,solid:false}),0,2.6,.02,'onebailey');}
   K.detail({name:'공원 입구 안내판',floor:'1F',poly:strip(p(142.6,-3.2),p(len+8,-3.2),1.2),y0:0,y1:3.5},()=>{
     // _19: paired tall gray boards against vertical brown battens. Diagram is schematic. They stand against the stair
     // wall on the forecourt's west side, facing the ramp head and the park door, clear of the way from the stair head.
