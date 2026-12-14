@@ -16,6 +16,8 @@ export const JUNCTIONS = [
     note: 'GOTO south wall opening near x=-70 → corridor south (under 신반포로 sidewalk) → 신세계 B1 north wall (식품관 entrance).' },
   { id: 'J2', a: 'gotomall', b: 'gyeongbu', y: LEVELS.B1, pa: [120, -159], pb: [120, -100], width: 8, owner: 'gyeongbu',
     note: 'GOTO south wall opening near x=120 → corridor south → 경부선 터미널 B1 (다이소 강남고속터미널점 B1 is here).' },
+  { id: 'J_GB_ST_WEST', a: 'gyeongbu', b: 'station', y: LEVELS.B1, pa: [34.96, 22.49], pb: [31.22, 23.91], width: 8, owner: 'none',
+    note: '경부선 B1 서문(경부 W(0,88), v 84..92) ↔ 3호선 ENTER6 대합실 전실. 양쪽 바닥 -6, 평탄. pa = 경부 W(1.5,88), pb = W(-2.5,88): 문은 문턱 0.5 m 안쪽, 대합실 서쪽 끝벽까지 28 m 미만.' },
   { id: 'J3', a: 'gotomall', b: 'centralcity', y: LEVELS.B1, pa: [-150, -57.5], pb: [-128, -5], width: 8, owner: 'centralcity',
     note: 'GOTO south wall opening near x=-150 → corridor → 센트럴시티 B1 (north tip of the complex).' },
   // ---- shared walls between adjacent buildings (openings both sides, no corridor) ----

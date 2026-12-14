@@ -86,7 +86,7 @@ export function build(K) {
     ['B4','9호선 분기홀 · 승강장',[-190,-164,61,-39]],
     ['B1','9호선 긴 에스컬레이터',[-1,-137,40,-124]],
     ['B1','3호선 개찰구 대합실',[-105,-84,-79,-42]],
-    ['B1','경부선 서문 · 3호선 엔터식스 대합실',[3,13,39,45.5]],
+    ['B1','경부선 서문 · 3호선 엔터식스 대합실',[3,13,39,47.5]],
     ['B2','3호선 승강장 (OSM 선형)',[-58,-112,58,100]],
   ].map(([floor,name,bounds])=>({floor,name,rect:bounds,y0:K.LEVELS[floor],y1:K.LEVELS[floor]+4.95,jobs:[]}));
   detailRooms[8].y0=B4; // visible from either landing of the 15 m descent
@@ -94,7 +94,7 @@ export function build(K) {
   function later(x,y,z,fn) {
     if(furnishing||y>=-.1)return false;
     const floor=y>=B1-.1?'B1':y>=B2-.1?'B2':y>=B3-.1?'B3':'B4';
-    const i=floor==='B1'?(x>3&&x<39&&z>13&&z<45.5?10:x<-79&&z>-84&&z<-42?9:z>0?0:x<-60?1:2):floor==='B2'?(z>100?5:nearL3(x,z)<18.4?11:x<-70&&z<-15?3:4):floor==='B3'?6:7;
+    const i=floor==='B1'?(x>3&&x<39&&z>13&&z<47.5?10:x<-79&&z>-84&&z<-42?9:z>0?0:x<-60?1:2):floor==='B2'?(z>100?5:nearL3(x,z)<18.4?11:x<-70&&z<-15?3:4):floor==='B3'?6:7;
     detailRooms[i].jobs.push(fn);return true;
   }
   const person=(x,y,z,o={})=>{if(!later(x,y,z,()=>person(x,y,z,o)))K.person(x,y,z,{h:1.68,...o});};
@@ -1313,7 +1313,7 @@ export function build(K) {
   const b2Holes=lowerCoreVoids;
   const gate7=100;
   const liftStation=(l7.length-8*19.75)/2+2*19.75+9.6+2.3;
-  const concourse7=hall(l7.points,29.6,B2,{floor:'B2',name:'고속터미널역 7호선 대합실',sub:'734 · 승차권 발매 · 역무실 · 화장실 · 3·9호선 환승',label:'7호선 타는 곳  ↓     3·9호선 환승  →',mat:'station-granite',ads:true,tactile:false,gateStations:[gate7],holes:b2Holes,roofHoles:b1Voids,openings:[{x:20,z:157,w:16,full:true},{x:-122,z:245,w:16,full:true},{x:40,z:117.7,w:9,full:true}]});
+  const concourse7=hall(l7.points,29.6,B2,{floor:'B2',name:'고속터미널역 7호선 대합실',sub:'734 · 승차권 발매 · 역무실 · 화장실 · 3·9호선 환승',label:'7호선 타는 곳  ↓     3·9호선 환승  →',mat:'station-granite',ads:true,tactile:false,gateStations:[gate7],holes:b2Holes,roofHoles:b1Voids,openings:[{x:20,z:157,w:16,full:true},{x:40,z:117.7,w:9,full:true}]}); // no west opening: nothing lies beyond the hall's west wall near the Exit 4 lift
   for(const s of [0,concourse7.length]){
     const a=concourse7.at(s,-14.8),b=concourse7.at(s,14.8);
     K.wall(a.x,a.z,b.x,b.z,B2,B2+4.7,{mat:'station-ceramic'});
@@ -1784,6 +1784,8 @@ export function build(K) {
   // the real east-west passage remains open at z=-57.5..-50.5.
   K.wall(-64,-50.5,-64,-46,B2,B2+2.9,{mat:'station-panels',openings:[{at:2.4,w:2.4,y0:B2,y1:B2+2.3}]});
   K.wall(-68,-46,-64,-46,B2,B2+2.9,{mat:'station-panels'});
+  // Close the bypass/transfer east openings beyond the floored passage strip (no floor east of x=-64 there).
+  for(const [ax,az,bx,bz] of [[-64,-59.5,-64,-57.5],[-64,-57.5,-62.5,-57.5],[-64,-50.5,-62.5,-50.5]])K.wall(ax,az,bx,bz,B2,B2+2.9,{mat:'station-panels'});
   // Close the south-east corner of the link hall: nothing lies beyond z=-43 east of the lower hall.
   K.wall(-73,-43,-68,-43,B2,B2+2.9,{mat:'station-panels'});
   K.wall(-68,-43,-68,-46,B2,B2+2.9,{mat:'station-panels'});
@@ -1806,6 +1808,11 @@ export function build(K) {
   K.slab(rect(-73.1,-82,-71.9,-74.4),B2,{mat:'station-granite'});
   K.slab(rect(-73.1,-82,-71.9,-74.4),B2+2.9,{mat:'concrete',under:'station-grid',walk:false,thick:.08});
   K.wall(-72,-79,-72,-74.5,B2,B2+2.9,{mat:'station-panels'});
+  // The seam is also open beside the transfer passage, where both halls' openings are wider than it: floor those two
+  // strips and cap the 1 m slot between the halls' walls at both ends so nobody steps into it.
+  for(const r of [rect(-73.1,-59.5,-71.9,-57.5),rect(-73.1,-50.5,-71.9,-49)])K.slab(r,B2,{mat:'station-granite'});
+  K.wall(-73,-74.4,-72,-74.4,B2,B2+2.9,{mat:'station-panels',thick:.18});
+  K.wall(-73,-59.5,-72,-59.5,B2,B2+3.18,{mat:'station-panels',thick:.18});
   K.wall(-64,-74.5,-59.5,-74.5,B2,B2+2.9,{mat:'station-panels'});
   K.wall(-59.5,-74.5,-59.5,-78,B2,B2+2.9,{mat:'station-panels'});
   K.wall(-63,-78,-59.5,-78,B2,B2+1.05,{mat:'glass',thick:.03});
@@ -1909,9 +1916,11 @@ export function build(K) {
 
   // Round 20 / gbb1 ST-L1: the user's #73–78 establish this B1 room
   // immediately beyond the terminal west door. Work in the terminal's exact
-  // basis so the common seam is u=0,v=82..90; do not approximate it by x=32.
-  const gbRot=Math.atan2(.3552,.9348);
-  const gbP=(u,v)=>({x:2.3+.9348*u+.3552*v,z:-59.24-.3552*u+.9348*v});
+  // basis so the common seam is u=0; do not approximate it by x=32. The room's
+  // own v below (vestibule 82..90) is shifted by GV so the vestibule meets the
+  // terminal's 8 m opening at its v 84..92 (gyeongbu.js west=W(0,88)).
+  const gbRot=Math.atan2(.3552,.9348),GV=2;
+  const gbP=(u,v)=>({x:2.3+.9348*u+.3552*(v+GV),z:-59.24-.3552*u+.9348*(v+GV)});
   const gbPoly=(u0,v0,u1,v1)=>[[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>{const p=gbP(u,v);return[p.x,p.z];});
   const gbBox=(u,v,y,w,h,d,mat,solid=false,rot=0)=>box({...gbP(u,v),y,w,h,d,rotY:gbRot+rot,mat,solid});
   const gbWall=(u0,v0,u1,v1,y0,y1,o={})=>{const a=gbP(u0,v0),b=gbP(u1,v1);K.wall(a.x,a.z,b.x,b.z,y0,y1,o);};
@@ -1954,7 +1963,7 @@ export function build(K) {
   const cofferPoly=cofferUV.map(([u,v])=>{const p=gbP(CU+u,CV+v);return[p.x,p.z];});
   K.slab(hallPoly,B1,{mat:hallFloor});
   K.slab(vestPoly,B1,{mat:'station-granite'});
-  K.slab(gbPoly(0,82,.35,90),B1,{mat:'station-granite',thick:.12});
+  K.slab(gbPoly(0,82,.35,90),B1+.005,{mat:'station-granite',thick:.12}); // 5 mm proud of the terminal's floor under it
   K.slab(hallPoly,B1+3.04,{under:0xeeeDE7,mat:'concrete',holes:[cofferPoly],thick:.08,walk:false});
   K.slab(cofferPoly,B1+3.37,{under:paint(0xf1ecd5),mat:'concrete',thick:.08,walk:false});
   K.slab(vestPoly,B1+3.04,{under:0xeeeDE7,mat:'concrete',thick:.08,walk:false});
@@ -1966,8 +1975,8 @@ export function build(K) {
   }
   // Both sides of the threshold remain eight metres wide. The terminal owns
   // its own wall opening; the shared-junction operator can use these endpoints.
-  // Proposed registry id J_GB_ST_WEST: station W(-2,86), terminal W(2,86),
-  // width 8, y=B1. _junctions.js is owned by the concurrent junction job.
+  // Registered as J_GB_ST_WEST in _junctions.js: station W(-2.5,88), terminal
+  // W(1.5,88) in the terminal's frame, width 8, y=B1.
   K.zone({name:'고속터미널역 3호선 대합실',floor:'B1',sub:'엔터식스 · ARTBOX · 경부선 지하 연결문',poly:entryPoly,y0:B1,y1:B1+3.04,priority:8});
   K.spawn({name:'B1 · 경부선 서문과 엔터식스',x:30.2,y:B1,z:22.7,yaw:125*Math.PI/180});
   // Pillar row on the hall's centre line, about 6.3 m apart; the fourth stands

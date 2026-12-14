@@ -111,7 +111,7 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
     [left-8.6,209.6],[left-5.4,205.4],[left-2.5,202.25],northRim[0]];
   const lowerWell=[...northRim,[right,landingZ],...cafeRim.slice(0,-1)];
   const voidPoly=[...northRim,[right,reserveZ],[left,reserveZ]];
-  const lift={x:-60.0,z:216.4}, shaft=rectangle(lift.x-1.1,lift.z-1.1,lift.x+1.1,lift.z+1.1);
+  const lift={x:-60.0,z:216.4}, shaft=rectangle(lift.x-1,lift.z-1,lift.x+1,lift.z+1); // = the 2 m car, no sill gap
   const stairWell=rectangle(-55.05,223.12,-44,226.48);
   // The B1 pair follows the southern crescent, clear of FOURB and both public flights.
   K.groundHole(stairWell);

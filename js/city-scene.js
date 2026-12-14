@@ -591,6 +591,18 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
     }
     return out;
   }
+  // Place openings that a deck outline really overlaps, found on a 0.5 m grid (a strip can cross a strip with
+  // no corner inside the other, and bounding boxes alone also catch near misses).
+  function lidCuts(outline) {
+    const [x0, z0, x1, z1] = polyBBox(outline);
+    return placeCuts.filter(c => {
+      if (c.bounds[0] > x1 || c.bounds[2] < x0 || c.bounds[1] > z1 || c.bounds[3] < z0) return false;
+      for (let x = Math.max(x0, c.bounds[0]); x <= Math.min(x1, c.bounds[2]); x += 0.5)
+        for (let z = Math.max(z0, c.bounds[1]); z <= Math.min(z1, c.bounds[3]); z += 0.5)
+          if (inCut(x, z, c) && pointInPoly(x, z, outline)) return true;
+      return false;
+    });
+  }
   function ribbon(pts, hs, w, mat, y0, elevated,streamPath=false,depth=1.2,footDeck=false,endLines=null,hidden=null) {
     const n = pts.length; const L = [], R = [];
     for (let i = 0; i < n; i++) {
@@ -616,7 +628,13 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
       const seg = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
       if (within && within[i] && within[i + 1]) { u += seg; continue; }
       const ya = hs[i] + y0, yb = hs[i + 1] + y0;
-      const outline = [L[i], L[i + 1], R[i + 1], R[i]], open = elevated ? [] : wellsAt(outline);
+      const outline = [L[i], L[i + 1], R[i + 1], R[i]];
+      // A flat deck at grade that a place opening rises through (원베일리's park ramp and stair under the
+      // 올림픽대로 piece OSM 1550129320): deck, collision and rails stop at the opening as the ground does.
+      // Raised or sloping decks stay whole.
+      const lid = elevated && !runs && Math.max(ya, yb) < 1 && Math.abs(yb - ya) < 0.05 ? lidCuts(outline) : [];
+      const lidRuns = lid.length ? [L, R].map(A => openRuns(A[i], A[i + 1], (x, z) => lid.some(c => inCut(x, z, c)))) : null;
+      const open = elevated ? lid : wellsAt(outline);
       if (open.length) cutSurface(outline, open, piece => K.hpoly(mat, piece, ya));
       else K.quad(mat, [[L[i][0], ya, L[i][1]], [L[i + 1][0], yb, L[i + 1][1]], [R[i + 1][0], yb, R[i + 1][1]], [R[i][0], ya, R[i][1]]], [0, 1, 0], [[u / uv, 0], [(u + seg) / uv, 0], [(u + seg) / uv, w / uv], [u / uv, w / uv]]);
       if(streamPath && Math.min(pts[i][0],pts[i+1][0])<-675 && Math.max(pts[i][0],pts[i+1][0])>-775 &&
@@ -624,17 +642,19 @@ export function buildCityWithCover(K, osm, parcelCover, { claimedBuildings = new
         K.phys.addSurface([L[i],L[i+1],R[i+1],R[i]],y0,{tag:'stream-greenway'});
       }
       if (elevated) {
-        K.quad(0x8f8c86, [[R[i][0], ya - depth, R[i][1]], [R[i + 1][0], yb - depth, R[i + 1][1]], [L[i + 1][0], yb - depth, L[i + 1][1]], [L[i][0], ya - depth, L[i][1]]], [0, -1, 0]);
-        if (!runs) for (const [A, B, s] of [[L, L, 1], [R, R, -1]]) {
+        if (lid.length) cutSurface(outline, lid, piece => K.hpoly(0x8f8c86, piece, ya - depth, false));
+        else K.quad(0x8f8c86, [[R[i][0], ya - depth, R[i][1]], [R[i + 1][0], yb - depth, R[i + 1][1]], [L[i + 1][0], yb - depth, L[i + 1][1]], [L[i][0], ya - depth, L[i][1]]], [0, -1, 0]);
+        if (!runs && !lidRuns) for (const [A, B, s] of [[L, L, 1], [R, R, -1]]) {
           K.quad({ tex: 'concrete', color: 0xc8c4bc }, [[A[i][0], ya - depth, A[i][1]], [B[i + 1][0], yb - depth, B[i + 1][1]], [B[i + 1][0], yb + 0.9, B[i + 1][1]], [A[i][0], ya + 0.9, A[i][1]]], [s * -(pts[i + 1][1] - pts[i][1]), 0, s * (pts[i + 1][0] - pts[i][0])]);
         }
-        K.phys.addRamp(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w / 2, ya, yb, { tag: 'road' });
+        if (lid.length) K.phys.addSurface(outline, ya, { tag: 'road', holes: lid.map(c => c.poly) });
+        else K.phys.addRamp(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], w / 2, ya, yb, { tag: 'road' });
         if (i > 0) { // the two collision strips meeting at a bend leave a wedge open on its outer side, inside the mitred rail
           const p = pts[i], d1 = norm(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]), d2 = norm(pts[i + 1][0] - p[0], pts[i + 1][1] - p[1]);
           const turn = d1[0] * d2[1] - d1[1] * d2[0], h = (turn > 0 ? -1 : 1) * w / 2;
           if (Math.abs(turn) > 1e-3) K.phys.addSurface([p, [p[0] - d1[1] * h, p[1] + d1[0] * h], (h > 0 ? L : R)[i], [p[0] - d2[1] * h, p[1] + d2[0] * h]], ya, { tag: 'road' });
         }
-        if (runs) for (const [k, A, s] of [[0, L, 1], [1, R, -1]]) for (const [t0, t1] of runs[k][i]) {
+        if (runs || lidRuns) for (const [k, A, s] of [[0, L, 1], [1, R, -1]]) for (const [t0, t1] of lidRuns ? lidRuns[k] : runs[k][i]) {
           const at = t => [A[i][0] + (A[i + 1][0] - A[i][0]) * t, ya + (yb - ya) * t, A[i][1] + (A[i + 1][1] - A[i][1]) * t], a = at(t0), b = at(t1);
           K.quad({ tex: 'concrete', color: 0xc8c4bc }, [[a[0], a[1] - depth, a[2]], [b[0], b[1] - depth, b[2]], [b[0], b[1] + 0.9, b[2]], [a[0], a[1] + 0.9, a[2]]], [s * -(pts[i + 1][1] - pts[i][1]), 0, s * (pts[i + 1][0] - pts[i][0])]);
           K.phys.addWall(a[0], a[2], b[0], b[2], a[1] - 0.2, a[1] + 0.9, 0.1, 'rail', b[1] - a[1]);
