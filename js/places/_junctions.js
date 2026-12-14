@@ -14,18 +14,18 @@ export const JUNCTIONS = [
   // ---- B1 (y = -6) underground network ----
   { id: 'J1', a: 'gotomall', b: 'shinsegae', y: LEVELS.B1, pa: [-70, -89], pb: [-70, -35], handoff: [-70, -86.6], width: 8, owner: 'shinsegae',
     note: 'GOTO south wall opening near x=-70 → corridor south (under 신반포로 sidewalk) → 신세계 B1 north wall (식품관 entrance).' },
-  { id: 'J2', a: 'gotomall', b: 'gyeongbu', y: LEVELS.B1, pa: [120, -159], pb: [120, -100], width: 8, owner: 'gyeongbu',
+  { id: 'J2', a: 'gotomall', b: 'gyeongbu', y: LEVELS.B1, pa: [120, -159], pb: [120, -100], handoff: [120, -157.2], width: 8, owner: 'gyeongbu',
     note: 'GOTO south wall opening near x=120 → corridor south → 경부선 터미널 B1 (다이소 강남고속터미널점 B1 is here).' },
   { id: 'J_GB_ST_WEST', a: 'gyeongbu', b: 'station', y: LEVELS.B1, pa: [34.96, 22.49], pb: [31.22, 23.91], width: 8, owner: 'none',
     note: '경부선 B1 서문(경부 W(0,88), v 84..92) ↔ 3호선 ENTER6 대합실 전실. 양쪽 바닥 -6, 평탄. pa = 경부 W(1.5,88), pb = W(-2.5,88): 문은 문턱 0.5 m 안쪽, 대합실 서쪽 끝벽까지 28 m 미만.' },
-  { id: 'J3', a: 'gotomall', b: 'centralcity', y: LEVELS.B1, pa: [-150, -57.5], pb: [-128, -5], width: 8, owner: 'centralcity',
+  { id: 'J3', a: 'gotomall', b: 'centralcity', y: LEVELS.B1, pa: [-150, -57.5], pb: [-128, -5], handoff: [-149.0, -55.0], width: 8, owner: 'centralcity',
     note: 'GOTO south wall opening near x=-150 → corridor → 센트럴시티 B1 (north tip of the complex).' },
   // ---- shared walls between adjacent buildings (openings both sides, no corridor) ----
   { id: 'J4', a: 'shinsegae', b: 'centralcity', y: 0, pa: [-88, 14], pb: [-96, 17], width: 8, owner: 'none',
     note: 'Retained unnumbered west-side 1F opening at (-91.73,15.53). The rotated plan has no numbered gate here; round20 moves the former B1 link to J_CC_9GATE.' },
   { id: 'J5', a: 'shinsegae', b: 'centralcity', y: 0, pa: [-46, 39], pb: [-44, 47], width: 6, owner: 'centralcity', alsoY: [3.6],
     note: 'Real 3GATE crosses the south wall at (-45.96,43.08), into the Central City corridor under JW. The 1M bridge is level at y3.6 above this connection (photos #479–481).' },
-  { id: 'J_CC_9GATE', a: 'shinsegae', b: 'centralcity', y: LEVELS.B1, pa: gate9MarketApproach, pb: sweetParkPoint(...gate9Plan), width: 6.5, owner: 'centralcity',
+  { id: 'J_CC_9GATE', a: 'shinsegae', b: 'centralcity', y: LEVELS.B1, pa: gate9MarketApproach, pb: sweetParkPoint(...gate9Plan), handoff: gate9MarketApproach, width: 6.5, owner: 'centralcity',
     note: 'The B1 food hall approach continues to the centre of the Sweet Park opening between the two wall ends on the November 25 customer guide.' },
   // The B1 café aisle continues from Nespresso and Pierre Marcolini to Sweet
   // Park. Both sides are already walkable; include its neighbouring tile set.

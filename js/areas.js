@@ -21,7 +21,7 @@ const UNDER = -1.5;        // below this a primitive is underground
 // Junctions where two halls meet along open shopfront-wide fronts instead of a corridor door: the visitor looks deep
 // into the neighbour before the page reloads, so that junction keeps the neighbour's own floor level this far (metres),
 // and that level's floor and ceiling faces at any distance (one face of a plan-wide floor can have its centre far away).
-const OPEN_FRONT = { J1: 70, J2: 60, J3: 60, J7: 150, J_CC_9GATE: 130, J_G11_DAISO: 60, J_GB_ST_WEST: 80 };
+const OPEN_FRONT = { J1: 70, J2: 88, J3: 88, J7: 150, J_CC_9GATE: 137, J_G11_DAISO: 60, J_GB_ST_WEST: 80 };
 // ...but only up to the underside of the street-level slab: nothing standing on the street is seen through such a front.
 const OPEN_TOP = -0.1;
 // Neighbours whose only parts at street level are their stair wells, lift heads and exit housings. An interior page
