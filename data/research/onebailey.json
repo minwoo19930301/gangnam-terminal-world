@@ -31,7 +31,30 @@
   },
   "id": "onebailey",
   "name": "원베일리 공공보행통로",
-  "updated": "2026-11-26",
+  "updated": "2026-12-15",
+  "park_exit_20261215": {
+    "identification": "공원으로 나가는 서쪽 통로(OSM 1481658416: 자전거·보행 지정, tunnel, layer -2)는 2025-04-04에 개통한 세빛섬나들목일 가능성이 높다(확신도 중간). 이 강변의 지도 자료에서 유일한 보행 터널이고, 공원 쪽 끝점 노드 13588814686이 개통 뒤인 2026-02-22에 처음 그려졌으며, 재건축 단지 옆에 있다. 두 이름을 함께 적은 출처는 찾지 못했다. 약한 근거: 서울시가 밝힌 위치 '반포2동주민센터 앞 골목 끝'의 주민센터(OSM 1461455320, 모델 약 -585, 62)는 통로의 정남쪽에 있지만 통로 도시 쪽 끝에서 약 530m, 공원 쪽 출구에서 약 660m 떨어져 있다. 맞지 않는 점: hangang.json은 세빛섬나들목을 '반포대교 서쪽'에 두는데, 모델의 통로 끝은 반포대로 진입부(반포대교 상판) 바로 밑에 있다.",
+    "real_facts": "세빛섬나들목: 한강의 62번째 나들목이자 첫 민간 조성 나들목(인근 재건축조합의 공공기여). 폭 8m, 높이 3m, 길이 85m, 서초구 반포동 115-11. 도시 쪽(제내지)에 계단과 승강기가 있고 공원 쪽(제외지)에는 이중 육갑문이 있어서 공원 쪽은 공원 바닥 높이로 평평하게 나온다(공원 쪽 구성은 확신도 중간).",
+    "model_mouth": "OSM 통로 끝(모델 -565.0, -596.3)은 올림픽대로 서행 다리 조각 OSM 1550129320의 북쪽 가장자리에서 약 2.5m 북쪽이다.",
+    "model_vs_real": "실제와 다른 점: 길이는 실제 85m인데 모델의 OSM 통로(1481658416)는 141m다. 폭은 실제 8m, 모델 7.1m다. 높이는 실제 3m, 모델은 올림픽대로 밑 출구에서 2.35m다. 실제 도시 쪽 입구의 계단과 승강기는 모델에 없고, 모델의 도시 쪽 끝은 지하 보행로가 꺾이는 곳이다.",
+    "model_compromise": "모델 지형에서는 올림픽대로와 공원이 거의 같은 높이라서 둑 밑을 평평하게 빠져나오는 실제 모습을 만들 수 없다. 2026-12-15부터 도로 상판은 끊지 않는다. 통로는 지붕 밑에서 1:13.6으로 -3.65m까지 오르고, 도로 북쪽 구덩이로 나와서 계단(서쪽)과 두 번 꺾이는 경사로(동쪽, 약 1:9.5)로 공원 바닥에 오른다. 이 오르막은 평평한 지형 때문에 생긴 절충이고 실제 모습이 아니다. _19를 보고 출구 위에 그렸던 교차 고가 두 개와 그 밑 차도·주차 차량은 지웠다. 이미 있는 도로(올림픽대로, 공원 순환로)와 반포대교 상판(hangang, 높이 약 15m)과 평면에서 겹치고, 새 출구 구덩이 위에 지붕과 바닥을 만들기 때문이다.",
+    "photo_19": "_19의 내려가는 계단과 갈색 세로 루버는 hangang.json의 세빛섬나들목 사진 확인(2번: 갈색 세로 루버와 하강 입구)과 비슷하다. 그래서 _19는 세빛섬나들목의 도시 쪽 입구일 수 있다. 확정하지 않는다.",
+    "sources": [
+      "https://mediahub.seoul.go.kr/archives/2014042",
+      "https://www.newsis.com/view/NISX20250403_0003125928",
+      "https://mediahub.seoul.go.kr/archives/2014026",
+      "https://www.openstreetmap.org/api/0.6/way/1481658416",
+      "https://www.openstreetmap.org/api/0.6/way/1481658415",
+      "https://www.openstreetmap.org/api/0.6/node/13588814686"
+    ],
+    "confidence": {
+      "opening_and_size": "high",
+      "park_side_level_exit": "medium",
+      "identification": "medium",
+      "model_climb": "compromise",
+      "photo_19_place": "low"
+    }
+  },
   "sebit_information_20261126": {
     "naver": "https://map.naver.com/p/entry/place/1229683443",
     "official": "https://korean.visitseoul.net/attractions/2024-Goto%C2%B7SebitTouristInformationCenter/KOPgrw5c5",
@@ -485,13 +508,13 @@
     "guesses": [
       "B1 중심선·폭14m·층고3.8m·방 배치·층고는 실측 도면 없음.",
       "G2 연결부와 공개공지 위치는 현재 게임의 추정 G2를 보존하는 임시 배치.",
-      "서쪽 나들목은 OSM 축만 확정. 폭7m·y=-6·36m 경사로와 흰타일 마감은 추정.",
+      "서쪽 나들목은 OSM 축만 확정. 폭7m·y=-6과 흰타일 마감은 추정. 2026-12-15부터 끝부분은 올림픽대로 밑에서 -3.65m까지 오른 뒤 도로 북쪽 구덩이의 계단과 경사로로 나온다(park_exit_20261215).",
       "안내센터 바닥12cm 상승·가구 크기·승강기 위치·라운지 좌석은 추정.",
       "태양빛 입사/실제 조도는 재현 검증하지 못함.",
       "피카소/24시간 그림은 색과 관찰된 주제를 반영한 새 삽화로 원작의 정확한 복제가 아님.",
       "round13: 공공개방시설을 s24..110의 +v 쪽에 놓은 것은 편집 순서/접근성을 맞추는 배치 추정. 실제 좌우·거리·층고·시설 내부 평면은 미확정.",
       "round13: 관광센터 중앙 위치와 기존 경계 s155..182, 피카소280..345는 유지하되 실측으로 승격하지 않음.",
-      "round13: _19 계단 참 +1.2m 및 별도 경사로와의 나란한 배치는 추정. 기존 서쪽 OSM 축·공원접점은 유지.",
+      "round13: _19 계단 참 +1.2m 및 별도 경사로와의 나란한 배치는 추정. 기존 서쪽 OSM 축·공원접점은 유지. 2026-12-15: +1.2m 참은 없어지고 계단과 경사로가 도로 북쪽 구덩이에서 공원 바닥으로 오른다.",
       "round13: G2·8-1·9호선 유리문의 동일성, G2에서 오른쪽이라는 방향을 2025+ 영상으로 확정하지 못함.",
       "round13: 새 모티프 벽화의 개별 s 위치/좌우는 추정. 원작 복제가 아닌 별도 그림이며 원작자 이름을 표시하지 않음.",
       "round13: _10 다이크로익 입구가 2026 어번캔버스 잠수교 횡단보도와 같은 시설인지는 불명; 기사 시설을 별도의 위치로 복제하지 않고 영상의 G2 개방부에만 시각 모티프 반영."
@@ -1587,7 +1610,7 @@
           "refs/walk/s8_onebailey_banpo/F9MdeqY0Rro_19.jpg"
         ],
         "coordinate_status": "round19: 원본 및 리뷰어 검증 PNG 대조. y=바닥 높이. 새 렌더 미실행, 실측 아님.",
-        "note": "OB-L5: 캐노피 뒤 계단 참, 하행 계단을 내려다보는 시점. y=참 높이.",
+        "note": "OB-L5: 캐노피 뒤 계단 참, 하행 계단을 내려다보는 시점. y=참 높이. 2026-12-15: 이 자리(+1.2m 참)는 없어졌고 지금은 올림픽대로 차도 위다. 새 출구의 참은 통로 좌표 p(140,-1), y -3.65다(park_exit_20261215).",
         "previous_round13_pose": {
           "x": -566.36,
           "y": 1.2,
@@ -2097,7 +2120,7 @@
           "클라이밍 입구",
           "야외무대 출입·상부 계단",
           "공공라운지 입구",
-          "서쪽 나들목→상승계단→+1.2m 참→하행계단→공원"
+          "서쪽 나들목→올림픽대로 밑 오르막→출구 구덩이의 계단 또는 경사로→공원"
         ],
         "final": true
       },
@@ -2539,7 +2562,7 @@
           "floor_y": -6
         }
       },
-      "park_stair": "OSM1481658416 끝의 기존 폭7m 경사로 유지. 옆 v=-5에 B1→+1.2m 참→0m 공원의 계단을 추가. 진입 측벽 개구로 연결.",
+      "park_stair": "OSM1481658416 끝의 기존 폭7m 경사로 유지. 옆 v=-5에 B1→+1.2m 참→0m 공원의 계단을 추가. 진입 측벽 개구로 연결. 2026-12-15: 없어짐, park_exit_20261215 참조.",
       "white_arch": "OSM 서쪽 나들목 마지막 약37m, s64→len-40. 이전 한강 그림은 앞 구간에 보존.",
       "guide_cue": "G2 도어 이후 own 연결부의 분홍 선·V자와 사인. gotomall 내부는 범위 밖이라 변경하지 않음."
     },
@@ -2576,7 +2599,7 @@
       },
       {
         "topic": "공원 끝 계단",
-        "decision": "_19는 하행임. 기존 접근 경사로를 유지하고 나란한 하행 마지막 계단으로 표현. 참 높이+1.2m는 평탄 지형 제약을 위한 추정.",
+        "decision": "_19는 하행임. 기존 접근 경사로를 유지하고 나란한 하행 마지막 계단으로 표현. 참 높이+1.2m는 평탄 지형 제약을 위한 추정. 2026-12-15: 없어짐, park_exit_20261215 참조.",
         "evidence": [
           "F9MdeqY0Rro_19"
         ]
@@ -2720,7 +2743,7 @@
         "라운지 s80…110,v7…29: 천장높이3.8→5m, 흰 블라인드와 우측 목재벽, 회색 카펫, 원탁5개·흰 의자30개.",
         "관광센터 앞 유리점포 s162…175로 집약, 중앙 출입 s166…168 2m 확보. 주변은 회색 석재. 기존 룸·리플릿·직원·키오스크 유지.",
         "전시 조각12점 v-5.3→+5.3. 파란 기둥 r0.4m 원형. 벤치3개 v2.8 앞쪽 배치. 포스터 s339.65와 점무늬 벤치 정렬, 참여벽 s327 앞 가리는 설명판 제거.",
-        "공원쪽 흰 통로 local s64…len-40: 벽간4.2m, 흰 곡면 천장2.84m, 양끝 경사로 폭으로 벌어짐. 마지막 +1.2m 참에 왼쪽 난간/오른쪽 벽/짧은 소핏. 공원 및 무장애 연결 유지.",
+        "공원쪽 흰 통로 local s64…len-40: 벽간4.2m, 흰 곡면 천장2.84m, 양끝 경사로 폭으로 벌어짐. 마지막 +1.2m 참에 왼쪽 난간/오른쪽 벽/짧은 소핏. 공원 및 무장애 연결 유지. 2026-12-15: +1.2m 참은 없어짐, park_exit_20261215 참조.",
         "G2 승강기 지상 접근 슬래브 동단 x=-319→-321.2로 후퇴. 기존 계단 상부 y=-0.84…-0.54에 낮은 천장을 만들던 중첩을 제거하고, 상부 횡단참과 1.8m 연결 폭 유지."
       ],
       "design": [
@@ -2883,7 +2906,7 @@
           "source_checked": "F9MdeqY0Rro_19.jpg",
           "original_frame_check": "Opened originals with view_image; finding supported, including verifier adjustments.",
           "change": "Local crossing deck at park-passage p(len+3),top7.8m/underside7.1m,56×10m with railings, supports±24m. At-grade7m road at p(len+6). Exit white-panel wall,vertical Korean sign,red stripe and black rail. Shared PARK endpoint and adjacent accessible ramp retained.",
-          "remaining_guess_or_dependency": "Deck footprint/supports and absolute elevation are estimates; adjoining streets/hangang roads not changed."
+          "remaining_guess_or_dependency": "Deck footprint/supports and absolute elevation are estimates; adjoining streets/hangang roads not changed. 2026-12-15: crossing decks, road and stair removed, see park_exit_20261215."
         },
         {
           "id": "OB-C2",
@@ -3092,7 +3115,7 @@
           "prior_status": "partly",
           "status": "implemented",
           "change": "Cut y4.15 canopy to s=len-12..len-8. Near deck spans s=len..len+10 at top6.5/underside5.8; second spans len+12..len+20 at top9.5, both across v=-28..28. Left rail v=-6.35 has 0.12m bar spacing and slope-following1.1m rail. Right-wall vertical sign at p(len-6,-3.56) now faces stair; red edge stripe follows descending slope. Added sedan at p(len+6,10). Camera06 pitch=-10,y=1.2 landing.",
-          "remaining_guess_or_dependency": "Deck heights/spacing and car placement are frame-derived approximations; streets module unchanged."
+          "remaining_guess_or_dependency": "Deck heights/spacing and car placement are frame-derived approximations; streets module unchanged. 2026-12-15: crossing decks, car and the +1.2 m landing removed, see park_exit_20261215."
         },
         {
           "id": "OB-C2",
