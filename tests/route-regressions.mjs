@@ -135,6 +135,14 @@ for (const el of suspect) for (const floor of el.floors) {
   console.log(`OK ${el.name} ${floor.label} arrival`);
 }
 
+// Gyeongbu's south central lift (operator B1/1F plans) stands free on four floors: every stop must lead out of the car.
+const southLift = kit._.elevators.find(el => el.name === '중앙 엘리베이터 3호기');
+if (!southLift || southLift.floors.map(f => f.y).join() !== '-6,0,6,11') throw new Error('Gyeongbu south central lift: expected stops B1, 1F, 2F, 3F');
+for (const floor of southLift.floors) {
+  if (!canWalk([southLift.x,southLift.z,floor.y],[southLift.x,southLift.z,floor.y],true)) throw new Error(`${southLift.name} ${floor.label}: cannot leave the car`);
+  console.log(`OK ${southLift.name} ${floor.label} exit`);
+}
+
 // Multiple connections join Shinsegae and Central City. Verify the published
 // area-switch direction belongs to this 9GATE, not another connection's pair.
 const meta = JSON.parse(fs.readFileSync(new URL('../js/places/_meta.json', import.meta.url), 'utf8'));
