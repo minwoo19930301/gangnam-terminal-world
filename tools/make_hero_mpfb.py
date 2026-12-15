@@ -1,8 +1,8 @@
-"""MPFB fitting for the pedestrian bodies and wardrobe only.
+"""MPFB fitting shared by the pedestrian cast and the playable portrait sampler.
 
 Requires MPFB 2.0.18 and its CC0 system pack. The extension is loaded in
 Blender and is not part of the repository. See assets/models/people/CREDITS.md.
-The playable character is generated independently in build_minjun.py.
+fit_portrait.py samples the fitted heads for the playable rig. See tools/HERO.md.
 """
 import bpy, bmesh, sys, os, math
 import numpy as np
@@ -10,7 +10,7 @@ from mathutils import Vector, Matrix, Quaternion
 
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 if __name__ == '__main__':
-    # Support older invocations without loading MPFB for the player.
+    # Legacy single-model build. Use build_cast.py to regenerate the fitted heads.
     import runpy
     runpy.run_module('build_minjun',run_name='__main__')
     sys.exit(0)

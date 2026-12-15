@@ -353,7 +353,7 @@ mat4 crowdSkin(float frame) {
         vec3 proportions = fract((look + 1.) * vec3(.7548777,.5698403,.438581)) - .5;
         float head = smoothstep(1.49,1.575,position.y);
         float jaw = 1. - smoothstep(1.57,1.657,position.y);
-        vec3 offsetFace = vec3(position.x*(.081*proportions.x+.102*jaw*proportions.y),
+        vec3 offsetFace = vec3(position.x*(.049*proportions.x+.062*jaw*proportions.y),
           (position.y-1.66)*.064*proportions.z, .007*jaw*proportions.z);
         // Role 0 uses the spare UV words for sRGB and signed eyelid travel.
         // The orbital skin wraps over the eye. The cornea stays fixed.
@@ -438,19 +438,19 @@ varying float vPeopleGrey;
           float wisps = grain(vec2(head.x*874.-head.y*334., head.y*94.));
           float cover = smoothstep(roots-.006,roots+.003,h+.003*lock+.0027*wisps);
           float ears = smoothstep(.064,.076,abs(head.x))*(1.-smoothstep(.005,.020,h))*smoothstep(-.026,-.005,head.z);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.026,.019,.017)*(1.+lock+.53*wisps), cover*(1.-ears));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.026,.019,.017)*(1.+lock+.53*wisps), cover*(1.-ears)*smoothstep(-.091,-.071,h));
         }
         if (abs(vPeopleRole-7.) < .5) {
-          vec2 mm = (vMapUv-.5)*40. - vec2(0.,-.51);
+          vec2 mm = (vMapUv-.5)*40. - vec2(0.,.31);
           float r = length(mm);
-          float aa = clamp(fwidth(r)*.52,.23,2.8);
-          float iris = 1.-smoothstep(6.28-aa,6.28+aa,r);
-          float pupil = 1.-smoothstep(2.8-aa,2.8+aa,r);
+          float aa = clamp(fwidth(r)*.50,.23,2.8);
+          float iris = 1.-smoothstep(5.76-aa,5.76+aa,r);
+          float pupil = 1.-smoothstep(2.44-aa,2.44+aa,r);
           float radial = grain(normalize(mm+.0001)*28.);
           vec3 amber = mix(vec3(.014,.008,.007),vec3(.088,.048,.022),
             (.75+.35*radial)*bell((r-4.1)/1.3));
           amber *= 1.-.36*smoothstep(-1.,4.,mm.y);
-          vec3 sclera = vec3(.55,.49,.46)*(1.-.73*smoothstep(4.,14.,r));
+          vec3 sclera = vec3(.60,.54,.50)*(1.-.73*smoothstep(4.,14.,r));
           sclera *= 1.-.53*smoothstep(-1.,3.6,mm.y);
           vec3 eye = mix(sclera,mix(amber,vec3(.004,.003,.004),pupil),iris);
           float glint = bell(length(mm-vec2(-1.9,1.8))/.74)
@@ -482,53 +482,39 @@ varying float vPeopleGrey;
             float orbital = bell((x-32.)/16.) * bell((y+9.)/3.);
             float nape = (1.-smoothstep(-126.,-90.,y))*(1.-smoothstep(.03,.076,p.z));
             vec3 base = diffuseColor.rgb;
-            base*=1. - .09*temple-.22*nape-.24*socket*front;
+            base*=1. - .09*temple-.12*nape-.11*socket*front;
             base*=vec3(1.)+front*(cheek*vec3(.064,-.03,-.04)
               + orbital*vec3(.01,-.15,-.16));
             if (front>0. && x>8. && x<62. && y>8. && y<36.) {
-              float arch = 18.6 + 2.9*bell((x-40.)/13.) - 4.*bell((x-59.)/6.)
+              float arch = 16.3 + 2.9*bell((x-40.)/13.) - 4.*bell((x-59.)/6.)
                 + 1.8*sin(float(garment)*1.68+p.x*19.);
-              float thickness = (man ? 3.76 : 3.32)*(1.-.75*smoothstep(37.,59.,x));
+              float thickness = (man ? 4.15 : 3.38)*(1.-.75*smoothstep(37.,59.,x));
               float u = y-arch;
               float rake = mix(.17,1.44,smoothstep(12.,46.,x));
               float strands = grain(vec2(x*1.45-u*rake-.05*u*u,u*.18));
               strands+=.43*grain(vec2(x*.94-u*rake*.46,.22*u));
               float roots = bell((u+.74*strands)/thickness) * smoothstep(8.5,20.,x+.98*strands)
                 *(1.-smoothstep(42.,59.,x));
-              base=mix(base,vec3(.033,.027,.023),min(.97,roots*((man?1.02:.90)+.31*strands)));
+              base=mix(base,vec3(.033,.027,.023),min(.97,roots*((man?1.09:.94)+.24*strands)));
             }
             float mandible = smoothstep(65.,110.,-y) * smoothstep(5.,52.,x);
             float cheekLight = bell((x-36.)/17.)*bell((y+19.)/11.);
-            float softFold = bell((y-6.8+.021*(x-32.)*(x-32.))/1.24)*bell((x-32.)/12.);
-            base *= 1. + front*(.064*cheekLight-.11*mandible-.17*softFold);
+            base *= 1. + front*(.074*cheekLight-.085*mandible);
             float crease = y + 8.1 - .013*(x-34.)*(x-34.);
-            float smile = x-18.+.49*(y+45.);
             float under = bell((crease+.34*rough)*.87)*bell((x-33.)/14.);
-            float foldLine = bell(smile*.72)*bell((y+61.)/17.);
-            base*=1.-front*skinDetail*((.13+.37*age)*under+.31*age*foldLine);
+            base*=1.-front*skinDetail*(.045+.26*age)*under;
             if (age>.3 && front>0.) {
               float bend=y+.65*rough-1.34*sin(x*.124);
               float wrinkle=bell((bend-35.)/.74)+bell((bend-43.)/.84);
-              base*=1.-.20*wrinkle*age*skinDetail*bell(x/39.);
+              base*=1.-.12*wrinkle*age*skinDetail*bell(x/39.);
             }
-            // Highlights and soft shadow on the nasal wings, orbital fold,
-            // philtrum and lip. Pigment is attached to the head vertices.
-            float scale = 120./(garment==0 ? 113. : garment==2 ? 114. : garment==4 ? 116. : garment==1 ? 108. : 110.);
-            float dy = y*scale - 4.15*smoothstep(14.,66.,-y);
-            float sideNose = bell((x-18.2)/3.6) * bell((dy+42.)/6.);
-            float ridge = bell((x-10.6)/5.) * bell((dy+23.)/15.);
-            float tip = bell(x/6.)*bell((dy+39.)/5.6);
-            float ala = bell((x-14.2)/3.9) * bell((dy+42.)/3.4);
-            float bridge = bell(x/4.6)*bell((dy+25.)/13.);
-            float pit = bell((x-10.)/4.3)*bell((dy+47.-.28*(x-10.))/2.1);
-            float brow = bell((x-29.)/17.)*bell((dy-11.)/6.);
-            float alarFold = bell((x-20.5+.14*(dy+43.))*.76) * bell((dy+42.)/5.);
-            float bevel = bell((x-32.)/12.)*bell((y+7.)/2.3);
-            base*=1.+front*(.06*bridge+.10*brow+.13*bevel-.17*alarFold-.15*sideNose-.11*ridge-.62*pit);
-            base+=front*vec3(.056,.050,.049)*(tip+.83*ala);
-            float lip = bell((dy+75.)/1.5)*bell((x-7.)/8.);
-            float shine = .82+grain(p.xy*vec2(800.,280.));
-            base+=front*vec3(.043,.034,.033)*shine*lip;
+            // The fitted mesh carries the nasal and lip planes. Reserve
+            // specular response for the bridge and lower lip in daylight.
+            float bridge = bell(x/5.5)*bell((y+23.)/16.);
+            float tip = bell(x/6.)*bell((y+(man?39.:35.))/5.6);
+            float lip = bell((y+(man?78.:72.))/2.6)*bell((x-6.)/8.);
+            float shine = .78+grain(p.xy*vec2(800.,280.));
+            base+=front*vec3(.038,.034,.032)*(tip+.60*bridge+shine*lip);
             diffuseColor.rgb = base;
             vec2 skin = p.xy + p.z * vec2(.41,.22);
             float pores = grain(skin*1040.) * (1.-smoothstep(.0004,.002,length(fwidth(p))));
@@ -538,15 +524,8 @@ varying float vPeopleGrey;
             totalEmissiveRadiance += vec3(.071,.063,.059)*pow(max(0.,dot(normal,h)),27.)
               *smoothstep(.0,.35,ambientLightColor.r)*closeup;
           }
-          if (part == 1) {
-            complexion(diffuseColor.rgb);
-            // The upper neck joins the newly sculpted jaw. Compensate
-            // for the older skin atlas's baked-in neck shadow.
-            float neck = smoothstep(1.385,1.525,p.y);
-            bool tailored = garment==1 || garment==2 || garment==5;
-            vec3 neckLight = tailored ? vec3(1.33,1.31,1.49) : vec3(1.12,1.08,1.16);
-            diffuseColor.rgb *= mix(vec3(1.),neckLight,neck);
-          }
+          // The continuous neck is part of the vertex-coloured head.
+          if (part == 1) complexion(diffuseColor.rgb);
           if (part == 2) {
             vec2 root = vec2(p.x + p.z*.61 + .014*sin(34.*p.y+18.*p.x),p.y);
             float lock = grain(root*vec2(218.,40.));

@@ -1,4 +1,4 @@
-"""Minjun. Original head mesh, eyes, brows and blink. No source mesh or portrait UVs.
+"""Playable heads, eyes, brows and blink fitted to CC0 MakeHuman sections.
 
 Dimensions in millimetres about the eye line. Each frontal strip runs from
 the right temple to the left. At the eye line the strip splits at both
@@ -8,10 +8,50 @@ canthi, so upper and lower eyelids can move independently over the globe.
 from math import atan2, cos, exp, pi, sin, sqrt
 
 import numpy as np
+from os import getenv
+from pathlib import Path
+
+from minjun_starter import BASIC, FEMALE
+
+# The eyelids, lash line and topology stay in the game's rig. Blend the
+# anatomical surfaces sampled by fit_portrait.py in millimetres, never an
+# image-space displacement: lids and lip contours have their own openings.
+FIELD = None
+if root := getenv("MINJUN_FIT"):
+    FIELD = np.load(Path(root) / ("f.npz" if FEMALE else "m.npz"))["field"]
+
+
+def reference(x, z, current, pigment):
+    if FIELD is None or z < -115 or z > 38 or abs(x) > 66:
+        return current, pigment
+    a = abs(x)
+    nose = bell((z+34)/15) * bell(a/19)
+    mouth = bell((z+70)/15) * bell(a/22)
+    # Match the nasal base and mouth across the two original facial lengths.
+    scale = 0.926 if FEMALE else 1.02
+    h = z * scale
+    u = 160 + x * (1.86 if FEMALE else 1.94)
+    v = 260 + h * 2
+    i, j = int(u), int(v)
+    px = mix(mix(FIELD[j,i], FIELD[j,i+1], u-i),
+             mix(FIELD[j+1,i], FIELD[j+1,i+1], u-i), v-j)
+    fitted = float(px[0]) + 3.5 + (1.4 if FEMALE else 1.9)*bell(z/16)
+    blend = fade(-113,-90,z)*fade(37,21,z)*fade(66,47,a)
+    # Keep the animated orbital rims, nostril tunnels and jaw silhouette.
+    blend *= 1-fade(17,7,abs(z))*fade(24,14,abs(a-EYE))
+    blend *= fade(18,7,abs(fitted-current))
+    if blend <= 0: return current, pigment
+    fitted -= 1.6*bell((a-42)/14)*bell((z+25)/19)
+    fitted += 1.7*bell((z+31)/12)*bell(x/7)
+    d = mix(current,fitted,blend*(.61+.16*nose-.25*mouth))
+    base = np.array([.866,.695,.591])
+    tone = np.clip((px[1:]/base)**2.18, .55, 1.18)
+    c = np.asarray(pigment)*mix(1, tone, blend*(.58-.26*mouth))
+    return d, c
 
 EYE_LINE = 1662
 EYE = 31.5
-HALF = 15.68
+HALF = 14.8 if FEMALE else 14.35
 FRONT = 80.9
 
 
@@ -131,10 +171,11 @@ def ocular(x, h):
 
 def eye_rim(t, upper, shut):
     k = max(0.0, 1 - t * t)
-    seam = -1.00 + 1.34 * t + 0.37 * k
+    seam = -.91 + (1.48 if FEMALE else 1.16) * t + .37 * k
     if shut:
         return seam - 1.63 * k + (-0.09 if upper else 0.09) * k
-    return seam + (4.98 * k**0.95 * (1 - 0.24 * t) if upper else -4.03 * k**0.78 * (1 + 0.36 * t))
+    return seam + ((5.56 if FEMALE else 4.30) * k**.92 * (1 - .19*t)
+                   if upper else -(4.12 if FEMALE else 3.32) * k**.76 * (1 + .22*t))
 
 
 def plane(r, h, f, back):
@@ -206,11 +247,16 @@ def surface(x, z):
     cheek = bell((a - 39) / 19) * bell((z + 24) / 18)
     shadow = bell((a - 31) / 21) * bell((z - 2) / 11)
     tone = ((1 - 0.89 * hole) ** 2) * (1 - 0.67 * crease) * (1 - 0.135 * shadow)
-    return d, (
+    # Broader jaw angle, a more clearly defined chin and masseters.
+    d += (.86 if FEMALE else 2.1) * bell((a-46)/13)*bell((z+74)/22)
+    d += (1.0 if FEMALE else 2.2) * bell(a/17)*bell((z+102)/10)
+    d -= 1.12 * bell((a-39)/16)*bell((z+20)/17)
+    d += .54 * (x/40)*bell((a-28)/19)*bell((z+46)/25)
+    return reference(x, z, d, (
         tone * (1 - 0.16 * lip + 0.028 * cheek),
-        tone * (1 - 0.515 * lip - 0.061 * cheek),
-        tone * (1 - 0.395 * lip - 0.057 * cheek),
-    )
+        tone * (1 - 0.48 * lip - 0.061 * cheek),
+        tone * (1 - 0.39 * lip - 0.057 * cheek),
+    ))
 
 
 def lid(shut, x, z, h, a, t, upper, orbit, row_section):
@@ -261,6 +307,9 @@ def lid(shut, x, z, h, a, t, upper, orbit, row_section):
             - (0.0 if upper else 0.062) * bell((abs(h) - 3.5) / 1.36) * orbit
         )
         c = (c[0] * l, c[1] * l * (1 - 0.12 * orbit), c[2] * l * (1 - 0.085 * orbit))
+    # Keep the lid axes fixed while introducing a slight bilateral
+    # difference in the cheek and relaxed corner of the mouth.
+    y += .45 * x / 24 * bell((y + 69)/9) * bell((a-23)/9)
     return (x, d, y), c
 
 
@@ -439,6 +488,9 @@ def head(skin, lashes, brows, globes):
         (0.72, 50, 39, -68),
         (1, 56, 39, -71),
     ]:
+        # The exposed neck continues into a shared collarbone mesh.
+        if BASIC and t >= 0.72:
+            break
         row = []
         for idx in jaw:
             x, y, z = skin.p[idx]
@@ -476,6 +528,15 @@ def head(skin, lashes, brows, globes):
     xyz[:, :, 1] -= 0.0007 * chin
     # Let the neck flare just inside the high collar.
     xyz[:, :, 0] *= 1 + 0.07 * np.clip((-height - 89) / 44, 0, 1)
+    # A submandibular plane instead of a round cone from chin to throat.
+    xyz[:, :, 2] += .009 * np.exp(-((front-52)/34)**2-((height+112)/18)**2)
+    xyz[:, :, 1] += .007 * np.exp(-((front-42)/24)**2-((height+120)/19)**2)
+    jaw = np.exp(-((height+86)/26)**2)
+    xyz[:, :, 0] *= 1 + (.057 if not FEMALE else -.049) * jaw * np.clip((np.abs(xyz[:,:,0])-.026)/.025,0,1)
+    if FEMALE:
+        xyz[:,:,0] *= 1-.12*np.clip((-height-90)/52,0,1)
+        xyz[:,:,2] += .008*np.clip((-height-65)/45,0,1)*np.clip((178+height)/48,0,1)
+        xyz[:,:,1] += .002*jaw
     for index, point in zip(indices.flat, xyz[1:-1].reshape(-1, 3)):
         skin.p[index] = skin.closed[index] = tuple(point)
 
@@ -532,13 +593,13 @@ def eye_parts(side, globes, lashes, brows):
             t = i / 15
             x = side * (6.9 + 53.5 * t)
             h = (
-                12.86
-                + 4.75 * sin(t * 1.94)
+                (13.7 if FEMALE else 11.9)
+                + (5.6 if FEMALE else 3.7) * sin(t * 1.94)
                 - 4.32 * t**5
                 + 0.78 * side * t
                 + 0.45 * side * bell((t - 0.27) / 0.31)
             )
-            h += (v - 0.5) * (12.8 - 9.75 * t**3.2)
+            h += (v - 0.5) * ((9.8 if FEMALE else 11.9) - (7.6 if FEMALE else 9.5) * t**2.2)
             row.append(brows.add(x, surface(x, h)[0] + 0.94, h, uv=(t, v)))
         if prev:
             brows.bridge(prev, row, reverse=side < 0)

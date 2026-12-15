@@ -1,0 +1,60 @@
+"""Build the four player styles with MPFB, then share matching textures."""
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+STYLES = {"basic": "minjun", "basic-f": "basic-f", "jacket": "jacket", "jacket-f": "jacket-f"}
+SOURCES = {"basic": "minjun.blend", "basic-f": "jiwon.blend"}
+
+
+def build(work):
+    blender = os.getenv("BLENDER") or shutil.which("blender") or "/Applications/Blender.app/Contents/MacOS/Blender"
+    cmd = [blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P"]
+    atlas = work / "atlas"
+    subprocess.run([*cmd, "tools/fit_portrait.py", "--", atlas], cwd=ROOT, check=True)
+    for style in STYLES:
+        out = work / style
+        out.mkdir(exist_ok=True)
+        subprocess.run([*cmd, "tools/build_minjun.py", "--", "--stage", "build",
+                        "--out", out, "--blend", out / "model.blend"],
+                       env=dict(os.environ, MINJUN_FIT=str(atlas), MINJUN_STYLE=style),
+                       cwd=ROOT, check=True)
+
+
+def publish(work):
+    textures = {}
+    for style, folder in STYLES.items():
+        src = work / style
+        dest = ROOT / "assets/characters" / folder
+        dest.mkdir(exist_ok=True)
+        report = json.loads((src / "hero.json").read_text())
+        info = report["minjun"]
+        if info["lod"][0]["total"] > 40000 or info["bytes"] != (src / "minjun.glb").stat().st_size:
+            raise ValueError(f"Check model budget or rebuild {style}")
+        info["built"]["style"] = style
+        for key, filename in info["tex"].items():
+            local = src / filename
+            digest = (key, sha256(local.read_bytes()).digest())
+            if digest not in textures:
+                textures[digest] = Path(shutil.copyfile(local, dest / filename))
+            info["tex"][key] = os.path.relpath(textures[digest], dest).replace(os.sep, "/")
+        shutil.copyfile(src / "minjun.glb", dest / "minjun.glb")
+        (dest / "hero.json").write_text(json.dumps(report, indent=1) + "\n")
+        if style in SOURCES:
+            shutil.copyfile(src / "model.blend", ROOT / "assets/models/people" / SOURCES[style])
+        print(style, "triangles:", [lod["total"] for lod in info["lod"]])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--work", type=Path, default=ROOT / "shots/sculpt15")
+    parser.add_argument("--publish-only", action="store_true", help="Reuse a completed Blender build")
+    args = parser.parse_args()
+    if not args.publish_only:
+        build(args.work.resolve())
+    publish(args.work.resolve())

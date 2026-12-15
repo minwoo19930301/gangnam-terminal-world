@@ -43,6 +43,11 @@ reject('view', 'Mouse0');
 reject('left', '__proto__');
 assert.equal(stored.size, 0);
 
+assign('crouch', 'KeyZ');
+assert.ok(keyHeld('crouch', { KeyZ: true }) && !keyHeld('crouch', {ControlLeft:true}));
+assign('crouch', 'ControlRight');
+assert.ok(keyHeld('crouch', {ControlLeft:true}) && keyHeld('crouch', {ControlRight:true}));
+
 assign('car', 'KeyJ');
 assert.ok(keyIs('car', event('KeyJ')) && !keyIs('car', event('KeyF')));
 assert.ok(MAP_SWALLOWS.has('KeyJ') && !MAP_SWALLOWS.has('KeyF'));

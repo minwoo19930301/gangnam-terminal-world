@@ -11,6 +11,11 @@
 {"file":"09_honam_wing_concourse_truss.jpg","source_url":"https://commons.wikimedia.org/wiki/File:%EC%84%BC%ED%8A%B8%EB%9F%B4_%EC%8A%B9%EC%B0%A8%EC%9E%A5_01.jpg","date_if_known":"unknown","shows":"CAUTION: Honam-line (Central City) side, not Gyeongbu. Concourse with white tubular steel truss roof, white marble-clad square columns, polished marble floor, bench, unmanned ticket kiosk sign. Use only as reference for the sister wing"},
 {"file":"10_honam_wing_bays_numbers.jpg","source_url":"https://commons.wikimedia.org/wiki/File:%EC%84%BC%ED%8A%B8%EB%9F%B4_%ED%95%98%EC%B0%A8%EC%9E%A5.jpg","date_if_known":"unknown","shows":"CAUTION: Honam/Central City wing (file titled 하차장 but shows numbered gates). Red-panel gate kiosks each with large white number 5 4 3 2, backlit ad panel on top, marble-clad columns, glass door entry, recessed downlights, green exit sign. Gyeongbu hall likely similar style (see 05)"}
 ],
+"north_arcade_20261215":{
+"reference":["refs/roadview/gb_01_north_wing_plaza_lot_from_sinbanporo.jpg","refs/roadview/gb_02_north_wing_arcade_plaza_lot_west.jpg","refs/roadview/gb_03_front_plaza_arch_canopy_shelters.jpg","refs/roadview/gb_04_west_wing_stepped_tiers_terracotta_end_from_sinbanporo.jpg","refs/photos/gyeongbu/03_tower_vertical_sign_front.jpg","refs/photos/gyeongbu/08_diagonal_facade_struts.jpg"],
+"observed":"신반포로에서 본 낮은 동의 황갈색 외장과 연속 띠, 안쪽으로 물린 2층 상가와 난간, 어두운 고정창, 본관의 경사 지지대와 가로 창틀을 참고했다.",
+"fit":"도로에서는 안쪽이 거의 드러나지 않아 고정창은 불투명한 반사 표현을 사용했다. 실물 유리 투과율이나 타일 규격은 확인하지 못했다. 상호는 기존 층별 배치에서 가져왔고 간판 크기·위치, 창에 비친 풍경과 2층 개구부 자동문은 재구성했다."
+},
 "exterior":{
 "overall":"Stepped pyramid/ziggurat-like mass: wide low base, tiers narrowing upward to a central white tower (photos 03, 07). Sloped facade on long side with slanted white concrete buttresses (01, 08).",
 "materials":"White/cream painted concrete or panel walls, brown/maroon (terracotta-like) projecting tier slabs and bands, ribbon windows with dark frames (01, 03, 07). Brown wall triangle in front tower (03).",

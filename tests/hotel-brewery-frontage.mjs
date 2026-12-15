@@ -111,3 +111,53 @@ for(const offset of [0,2,4.2,4.4,4.6]) {
   }
 }
 console.log('East garage road and inner footway stay clear through the turn.');
+
+// The valet door looks towards decreasing hotel v. Both sides of the
+// sculpture lead to the same open doorway into the House shopping passage.
+const hotel=(u,v)=>[-23.6925+.933337*u+.359001*v,99.5825-.359001*u+.933337*v];
+const guest=createPlayer(phys);
+function enter(u,v,y=11.525){
+  const [x,z]=hotel(u,v);
+  guest.teleport(x,y,z);
+}
+function walkTo(u,v,y=11.525){
+  const [x,z]=hotel(u,v);
+  for(let n=0;n<800;n++){
+    const distance=Math.hypot(x-guest.x,z-guest.z);
+    if(distance<.08)break;
+    guest.yaw=Math.atan2(guest.x-x,guest.z-z);
+    guest.update(Math.min(1/60,distance/guest.speed),{f:1,s:0});
+  }
+  assert.ok(Math.hypot(x-guest.x,z-guest.z)<.12 && Math.abs(y-guest.y)<.12,
+    'JW guest blocked heading to '+[u,v,y]+' at '+[guest.x,guest.z,guest.y]);
+}
+for(const side of [-1,1]){
+  enter(1.4,74.5);
+  walkTo(1.4,70.8);
+  walkTo(1.4+side*2.1,68.8);
+  walkTo(1.4+side*2.1,64.1);
+  walkTo(1.4,62.7);
+  walkTo(1.4,58.5);
+  walkTo(20.5,58.5); // below the two ballroom belts
+  walkTo(1.4,58.5);
+}
+// Continue from the House lift's hotel boutiques (L) via the existing
+// lower escalator and the arcade into the same raised arrival hall.
+enter(19,5.55,7);
+walkTo(19,1.7,7);
+walkTo(30.55,1.7,7);
+walkTo(30.55,21.7);
+walkTo(26.08,21.7);
+walkTo(26.08,58.5);
+walkTo(1.4,58.5);
+walkTo(1.4,62.7);
+walkTo(3.5,64.1);
+walkTo(3.5,68.8);
+walkTo(3.5,70.8);
+walkTo(7.05,70.8);
+walkTo(7.05,52,21);
+walkTo(8.7,52,21);
+walkTo(8.7,70.8);
+walkTo(1.4,70.8);
+walkTo(1.4,74.5);
+console.log('JW driveway to House on both sides of the sculpture, up the forward escalator, back down and out.');

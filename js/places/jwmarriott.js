@@ -17,7 +17,8 @@ import { OPEN_STAGE_FRONT } from './_junctions.js';
 import {registerExecutiveService} from '../../assets/models/executive-service/model.js';
 import {registerFlavorsBreakfast} from '../../assets/models/flavors-breakfast/model.js';
 import {registerArrival,upperWell} from '../../assets/models/jw-arrival/model.js';
-import {registerCoffers,registerPendant,ceilingZones} from '../../assets/models/jw-arrival/ceiling.js';
+import {beads as arrivalBeads, rows as arrivalRows} from '../../assets/models/jw-arrival/layout.js';
+import {registerCoffers,ceilingZones} from '../../assets/models/jw-arrival/ceiling.js';
 import { placeDesserts, placeGateaux } from '../../assets/models/patisserie/model.js';
 import { placeLoungeChairs } from '../../assets/models/lounge-chair/model.js';
 import { exteriorFixtures, interiorBounds } from '../../assets/models/jwmarriott/entrance.js';
@@ -68,6 +69,9 @@ const P = (u, v) => [C0[0] + u * EV[0] + v * SV[0], C0[1] + u * EV[1] + v * SV[1
 const RECT = (u0, v0, u1, v1) => [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)];
 const FACE = { S: R, N: R + Math.PI, E: R + Math.PI / 2, W: R - Math.PI / 2 };
 const yawTo = (du, dv) => { const fx = du * EV[0] + dv * SV[0], fz = du * EV[1] + dv * SV[1]; return Math.atan2(-fx, -fz); };
+// The right-hand flights face away from the driveway. Their top edge is
+// shared by the 5F foyer, the 4F slab cutout and the two side guards.
+const valetWell = {left:5.9,right:9.85,head:53.15,foot:69.75,up:7.05,down:8.7};
 // OSM edge lines in local coords (the footprint is a 0.3° skewed rectangle)
 const UE = 33.31, UW = -33.31;
 const vN = u => -60.73 + 0.0045 * u, vS = u => 60.735 + 0.00465 * u;
@@ -499,7 +503,8 @@ export function build(K) {
       const a = i * 2.399, reach = (.18 + r() * .55) * s;
       const du = Math.cos(a) * reach, dv = Math.sin(a) * reach, h = (.45 + r() * .9) * s;
       const p = P(u, v), q = P(u + du, v + dv);
-      DK.quad(0x596840, [[p[0] - .008, y + .25 * s, p[1]], [p[0] + .008, y + .25 * s, p[1]], [q[0] + .008, y + h, q[1]], [q[0] - .008, y + h, q[1]]], [0, 0, 1]);
+      if(o.roundStems) ROD([u,y+.25*s,v],[u+du,y+h,v+dv],.011,0x596840,4);
+      else DK.quad(0x596840, [[p[0] - .008, y + .25 * s, p[1]], [p[0] + .008, y + .25 * s, p[1]], [q[0] + .008, y + h, q[1]], [q[0] - .008, y + h, q[1]]], [0, 0, 1]);
       const [x, z] = P(u + du, v + dv);
       DK.dome({ x, y: y + h, z, rx: .08 * s, ry: .06 * s, rz: .09 * s, mat: palette[i % palette.length], seg: 6, rings: 3, hemi: false });
       const leaf = P(u + du * .65, v + dv * .65);
@@ -580,7 +585,12 @@ export function build(K) {
     const tower = y >= Y['8F'];
     const poly = tower ? RECT(TW[0] + 0.06, TW[1] + 0.06, TW[2] - 0.06, TW[3] - 0.06) : ['3F','4F','5F','6F','7F'].includes(k) ? RECT(UW + .06, 0, UE - .06, 60.5) : y < Y.B1 ? FPB : (y > 1 ? FPLI : FPL);   // inset: keeps the slab edge off the facade plane (z-fighting)
     const holes = holesFor(k).map(h => RECT(...h));
-    K.slab(poly, y, { mat: floorMat[k] ?? (tower ? 'jwCarpet' : 'tile'), under: k === 'B4' ? false : { tex: 'ceiling', color: 0xf4efe6 }, thick: 0.3, holes, edgeMat: STONE_D });
+    // The escalator crosses the south edge, so this is an open notch,
+    // not a hole touching the outer polygon (invalid for triangulation).
+    const {left,right,head}=valetWell;
+    const floorPoly = k==='4F'||k==='5F'
+      ? [...poly.slice(0,3),P(right,60.5),P(right,head),P(left,head),P(left,60.5),poly[3]] : poly;
+    K.slab(floorPoly, y, { mat: floorMat[k] ?? (tower ? 'jwCarpet' : 'tile'), under: k === 'B4' ? false : { tex: 'ceiling', color: 0xf4efe6 }, thick: 0.3, holes, edgeMat: STONE_D });
   }
   // tower roof + podium roof is the 7F slab
   SLAB([TW[0] + 0.06, TW[1] + 0.06, TW[2] - 0.06, TW[3] - 0.06], ROOF, { mat: 'roofgravel', under: { tex: 'ceiling', color: 0xf4efe6 }, thick: 0.4, holes: [] });
@@ -622,9 +632,10 @@ export function build(K) {
       const [x,z]=P(1.4,vS(1.4));
       interior.push({x,z,w:4.4,y0:Y[k],y1:Y[k]+3.4});
     }
-    if(k==='5F'){
-      const [x,z]=P(25,vS(25));
-      interior.push({x,z,w:4,y0:Y[k],y1:Y[k]+3.3});
+    if(['3F','4F','5F'].includes(k)){
+      const {left,right}=valetWell;
+      const mid=(left+right)/2,[x,z]=P(mid,vS(mid));
+      interior.push({x,z,w:right-left,y0:k==='3F'?15.25:Y[k],y1:k==='5F'?24.65:NEXT[k]});
     }
     K.polyWalls(FPL,Y[k],NEXT[k],{mat:{tex:'jwPodium'},inner:WARM,thick:.35,floorH:NEXT[k]-Y[k],openings:[...original,...interior]});
   }
@@ -1609,9 +1620,9 @@ export function build(K) {
     SG(['5F 그랜드 볼룸'], { u: 27.8, v: 41.3, y: y + 2.7, w: 3.2, h: 0.42, f: 'S', bg: '#2b241d', fg: '#efe2c4' });
     setFit(0,1,15.0248756,.75124378);
     // The grid runs in the stretched frame above; the core and the escalator well are real coordinates.
-    LIGHTS([4.9, -20, 33, 60.4], yc, 4.5, 1.0, 0xfff0d6, (u, v) => { const tv = 15.0248756 + .75124378 * v; return inR(u, tv, [8.8, 24.2, 15.9, 39.5], 0.6) || inR(u, tv, [21, 29, 30, 42]); });
+    LIGHTS([4.9, -20, 33, 60.4], yc, 4.5, 1.0, 0xfff0d6, (u, v) => { const tv = 15.0248756 + .75124378 * v; return inR(u,tv,[valetWell.left,valetWell.head,valetWell.right,60.5],.5) || inR(u, tv, [8.8, 24.2, 15.9, 39.5], 0.6) || inR(u, tv, [21, 29, 30, 42]); });
     for (const [u, v] of [[20, 6], [20, 46]]) CHAND(u, v, yc, 0.9);
-    CROWD([6, -18, 31, 28], y, 10, 401); CROWD([6, 42, 24, 58], y, 4, 402);
+    CROWD([6, -18, 31, 28], y, 10, 401); CROWD([10.5, 42, 24, 58], y, 4, 402);
     SUBZ('웨딩 라운지', '4F', '웨딩 쇼케이스 · 상담 대기', [4.9, -20, 33, 60.4]);
     fit=ID;
   }
@@ -1685,6 +1696,8 @@ export function build(K) {
     };
     bronzeCeiling([3.1, .2, 32.9, 46]); bronzeCeiling([-18, 46, 3, 56]);
     bronzeCeiling([16.1, 24.2, 32.9, 60.3]);
+    bronzeCeiling([3.1, 46, 16.1, 60.3]);
+    HP('jwFoyerCarpet', [5.4,45.6,10.42,valetWell.head],y+.018);
     // Warm recessed perimeter slots are visible in both foyer photographs.
     for (const u of [16.35, 32.65]) B({ u, v: 42.2, y: fCeil - .105, w: .045, d: 35.7, h: .025, mat: { tex: 'emit', color: 0xffd49b }, solid: false });
     // The photographed approach dresses the core's existing blank east face and the east wall.
@@ -2842,34 +2855,143 @@ export function build(K) {
         group.position.z=doorway[1]+(x-u+shift)*EV[1];
       }
     });
-    // Arrival lounge occupies the raised entrance gallery. Screen the salons
-    // on the inner axis and leave room to pass the artwork on either side.
-    const lounge=[u-7,v-.45,u+7,facade+.04], walnut=0x342823;
-    const ceiling=deck+8.6, ceilingThickness=.30;
-    SLAB(lounge,deck+.025,{mat:{tex:'marble',color:0x484039},thick:.20});
-    SLAB(lounge,ceiling,{mat:walnut,under:walnut,thick:ceilingThickness,walk:false});
-    for (const side of [-1,1]) {
-      // The west wall faces the Central City roof: podium cladding outside, walnut inside (as the wing).
-      WL(u+side*7,v-.45,u+side*7,facade,deck,ceiling,side>0?{mat:walnut,openings:[{at:8.45,w:3.5,y0:deck,y1:deck+4}]}:{mat:{tex:'jwPodium'},mat2:walnut,floorH:4});
-      SOFA(u+side*5.55,v+4.8,deck+.05,2.4,side>0?'W':'E',0x795b49);
-      CY(u+side*4.15,v+6,deck+.05,.48,.39,0x514139,{seg:16});
-      B({u:u+side*6.88,v:v+(side>0?4:6),y:deck+2.7,w:.09,d:side>0?4:8,h:.055,mat:{tex:'emit',color:0xffcf89}});
+    // Valet arrival. The gallery is a through-route behind the sculpture,
+    // with two unobstructed paths from the entrance past its low round base.
+    const upper=Y['5F'], ceiling=upper+4.3, floor=deck+.025;
+    const west=u-9.2,east=u+10.4,walnut=0x372820;
+    const lounge=[west,v-.45,east,facade+.04];
+    const {left,right,head,foot,up,down}=valetWell;
+    const amber={tex:'emit',color:0xffcd89};
+    SLAB(lounge,floor,{mat:'jwHoney',thick:.2});
+    SLAB(lounge,ceiling,{mat:walnut,under:0x281f1b,thick:.30,walk:false});
+    WL(west,v-.45,west,facade,deck,ceiling,{mat:{tex:'jwPodium'},mat2:walnut,floorH:4});
+    WL(east,v-.45,east,facade,deck,ceiling,{mat:walnut});
+    WL(west,v+.35,east,v+.35,deck,ceiling,{mat:walnut,openings:[
+      {at:u-west,w:3.4,y0:deck,y1:deck+3.5},
+      {at:(left+right)/2-west,w:right-left,y0:15.25,y1:24.65}
+    ]});
+    WL(west,facade,east,facade,deck+3.94,ceiling,{mat:{tex:'jwPodium'},mat2:walnut,floorH:4});
+    ZN('JW 메리어트 현관 라운지','3F','유리 조각 · 카페 · 백화점 연결',lounge,deck-.12,ceiling,22);
+    SG('신세계백화점 2층 연결통로 →',{u,v:v+.55,y:deck+3.17,w:2.35,h:.245,f:'S',bg:'#49392f',fg:'#fff1d8'});
+
+    K.texture('jwLobbyContact',128,128,g=>{
+      const wash=g.createRadialGradient(64,64,0,64,64,64);
+      wash.addColorStop(0,'rgba(45,24,13,.72)');
+      wash.addColorStop(.55,'rgba(45,24,13,.5)');
+      wash.addColorStop(1,'rgba(45,24,13,0)');
+      g.fillStyle=wash;g.fillRect(0,0,128,128);
+    },[1,1],{transparent:true});
+    // A shallow timber lining covers the rear faces of the exterior
+    // entrance arch above the storefront when looking back from the gallery.
+    B({u:(west+east)/2,v:facade-.93,y:deck+4.3,w:east-west,h:ceiling-deck-4.5,d:.12,mat:'jwWalnut',solid:false});
+    B({u:(west+east)/2,v:facade-.46,y:deck+4.33,w:east-west,h:.12,d:1.06,mat:0x53402e,solid:false});
+    for(const y of [deck+4.41,deck+7.59,deck+10.77]){
+      B({u:(west+east)/2,v:facade-1.013,y,w:east-west,h:.058,d:.056,mat:amber,solid:false});
     }
-    WL(u-7,v+.35,u+7,v+.35,deck,ceiling,{mat:walnut,openings:[{at:7,w:3.4,y0:deck,y1:deck+3.5}]});
-    // HAEAHN's guest lobby photographs show full-height walnut fins with warm light in the gaps.
-    // Install them on the existing wall returns, clear of the central doorway.
-    for (const side of [-1, 1]) {
-      B({u:u+side*4.45,v:v+.46,y:deck+.1,w:4.92,d:.08,h:6.45,mat:0x826348,solid:false});
-      for (let n=0;n<15;n++) {
-        const x=u+side*(2.11+n*.333);
-        B({u:x,v:v+.56,y:deck+.1,w:.11,d:.16,h:6.46,mat:'jwWalnut',solid:false});
+    const shadow=(x,z,rx,rz=rx,y=floor)=>{
+      K.quad('jwLobbyContact',RECT(x-rx,z-rz,x+rx,z+rz).map(([a,b])=>[a,y+.007,b]),[0,1,0]);
+    };
+    // Photo 11: paired cylindrical walnut columns, lattice, pale stone foot,
+    // and warm light grazing the vertical fins over the rear opening.
+    for(const x of [u-3.48,u+3.48]) for(const z of [v+2.71,v+8.48]){
+      shadow(x,z,.88);
+      CY(x,z,floor,.47,.18,'jwGreyStone',{seg:24});
+      CY(x,z,floor+.18,.41,ceiling-floor-.46,'jwWalnut',{seg:24});
+      for(let y=floor+.18;y<ceiling-.3;y+=3.08)
+        CY(x,z,y,.416,.026,0x3b261a,{seg:24,solid:false});
+    }
+    for(const [a,b] of [[west+.1,left-.09],[right+.09,east-.08]]){
+      const start=deck+3.57, width=b-a;
+      for(const y of [start,start+4.5]){
+        B({u:(a+b)/2,v:v+.5,y,w:width,h:2.79,d:.14,mat:0xc18758,solid:false});
+        B({u:(a+b)/2,v:v+.57,y,w:width,h:.062,d:.11,mat:amber,solid:false});
       }
-      B({u:u+side*4.45,v:v+.54,y:deck+.22,w:4.85,d:.05,h:.042,mat:{tex:'emit',color:0xffd394},solid:false});
+      for(let x=a+.05;x<b;x+=.205)
+        B({u:x,v:v+.69,y:start,w:.088,d:.2,h:ceiling-.3-start,mat:'jwWalnut',solid:false});
     }
-    B({u,v:v+2.35,y:deck+.03,w:4.3,d:.18,h:3.87,mat:walnut});
-    ZN('JW 메리어트 현관 라운지','3F','유리 샹들리에 · 백화점 연결',lounge,deck-.12,ceiling,22);
-    registerPendant(baseKit,P,RECT,R,u,v+4.2,ceiling-ceilingThickness);
-    SG('신세계백화점 2층 연결통로 →',{u:u-2.73,v:v+.64,y:deck+2.23,w:1.77,h:.21,f:'S',bg:'#49392f',fg:'#fff1d8'});
+    for(let i=-7;i<=7;i++) for(let j=0;j<16;j++){
+      const long=(i+j)%2===0;
+      B({u:u+i*.625,v:v+.98+j*.68,y:ceiling-.4,w:long?1.01:.055,d:long?.055:1.13,
+        h:.11,mat:long?0x95694a:0x70482e,solid:false});
+    }
+    for(const x of [u-2.4,u+2.4]) for(const z of [v+1.92,v+5.56,v+9.53])
+      CY(x,z,ceiling-.43,.14,.125,strip,{seg:12,solid:false});
+
+    // Photo 15: reuse the individually shaped glass beads from the existing
+    // atrium installation, instanced in a single draw for this taller axis.
+    const art=v+5.57, plinthH=.29;
+    shadow(u,art,1.87);
+    shadow(u,art,.87,.67,floor+plinthH);
+    CY(u,art,floor,1.13,.09,0x72675a,{seg:40});
+    CY(u,art,floor+.09,1.25,plinthH-.09,'jwGreyStone',{seg:40});
+    // Low protective cords keep the player's half-metre step from letting
+    // them walk through the sculpture, leaving clear paths on either side.
+    const posts=8,post=(i)=>[u+1.43*Math.sin(i*Math.PI/4),art+1.43*Math.cos(i*Math.PI/4)];
+    for(let i=0;i<posts;i++){
+      const [a,b]=post(i),[c,d]=post(i+1);
+      CY(a,b,floor,.085,.023,BRONZE,{seg:12,solid:false});
+      CY(a,b,floor+.02,.014,.674,0xc2b7a3,{seg:8,solid:false});
+      ROD([a,floor+.66,b],[c,floor+.66,d],.008,0xa49075);
+      const [x,z]=P(a,b),[x1,z1]=P(c,d);
+      K.phys.addWall(x,z,x1,z1,floor,floor+.67,.012,'jwmarriott');
+    }
+    const count=Object.values(arrivalBeads).reduce((n,list)=>n+list.length,0);
+    const sculpture=new T.InstancedMesh(new T.SphereGeometry(1,10,7),
+      new T.MeshPhongMaterial({color:0xffffff,emissive:0x4b4438,specular:0xfff6dd,shininess:68}),count);
+    const bead=new T.Object3D(), vertical=new T.Vector3(0,1,0);
+    const [sx,sz]=P(u,art), ratio=(ceiling-.3-floor-plinthH)/(15.36-.297);
+    sculpture.name='JW 현관 · 유리 고리 조각';
+    // The kit's culling batches retain per-instance world matrices only.
+    const artPose=new T.Matrix4().makeRotationY(R).setPosition(sx,floor+plinthH,sz);
+    const glassColors=[0xfffcef,0xd2e0dc,0xf5dca6,0xfff7de,0xebedf1].map(c=>new T.Color(c));
+    let n=0;
+    for(const [key,list] of Object.entries(arrivalBeads)){
+      const y=arrivalRows.find(r=>r.key===key).y;
+      for(const b of list){
+        bead.position.set(b.x,(b.z+y-.297)*ratio,b.d);
+        bead.quaternion.setFromUnitVectors(vertical,new T.Vector3(b.axis[0],b.axis[2],b.axis[1]));
+        bead.scale.set(b.rx,b.rz*ratio,b.ry);bead.updateMatrix();
+        sculpture.setMatrixAt(n,bead.matrix.premultiply(artPose));sculpture.setColorAt(n++,glassColors[b.variant%glassColors.length]);
+      }
+    }
+    K.addMesh(sculpture,{stationaryInstances:true});
+
+    // Left-hand lounge bay. Keep this unbranded pending a confirmed tenant.
+    const counter=west+2.75;
+    shadow(counter,v+3.4,2.99,1.19);
+    MAN(counter+.17,v+2.18,floor,{shirt:0x1e2324,rotY:FACE.S});
+    B({u:counter,v:v+3.4,y:floor,w:4.32,h:.97,d:1.01,mat:'jwWalnut'});
+    B({u:counter,v:v+3.4,y:floor+.97,w:4.46,h:.085,d:1.14,mat:'jwGreyStone',solid:false});
+    B({u:counter,v:v+3.925,y:floor+.86,w:4.3,h:.035,d:.04,mat:amber,solid:false});
+    B({u:counter,v:v+2.46,y:floor+3.5,w:5.31,h:.26,d:3.66,mat:'jwWalnut',solid:false});
+    for(let i=-2;i<=2;i++) CY(counter+i*.89,v+3.39,floor+3.44,.104,.07,strip,{solid:false});
+    SG('C O F F E E',{u:counter,v:v+1,y:floor+2.69,w:1.98,h:.355,f:'S',bg:'#342620',fg:'#ffe4ae'});
+    B({u:counter-1.08,v:v+3.34,y:floor+1.06,w:1.58,d:.68,h:.56,mat:GL,solid:false});
+    for(let i=0;i<2;i++){
+      const y=floor+1.07+i*.241;
+      B({u:counter-1.08,v:v+3.34,y,w:1.59,d:.69,h:.026,mat:0xb5926b,solid:false});
+      for(let j=0;j<5;j++) CY(counter-1.68+.3*j,v+3.44,y+.032,.109,.116,i?0xffd092:0x954d2b,{seg:9,solid:false});
+    }
+    B({u:counter+.63,v:v+3.35,y:floor+1.06,w:.83,h:.47,d:.55,mat:0x302925,solid:false});
+    for(let i=0;i<3;i++) CY(counter+1.29+.18*i,v+3.52,floor+1.06,.065,.19,IVORY,{solid:false});
+    for(const z of [v+6.36,v+8.52]){
+      const [a,b]=P(west+.125,z-.98),[c,d]=P(west+.125,z+.98);
+      K.quad('jwWallWash',[[a,floor+.68,b],[c,floor+.68,d],[c,floor+3.76,d],[a,floor+3.76,b]],[EV[0],0,EV[1]]);
+      B({u:west+.19,v:z,y:floor+2.26,w:.16,d:.31,h:.55,mat:amber,solid:false});
+    }
+    for(const x of [u-2.49,u+2.49]){
+      CY(x,v+1.04,floor,.37,.76,'jwDarkMarble',{seg:18});
+      FLOWER(x,v+1.04,floor+.76,.97,[0xf3d799,0xf6ecdc,0xedbf72,0x788a45],{stems:21,roundStems:true});
+      shadow(x,v+1.04,.61);
+    }
+    SOFA(west+.81,v+7.44,floor,4.24,'E',0xa26f4d);
+    for(const z of [v+6.36,v+8.52]){
+      ROUND(west+1.98,z,floor,.51,.65,'jwDarkMarble');
+      shadow(west+1.98,z,.67);
+      shadow(west+3.18,z,.57);
+      CHAIR(west+3.18,z,floor,'W',0xc1a388);
+      CY(west+1.98,z,floor+.66,.065,.134,IVORY,{solid:false});
+    }
 
     // The lower route turns into its own department-store passage behind
     // the artwork. The salon floor occupies the far side of these partitions.
@@ -2903,39 +3025,31 @@ export function build(K) {
     // Below the 3F floor the House lift hall (centralcity, walnut east wall at JW u 26.83), the hall
     // timber at u 27.30 and the partition below close the House side of the former ramp slot.
     WL(27.05,20.5,27.05,29.25,7,deck-.3,{mat:passageMat});
-    // The escalator bank rises entirely outside the podium slabs and meets
-    // the actual ballroom foyer at its south doorway.
-    const upper=Y['5F'], lowU=u+7.15, highU=23.6;
-    SLAB([u+6.9,v+5.8,lowU+1,v+10.25],deck,{mat:'jwGreyStone'});
-    for(const [offset,dir] of [[7.2,'up'],[8.85,'down']]){
-      ESCL(lowU,v+offset,highU,v+offset,deck,upper,dir);
+    // The elevated belts run forward over the lower retail gallery. The
+    // bridge underside clears its ceiling, preserving both public routes.
+    for(const [x,dir] of [[up,'up'],[down,'down']]){
+      K.escalator(...P(x,foot),...P(x,head),{ya:floor,yb:upper,dir,w:1.1,openTruss:true});
     }
-    SLAB([highU-.05,60.35,27,v+10.15],upper,{mat:'jwGreyStone'});
-    for(const [a,b,c,d] of [[highU,60.75,highU,v+6.25],[highU,v+9.45,highU,v+10.15],[27,60.75,27,v+10.15],[27,v+10.15,highU,v+10.15]]){
-      WL(a,b,c,d,upper,upper+1.1,{mat:'glass'});
+    for(const x of [left,right]){
+      WL(x,head,x,v+.36,15.25,upper,{mat:'jwWalnut',mat2:'jwWalnut'});
+      RAIL(x,head,x,v+.36,upper);
     }
-    const wing=[u+7,v-.4,27.2,facade];
-    SLAB(wing,upper+4.3,{mat:walnut,under:walnut,walk:false});
-    // Seen from the raised driveway this wing continues the podium cladding.
+    WL(left,head,right,head,15.25,upper-.33,{mat:'jwWalnut'});
+    SG('5F   그랜드 볼룸   ↑',{u:(left+right)/2,v:v+.61,y:24.92,w:2.78,h:.31,f:'S',bg:'#37291f',fg:'#ebd4a1'});
+    SG('연회장   ↑',{u:left-.09,v:foot+.26,y:deck+1.65,w:1.01,h:.26,f:'S',bg:'#37291f',fg:'#ebd4a1'});
+    CY(left-.09,foot+.26,floor,.042,1.59,BRONZE,{solid:false});
+    const [boardX,boardZ]=P(up,foot+.9);
+    K.zone({name:'연회장 에스컬레이터',floor:'3F',sub:'현관 라운지 ↔ 그랜드 볼룸',poly:RECT(left,head,right,foot+1.78),
+      y0:deck-.12,y1:upper-.2,priority:23,mapArrival:{x:boardX,y:floor,z:boardZ,yaw:yawTo(0,-1)}});
+    ZN('그랜드 볼룸 입구','5F','연회장 포이어',[left,head-3.55,right,head],upper-.15,upper+3.9,25);
+    // Keep the outer cladding and footing where the previous lateral bank stood.
+    SLAB([east,v-.4,27.2,facade],ceiling,{mat:walnut,under:walnut,walk:false});
     const outerPanel={tex:'jwPodium'};
-    WL(u+7,facade,27.2,facade,deck,upper+4.3,{mat:outerPanel,mat2:walnut,floorH:4});
-    WL(27.2,v-.4,27.2,facade,deck,upper+4.3,{mat:walnut,mat2:outerPanel,floorH:4});
+    WL(east,facade,27.2,facade,deck,ceiling,{mat:outerPanel,mat2:walnut,floorH:4});
+    WL(27.2,v-.4,27.2,facade,deck,ceiling,{mat:walnut,mat2:outerPanel,floorH:4});
     WL(u+7,facade,27.2,facade,8.7,deck,{mat:'jwGreyStone'});
     WL(27.2,v-.4,27.2,facade,8.7,deck,{mat:'jwGreyStone'});
-    // Line the podium side in the lounge walnut (same plane as the lounge wall), open at the 5F foyer door,
-    // and close the west gable above the lounge roof.
-    WL(u+7,v+.35,27.2,v+.35,deck,upper+4.3,{mat:walnut,solid:false,openings:[{at:25-(u+7),w:4,y0:upper,y1:upper+3.3}]});
     WL(u+7,v+.35,27.2,v+.35,8.7,deck,{mat:'jwGreyStone',solid:false});
-    WL(u+7,v+.35,u+7,facade,ceiling,upper+4.3,{mat:outerPanel,mat2:walnut,floorH:4,solid:false});
-    WL(u-7,facade,u+7,facade,deck+3.94,ceiling,{mat:walnut});
-    SG('연회장 ↑',{u:u+6.87,v:v+8,y:deck+3.55,w:2.1,h:.34,f:'W',bg:'#37291f',fg:'#ebd4a1'});
-    // The level boarding area reaches through the lounge opening to the foot of both belts.
-    const escalatorZone = [[wing[0],wing[1]],[wing[2],wing[1]],[wing[2],wing[3]],[wing[0],wing[3]],
-      [wing[0],v+9.75],[lowU-1.5,v+9.75],[lowU-1.5,v+6.25],[wing[0],v+6.25]].map(([a,b])=>P(a,b));
-    const [boardX,boardZ]=P(lowU-.9,v+7.2);
-    K.zone({name:'연회장 에스컬레이터',floor:'3F',sub:'현관 라운지 ↔ 그랜드 볼룸',poly:escalatorZone,
-      y0:deck-.12,y1:upper-.2,priority:23,mapArrival:{x:boardX,y:deck,z:boardZ,yaw:yawTo(1,0)}});
-    ZN('그랜드 볼룸 입구','5F','연회장 포이어',[highU,58,27,v+10.15],upper-.15,upper+3.9,25);
     SPAWN('JW 메리어트 정문',u,facade-1,deck,0,-1);
     // sidewalk planters along the east side
     for (let v = -50; v <= 30; v += 10) { B({ u: 35.0, v, y: 0, w: 1.4, d: 3.6, h: 0.6, mat: { tex: 'jwStone' } }); TREE(35.0, v, 0.6, { h: 6, kind: 'zelkova' }); }

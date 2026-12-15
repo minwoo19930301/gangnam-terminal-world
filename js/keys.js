@@ -22,6 +22,7 @@ const DEFAULT_KEYS = [
   { id: 'left', codes: ['KeyA', 'ArrowLeft'], label: 'A', ctx: [...FOOT, 'drive'], text: '왼쪽 (운전: 핸들)' },
   { id: 'right', codes: ['KeyD', 'ArrowRight'], label: 'D', ctx: [...FOOT, 'drive'], text: '오른쪽 (운전: 핸들)' },
   { id: 'run', codes: ['ShiftLeft', 'ShiftRight'], label: 'Shift', ctx: FOOT, text: '달리기 (비행: 빠르게)' },
+  { id: 'crouch', codes: ['ControlLeft', 'ControlRight'], label: 'Ctrl', ctx: ['walk', 'weapon'], text: '누르고 앉기 · 낮은 자세로 이동' },
   { id: 'jump', codes: ['Space'], label: 'Space', ctx: ['walk', 'weapon'], text: '점프' },
   { id: 'up', codes: ['Space'], label: 'Space', ctx: ['fly'], text: '비행 상승' },
   { id: 'down', codes: ['KeyC', 'ControlLeft'], label: 'C', ctx: ['fly'], text: '비행 하강' },
@@ -85,7 +86,7 @@ export const keyLabel = id => need(id).label;
 export const keyCodes = ids => new Set(ids.flatMap(id => need(id).codes.map(c => c.replace('Shift+', ''))));
 
 // The map swallows gameplay shortcuts and releases held controls when opened.
-const MOVE_ACTIONS = ['forward', 'back', 'left', 'right', 'run', 'jump', 'up', 'down', 'handbrake'];
+const MOVE_ACTIONS = ['forward', 'back', 'left', 'right', 'run', 'crouch', 'jump', 'up', 'down', 'handbrake'];
 const SLOTS = ['weapon1', 'weapon2', 'weapon3', 'weapon4', 'weapon5'];
 const MAP_BLOCKED = [...MOVE_ACTIONS, 'car', 'fly', 'interact', 'respawn', 'night', 'live', 'help', 'weapon', 'unarmed', ...SLOTS, 'reload'];
 export const MAP_SWALLOWS = new Set();
@@ -114,7 +115,7 @@ function makeHelp() {
   const slots = SLOTS.map(L);
   const select = slots.every((label, i) => label === String(i + 1)) ? '1~5' : slots.join(' ');
   return [
-    ['걷기', [[movementLabel(), '이동'], ['마우스', '시점'], [L('run'), '달리기'], [L('jump'), '점프'], [L('interact'), '엘리베이터/상호작용'], [L('map'), '지도(클릭해서 순간이동)'], [`${L('zoomIn')} ${L('zoomOut')}`, '지도 확대/축소'], [L('respawn'), '처음 위치']]],
+    ['걷기', [[movementLabel(), '이동'], ['마우스', '시점'], [L('run'), '달리기'], [L('jump'), '점프'], [L('crouch'), '누르고 앉기'], [L('interact'), '엘리베이터/상호작용'], [L('map'), '지도(클릭해서 순간이동)'], [`${L('zoomIn')} ${L('zoomOut')}`, '지도 확대/축소'], [L('respawn'), '처음 위치']]],
     ['비행', [[L('fly'), '비행 모드 켜기/끄기'], [`${L('up')}/${L('down')}`, '위/아래'], [L('run'), '빠르게']]],
     ['차', [[L('car'), '차 옆에서 타기 · 주행 차량 빼앗기 · 다시 누르면 내리기'], [L('forward'), '가속'], [L('back'), '브레이크/후진'], [`${L('left')}/${L('right')}`, '핸들'], [L('handbrake'), '핸드브레이크'], ['마우스', '카메라']]],
     ['상점', [[L('interact'), '상점에서 상품 보기'], [L('shopPick'), '상품 선택'], [L('shopBuy'), '구매'], [L('shopClose'), '닫기']]],
@@ -134,7 +135,7 @@ export function startKeysText() {
 // Only gameplay keyboard controls are editable. Dialog navigation, mouse buttons and
 // the settings shortcut remain available even if the saved bindings are damaged.
 export const KEY_GROUPS = [
-  ['이동과 운전', ['forward', 'back', 'left', 'right', 'run', 'jump', 'car', 'handbrake']],
+  ['이동과 운전', ['forward', 'back', 'left', 'right', 'run', 'crouch', 'jump', 'car', 'handbrake']],
   ['탐색과 비행', ['interact', 'respawn', 'fly', 'up', 'down', 'map', 'zoomIn', 'zoomOut']],
   ['화면과 소리', ['view', 'night', 'live', 'weather', 'mute', 'volDown', 'volUp', 'help']],
   ['GTA', ['weapon', 'unarmed', ...SLOTS, 'reload']],
@@ -142,7 +143,7 @@ export const KEY_GROUPS = [
 const editable = new Set(KEY_GROUPS.flatMap(([, ids]) => ids));
 const special = {
   ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Enter: 'Enter',
-  ShiftLeft: 'Shift', ShiftRight: 'Shift', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=',
+  ControlLeft: 'Ctrl', ControlRight: 'Ctrl', ShiftLeft: 'Shift', ShiftRight: 'Shift', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=',
   Backquote: '`', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/',
   NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadMultiply: 'Num ×', NumpadDivide: 'Num ÷', NumpadDecimal: 'Num .',
 };
@@ -214,7 +215,8 @@ function save(changes, list) {
 }
 
 export function setKeyBinding(id, code) {
-  if (!editable.has(id) || !codeLabel(code)) return { ok: false, error: '이 키는 지정할 수 없어요. 다른 키를 눌러 주세요.' };
+  if (id === 'crouch' && code === 'ControlRight') code = 'ControlLeft';
+  if (!editable.has(id) || !codeLabel(code) || (id !== 'crouch' && code.startsWith('Control'))) return { ok: false, error: '이 키는 지정할 수 없어요. 다른 키를 눌러 주세요.' };
   const changes = { ...overrides, [id]: code };
   if (DEFAULT_KEYS.find(k => k.id === id).codes[0] === code) delete changes[id];
   const list = configured(changes);

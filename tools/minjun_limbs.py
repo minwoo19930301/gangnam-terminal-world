@@ -6,6 +6,7 @@ from math import cos, exp, pi, radians, sin
 import bmesh
 import numpy as np
 from mathutils import Vector
+from minjun_starter import BASIC, arm, torso_skin
 
 
 def _between(a, b, t):
@@ -96,8 +97,8 @@ def _digit(mesh, side, num):
     tip = dip + 0.81 * last
     rows = [
         (-12, 1.05),
-        (0, 1.24),
-        (10, 1.13),
+        (0, 1.16),
+        (10, 1.08),
         (first - 9, 0.97),
         (first - 4, 1),
         (first, 1.03),
@@ -124,7 +125,10 @@ def _digit(mesh, side, num):
             a = k * pi / 5
             x = cos(a)
             if x < 0:
-                x *= 1.12
+                x *= 1.06
+            else:
+                # Knuckles lie proud of the tendon below them.
+                x *= 1 + 0.104 * exp(-(((t - first) / 5) ** 2)) + 0.08 * exp(-(((t - dip) / 4) ** 2))
             if t > dip + 1 and x > 0:
                 x *= 0.86
             pos = base + t * axis + radius * r * (x * back + sin(a) * across)
@@ -156,6 +160,8 @@ def _digit(mesh, side, num):
 
 def hands(body):
     m = _Loft(body)
+    if BASIC:
+        seams = torso_skin(m)
     for s, n in [(1, "L"), (-1, "R")]:
         m.side = s
         rings = []
@@ -177,8 +183,10 @@ def hands(body):
             (111, -1, -2, 1, 37),
         ]:
             ring = []
-            for k in range(20):
-                a = k * pi / 10
+            for k in range(26):
+                # Concentrate four extra pairs of vertices along the
+                # back of the hand to catch the metacarpal contours.
+                a = pi * (k / 16 if k <= 8 else (k - 8) / 10 + 0.5 if k <= 18 else (k - 18) / 16 + 1.5)
                 c = cos(a)
                 d = -sin(a)
                 v = y + ry * d
@@ -189,12 +197,25 @@ def hands(body):
                     + rx * c * (1 + 0.32 * d * d)
                     - 7 * max(0, -c) * exp(-(((v + 21) / 22) ** 2) - ((t - 43) / 25) ** 2)
                 )
+                # Place a tendon above each metacarpal, converging at
+                # the carpus. Break the otherwise mitten-like distal edge.
+                if c > 0:
+                    for offset, *_ in _DIGITS[:4]:
+                        pin = offset[1]
+                        u += c * (
+                            3.5 * exp(-(((t - 94) / 11) ** 2) - ((v - pin) / 7) ** 2)
+                            + 2.25 * exp(-(((t - 57) / 34) ** 2) - ((v - pin * (0.50 + t * 0.004)) / 4) ** 2)
+                        )
+                u *= 0.94
+                v *= 0.93
                 weights = _between("forearm" + n, "hand" + n, 0.5 + t / 34)
                 if t > 89:
                     i = min(range(4), key=lambda j: abs(v - _DIGITS[j][0][1]))
                     weights = _between("hand" + n, "f" + n + str(i) + "0", 0.47 * (t - 89) / 22)
                 ring.append(m.vertex((228 + u, v, 895 - length), weights))
             rings.append(ring)
+        if BASIC:
+            arm(m, n, rings[0], seams[s])
         m.loft(rings)
         m.cap(rings[-1])
         # Broad eminence between wrist and thumb base. The thumb carries
@@ -269,7 +290,7 @@ def shoes(obj):
             if e <= 5:
                 return _tile(1 if e != 4 else 2)
             if j <= 3:
-                return _tile(3)
+                return _tile(4 if e < 8 else 3)
             if j >= 14:
                 return _tile(4)
             if e == 6:
@@ -320,10 +341,48 @@ def shoes(obj):
                 for k in range(16):
                     angle = k * pi / 8
                     z = height + (0 if slot == 7 else -sin(angle) * 4 - 6 * cos(angle) ** 2)
-                    weights = _between("foot" + n, "shin" + n, (z - 84) / 39) if slot == 7 else {"foot" + n: 1}
+                    weights = (
+                        _between("foot" + n, "shin" + n, (z - 84) / 39) if slot == 7 else {"foot" + n: 1}
+                    )
                     ring.append(m.vertex((103 + cos(angle) * wx, 16 + sin(angle) * wy, z), weights))
                 rows.append(ring)
             m.loft(rows, _tile(slot))
+
+        # A continuous low suede overlay follows the quarter panel.
+        for side in [-1, 1]:
+            panels = []
+            for i, fraction in [
+                (5, 0.72),
+                (6, 0.51),
+                (7, 0.34),
+                (8, 0.30),
+                (9, 0.34),
+                (10, 0.56),
+                (11, 0.75),
+                (12, 0.67),
+                (13, 0.52),
+                (14, 0.31),
+            ]:
+                y, w, h, z, dx = _LAST[i]
+                panel = []
+                for rise in (0.01, fraction - 0.043, fraction):
+                    q = rise
+                    rim = np.interp(q, [0, 0.24, 0.62, 0.84], [0.94, 0.91, 0.83, 0.67])
+                    panel.append(point(dx + side * (w * rim + 1.2), y, z + 20 + (h - z - 20) * q))
+                panels.append(panel[::side])
+            m.loft(panels, lambda i, j, side=side: _tile(4 if i == (0 if side > 0 else 1) else 2), False)
+        # The heel tab wraps around the counter; a thin strip of
+        # veg-tanned leather separates the cream upper from the lining.
+        tab = []
+        for frac in (0.61, 0.67, 0.95):
+            row = []
+            for j in (4, 3, 2, 1, 0, -1, -2, -3, -4):
+                y, w, h, z, dx = _LAST[abs(j)]
+                outer = (0.83 - 0.22 * (frac - 0.61) / 0.34) * w
+                x = (1 if j > 0 else -1) * outer if j else 0
+                row.append(point(x, y + 2.5, z + 19 + (h - z - 19) * frac))
+            tab.append(row)
+        m.loft(tab, lambda i, j: _tile(3 if j else 2), False)
 
         def on_vamp(u, y, d):
             w, h, dx = (np.interp(-y, [-r[0] for r in _LAST], [r[k] for r in _LAST]) for k in [1, 2, 4])
@@ -359,13 +418,13 @@ def shoes(obj):
 def shoe_maps():
     """Repeatable grain, mesh and rib knit swatches. Texture rows start at bottom."""
     colors = [
-        (56, 54, 52),
-        (216, 212, 201),
-        (236, 233, 224),
-        (96, 94, 92),
-        (161, 159, 156),
-        (186, 185, 179),
-        (144, 145, 143),
+        (75, 57, 47),
+        (210, 204, 185),
+        (245, 241, 232),
+        (108, 65, 42),
+        (187, 179, 165),
+        (230, 226, 215),
+        (205, 200, 187),
         (61, 62, 66),
     ]
     albedo = np.ones((512, 512, 4), np.float32)

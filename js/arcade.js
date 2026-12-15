@@ -8,14 +8,14 @@ import { createEffects } from './action/effects.js';
 import { createLoadout, jitter, falloff } from './action/loadout.js';
 import { createWheel } from './action/wheel.js';
 
-export function createArcade({ canvas, camera, scene, available, mouseActive, player, sound, response, ...world }) {
+export function createArcade({ canvas, camera, scene, available, mouseActive, player, sound, response, actionVehicle, ...world }) {
   const hud = document.getElementById('arcade');
   const label = hud.querySelector('b'), count = hud.querySelector('strong'), icon = hud.querySelector('img');
   const audio = createActionSound(sound);
   const W = createLoadout(audio);
-  const { cast } = createActionWorld({...world,response});
+  const { cast, vehicleContacts } = createActionWorld({...world,response});
   function react(actor, amount) {
-    if (actor === response.officer) response.react(amount);
+    if (response.officers.includes(actor)) response.react(amount,actor);
     else world.pedestrians?.react(actor,amount);
   }
   const normal = camera.fov;
@@ -89,6 +89,11 @@ export function createArcade({ canvas, camera, scene, available, mouseActive, pl
     if (Math.abs(camera.fov-fov) > 1e-6) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
   function step(dt, avatar, driving) {
+    // On foot and while exploring, clear the previous driving sample.
+    if (vehicleContacts(driving && actionVehicle?.(),react)) {
+      audio.panic(world.pedestrians?.scatter(player));
+      response.notify();
+    }
     const canUse = available();
     if (!canUse && (active || wheel?.open)) release();
     if (!canUse) {

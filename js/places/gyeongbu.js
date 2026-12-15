@@ -259,12 +259,94 @@ export function build(K) {
     for(let x=9;x<w;x+=19)g.fillRect(x,3,6,h-6);
     g.fillStyle='#bb981e';g.fillRect(0,0,w,2);g.fillRect(0,0,2,h);
   },[.3,.3]);
-  K.texture('gb_ribbon',128,128,(g,w,h)=>{
-    // gb_04/photo02: cream spandrels dominate; the recessed glass is only 22% of a tier.
-    g.fillStyle='#e3dfd4';g.fillRect(0,0,w,h);g.fillStyle='#55646a';g.fillRect(0,h*.42,w,h*.22);
-    g.fillStyle='#738187';g.fillRect(2,h*.43,w-4,h*.035);g.fillStyle='#d6d2c8';
-    for(let i=0;i<8;i++)g.fillRect(i*w/8,h*.42,2,h*.22);
-    g.fillStyle='#e3dfd4';g.fillRect(0,h*.4,w*.13,h*.26);
+  // Sinbanpo-ro, gb_01–04: the fixed bays read as a dark, reflective
+  // surface beneath a continuous band of buff ceramic. Keep the entrance
+  // cutouts independent of the finish and leave the canopy/door glass clear.
+  const facadeNoise=(g,w,h,r,count)=>{
+    for(let i=0;i<count;i++){
+      g.fillStyle=i%2?'rgba(245,244,229,.105)':'rgba(33,24,21,.09)';
+      g.fillRect(r()*w,r()*h,1+r()*1.4,1+r()*.75);
+    }
+  };
+  K.texture('gb_buff_tile',384,192,(g,w,h)=>{
+    const r=K.rand(7821);
+    g.fillStyle='#836246';g.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=12)for(let x=0;x<w;x+=32){
+      const c=Math.round(19*r());
+      g.fillStyle='rgb('+(177+c)+','+(132+c)+','+(92+c)+')';
+      g.fillRect(x,y,31,11);
+      g.fillStyle='#f8d6a83b';g.fillRect(x,y,31,1);
+    }
+    facadeNoise(g,w,h,r,2400);
+  },[3,1.5]);
+  K.texture('gb_shop_window',768,256,(g,w,h)=>{
+    const r=K.rand(6243);
+    const sky=g.createLinearGradient(0,0,0,h);
+    for(const [t,c]of [[0,'#182125'],[.25,'#263437'],[.44,'#596769'],[.67,'#4d5a58'],[.77,'#333c39'],[.8,'#72736c'],[1,'#393e3d']])
+      sky.addColorStop(t,c);
+    g.fillStyle=sky;g.fillRect(0,0,w,h);
+    // Broken reflections of verticals and foliage along the opposite kerb.
+    for(let i=0;i<24;i++){
+      const x=r()*w,y=74+72*r(),width=21+65*r();
+      g.fillStyle='#15202042';g.fillRect(x,y,width,200-y);
+      for(let j=0;j<6;j++){
+        g.fillStyle='#c3d6c71f';g.fillRect(x+3,y+5+8*j,width-6,3);
+      }
+    }
+    for(let i=0;i<11;i++){
+      const x=r()*w,y=118+60*r();
+      g.fillStyle='#1927226b';g.fillRect(x,y,4,207-y);
+      for(let k=0;k<26;k++){
+        g.fillStyle=k%3?'#15242124':'#29392b30';
+        g.beginPath();g.arc(x+r()*62-31,y+r()*42-21,5+17*r(),0,PI*2);g.fill();
+      }
+    }
+    for(let x=0;x<w;x+=96){
+      g.fillStyle=r()>.5?'#0c191d25':'#dae3d80a';g.fillRect(x,0,96,h);
+      g.fillStyle='#acb8b114';g.fillRect(x+6,40,8,202);
+      g.fillStyle='#101a1d';g.fillRect(x,0,4,h);
+      g.fillStyle='#76807c';g.fillRect(x+4,0,1,h);
+      if(r()>.51){g.fillStyle='#f6d68a51';g.fillRect(x+13,71,49,2);}
+    }
+    for(const y of [0,43,179,244]){
+      g.fillStyle='#172123';g.fillRect(0,y,w,y===244?12:5);
+      g.fillStyle='#7b827c';g.fillRect(0,y,w,1);
+    }
+    facadeNoise(g,w,h,r,3300);
+  },[12,3.3]);
+  const shopWindow={tex:'gb_shop_window',gloss:.13};
+  // Photos 03/08: shallow horizontal joints, dirt under the cap and
+  // window frames with a narrow opening light below each main pane.
+  const concrete=(g,w,h)=>{
+    const r=K.rand(225);
+    const stone=g.createLinearGradient(0,0,0,h);
+    for(const [t,c] of [[0,'#7c796f'],[.11,'#bcb9b0'],[.4,'#dfdcd2'],[.94,'#eae6d9'],[1,'#b9b5a8']])
+      stone.addColorStop(t,c);
+    g.fillStyle=stone;g.fillRect(0,0,w,h);
+    for(let i=0;i<85;i++){
+      g.fillStyle='#4537200a';g.fillRect(r()*w,0,r()*8,12+r()*h*.52);
+    }
+    g.fillStyle='#524a381f';g.fillRect(0,h*.5,w,1);g.fillRect(0,0,1,h);
+    facadeNoise(g,w,h,r,2800);
+  };
+  K.texture('gb_precast',256,256,concrete,[3,4.5]);
+  const panes=(g,w,h,n)=>{
+    const grad=g.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,'#243038');grad.addColorStop(.58,'#697d82');grad.addColorStop(1,'#475659');
+    g.fillStyle=grad;g.fillRect(0,0,w,h);
+    const pitch=w/n;
+    for(let j=0;j<n;j++){
+      g.fillStyle=j%3?'#1823272a':'#e4ece71a';g.fillRect(j*pitch,0,pitch,h);
+      g.fillStyle='#242f30';g.fillRect(j*pitch,0,Math.max(2,.043*pitch),h);
+    }
+    g.fillStyle='#272f30';g.fillRect(0,.63*h,w,h*.055);
+    g.lineWidth=5;g.strokeStyle='#3a3a38';g.strokeRect(0,0,w,h);
+  };
+  K.texture('gb_recess',256,64,(g,w,h)=>panes(g,w,h,4),[4.4,.9]);
+  K.texture('gb_ribbon',384,256,(g,w,h)=>{
+    concrete(g,w,h);
+    g.fillStyle='#25221942';g.fillRect(21,104,w-30,65);
+    g.save();g.translate(26,108);panes(g,w-38,56,6);g.restore();
   },[6,4.5],{facade:true});
   const P = K.osmBuilding(309352819)[0].poly;
   const lp = P.map(([x,z])=>toL(x,z));
@@ -310,6 +392,13 @@ export function build(K) {
   // a slab triangulated with it spreads far outside the block, so the floors use the outline without the spur.
   const NORTH_SLAB=NORTH.filter(p=>toL(...p)[1]<31);
   const cafeEnd=99.1,cafeRear=3.70;
+  const foodUnits=[['달리나인',1],['온정',2],['고향의 맛',3],['티하우스레몬',4],['군산오징어',5],['샤브촌by계백집',6],['할리스커피',7],['시래마을',8],['청년커피랩',9]];
+  // Share the fitted 2F shop extents with the street signs. Hollys is
+  // out on the glazed deck. Its old slot overlapped 고향의 맛.
+  const foodBays=foodUnits.map(([name,no],i)=>{
+    const a=name==='시래마을'?168:i===1?208:130+i*13;
+    return {name,no,a,b:a+13,u:a+6.5};
+  }).filter(bay=>bay.name!=='할리스커피');
   // The two shop fronts have a lower canopy. Keep the parking roof and its
   // guard behind the photographed cornice over just these bays.
   const northRoof=NORTH_SLAB.flatMap((p,i)=>{
@@ -566,7 +655,7 @@ export function build(K) {
   }
   for(let k=0;k<14;k++){
     const v0=22+k*9,v1=Math.min(146,v0+9);if(v1-v0<2)continue;
-    const m=k%3===1?{tex:'brick',color:0x8b493e}:{tex:'glass',color:0x56696d},door=Math.min(v1-v0-.2,4.9);
+    const m=k%3===1?'gb_buff_tile':{...shopWindow,scale:[12,3.25]},door=Math.min(v1-v0-.2,4.9);
     // This old modeled opening did not connect to the hall. Doorway
     // positions in the real facade have not been established from the photos.
     const openings=k===12?[]:[{at:door,w:Math.min(3.6,v1-v0-.4),y0:0,y1:2.9}];
@@ -652,13 +741,13 @@ export function build(K) {
       // The floor's own south-west chamfer stops short of the projecting upper outline.
       if(i>=2){const q=floorPoly(i);K.wall(q[5][0],q[5][1],q[4][0],q[4][1],y,top-.05,{mat:CREAM,thick:.2});}
       const at=(t,v)=>{const [x,z]=W(a+(b-a)*t,v);return[x,y+(top-y)*t,z];};
-      K.quad(CREAM,[at(0,0),at(0,154),at(1,154),at(1,0)],[n[0],.2,n[1]]);
+      K.quad('gb_precast',[at(0,0),at(0,154),at(1,154),at(1,0)],[n[0],.2,n[1]],
+        [[0,0],[154/5.2,0],[154/5.2,1],[0,1]]);
       // Small windows and short upper groups; cream piers remain between every group.
       for(let v=5;v<152;v+=5.2){
         const ta=.42,tb=ta+.9/(top-y),w=i<4?1.8:3.8;
         const pts=[at(ta,v-w/2),at(ta,v+w/2),at(tb,v+w/2),at(tb,v-w/2)].map(q=>[q[0]+n[0]*.025,q[1],q[2]+n[1]*.025]);
-        K.quad(0x55646a,pts,[n[0],.2,n[1]]);
-        const mid=at((ta+tb)/2,v);K.box({x:mid[0]+n[0]*.05,z:mid[2]+n[1]*.05,y:mid[1]-.035,w:.08,d:w,h:.07,rotY:ROT,mat:0x777c78,solid:false});
+        K.quad('gb_recess',pts,[n[0],.2,n[1]],[[0,0],[i<4?.5:1,0],[i<4?.5:1,1],[0,1]]);
       }
       for(let v=1.4;v<153;v+=5.2){
         const q=[at(0,v-.35),at(0,v+.35),at(1,v+.35),at(1,v-.35)].map(p=>[p[0]+n[0]*.3,p[1],p[2]+n[1]*.3]);
@@ -666,15 +755,15 @@ export function build(K) {
         // Narrow side faces make the struts read as concrete, including at an oblique view.
         K.quad(0xb8b5ab,[at(0,v+.35),q[1],q[2],at(1,v+.35)],[B[0],0,B[1]]);
       }
-      lbox(a-.45,77,y-.5,1.1,154,1.2,CREAM,{solid:false}); // ends inside the wall (inner face a+.22), so no ledge shows indoors
+      lbox(a-.45,77,y-.5,1.1,154,1.2,CREAM,{solid:false,side:{tex:'gb_precast',scale:[3,1.2]},bottom:0x736d63}); // ends inside the wall (inner face a+.22), so no ledge shows indoors
     }
     const eu=75.7-hi;
     lbox(eu+.2,77,top-1.25,1.2,154,1.25,0xe8e4da,{solid:false});
     const glassY=y+(top-y)*.39;
     // Short window groups, divided by broad cream piers, avoid an uninterrupted black ribbon.
     for(let v=3;v<152;v+=6){
-      lbox(eu+.025,v,glassY,.08,5.1,.9,0x55646a,{solid:false});
-      for(const dv of [-1.7,0,1.7])lbox(eu+.085,v+dv,glassY,.09,.065,.9,0xd6d2c8,{solid:false});
+      lbox(eu+.12,v,glassY,.08,5.1,.9,'gb_recess',{solid:false});
+      for(const dv of [-1.7,0,1.7])lbox(eu+.16,v+dv,glassY,.09,.065,.9,0xd6d2c8,{solid:false});
     }
     lbox(75.7-low+.25,77,y-.3,1.2,154,.45,CREAM,{solid:false});
     // Photos03/07: straight end parapets, recessed glazing and brown upper slab edges.
@@ -780,7 +869,8 @@ export function build(K) {
     lbox(47.3,-1.72,0,1.5,3.02,42.4,0x3b4b4a,{solid:false});
     for(let i=1;i<9;i++){
       const lo=westInset[i+1],hi=75.7-inset[i+1],y=ys[i+1];
-      lbox((lo+hi)/2,.1,y-1.25,hi-lo+.8,1.2,1.25,CREAM,{solid:false});
+      lbox((lo+hi)/2,.1,y-1.25,hi-lo+.8,1.2,1.25,CREAM,{solid:false,side:{tex:'gb_precast',scale:[3,1.25]},bottom:0x81796b});
+      lbox((lo+hi)/2,-.51,y-1.245,hi-lo+.82,.05,.07,0xa89f90,{solid:false});
     }
     lbox(25.9,-.85,40.4,54.8,1.6,1.9,0x6b2f2a,{solid:false});
     for(let u=1;u<52;u+=1.6){
@@ -813,24 +903,101 @@ export function build(K) {
     // the existing three-metre public opening at u80 through the replacement.
     const concealed={skip:['top','bottom','n','s','e','w']};
     for(const [a,b] of [[76,78.5],[81.5,cafeEnd]])lbox((a+b)/2,.50,0,b-a,.04,3.3,0,concealed);
-    lwall(cafeEnd,.5,317,.5,0,3.3,{mat:'glass',thick:.04,openings:[...openings.filter(u=>u>cafeEnd).map(u=>({at:u-cafeEnd,w:u===262?7:3,y0:0,y1:3.3})),
+    lwall(cafeEnd,.5,317,.5,0,3.3,{mat:shopWindow,thick:.04,openings:[...openings.filter(u=>u>cafeEnd).map(u=>({at:u-cafeEnd,w:u===262?7:3,y0:0,y1:3.3})),
       // Street-facing units 52-55 have their doors in this glass line.
       ...[234.5,240.5,247.5,254.5].map(u=>({at:u-cafeEnd,w:1.8,y0:0,y1:2.5})),
       {at:278.65-cafeEnd,w:1.54,y0:0,y1:2.40}]});
-    for(let u=100;u<317;u+=6){if(openings.some(x=>Math.abs(x-u)<2.8)||u>264&&u<273)continue;lbox(u,.5,0,.8,.65,3.3,{tex:'brick',color:0xc49a6a});}
-    lbox((cafeEnd+317)/2,.15,3.3,317-cafeEnd,.7,.3,0xf0efea,{solid:false});
-    lbox((cafeEnd+317)/2,.2,3.6,317-cafeEnd,.3,.6,{tex:'brick',color:0x8a6250},{solid:false});
-    // The recessed upper balcony exists only west of the photographed vestibule.
-    lwall(76,3.7,258.5,3.7,4.2,7.5,{mat:'glass',thick:.04,openings:[{at:163-76,w:4,y0:4.2,y1:7.2}]});
-    for(let u=100;u<258;u+=6)lbox(u,.5,4.2,.4,.5,3.3,0x9c7551);
-    for(let u=100;u<258;u+=1.2)lbox(u,.2,4.3,.045,.065,1,0xaaa38c,{solid:false});
-    lbox((258+cafeEnd)/2,.2,5.3,258-cafeEnd,.07,.07,0xaaa38c,{solid:false});
-    lbox((cafeEnd+258.5)/2,.2,NORTH_2F,258.5-cafeEnd,.06,1.1,0,concealed); // collision for the drawn balcony rail
+    // The buff fascia projects beyond the slab, covering its raw edge
+    // and forming a continuous solid parapet below the open balcony rail.
+    const veneer=(a,b,y,h,v,d,mat)=>lbox((a+b)/2,v,y,b-a,d,h,mat,{solid:false});
+    const buff='gb_buff_tile',cap=0xd4c3a2;
+    for(let u=100;u<317;u+=6){
+      if(openings.some(x=>Math.abs(x-u)<2.8)||u>264&&u<273)continue;
+      lbox(u,.5,0,.8,.65,3.3,buff);
+      lbox(u,.49,.02,.85,.72,.25,0x646058,{solid:false});
+    }
+    veneer(cafeEnd,317,3.30,1.27,-.073,.48,buff);
+    veneer(cafeEnd,317,3.27,.092,.042,.824,0x66523b);
+    veneer(cafeEnd,317,4.57,.067,-.082,.53,cap);
+    // Header and narrow jambs frame existing open circulation; no doors
+    // across the signed routes or the tactile strip from the plaza.
+    for(const x of openings.slice(1)){
+      const w=x===262?7:3;
+      for(const s of [-1,1]){
+        const a=x+s*(w/2+.084);
+        lbox(a,.34,.016,.164,.405,3.28,0x3d3e36,{solid:false});
+        lbox(a,.125,.12,.083,.028,2.83,0x94928a,{solid:false});
+      }
+      veneer(x-w/2-.16,x+w/2+.16,2.91,.383,.24,.47,0x262c2b);
+      veneer(x-w/2,x+w/2,2.895,.018,.19,.12,{tex:'emit',color:0xffe2b3});
+      lsign('↑   대합실  ·  승차홈',x,-.029,3.11,2.73,.32,'-v',{bg:'#273838',fg:'#f9f3df',pxPerM:154,padding:.045});
+    }
+    lwall(76,3.7,258.5,3.7,4.2,7.5,{mat:{...shopWindow,color:0xb9b7b0},thick:.04,openings:[{at:163-76,w:4,y0:4.2,y1:7.2}]});
+    for(let u=100;u<258;u+=6){
+      lbox(u,.5,4.2,.4,.5,3.3,buff);
+      lbox(u,-.012,4.62,.52,.62,3.18,buff,{solid:false});
+      lbox(u,-.353,4.64,.093,.068,4.37,cap,{solid:false});
+    }
+    for(let u=100;u<258;u+=1.2)lbox(u,.2,4.3,.055,.075,1,0x817965,{solid:false});
+    veneer(cafeEnd,258,5.3,.085,.2,.088,0xaaa38c);
+    veneer(cafeEnd,258,4.95,.031,.2,.041,0x8f8773);
+    lbox((cafeEnd+258.5)/2,.2,NORTH_2F,258.5-cafeEnd,.06,1.1,0,concealed);
+    veneer(cafeEnd,258.5,7.17,1.84,-.165,.475,buff);
+    veneer(cafeEnd,258.5,7.12,.095,-.13,.64,0x756049);
+    veneer(cafeEnd,258.5,9.01,.085,-.16,.57,cap);
+    veneer(cafeEnd,258.5,7.38,.11,1.97,3.57,0x766956);
+    // The photographs show nameplates on the upper fascia. Wording comes
+    // from the existing shop directory, not from attempting to read distant
+    // lettering. The modeled positions are approximate; no new tenants.
+    for(const {name,u,no} of foodBays){
+      const w=Math.min(5.8,.69*name.length+.32);
+      // Adjacent units 4 and 8 overlap in the old fitted floor geometry.
+      // Place their exterior signs in distinct bays clear of the canopy.
+      const signU=no===8?171:no===4?178:no===3?158:u;
+      lsign(name,signU,-.437,8.03,w,.54,'-v',{bg:null,fg:no%3===0?'#58261a':'#f4e7cd',padding:0,pxPerM:134});
+    }
+    // Give the return walls the same darker finish as the recessed bays.
+    for(const x of new Set(foodBays.flatMap(({a,b})=>[a,b]))){
+      lbox(x,2.85,4.23,.148,1.77,3.13,0x76614b,{solid:false});
+    }
+    // Fixed transom above the 2F opening. Keep its full width at body
+    // height, and keep the restaurant's rear-facing menus inside the room.
+    veneer(161,165,6.57,.63,3.70,.09,0x252e2d);
+    veneer(161,165,6.51,.06,3.70,.14,0x3d3730);
+    // Approximate dark sliding leaves in the existing opening, recessed
+    // behind the upper balcony. The route stays free in both directions.
+    {
+      const T=K.THREE,door=new T.Group(),[x,z]=W(163,3.64);
+      door.position.set(x,NORTH_2F,z);
+      door.rotation.y=ROT;
+      const leaf=new T.BoxGeometry(2,2.31,.046),pane=new T.MeshLambertMaterial({color:0x354445});
+      const grip=new T.BoxGeometry(.05,.7,.15),steel=new T.MeshLambertMaterial({color:0xb2aca4});
+      for(const side of [-1,1]){
+        const glass=new T.Mesh(leaf,pane),handle=new T.Mesh(grip,steel);
+        glass.position.set(side,1.155,0);
+        handle.position.set(-side*.86,-.1,0);
+        glass.add(handle);door.add(glass);
+      }
+      K.addMesh(door);
+      let slide=0;
+      K.onFrame((dt,t,player)=>{
+        if(!slide&&Math.abs(player.y-NORTH_2F)>1.6)return;
+        const [u,v]=toL(player.x,player.z);
+        const target=Math.abs(player.y-NORTH_2F)<=1.6&&Math.abs(u-163)<3&&Math.abs(v-3.7)<3.5?2.02:0;
+        if(slide===target)return;
+        slide=Math.abs(slide-target)<.002?target:slide+(target-slide)*Math.min(1,dt*9);
+        door.children[0].position.x=-1-slide;
+        door.children[1].position.x=1+slide;
+      });
+    }
+    for(const x of [160.92,165.08]){
+      lbox(x,3.66,4.22,.14,.18,3.05,0x413b35,{solid:false});
+    }
     lwall(258.5,.5,280,.5,4.2,7.7,{mat:{tex:'brick',color:0x8a6250},thick:.18});
     for(const u of [264,271,277]){lbox(u,.36,5,4.8,.04,2.1,0xe8d9dd,{solid:false});lsign('B&C MARKET',u,.3,6.1,4.1,.65,'-v',{bg:'#eee4e4',fg:'#6e3d55'});}
     lwall(280,.45,317,.45,0,8.4,{mat:0xc8cacb,thick:.18,openings:[{at:5,w:6,y0:0,y1:3.1},{at:20,w:4,y0:0,y1:3.1}]});
     lsign('제로데이택배',298,.3,5.9,27,1.4,'-v',{bg:'#f5f5f0',fg:'#333b40'});
-    lbox((cafeEnd+317)/2,.3,7.7,317-cafeEnd,.5,1.3,{tex:'brick',color:0x8a6250},{solid:false});
+    veneer(258.5,317,7.7,1.3,.3,.5,buff);
     lsign(['고속터미널','부속상가'],250,-.05,5.5,.8,3.7,'-v',{bg:'#6a273b',fg:'#eee8dc'});
   }
 
@@ -843,9 +1010,9 @@ export function build(K) {
     // The restroom and UNIQLO backs are solid. Only mark walk-through bays as doors.
     const entries=[30,70];
     for(const u of [16,38,58])lsign('← 경부선 · 매표소',u,5.78,2.7,4.8,.52,'-v',{bg:'#286ca1',fg:'#fff'});
-    lwall(10,6,73,6,0,3.5,{mat:'glass',thick:.045,openings:entries.map(at=>({at:at-10,w:4,y0:0,y1:3.5}))});
+    lwall(10,6,73,6,0,3.5,{mat:{...shopWindow,scale:[12,3.5]},thick:.045,openings:entries.map(at=>({at:at-10,w:4,y0:0,y1:3.5}))});
     lwall(10,6.08,64,6.08,3.5,5.7,{mat:'gb_salmon_tile',thick:.16});
-    lwall(64,6.08,66.4,6.08,3.5,5.7,{mat:'glass',thick:.045});
+    lwall(64,6.08,66.4,6.08,3.5,5.7,{mat:{...shopWindow,scale:[12,2.2]},thick:.045});
     // The native clerestory supplies the glazing over the central public doors.
     lbox(69.7,6.08,3.5,6.6,.045,2.2,0,{skip:['top','bottom','n','s','e','w']});
     for(let u=12;u<73;u+=2){if(entries.some(e=>Math.abs(u-e)<1.9))continue;lbox(u,5.98,0,.065,.1,3.5,0xaab4b8,{solid:false});}
@@ -1277,8 +1444,8 @@ export function build(K) {
         furnish(() => {
         lbox(u,12,.05,step-.7,.65,2.1,0xded6c4,{side:'gb_shelf'});lbox(u,19,0,step-1,.7,.95,0xc2b8a2);lbox(u,16,3.16,step-1,.5,.04,'emit',{solid:false});
         const color=name==='버거킹'?0xb62329:name==='던킨'?0xde5b22:0x3c362f;
-        lbox(u,21.98,2.55,step-.12,.12,.67,color,{solid:false});
-        lsign(name,u,22.07,2.9,step-.45,.42,'+v',{bg:null,fg:name==='이마트24 2호점'?'#ffc92c':'#fff',pxPerM:160});
+        lbox(u,street?22.12:21.98,2.55,step-.12,.12,.67,color,{solid:false});
+        lsign(name,u,street?22.21:22.07,2.9,step-.45,.42,'+v',{bg:null,fg:name==='이마트24 2호점'?'#ffc92c':'#fff',pxPerM:160});
         for(const du of [-step/2+.16,step/2-.16])lbox(u+du,21.85,0,.26,.32,2.5,name==='뚜레쥬르'?'gb5_arrivalbrick':0x655346,{solid:false});
         if(name==='스킨밴드'){
           for(const du of [-1.65,-.55,.55,1.65]){
@@ -2078,10 +2245,7 @@ export function build(K) {
       for(const [u,v] of [[48,13],[58,14]])lperson(u,v,y,{shirt:0xc5baa6,pants:0x414647});
     });
     // Annex 2F has its own 4.2m floor. The existing eastern core and lift reach it.
-    const foodUnits=[['달리나인',1],['온정',2],['고향의 맛',3],['티하우스레몬',4],['군산오징어',5],['샤브촌by계백집',6],['할리스커피',7],['시래마을',8],['청년커피랩',9]];
-    for(const [i,[name,no]] of foodUnits.entries()){
-      if(name==='할리스커피')continue; // Hollys is the glazed deck cafe opposite; its old slot overlapped 고향의 맛.
-      const a=name==='할리스커피'?150:name==='시래마을'?168:i===1?208:130+i*13,b=a+(name==='할리스커피'?18:13);
+    for(const {name,no,a,b} of foodBays){
       for(const u of [a,b])lwall(u,2,u,13,NORTH_2F,7.9,{mat:0xe3ded2,thick:.12});
       lwall(a,13,b,13,NORTH_2F,7.9,{mat:doorGlass,thick:.045,openings:[{at:6.5,w:4,y0:NORTH_2F,y1:7.1}]});
       lzone(name,'2F',`부속상가 ${no}호`,a,2,b,13,NORTH_2F,NORTH_ROOF,4);
@@ -2104,12 +2268,15 @@ export function build(K) {
       }
     }
     ldetail({floor:'2F',y0:NORTH_2F,y1:NORTH_ROOF,poly:rect(130,2,314,22),name:'공식 부속상가 2층 식당가'},()=>{
-      for(const [i,[name,no]] of foodUnits.entries()){
-        if(name==='할리스커피')continue;
-        const a=name==='할리스커피'?150:name==='시래마을'?168:i===1?208:130+i*13,u=a+(name==='할리스커피'?9:6.5),y=NORTH_2F;
+      for(const {name,u} of foodBays){
+        const y=NORTH_2F;
         lbox(u,13.08,y+2.7,12.9,.18,.65,0x68533b,{solid:false});lsign(name,u,13.2,y+3.02,10.6,.47,'+v',{bg:null,fg:'#fff'});
-        lbox(u,4.1,y,10.5,.85,1,0xc3b08c);lbox(u,4.1,y+1,10.6,1,.06,0x515951,{solid:false});
-        for(let k=0;k<4;k++)lsign(['메뉴 안내',name],u-4+k*2.7,3.6,y+2.05,2.5,.72,'+v',{bg:'#e8dfcc',fg:'#39463e'});
+        const split=Math.abs(u-163)<1;
+        for(const [x,w] of split?[[159,3.6],[166.5,2.6]]:[[u,10.5]]){
+          lbox(x,4.22,y,w,.85,1,0xc3b08c);lbox(x,4.22,y+1,w+.1,1,.06,0x515951,{solid:false});
+        }
+        for(const x of split?[159,166.5]:[u-4,u-1.3,u+1.4,u+4.1])
+          lsign(['메뉴 안내',name],x,4.13,y+2.05,2.5,.72,'+v',{bg:'#e8dfcc',fg:'#39463e'});
         for(const du of [-3.2,3.2])for(const v of [7.1,10.4]){
           lbox(u+du,v,y+.74,1.25,1,.06,0xb79a6b);lbox(u+du,v,y,.08,.08,.74,0x454b48,{solid:false});
           for(const dv of [-.86,.86]){lbox(u+du,v+dv,y+.43,.6,.55,.07,0x7d6251);lbox(u+du,v+dv+(dv<0?-.25:.25),y+.5,.6,.06,.43,0x7d6251,{solid:false});}

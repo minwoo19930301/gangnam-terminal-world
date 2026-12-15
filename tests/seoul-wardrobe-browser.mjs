@@ -69,7 +69,13 @@ try {
     const w = window.__world, p = w.player, c = w.pedestrians;
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     const q = c.walkers.find(q => q.waitCar > 1e8 && q.model.name === 'seoul-m01');
-    const put = d => { q.x = p.x + fx*d; q.z = p.z + fz*d; c.update(.016, p, w.camera); return q.far; };
+    // LOD follows the camera, which is behind the player in third person.
+    const put = d => {
+      q.x = w.camera.position.x + fx*d;
+      q.z = w.camera.position.z + fz*d;
+      c.update(.016, p, w.camera);
+      return q.far;
+    };
     const a = put(56), b = put(19);
     w.setTimeMode('night');
     return [a, b];

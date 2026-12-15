@@ -7,7 +7,8 @@ import {serve} from '../../../tests/serve.mjs';
 
 const out=process.argv[2];
 if(out)await fs.mkdir(out,{recursive:true});
-const srv=await serve(0),base='http://127.0.0.1:'+srv.address().port+'/index.html?fixedres=1#/';
+// Camera-frustum and doorway timing assertions use a fixed pedestrian viewpoint.
+const srv=await serve(0),base='http://127.0.0.1:'+srv.address().port+'/index.html?fixedres=1&view=1#/';
 const browser=await chromium.launch({channel:'chromium',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
 const page=await browser.newPage({viewport:{width:1110,height:735},deviceScaleFactor:1});
 const names={portal:'경부선 정문 · 석재 차양과 영문 명판',tower:'경부선 명판탑 · 한글 채널 문자와 적갈색 외벽'};

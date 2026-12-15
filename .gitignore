@@ -6,3 +6,5 @@ shots/
 .claude/
 refs/
 .codex-jobs/*.images
+
+__pycache__/

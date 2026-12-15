@@ -1,5 +1,5 @@
 import { keyIs } from '../keys.js';
-import { readBag, buyItem } from './wallet.js';
+import { readBag, buyItem, slotOf, WALK_METRES, WALK_COINS } from './wallet.js';
 
 export function createShopCounter() {
   const byId = id => document.getElementById(id);
@@ -22,7 +22,9 @@ export function createShopCounter() {
     }
     buy.disabled = busy || !bag || !selected || selected.price > bag.coins;
     if (!selected) return;
-    buy.textContent = bag && selected.price > bag.coins ? '게임 코인 부족' : selected.price + ' 코인에 구매';
+    const short = bag && selected.price > bag.coins;
+    buy.textContent = short ? '게임 코인 부족' : selected.price + ' 코인에 구매';
+    if (short) message.textContent = WALK_METRES+'m 걸을 때마다 '+WALK_COINS+' 코인을 받아요.';
   }
   async function select(index) {
     if (!shop.items[index] || busy) return;
@@ -54,7 +56,9 @@ export function createShopCounter() {
       const result = await buyItem(location.name ?? shop.name, selected, location);
       if (visit !== generation) return;
       bag = result.bag;
-      message.textContent = result.paid ? selected.name + ' 1개를 쇼핑백에 담았습니다.' : '게임 코인이 부족합니다.';
+      const use = { jacket:'상의 입기', makeup:'화장하기', necklace:'목걸이 착용' }[slotOf(selected)];
+      message.textContent = result.paid ? selected.name + ' 1개를 쇼핑백에 담았습니다. 설정 → 인벤토리에서 ' +
+        (use ?? '실외에 놓기') : '게임 코인이 부족합니다.';
     } catch {
       if (visit === generation) message.textContent = '구매를 저장하지 못했습니다. 다시 시도해 주세요.';
     } finally {

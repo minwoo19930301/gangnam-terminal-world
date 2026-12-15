@@ -1,3 +1,5 @@
+import { getLook } from './shopping/wallet.js';
+import { createPlacements } from './shopping/placement.js';
 import { createPickups } from './shopping/pickups.js';
 import { createResponse } from './action/response.js';
 import { createSettings } from './settings.js';
@@ -33,7 +35,7 @@ import { driveWorldOptions } from './drive/world.js';
 import { createEngineSound } from './drive/engine-sound.js';
 import { createWeatherSystem, shelterAt, coverReach, WEATHERS } from './weather/index.js';
 import { createCitySound } from './sound/city-sound.js';
-import { keyIs, keyHeld, keyLabel, helpHTML, startKeysText } from './keys.js';
+import { MOVE_CODES, keyIs, keyHeld, keyLabel, helpHTML, startKeysText } from './keys.js';
 
 import { installRelief, relief } from './banpo_relief.js';
 import { jamwonRiverExtension } from './banpo_dem.js';
@@ -473,6 +475,8 @@ async function boot() {
 
   // ---- HUD / input ----
   const keys = {};
+  // A brief press can begin and end between render frames.
+  let jumpPressed = false;
   const hudZone = $('zone'), hudSub = $('zone-sub'), hudPrompt = $('prompt'), hudCoord = $('coord'), hudWeather = $('weather');
   function setWeather(name) {
     if (!weather.state.set(name)) return;
@@ -600,6 +604,10 @@ async function boot() {
       return;
     }
     if (settings.active || editing || counter.active || guide.active || response.down) return;
+    if (playable()) {
+      if (keyIs('crouch', e) || keyIs('jump', e) || (e.ctrlKey && keyHeld('crouch', keys) && MOVE_CODES.has(e.code))) e.preventDefault();
+      if (!e.repeat && keyIs('jump', e) && !player.fly && !drive?.active && !boarding) jumpPressed = true;
+    }
     keys[e.code] = true;
     if (liftMenuOpen) { if (keyIs('floor', e)) pickFloorByKey(e.code); if (keyIs('menuClose', e)) closeMenu(); return; }
     if (arcade.press(e)) return;
@@ -681,7 +689,7 @@ async function boot() {
   addEventListener('touchend', endTouches, { passive: true });
   addEventListener('touchcancel', endTouches, { passive: true });
   // a key held while the window loses focus never sends its keyup: drop every held key (a car would keep accelerating)
-  const releaseKeys = () => { for (const k in keys) keys[k] = false; };
+  const releaseKeys = () => { jumpPressed = false; for (const k in keys) keys[k] = false; };
   addEventListener('blur', () => { resetTouch(); releaseKeys(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { resetTouch(); releaseKeys(); } });
   $('btn-use').addEventListener('click', () => nearIt && use(nearIt));
@@ -694,6 +702,7 @@ async function boot() {
   // elevator / interact menu
   function use(it) {
     if (menuIsOpen() || map.isOpen() || drive?.active || boarding) return;
+    if (it.placedItem) return placements.collect(it.id);
     if (it.shopDirectory) {
       resetTouch(); releaseKeys();
       guide.open(catalog.gotoDirectoryEntries);
@@ -895,6 +904,8 @@ async function boot() {
   // a respawn (R), a map jump or a floor pick on the way to the door calls the walk off (otherwise it would go on
   // from wherever the player was put and end at the door, in the car)
   const cancelBoarding = () => { boarding = null; avatarPin = null; };
+  const placements = createPlacements({ THREE, scene, phys, player, relief, notice: toast,
+    isOutside: () => AREA.id.startsWith('out:') && !drive?.active && !boarding });
   const canAct = () => view === 'gta' && !player.fly && !boarding && !drive?.active &&
     !menuIsOpen() && !map.isOpen() && $('start').classList.contains('hidden') && $('help').classList.contains('hidden');
   const response = createResponse({scene, driveSys: drive?.sys, player, camera, sound, phys, relief, osm, traffic, parked: pedCars,
@@ -919,11 +930,12 @@ async function boot() {
     if (avatar?.loaded) return true;
     avatarP ??= import('./character/index.js').then(async ({ createAvatar }) => {
       avatar = createAvatar({ THREE, scene, relief, floorAt: phys.support, sun: streetShade?.sun });
-      return avatar.load();
+      return avatar.load(getLook());
     }).catch(e => { console.warn('[character]', e); return false; });
     return avatarP;
   }
   const arcade = createArcade({ canvas, scene, camera, player, sound, pedestrians, traffic, relief, response,
+    actionVehicle: () => view === 'gta' && drive?.active ? drive.car : null,
     parked: pedCars, sweep: tpCC.sweep, mouseActive: pointer.active,
     available: () => !response.down && canAct() });
   const cycleView = () => {
@@ -989,7 +1001,7 @@ async function boot() {
     const boom = rig?.distance ?? TP_BOOM, side = rig?.side ?? TP_SIDE;
     const yaw = player.yaw, pitch = Math.max(-1.1, Math.min(0.85, player.pitch));
     const floor = player.y + relief(player.x, player.z);
-    const head = (rig?.up ?? TP_HEAD) * (avatar?.scale ?? 1);   // (the pivot at the drawn character's shoulder height)
+    const head = (rig?.up ?? TP_HEAD) * (avatar?.scale ?? 1) - player.crouch * .46;   // (the pivot at the drawn character's shoulder height)
     tpPivot.set(player.x, floor + head, player.z);
     // back along the view, up as it pitches down, and a little to the right (right: (cos yaw, -sin yaw))
     tpDir.set(Math.sin(yaw) * Math.cos(pitch) * boom + Math.cos(yaw) * side, -Math.sin(pitch) * boom, Math.cos(yaw) * Math.cos(pitch) * boom - Math.sin(yaw) * side);
@@ -1072,7 +1084,8 @@ async function boot() {
     const carry = mv ? (avatarFrame.carry ??= [0, 0]) : null;
     if (carry) { carry[0] = mv[0] * moveDt; carry[1] = mv[1] * moveDt; }
     avatar.update(dt, { x: at.x, y: at.y, z: at.z, intent, camera, moveDt, carry, visible: view !== 1 && !arcade.scoped && near && !player.fly && (!driving || !!avatarPin),
-      surface: player.grounded && player.surface,
+      surface: player.grounded && player.surface, look: getLook(),
+      crouch: player.crouch, airborne: !player.grounded && !boarding && !driving && !player.fly, vy: player.vy,
       face: avatarPin ? avatarPin.face : boarding && boarding.path.length <= 1 && Math.hypot(boarding.to.x - player.x, boarding.to.z - player.z) < 0.3 ? boarding.face : avatarFrame.face, snap: avatarFrame.face !== undefined });
     avatarFrame.face = undefined;
   }
@@ -1172,8 +1185,11 @@ async function boot() {
     const input = {
       f: (keyHeld('forward', keys) ? 1 : 0) - (keyHeld('back', keys) ? 1 : 0) - touch.mz,
       s: (keyHeld('right', keys) ? 1 : 0) - (keyHeld('left', keys) ? 1 : 0) + touch.mx,
-      run: keyHeld('run', keys) || touch.run, jump: keyHeld('jump', keys), up: keyHeld('up', keys), down: keyHeld('down', keys),
+      crouch: !boarding && !drive?.active && !player.fly && keyHeld('crouch', keys),
+      run: keyHeld('run', keys) || touch.run, jump: jumpPressed || keyHeld('jump', keys), up: keyHeld('up', keys), down: keyHeld('down', keys),
     };
+    jumpPressed = false;
+    if (input.crouch) input.run = false;
     if (menuIsOpen() || map.isOpen()) { resetTouch(); input.f = input.s = 0; input.jump = input.up = input.down = false; }
     // Low frame rates should not shorten every step. Keep collision and gravity
     // substeps small, and discard elapsed time after tab suspension or a long pause.
@@ -1233,8 +1249,9 @@ async function boot() {
     const zname = currentZone ? currentZone.name : (player.y < -2 ? '지하' : '거리');
     updateText(hudZone, zname + (currentZone?.floor ? ` · ${currentZone.floor}` : ''));
     updateText(hudSub, currentZone?.sub || '');
-    nearIt = null;
-    let closest = Infinity;
+    if (!driving && !boarding && playable() && !menuIsOpen() && !map.isOpen()) placements.update(movementTime);
+    nearIt = !driving && !boarding ? placements.nearest() : null;
+    let closest = nearIt ? 0 : Infinity;
     if (!driving) for (const it of K._.interactables) {
       const dx = it.x - player.x, dz = it.z - player.z;
       if (Math.abs(dx) >= it.r || Math.abs(dz) >= it.r) continue;
@@ -1300,7 +1317,7 @@ async function boot() {
   mark('ready');
   const reLive = reModels.length ? loadReModels({THREE, scene, models:reModels, stand:reStand, renderer, terrain:exteriorTerrain}) : null;
   Object.assign(window.__world, { ready: true, area: AREA.id, wantedArea: () => wantedArea(phys.zoneAt(player.x, player.y + 0.1, player.z)), K, phys, player, camera, scene, renderer, map, places: placeInfo, stats: { ...K._.stats, phys: phys.stats, draw: () => renderer.info.render }, setNight, setTimeMode, daylight, drive, weather, sound, traffic, pedestrians, pickups, relief,
-    character: { arcade, response, get avatar() { return avatar; }, get view() { return view; }, get boarding() { return !!boarding; }, setView } });
+    placements, character: { arcade, response, get avatar() { return avatar; }, get view() { return view; }, get boarding() { return !!boarding; }, setView } });
   frame();
 }
 boot().catch(e => { fail('boot', e); status('오류: ' + e.message); });

@@ -7,7 +7,8 @@ import {serve} from '../../../tests/serve.mjs';
 
 const out=process.argv[2],key='경부선 부속상가 · 이디야와 달리나인 거리 정면';
 if(out)await fs.mkdir(out,{recursive:true});
-const srv=await serve(0),base='http://127.0.0.1:'+srv.address().port+'/index.html?fixedres=1#/';
+// Camera-frustum and doorway timing assertions use a fixed pedestrian viewpoint.
+const srv=await serve(0),base='http://127.0.0.1:'+srv.address().port+'/index.html?fixedres=1&view=1#/';
 const browser=await chromium.launch({channel:'chromium',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
 const page=await browser.newPage({viewport:{width:1110,height:735},deviceScaleFactor:1});
 const incoming=-159.194,requests=[],errors=[];

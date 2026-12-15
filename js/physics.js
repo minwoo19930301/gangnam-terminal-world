@@ -258,13 +258,19 @@ const GROUND = { kind: 'ground', y: 0 };
 export function createPlayer(phys, opts = {}) {
   const pl = {
     x: 0, y: 0, z: 0, // y = feet
-    vy: 0, yaw: 0, pitch: 0, eye: 1.62, r: 0.32, height: 1.75, step: 0.5,
+    vy: 0, yaw: 0, pitch: 0, eye: 1.62, crouch: 0, r: 0.32, height: 1.75, step: 0.5,
     fly: false, grounded: false, speed: 4.2, run: 11, surface: null,
     respawn: opts.respawn || { x: 0, y: 0, z: 0, yaw: 0 },
   };
-  pl.teleport = (x, y, z, yaw) => { pl.x = x; pl.z = z; pl.y = y; pl.vy = 0; if (yaw !== undefined) pl.yaw = yaw; const s = phys.support(x, z, y + 1.0); if (s.s) pl.y = s.y; };
+  pl.teleport = (x, y, z, yaw) => { pl.crouch = 0; pl.eye = 1.62; pl.height = 1.75; pl.x = x; pl.z = z; pl.y = y; pl.vy = 0; if (yaw !== undefined) pl.yaw = yaw; const s = phys.support(x, z, y + 1.0); if (s.s) pl.y = s.y; };
   pl.update = (dt, input) => {
-    const sp = (input.run ? pl.run : pl.speed) * (pl.surface && pl.surface.slow ? (1 - pl.surface.slow) : 1);
+    const low = !pl.fly && pl.grounded && !!input.crouch && !input.jump;
+    const next = low ? Math.min(1, pl.crouch + dt * 6.5) : Math.max(0, pl.crouch - dt * 5.6);
+    if (pl.fly || next >= pl.crouch || phys.ceilingAbove(pl.x,pl.z,pl.y+pl.height-.01,pl.y+1.75-.46*next) === Infinity)
+      pl.crouch = pl.fly ? 0 : next;
+    pl.eye = 1.62 - pl.crouch * .46;
+    pl.height = 1.75 - pl.crouch * .46;
+    const sp = (input.run ? pl.run : pl.speed) * (1 - pl.crouch * .60) * (pl.surface && pl.surface.slow ? (1 - pl.surface.slow) : 1);
     const fx = -Math.sin(pl.yaw), fz = -Math.cos(pl.yaw), rx = Math.cos(pl.yaw), rz = -Math.sin(pl.yaw);
     let mx = (fx * input.f + rx * input.s), mz = (fz * input.f + rz * input.s);
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }

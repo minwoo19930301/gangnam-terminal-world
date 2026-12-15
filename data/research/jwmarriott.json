@@ -1,4 +1,9 @@
 {
+ "valet_lounge_20261215": {
+  "photos": ["refs/interior/jw/05_main_hall_sculpture_ground.jpg", "refs/interior/jw/11_lobby_wide_pillars_ceiling.jpg", "refs/interior/jw/15_lobby_hanging_sculpture.jpg", "refs/interior/jw/09_grand_ballroom_foyer_5f.jpg"],
+  "observed": "밝은 원형 받침의 유리알 조각과 가는 보호줄, 원통형 목재 기둥, 황갈색 격자 천장, 살 사이로 빛이 비치는 벽체와 밝은 석재 바닥을 참고했다.",
+  "fit": "발레 입구에서 본 정면 조각과 오른쪽 앞 방향 상하행은 방문자 설명에 맞췄다. 승강 길이와 층 연결부는 기존 게임의 높이와 하부 연결통로에 맞춘 추정값이다. 왼쪽 카페는 상호와 정확한 구획이 확인되지 않아 일반 카운터와 좌석으로 표현했다."
+ },
  "south_portico_arrival_photo": {
   "hotel_gallery": "https://www.marriott.com/ko/hotels/seljw-jw-marriott-hotel-seoul/photos/",
   "official_photo": "https://marriott.scene7.com/is/image/marriotts7prod/jw-seljw-hotel-entrance-38766%3AClassic-Hor?fit=constrain&wid=1336",

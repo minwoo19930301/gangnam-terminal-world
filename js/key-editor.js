@@ -42,7 +42,8 @@ export function createKeyEditor(container, onChange) {
     event.stopImmediatePropagation();
     if (event.repeat) return;
     if (keyIs('settings', event)) return cancel();
-    if (event.metaKey || event.ctrlKey || event.altKey) {
+    const control = pending === 'crouch' && event.key === 'Control';
+    if (event.metaKey || (event.ctrlKey && !control) || event.altKey) {
       message('키 하나만 눌러 주세요.', true);
       return;
     }
