@@ -33,6 +33,18 @@ function getModel(url) {
   return request;
 }
 
+// Reuse the same source geometry for the shopping window, bag and street.
+export async function productModel(item) {
+  const file = item.model?.split('/').pop() ?? item.shape + '.glb';
+  if (!/^[a-z0-9_-]+\.glb$/i.test(file)) throw new Error('상품 모형 경로 오류');
+  const url = new URL('../../assets/models/shopping-goods/' + file, import.meta.url);
+  const model = (await getModel(url.href)).clone();
+  const bounds = new THREE.Box3().setFromObject(model);
+  if (bounds.isEmpty()) throw new Error('상품 모델에 메시가 없습니다.');
+  const size = bounds.getSize(new THREE.Vector3());
+  return { model, bounds, longest:Math.max(size.x,size.y,size.z) };
+}
+
 // Render on selection, rotation or resize. Browsing a shop adds no permanent animation loop.
 export function createProductView(host) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
@@ -74,15 +86,9 @@ export function createProductView(host) {
   async function show(item) {
     clear();
     const ticket = version;
-    const url = item.model ? new URL(item.model.replace(/^\//, ''), document.baseURI).href :
-      new URL('../../assets/models/shopping-goods/' + encodeURIComponent(item.shape) + '.glb', import.meta.url).href;
-    const original = await getModel(url);
+    const {model,bounds,longest} = await productModel(item);
     if (ticket !== version) return;
-    const model = original.clone();
-    const bounds = new THREE.Box3().setFromObject(model);
-    const size = bounds.getSize(new THREE.Vector3());
-    if (bounds.isEmpty()) throw new Error('상품 모델에 메시가 없습니다.');
-    const scale = 1.14 / Math.max(size.x, size.y, size.z);
+    const scale = 1.14 / longest;
     const fit = new THREE.Group();
     fit.add(model);
     fit.scale.setScalar(scale);

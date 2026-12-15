@@ -191,14 +191,14 @@ function gesture() {
   return {arm,weight,pose};
 }
 
-export function createOfficer(group) {
+export function createOfficer(group,index=0) {
   const batch = crowdBatch(THREE,0,1,{rigid:true,street:true}), mesh = batch.mesh;
   mesh.name = '현장 경찰관';
   mesh.frustumCulled = false;
   mesh.userData.dynamic = true;
-  batch.dress(0,17,{shirt:0x19294c,pants:0x18253c});
+  batch.dress(0,17+index,{shirt:0x19294c,pants:0x18253c});
   addAccessories(mesh.geometry);
-  const motion = gesture();
+  const motion = gesture(), occupancy = { value:1 };
   const original = mesh.material;
   mesh.material = original.clone();
   mesh.material.defines = {...original.defines};
@@ -212,6 +212,7 @@ export function createOfficer(group) {
   mesh.material.onBeforeCompile = s => {
     original.onBeforeCompile(s);
     s.uniforms.uniformLabel = {value:badge};
+    s.uniforms.patrolOpacity = occupancy;
     s.uniforms.patrolArm = motion.arm;
     s.uniforms.patrolBlend = motion.weight;
     s.vertexShader = s.vertexShader.replace('mat4 crowdSkin(float frame) {',`
@@ -240,8 +241,10 @@ export function createOfficer(group) {
           uv.x>.06 ? vec3(.029,.057,.11) : vec3(.012,.02,.038);
       }
       #include <project_vertex>`);
-    s.fragmentShader = 'varying vec4 outfit; uniform sampler2D uniformLabel;\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec4 outfit; uniform sampler2D uniformLabel; uniform float patrolOpacity;\n' + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
+        // Screen-door fade keeps depth testing on during staggered departures.
+        if (patrolOpacity<1. && fract(52.982 * fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>=patrolOpacity) discard;
         float ax = abs(outfit.x);
         vec3 tape = vec3(.82,.92,.98);
         if (outfit.w < -.8 && abs(outfit.y-1.31)<.032) {
@@ -268,6 +271,7 @@ export function createOfficer(group) {
     // Keep the footfalls tied to actual travel, even around a tight corner.
     const fall = THREE.MathUtils.smoothstep(p.fall || 0,0,1);
     if (fall) travel = 0;
+    occupancy.value = p.opacity ?? 1;
     motion.pose(p.swing || 0,fall);
     const running = run && p.speed > 2.6;
     p.phase = ((p.phase ?? 0) + travel / (running ? run.stride : stride)) % 1;
@@ -276,7 +280,7 @@ export function createOfficer(group) {
       batch.anim.setXYZW(0,run.start * 100 + run.frames,0,p.phase,0);
       batch.anim.needsUpdate = true;
     } else if (travel) batch.play(0,'walk',p.phase,0);
-    else batch.play(0,'idle',.23,fall ? 0 : 1);
+    else batch.play(0,'idle',(.23+index*.27)%1,fall ? 0 : 1);
     mesh.visible = true;
     matrix.makeRotationY(p.yaw);
     if (fall) matrix.multiply(tip.makeRotationX(-fall*Math.PI/2));

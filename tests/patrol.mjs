@@ -120,6 +120,40 @@ assert.equal(patrol.car,null);
 assert.ok(patrol.officer && patrol.state==='pursuing');
 patrol.reset();
 
+// Sustained pressure grows the group, running away gradually disperses it.
+patrol.notify();
+advance(6);
+assert.equal(patrol.count,1);
+advance(3);
+assert.equal(patrol.count,2);
+advance(14);
+assert.equal(patrol.count,4);
+const crowd = patrol.officers;
+for (const a of crowd) for (const b of crowd) if (a!==b) {
+  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>.65,'the squad is not stacked in the same place');
+}
+const sizes = [patrol.count];
+let fastest = 0, tired = false;
+for (let i=0;i<20*60;i++) {
+  player.z+=7/60;
+  patrol.update(1/60);
+  for (const p of patrol.officers) fastest = Math.max(fastest,p.speed);
+  if (patrol.tired) tired=true;
+  if (patrol.count!==sizes.at(-1)) sizes.push(patrol.count);
+}
+assert.ok(tired && fastest<=5.21 && fastest>4.5);
+assert.deepEqual(sizes,[4,3,2,1,0]);
+assert.equal(patrol.state,'idle');
+Object.assign(player,{x:0,z:0});
+traffic.near.push({x:-22,z:-4.25,hw:1.5,hl:40,sh:1,ch:0});
+patrol.notify();
+advance(1);
+assert.equal(patrol.count,0,'never materialize an officer outdoors while traffic blocks the car');
+traffic.near.length=0;
+advance(1);
+assert.ok(patrol.car && patrol.state==='approaching','a cleared lane now permits a visible car');
+patrol.reset();
+
 const floor = [[-25,-20],[-25,20],[25,20],[25,-20]];
 phys.addCeiling(floor,3);
 phys.addWall(-2,-20,-2,20,0,3);
@@ -170,7 +204,16 @@ assert.equal(cast(origin,forward,2).walker,null);
 const atFall = contacts;
 advance(.6);
 assert.equal(person.fall,1);
-advance(3);
 assert.equal(contacts,atFall);
-assert.equal(patrol.state,'idle');
-console.log('OK: road approach, sustained running pursuit, traffic and wall detours, car transfer, reset and basement');
+advance(3);
+assert.equal(patrol.state,'pursuing');
+assert.ok(patrol.count>=2,'backup after a fallen officer');
+assert.ok(!patrol.officers.includes(person));
+const second = patrol.officers[1];
+patrol.react(100,second);
+assert.equal(second.alive,false);
+assert.ok(patrol.officer.alive);
+assert.equal(patrol.state,'pursuing');
+patrol.reset();
+assert.equal(patrol.count,0);
+console.log('OK: approach, detours, transfer, escalation, fatigue, lane retries, reset and indoor backup');

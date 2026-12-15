@@ -8,6 +8,7 @@
 // walker's speed over the ground (./lead-pose.js: idle, walk, jog, run, sprint, starts, stops, turns on the spot), with
 // its feet held where they touch the ground.
 // The clips run on the walker's motion, with a dissolve when boarding and an optional upper-body overlay.
+import { createStance } from './stance.js';
 import { makeRig } from './rig.js';
 import { fingerQuats, fingerBoneName } from './fingers.js';
 import { leadPose, leadFeet, restPose, MOCAP_READY } from './lead-pose.js';
@@ -27,6 +28,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
   const mdlG = new THREE.Group(); mdlG.scale.setScalar(HERO_SCALE); group.add(mdlG);
   const rig = makeRig(); mdlG.add(rig.root);
   const fade = { value: 0 };
+  const stance = createStance(rig.bones);
   // the character the pose code reads (ch) and its animation state (s), as in the source
   const ch = { sun, heading: 0, faceYaw: 0, spec: { build: { height: HERO_SCALE } }, speed: 0, bones: rig.bones };
   ch.soleRise = [0, 0];
@@ -90,7 +92,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     const last = st.last ??= { x: p.x, z: p.z };
     let dx = p.x - last.x, dz = p.z - last.z; last.x = p.x; last.z = p.z;
     const jump = Math.hypot(dx, dz);
-    if (jump > 3) { ch.speed = 0; s.mo = null; }   // A teleport invalidates the planted feet as well as the speed.
+    if (jump > 3) { stance.reset(); ch.speed = 0; s.mo = null; }   // A teleport invalidates the planted feet as well as the speed.
     if (dt <= 0 || jump > 3) { dx = dz = 0; }
     else if (p.carry) { dx -= p.carry[0]; dz -= p.carry[1]; }   // (the escalator's part: riding is standing)
     // Animation follows the same clock as the walker. At low frame rates physics
@@ -123,7 +125,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     ch.heading = ch.faceYaw = st.face;
     group.position.set(p.x, p.y + relief(p.x, p.z), p.z);
     st.intent = intent;
-    if (!show) { s.mo = null; return; }
+    if (!show) { stance.reset(); s.mo = null; return; }
     // the pose: the clips by speed, relaxed hands, the feet held on the ground
     ch.moveIntent = intent;
     restPose(rig.list);
@@ -154,13 +156,16 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
       const floor = floorAt((a[12] + b[12]) / 2, (a[14] + b[14]) / 2, p.y + .18);
       if (floor.s?.kind === 'poly' && !floor.s.move && floor.y > p.y) ch.soleRise[i] = floor.y - p.y;
     }
-    leadFeet(ch, s, rig.bones, group, mt, 1, p.carry);
+    ch.jump = !!p.airborne;
+    leadFeet(ch, s, rig.bones, group, mt, ch.jump ? 0 : 1, p.carry);
+    stance(mt, {crouch: p.crouch || 0, airborne: ch.jump, vy: p.vy || 0, speed: ch.speed,
+      active: !!action?.visible, dirA, soleRise: ch.soleRise, phase: s.phase});
     group.updateMatrixWorld(true);
     const cam = p.camera.position;
     st.hero.update(dt, cam, cam.distanceTo(group.position), p.surface, p.y);
   }
   // standing still at once (out of the car: the car's speed and the walk to the door are not carried over)
-  function still() { ch.speed = 0; st.last = null; s.mo = null; }   // (s.mo: the clip state, fresh and standing)
+  function still() { stance.reset(); ch.speed = 0; st.last = null; s.mo = null; }   // (s.mo: the clip state, fresh and standing)
   return {
     group, load, update, fadeTo, still, rig, ch, scale: HERO_SCALE, setAction, shotOrigin,
     get loaded() { return st.loaded; },

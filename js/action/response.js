@@ -42,15 +42,25 @@ export function createResponse(options) {
   const { player, camera, sound } = options;
   const status = document.getElementById('response');
   const arrow = status.querySelector('svg'), label = status.querySelector('span');
+  const count = document.createElement('small');
+  label.after(count);
   const stamina = document.getElementById('stamina');
   const health = document.getElementById('health');
   const down = document.getElementById('down-screen');
+  const caption = down.querySelector('p'), duration = 3;
   let patrol, siren, checkpoint, elapsed = 0;
+  function countdown() {
+    const remaining = Math.max(0,duration-elapsed);
+    const text = Math.ceil(remaining)+'초 후 추격이 시작된 곳에서 다시 일어납니다.';
+    if (caption.textContent !== text) caption.textContent = text;
+    down.style.setProperty('--remaining',remaining/duration);
+  }
   function onContact() {
     if (down.hidden === false) return;
     health.value = Math.max(0, health.value - 25);
     if (!health.value) {
       elapsed = 0;
+      countdown();
       down.hidden = false;
       document.body.classList.add('player-down');
       stopSiren();
@@ -81,14 +91,15 @@ export function createResponse(options) {
       patrol.notify();
     },
     reset, stopSiren,
-    react(amount) { patrol?.react(amount); },
+    react(amount,actor) { patrol?.react(amount,actor); },
     get down() { return !down.hidden; },
     get health() { return health.value; },
     // Use the simulation clock, so pausing freezes the recovery as well.
     recovery(dt) {
       if (down.hidden) return;
       elapsed += dt;
-      if (elapsed >= 3) {
+      countdown();
+      if (elapsed >= duration) {
         const {x,y,z,yaw} = checkpoint;
         reset();
         player.teleport(x,y,z,yaw);
@@ -100,6 +111,7 @@ export function createResponse(options) {
     get availableCar() { return patrol?.availableCar ?? null; },
     takeCar(v) { return patrol?.takeCar(v) ?? false; },
     get officer() { return patrol?.officer ?? null; },
+    get officers() { return patrol?.officers ?? []; },
     get state() { return patrol?.state ?? 'idle'; },
     get position() { return patrol?.position; },
     get audible() { return !!siren; },
@@ -107,12 +119,13 @@ export function createResponse(options) {
       if (!patrol || !down.hidden) return;
       patrol.update(dt);
       const pos = patrol.position;
-      if (!pos || patrol.state === 'idle' || patrol.state === 'down') {
+      if (patrol.state === 'idle') {
         if (!stamina.hidden) recover();
         if (!status.hidden) status.hidden = true;
         stopSiren();
         return;
       }
+      if (!pos) { status.hidden = true; stopSiren(); return; }
       const dx = pos.x - player.x, dz = pos.z - player.z, range = Math.hypot(dx,dz);
       const m = camera.matrixWorld.elements;
       const angle = Math.atan2(dx*m[0]+dz*m[2], -dx*m[8]-dz*m[10]);
@@ -123,7 +136,11 @@ export function createResponse(options) {
       } else stopSiren();
       if (status.hidden) status.hidden = false;
       stamina.hidden = false;
-      const text = approaching ? '경찰 출동 중' : '경찰 추격 중';
+      const text = approaching ? '경찰 출동 중' : patrol.tired ? '추격 약화 중' :
+        patrol.state === 'down' ? '지원 출동 중' : '경찰 추격 중';
+      const size = patrol.count+'명';
+      if (count.textContent !== size) count.textContent = size;
+      count.hidden = patrol.count<2;
       if (label.textContent !== text) label.textContent = text;
       arrow.style.transform = 'rotate('+Math.round(angle*180/Math.PI)+'deg)';
     },

@@ -24,3 +24,28 @@
 #settings #inv-strip button { flex:none; font-size:12px; padding:0 10px; border:1px solid #ffffff25; }
 #settings #inv-strip [aria-pressed=true] { color:var(--highlight); border-color:currentColor; background:#ffaf6314; }
 #inv-tip { margin:9px 0 16px; text-align:center; }
+.inv-profile, #inv-placed div div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.inv-profile > div { display:flex; gap:2px; padding:3px; background:#0d1521; border-radius:10px; }
+#settings .inv-profile button { color:#c2cfdd; width:62px; font-size:13px; }
+#settings .inv-profile [aria-pressed=true] { background:#3c4653; color:white; box-shadow:0 1px 4px #0003; }
+#inv-look, #inv-actions { display:flex; gap:6px; }
+#inv-look { margin:6px 0; }
+#settings #inv-look button { flex:auto; font-size:12px; color:var(--highlight); background:#ffaf6314; }
+#settings #inv-look button:disabled { color:#b2bfcd; background:#ffffff08; cursor:default; font-weight:500; }
+#settings #inv-actions button { flex:1; min-height:38px; background:#ffffff0a; border:1px solid #ffffff38; }
+#settings #inv-actions #inv-wear { color:#ffc585; border-color:#ffb36399; background:#ffaf6312; }
+#settings #inv-actions button:hover { background:#ffffff22; }
+#settings-inventory[aria-busy] #inv-actions { opacity:.6; pointer-events:none; }
+#inv-feedback { font-size:13px; font-weight:500; color:#ffc585; line-height:1.45; margin:9px 0; }
+#inv-placed { font-size:13px; color:#ccd5df; margin-top:6px; }
+#inv-placed summary { cursor:pointer; padding:7px 0; }
+#inv-placed div div { padding:4px 0; font-weight:500; border-bottom:1px solid #ffffff12; }
+#settings #inv-placed button { color:var(--highlight); flex:none; padding-inline:8px; }
+#settings .inv-empty .inv-display { height:92px; }
+.inv-empty #inv-stage { background:none; }
+.inv-empty #inv-details, .inv-empty #inv-strip { display:none; }
+@media(max-height:820px) {
+  #settings-inventory .inv-display { height:clamp(112px,22dvh,176px); }
+  #settings-inventory .inv-heading, #inv-details { margin:8px 0; gap:4px; }
+  #settings-inventory #inv-tip { margin:6px 0 10px; font-size:12px; }
+}
