@@ -121,7 +121,7 @@
         <strong>모델</strong>
         <div class="view" role="group" aria-label="모델">
           <button id="local" aria-pressed="true">게임 인물</button>
-          <button id="valid" aria-pressed="false">VALID 비교</button>
+          <button id="valid" aria-pressed="false">VALID 원본</button>
         </div>
       </div>
       <div class="choice">
@@ -183,7 +183,7 @@
         <p id="credit" hidden>비교용 원본 모델입니다. 게임 인물과 같은 조명에서 얼굴과 전신을 살펴보세요.
           <a href="https://github.com/c-frame/valid-avatars-glb" target="_blank" rel="noopener">VALID · Tiffany Do · MIT ↗</a>
         </p>
-        <p id="details">게임에서 쓰는 피부와 의상 재질을 스튜디오 조명으로 보여 줍니다. 무채색으로 바꾸면 색과 질감을 빼고 형태를 살펴볼 수 있습니다.</p>
+        <p id="details">VALID 두상을 게임 뼈대에 맞춘 모델입니다. 같은 조명에서 원본과 비교하거나 무채색으로 바꿔 얼굴 윤곽을 살펴보세요.</p>
       </div>
     </aside>
   </div>
@@ -192,13 +192,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadHeroFiles } from '../js/character/hero.js';
 import { heroMaterials, eyeMaterial } from '../js/character/hero-mat.js';
 
 const $ = id => document.getElementById(id);
 const url = new URL(location.href);
 const initialStyle = url.searchParams.get('style');
-let valid = ['valid-m','valid-f'].includes(initialStyle);
-let female = ['basic-f','jacket-f','valid-f'].includes(initialStyle);
+// Existing valid-m/f bookmarks now open the fitted portrait.
+let valid = ['source-m','source-f'].includes(initialStyle);
+let female = ['basic-f','jacket-f','valid-f','source-f'].includes(initialStyle);
 let jacket = ['jacket','jacket-f'].includes(initialStyle);
 let full = url.searchParams.get('view') === 'body';
 const swatches = [...$('palette').children];
@@ -223,7 +225,7 @@ function syncControls() {
   }
 }
 function folder() {
-  if (valid) return female ? 'valid-f' : 'valid-m';
+  if (valid) return female ? 'source-f' : 'source-m';
   return jacket ? (female ? 'jacket-f' : 'jacket') : (female ? 'basic-f' : 'minjun');
 }
 function share() {
@@ -252,24 +254,15 @@ async function studio() {
   controls.screenSpacePanning = true;
   // The four looks share most textures. Cache by resolved URL so alternate
   // manifests using ../minjun/ do not decode another copy of the same sheet.
-  const sheets = new Map(), variants = new Map(), loader = new THREE.TextureLoader();
+  const sheets = new Map(), variants = new Map();
   const wire = new THREE.MeshBasicMaterial({
     wireframe:true, color:0x182927, transparent:true, opacity:.27, depthWrite:false
   });
   let model, parts = [], materials, eyes = [], arms = [];
   async function loadVariant(base) {
-    const manifest = await fetch(base + 'hero.json');
-    if (!manifest.ok) throw new Error('Could not fetch character manifest');
-    const {minjun:info} = await manifest.json();
-    const textures = {};
-    const [glb] = await Promise.all([
-      new GLTFLoader().loadAsync(base + 'minjun.glb'),
-      ...Object.entries(info.tex).map(async ([role, file]) => {
-        const path = new URL(base+file,document.baseURI).href;
-        if (!sheets.has(path)) sheets.set(path,loader.loadAsync(path).catch(e=>{ sheets.delete(path); throw e; }));
-        textures[role] = await sheets.get(path);
-      })
-    ]);
+    const files = await loadHeroFiles(base, 'minjun', sheets);
+    if (!files) throw new Error('Could not fetch character manifest');
+    const {glb, textures, info} = files;
     const materials = heroMaterials(textures, 'minjun');
     materials.eyes = eyeMaterial(textures, 'minjun', Object.assign([...info.eyes], {r:info.eye_r}));
 
@@ -311,7 +304,7 @@ async function studio() {
     const {uEyeL, uEyeR, uGazeL, uGazeR} = materials.eyes.userData.eye;
     return {model:glb.scene, parts, materials, eyes:[[uEyeL.value,uGazeL.value],[uEyeR.value,uGazeR.value]]};
   }
-  // VALID stays opt-in. Keep its own skinned meshes and maps under the same
+  // Load the original full body only on request. Keep it under the same
   // lights and camera, normalizing scale against the lead's eye height.
   async function loadValid(isFemale) {
     const {MeshoptDecoder} = await import('three/addons/libs/meshopt_decoder.module.js');

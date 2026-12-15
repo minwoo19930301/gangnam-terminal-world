@@ -1,8 +1,8 @@
-"""MPFB fitting shared by the pedestrian cast and the playable portrait sampler.
+"""MPFB fitting for the pedestrian cast.
 
 Requires MPFB 2.0.18 and its CC0 system pack. The extension is loaded in
 Blender and is not part of the repository. See assets/models/people/CREDITS.md.
-fit_portrait.py samples the fitted heads for the playable rig. See tools/HERO.md.
+Playable portraits use the VALID pipeline described in tools/HERO.md.
 """
 import bpy, bmesh, sys, os, math
 import numpy as np

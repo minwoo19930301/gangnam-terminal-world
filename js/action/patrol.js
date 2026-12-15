@@ -1,4 +1,4 @@
-// One incident owns the roadside arrival, squad, and shared recovery clock.
+// One incident owns the roadside vehicles, squad, and shared recovery clock.
 // Indoors the squad approaches along walkable corridors on the same floor.
 import * as THREE from 'three';
 import { routeAt, boxDist } from '../traffic-react.js';
@@ -7,14 +7,14 @@ import { createDriveCar } from '../drive/vehicle.js';
 import { groundShadows } from '../ground-shadows.js';
 import { markCar, createOfficer } from './patrol-models.js';
 
-const MAX_OFFICERS = 4;
+const MAX_OFFICERS = 4, MAX_CARS = 4;
 const STREETS = new Set(['primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'service', 'living_street']);
 const distance = (a, b) => Math.hypot(a.x-b.x, a.z-b.z);
 
 // Fit each candidate to an actual lane centre, respecting one-way traffic.
 // A short way ending just before the closest point can be a better approach
 // than the way starting there. Score the stopping point, not the road axis.
-function approaches(roads, at) {
+function approaches(roads, at, units) {
   const options = [], ways = [];
   const ends = new Map();
   for (const r of roads) {
@@ -68,11 +68,21 @@ function approaches(roads, at) {
     }
     if (along < 13) continue;
     const route = {pts,cum,L:cum.at(-1)};
-    const stop = along-5.5, start = Math.max(.01,stop-36);
+    // Prefer another clear approach. On a single street leave enough
+    // space between cars to walk between their bumpers.
+    let stop = along-5.5;
     const end = routeAt(route,stop,0,{});
+    let queue = 0;
+    while (stop>=7 && units.some(u=>distance(u,end)<7)) {
+      stop -= 7.5;
+      queue++;
+      routeAt(route,stop,0,end);
+    }
+    if (stop<7) continue;
+    const start = Math.max(.01,stop-36);
     const d = distance(end,at);
     const behind = ((end.x-at.x)*Math.sin(at.yaw) + (end.z-at.z)*Math.cos(at.yaw))/(d||1);
-    const score = d + 7*behind + (r.hw === 'service' ? 8 : 0);
+    const score = d + 7*behind + 8*queue + (r.hw === 'service' ? 8 : 0);
     options.push({route,start,stop,score});
   }
   return options.sort((a,b) => a.score-b.score);
@@ -83,8 +93,11 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
   group.name = '현장 출동';
   group.visible = false;
   scene.add(group);
-  let state = 'idle', age = 0, incident, lane, car, shadows;
-  let box = null, interior, nextArrival, target, nextEscalation, nextContact;
+  let state = 'idle', age = 0, incident, incoming = null, shadows;
+  let interior, nextArrival, target, nextEscalation, nextContact;
+  // Each vehicle has its own collision box and a finite list of occupied
+  // seats. Never refill a parked unit, even if its crew leaves the scene.
+  const units = [], pool = [];
   let fatigue, nextWithdrawal, lastX, lastZ;
   const people = [], models = [];
   const lead = () => people.find(p=>p.alive) ?? people[0] ?? null;
@@ -95,7 +108,7 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
   function obstacles() {
     cars.length = 0;
     for (const list of [traffic?.near, parked?.()]) if (list) {
-      for (const o of list) if (o !== box) cars.push(o);
+      for (const o of list) if (!units.includes(o)) cars.push(o);
     }
   }
   function clear(x,z,y,r) {
@@ -113,14 +126,19 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     const floor = sys.floorAt(p.x,p.z,0);
     if (!floor) return false;
     p.y = Math.max(.03,floor.y);
+    for (const u of units) {
+      if (u !== incoming && distance(u,p)<6.25 && Math.abs(u.ref.pos.y-p.y)<2) return false;
+    }
     for (const s of [-1.65,0,1.65]) {
       const x = p.x+p.dx*s, z = p.z+p.dz*s;
       if (!sys.floorAt(x,z,p.y) || !clear(x,z,p.y,1)) return false;
       if (Math.abs(player.y-p.y)<2 && Math.hypot(x-player.x,z-player.z)<1.6) return false;
+      if (people.some(w=>Math.abs(w.y-p.y)<2 && Math.hypot(x-w.x,z-w.z)<1.5)) return false;
     }
     return true;
   }
-  function renderCar(travel, speed) {
+  function renderCar(box, travel, speed) {
+    const car = box.ref;
     const {x,y,z,dx,dz} = sample;
     car.heading = Math.atan2(dx,dz);
     car.ph.spin += travel/car.spec.wr;
@@ -130,46 +148,62 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     car.render();
     focus.copy(car.group.position);
   }
+  function parkOffScene(u) {
+    u.ref.group.visible = false;
+    pool.push(u.ref);
+    units.splice(units.indexOf(u),1);
+  }
   function sendCar() {
-    for (const path of approaches(osm.roads,incident)) {
+    for (const path of approaches(osm.roads,units.length ? player : incident,units)) {
       // In a traffic queue, move to a shorter clear stretch of the same
       // lane. Never skip the patrol car and materialize a walker instead.
       while (path.stop-path.start>=7 && ![6,3,0].every(d=>laneAt(path,path.start+d))) path.start+=3;
       if (path.stop-path.start<7) continue;
-      lane = path;
-      lane.t = lane.start;
+      // Long incidents may outlast several crews. Retire an empty vehicle
+      // away from the player before borrowing its model for another run.
+      if (units.length>=MAX_CARS) {
+        const old = units.find(u=>!u.seats.length && boxDist(player.x,player.z,u)>6);
+        if (!old) return false;
+        parkOffScene(old);
+      }
+      let car = pool.shift();
       if (!car) {
-        // The vehicle's physics and disposal stay with the driving scene.
-        // Only its presentation and motion belong to the incident until F.
         car = createDriveCar({ THREE, scene, phys, relief, sys, x:sample.x, z:sample.z, color:0xffffff });
         group.add(car.group);
         markCar(car);
       }
       car.driven = true;
       car.group.visible = true;
-      box = {ref:car, hw:car.spec.W/2, hl:car.spec.L/2, fwd:1};
-      renderCar(0,11);
+      path.t = path.start;
+      incoming = {ref:car, hw:car.spec.W/2, hl:car.spec.L/2, fwd:1, lane:path, seats:[1,-1], start:age};
+      units.push(incoming);
+      renderCar(incoming,0,11);
       return true;
     }
     return false;
   }
   function foot(x,z,y,pad=0) {
-    if (box && boxDist(x,z,box)<.4+pad) return null;
+    for (const u of units) if (Math.abs(u.ref.pos.y-y)<2 && boxDist(x,z,u)<.4+pad) return null;
     const ground = phys.support(x,z,y+.32);
     if (Math.abs(ground.y-y)>.35 || ground.s?.move || !clear(x,z,ground.y,.31+pad)) return null;
     return {x,z,y:ground.y,surface:ground.s};
   }
-  function sendOfficer() {
+  function sendOfficer(box) {
     if (people.length>=MAX_OFFICERS) return false;
     const free = p => p && distance(p,player)>.85 && people.every(w=>distance(w,p)>.8);
     let person;
     if (box) {
-      // The first officer steps out beside the car. Later arrivals step
-      // out of a free door, never through the player or another officer.
-      const side = Math.sign((player.x-box.x)*box.ch-(player.z-box.z)*box.sh) || 1;
-      for (const [k,t] of [[side,.25],[-side,.25],[side,-1],[-side,-1],[0,-3.2],[0,3.2]]) {
-        const p = foot(box.x+box.ch*k*1.54+box.sh*t,box.z-box.sh*k*1.54+box.ch*t,car.pos.y);
-        if (free(p)) { person=p; break; }
+      // Each occupant gets one door. Try a second spot on the same
+      // side if the door is blocked, never the bonnet or a used seat.
+      for (const side of box.seats) {
+        for (const t of [.25,-1]) {
+          const p = foot(box.x+box.ch*side*1.54+box.sh*t, box.z-box.sh*side*1.54+box.ch*t, box.ref.pos.y);
+          if (free(p)) { person=p; break; }
+        }
+        if (person) {
+          box.seats.splice(box.seats.indexOf(side),1);
+          break;
+        }
       }
     } else if (interior) {
       // Trace from the original incident along a clear corridor on this storey.
@@ -354,29 +388,40 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     shadows.add(p.x,p.y,p.z,p.surface,p.yaw,.38*p.opacity);
   }
 
-  function availableCar() { return box ? car : null; }
+  function nearestCar() {
+    let best = null, gap = Infinity;
+    for (const u of units) {
+      const d = boxDist(player.x,player.z,u);
+      if (d < gap) { gap = d; best = u; }
+    }
+    return best;
+  }
   function takeCar(v) {
-    if (!v || availableCar()!==v) return false;
-    if (lane) {
+    const box = units.find(u=>u.ref===v);
+    if (!box) return false;
+    if (incoming===box) {
       v.ph.vx = v.speed = box.speed;
       v.vel.x = box.sh * box.speed;
       v.vel.z = box.ch * box.speed;
-      lane = null;
-      sendOfficer();
+      incoming = null;
     }
+    // Only actual occupants can step out when the car is taken.
+    const aboard = box.seats.length;
+    for (let i=0; i<aboard; i++) if (!sendOfficer(box)) break;
+    target = Math.max(target,strength());
     v.patrolLights(age,camera,false);
     scene.add(v.group);
-    car = box = null;
-    if (!people.length) reset();
+    units.splice(units.indexOf(box),1);
+    if (!people.length && !units.length) reset();
     return true;
   }
 
   function reset() {
     state = 'idle'; group.visible = false;
-    box = lane = null;
+    incoming = null;
     people.length = 0;
     for (const model of models) model.mesh.visible = false;
-    if (car) car.group.visible = false;
+    while (units.length) parkOffScene(units[0]);
   }
 
   function notify() {
@@ -399,7 +444,7 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
       state = 'approaching';
       if (!sendCar()) nextArrival = .75;
     }
-    if (!shadows) { shadows = groundShadows(THREE,MAX_OFFICERS+1,'출동 그림자'); group.add(shadows.mesh); }
+    if (!shadows) { shadows = groundShadows(THREE,MAX_OFFICERS+MAX_CARS,'출동 그림자'); group.add(shadows.mesh); }
     group.visible = true;
     update(0);
   }
@@ -437,21 +482,24 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
       if (!target) return reset();
       nextWithdrawal = age + (lost ? .55 : 2.5);
     }
-    if (lane || fatigue>1) return;
+    if (incoming || fatigue>1) return;
     if (age>=nextEscalation) {
       target = Math.min(MAX_OFFICERS,target+1);
       nextEscalation = age+7;
     }
     if (strength()>=target || age<nextArrival) return;
-    if (!interior && !box) {
-      // A congested approach can clear. A claimed vehicle belongs to the
-      // player, so the next group needs its own visible arrival as well.
+    const unit = units.find(u=>u.seats.length);
+    if (!interior && !unit) {
       if (!sendCar() && !people.length && age>5) return reset();
       nextArrival = age+.75;
-    } else if (sendOfficer()) {
+    } else if (sendOfficer(unit)) {
       nextArrival = age+1.25;
+      if (unit) unit.blockedSince = null;
     } else {
-      if (!people.length) return reset();
+      if (unit) {
+        unit.blockedSince ??= age;
+        if (age-unit.blockedSince>2) unit.seats.length = 0;
+      } else if (!people.length) return reset();
       nextArrival = age+.5;
     }
   }
@@ -462,25 +510,27 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
     obstacles();
     updateSquad(dt);
     if (state==='idle') return;
-    if (box) {
-      if (lane && dt>0) {
-        const remain = lane.stop-lane.t;
-        const speed = Math.min(11,Math.sqrt(12*Math.max(0,remain)));
-        const travel = Math.min(remain,speed*dt);
-        if (laneAt(lane,lane.t+travel)) {
-          lane.t += travel;
-          renderCar(travel,speed);
-        } else lane.stop = lane.t;
-        if (lane.t >= lane.stop) {
-          lane = null; box.speed = 0;
-          car.controls.brake = 1;
-          car.render();
-          if (!sendOfficer() && !people.length) return reset();
-          nextArrival = age+1.25;
-        }
+    if (incoming && dt>0) {
+      const box = incoming, {lane,ref:car} = box;
+      const remain = lane.stop-lane.t;
+      const speed = Math.min(11,Math.sqrt(12*Math.max(0,remain)));
+      const travel = Math.min(remain,speed*dt);
+      if (laneAt(lane,lane.t+travel)) {
+        lane.t += travel;
+        renderCar(box,travel,speed);
+      } else lane.stop = lane.t;
+      if (lane.t >= lane.stop) {
+        incoming = null; box.speed = 0;
+        car.controls.brake = 1;
+        car.render();
+        if (strength()<target && sendOfficer(box)) nextArrival = age+1.25;
+        else nextArrival = age+.5;
       }
+    }
+    for (const box of units) {
+      const car = box.ref;
       shadows.add(box.x,car.pos.y,box.z,null,car.heading,.65,1.3,2.95);
-      car.patrolLights(age,camera,!!lane);
+      car.patrolLights(age-box.start,camera,box.seats.includes(1),box.seats.includes(-1));
     }
     // Boarded players remain inside the vehicle's collision box.
     const occupied = cars.find(o=>o.ref?.driven && boxDist(player.x,player.z,o)<.01);
@@ -496,12 +546,14 @@ export function createPatrol({ scene, player, phys, relief, osm, traffic, parked
   return {
     notify, update, reset, takeCar, react,
     get state(){ return state; },
-    get car(){ return box; },
-    get availableCar(){ return availableCar(); },
+    get cars(){ return units; },
+    get incoming(){ return incoming; },
+    get car(){ return nearestCar(); },
+    get availableCar(){ return nearestCar()?.ref ?? null; },
     get officer(){ return lead(); },
     get officers(){ return people; },
     get count(){ return strength(); },
     get tired(){ return fatigue>=5; },
-    get position(){ return box || people.length ? focus : null; },
+    get position(){ return units.length || people.length ? focus : null; },
   };
 }

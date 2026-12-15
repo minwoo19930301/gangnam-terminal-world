@@ -4,9 +4,9 @@
 
 ## 두상과 피부색
 
-- [MakeHuman Community](http://www.makehumancommunity.org/)의 기본 인체 메시와 변형 타깃, [시스템 자산 묶음](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip)의 `young_asian_male`, `young_asian_female` 피부 재질을 사용했습니다. 원본 자산은 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)입니다.
-- 두 재질의 `.mhmat` 파일은 2020년 9월 CC0 공개 당시 권리자로 Data Collection AB, Joel Palmius, Jonas Hauquier를 명시합니다.
-- 제작 시 Blender에서 [MPFB 2.0.18](https://github.com/makehumancommunity/mpfb2/tree/v2.0.18)로 두상을 조정했습니다. [fit_portrait.py](../../../tools/fit_portrait.py)가 얼굴 표면 깊이와 원본 UV의 피부색을 0.5mm 간격으로 추출합니다. [minjun_sculpt.py](../../../tools/minjun_sculpt.py)가 이를 게임용 메시의 좌표와 정점 색에 섞고 눈꺼풀, 콧구멍, 입술의 윤곽과 눈 감기 동작을 따로 처리합니다. 게임에는 MPFB 확장을 포함하지 않습니다.
+[VALID 아바타](../../models/people/valid/README.md) © 2022 Tiffany Do. [MIT 라이선스 전문](../../models/people/valid/LICENSE)은 원본 두 모델과 함께 보관합니다.
+
+[fit_portrait.py](../../../tools/fit_portrait.py)가 남녀 모델의 두상, 피부색, 눈과 눈꺼풀 동작을 추출합니다. [minjun_sculpt.py](../../../tools/minjun_sculpt.py)가 목을 게임용 몸에 연결하고 눈매, 눈썹, 속눈썹과 피부색을 조정합니다. 머리카락은 게임용으로 새로 만들었습니다.
 
 ## 몸과 의상
 

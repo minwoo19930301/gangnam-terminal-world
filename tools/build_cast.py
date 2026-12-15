@@ -1,4 +1,4 @@
-"""Build the four player styles with MPFB, then share matching textures."""
+"""Build the four player styles from VALID, then share matching textures."""
 import argparse
 from hashlib import sha256
 import json
@@ -16,6 +16,7 @@ def build(work):
     blender = os.getenv("BLENDER") or shutil.which("blender") or "/Applications/Blender.app/Contents/MacOS/Blender"
     cmd = [blender, "-b", "--factory-startup", "--python-exit-code", "1", "-P"]
     atlas = work / "atlas"
+    subprocess.run(["node", "tools/decode_valid.mjs", atlas], cwd=ROOT, check=True)
     subprocess.run([*cmd, "tools/fit_portrait.py", "--", atlas], cwd=ROOT, check=True)
     for style in STYLES:
         out = work / style
@@ -52,7 +53,7 @@ def publish(work):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--work", type=Path, default=ROOT / "shots/sculpt15")
+    parser.add_argument("--work", type=Path, default=ROOT / "shots/cast16")
     parser.add_argument("--publish-only", action="store_true", help="Reuse a completed Blender build")
     args = parser.parse_args()
     if not args.publish_only:

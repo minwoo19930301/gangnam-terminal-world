@@ -19,7 +19,7 @@ let steps = 0;
 const originalStep = driveSys.step;
 driveSys.step = v => { steps++; originalStep(v); };
 let contacts = 0, enabled = false;
-const patrol = createPatrol({onContact:()=>contacts++, canStrike:()=>enabled, scene,camera,phys,relief,player,osm,traffic,driveSys,parked:()=>[patrol.car].filter(Boolean)});
+const patrol = createPatrol({onContact:()=>contacts++, canStrike:()=>enabled, scene,camera,phys,relief,player,osm,traffic,driveSys,parked:()=>patrol.cars});
 function advance(seconds) {
   for (let i=0;i<seconds*60;i++) patrol.update(1/60);
 }
@@ -122,12 +122,38 @@ patrol.reset();
 
 // Sustained pressure grows the group, running away gradually disperses it.
 patrol.notify();
-advance(6);
-assert.equal(patrol.count,1);
-advance(3);
-assert.equal(patrol.count,2);
-advance(14);
+const unit = patrol.car;
+assert.ok(unit.ref.group.getObjectByName('driver'));
+assert.ok(unit.ref.group.getObjectByName('passenger'));
+const exits = [];
+for (let i=0;i<23*60;i++) {
+  patrol.update(1/60);
+  if (i===6*60) {
+    assert.equal(patrol.count,1);
+    assert.equal(unit.ref.group.getObjectByName('driver'),undefined);
+    assert.ok(unit.ref.group.getObjectByName('passenger'));
+  }
+  if (i===9*60) {
+    assert.equal(patrol.count,2);
+    assert.equal(unit.ref.group.getObjectByName('passenger'),undefined);
+  }
+  if (i===16*60) {
+    assert.equal(patrol.count,2,'wait for the next patrol car');
+    assert.ok(patrol.incoming.speed>0);
+    assert.notEqual(patrol.incoming.ref,unit.ref);
+  }
+  if (patrol.count>exits.length) {
+    const p = patrol.officers.at(-1);
+    const car = patrol.cars.find(b=>boxDist(p.x,p.z,b)<.8);
+    assert.ok(car && !car.speed,'occupants only step out beside a stopped car');
+    exits.push([patrol.cars.indexOf(car), Math.sign((p.x-car.x)*car.ch-(p.z-car.z)*car.sh)]);
+  }
+}
+assert.deepEqual(exits,[[0,1],[0,-1],[1,1],[1,-1]],'one officer per front door, two per car');
 assert.equal(patrol.count,4);
+assert.equal(patrol.cars.length,2);
+const backup = patrol.cars[1];
+assert.ok(backup.x < unit.x-6,'on a single lane the next car queues behind the first');
 const crowd = patrol.officers;
 for (const a of crowd) for (const b of crowd) if (a!==b) {
   assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>.65,'the squad is not stacked in the same place');
@@ -144,6 +170,30 @@ for (let i=0;i<20*60;i++) {
 assert.ok(tired && fastest<=5.21 && fastest>4.5);
 assert.deepEqual(sizes,[4,3,2,1,0]);
 assert.equal(patrol.state,'idle');
+assert.equal(patrol.cars.length,0);
+assert.ok(!unit.ref.group.visible && !backup.ref.group.visible);
+
+// Repeat notifications and losses cannot refill an empty vehicle.
+Object.assign(player,{x:0,z:0});
+patrol.notify();
+advance(9);
+const empty = patrol.car;
+patrol.react(100);
+for (let i=0;i<3*60;i++) { patrol.notify(); patrol.update(1/60); }
+assert.equal(patrol.count,1);
+assert.equal(patrol.cars.length,2);
+assert.notEqual(patrol.incoming.ref,empty.ref);
+advance(5);
+assert.equal(patrol.count,3);
+const replacement = patrol.cars[1];
+Object.assign(player,{x:replacement.x,z:replacement.z+1.55});
+assert.equal(patrol.availableCar,replacement.ref,'the second vehicle can also be claimed');
+assert.ok(patrol.takeCar(replacement.ref));
+assert.equal(patrol.count,3,'no extra crew from a claimed empty car');
+assert.equal(patrol.car,empty);
+patrol.reset();
+assert.ok(replacement.ref.group.visible && !empty.ref.group.visible);
+
 Object.assign(player,{x:0,z:0});
 traffic.near.push({x:-22,z:-4.25,hw:1.5,hl:40,sh:1,ch:0});
 patrol.notify();
@@ -216,4 +266,4 @@ assert.ok(patrol.officer.alive);
 assert.equal(patrol.state,'pursuing');
 patrol.reset();
 assert.equal(patrol.count,0);
-console.log('OK: approach, detours, transfer, escalation, fatigue, lane retries, reset and indoor backup');
+console.log('OK: approach, finite crews, reinforcements, detours, transfer, escalation, fatigue, lane retries, reset and indoor backup');

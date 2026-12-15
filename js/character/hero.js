@@ -18,18 +18,28 @@ import { heroMaterials, eyeMaterial, hook } from './hero-mat.js';
 export const HERO_URL = 'assets/characters/minjun/';
 const LOD_IN = [9, 24], LOD_HYST = 1.5;     // metres: full detail within 9 m, the middle model to 24 m, then the far one
 
-// -> { key, lods: [{ part: geometry }], tex, mats, info } or null
-export async function loadHero(key = 'minjun', { url = HERO_URL, fade = { value: 1 }, textures = new Map() } = {}) {
-  const man = await fetch(url + 'hero.json').then(r => r.ok ? r.json() : null).catch(() => null);
+// The viewer and the game must use the same GLB and skin UV layout, even
+// across a deployment while the previous face is still cached by the browser.
+export async function loadHeroFiles(url, key, textures) {
+  const asset = file => new URL(url + file + '?v=valid16', document.baseURI).href;
+  const man = await fetch(asset('hero.json')).then(r => r.ok ? r.json() : null).catch(() => null);
   const info = man?.[key]; if (!info) return null;
-  // The four styles share the face, shoes and hair sheets. Resolve the
+  // The four styles reuse shoes, hair and some skin maps. Resolve the
   // relative paths from the manifest before looking in this avatar's cache.
   const loader = new GLTFLoader(), tl = new THREE.TextureLoader(), T = {};
-  const [g] = await Promise.all([loader.loadAsync(url + key + '.glb'), ...Object.entries(info.tex).map(async ([n, f]) => {
-    const path = new URL(url + f, document.baseURI).href;
+  const [g] = await Promise.all([loader.loadAsync(asset(key + '.glb')), ...Object.entries(info.tex).map(async ([n, f]) => {
+    const path = asset(f);
     if (!textures.has(path)) textures.set(path, tl.loadAsync(path).catch(e => { textures.delete(path); return Promise.reject(e); }));
     T[n] = await textures.get(path);
   })]);
+  return { glb: g, textures: T, info };
+}
+
+// -> { key, lods: [{ part: geometry }], tex, mats, info } or null
+export async function loadHero(key = 'minjun', { url = HERO_URL, fade = { value: 1 }, textures = new Map() } = {}) {
+  const files = await loadHeroFiles(url, key, textures);
+  if (!files) return null;
+  const { glb: g, textures: T, info } = files;
   const lods = [{}, {}, {}];
   g.scene.traverse((o) => {
     if (!o.isSkinnedMesh) return;
