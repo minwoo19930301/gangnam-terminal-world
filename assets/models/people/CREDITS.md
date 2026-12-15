@@ -26,7 +26,7 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 ## 봄·가을 보행자와 매장 방문객
 
-얼굴과 귀는 `tools/blender_banpo_commuters.py`에서 직접 생성합니다. 인물별 형태와 피부색, 입술, 눈썹, 눈꺼풀과 안구를 자체 코드로 만들었습니다. 안면 이미지 파일을 읽거나 텍스처로 입히지 않습니다. 기존 MPFB 머리와 눈, 눈썹 메시는 게임 파일에서 제외했습니다.
+얼굴과 귀, 목은 MPFB로 만든 피부 메시를 바탕으로 `tools/blender_banpo_commuters.py`에서 인물별로 조형합니다. 아래 MakeHuman CC0 피부 텍스처를 Blender에서 읽어 정점별 피부색을 저장하고 입술과 볼의 색을 보정합니다. 안구 표면과 눈꺼풀 움직임은 별도로 만들고 홍채와 눈썹은 게임에서 계산합니다.
 
 여섯 명의 몸과 머리카락은 [MPFB 2.0.18](https://github.com/makehumancommunity/mpfb2/tree/v2.0.18)에서 각각 생성했습니다. `tools/blender_banpo_commuters.py`는 인체 매크로·얼굴 타깃과 아래 MakeHuman CC0 시스템 자산을 사용합니다. `tools/make_hero_mpfb.py`의 생성·포즈·리깅 함수를 재사용합니다. MPFB 애드온 자체는 포함하지 않습니다.
 

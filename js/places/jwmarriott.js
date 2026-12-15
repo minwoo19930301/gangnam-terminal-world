@@ -503,7 +503,8 @@ export function build(K) {
       const a = i * 2.399, reach = (.18 + r() * .55) * s;
       const du = Math.cos(a) * reach, dv = Math.sin(a) * reach, h = (.45 + r() * .9) * s;
       const p = P(u, v), q = P(u + du, v + dv);
-      DK.quad(0x596840, [[p[0] - .008, y + .25 * s, p[1]], [p[0] + .008, y + .25 * s, p[1]], [q[0] + .008, y + h, q[1]], [q[0] - .008, y + h, q[1]]], [0, 0, 1]);
+      if(o.roundStems) ROD([u,y+.25*s,v],[u+du,y+h,v+dv],.011,0x596840,4);
+      else DK.quad(0x596840, [[p[0] - .008, y + .25 * s, p[1]], [p[0] + .008, y + .25 * s, p[1]], [q[0] + .008, y + h, q[1]], [q[0] - .008, y + h, q[1]]], [0, 0, 1]);
       const [x, z] = P(u + du, v + dv);
       DK.dome({ x, y: y + h, z, rx: .08 * s, ry: .06 * s, rz: .09 * s, mat: palette[i % palette.length], seg: 6, rings: 3, hemi: false });
       const leaf = P(u + du * .65, v + dv * .65);
@@ -2880,6 +2881,13 @@ export function build(K) {
       wash.addColorStop(1,'rgba(45,24,13,0)');
       g.fillStyle=wash;g.fillRect(0,0,128,128);
     },[1,1],{transparent:true});
+    // A shallow timber lining covers the rear faces of the exterior
+    // entrance arch above the storefront when looking back from the gallery.
+    B({u:(west+east)/2,v:facade-.93,y:deck+4.3,w:east-west,h:ceiling-deck-4.5,d:.12,mat:'jwWalnut',solid:false});
+    B({u:(west+east)/2,v:facade-.46,y:deck+4.33,w:east-west,h:.12,d:1.06,mat:0x53402e,solid:false});
+    for(const y of [deck+4.41,deck+7.59,deck+10.77]){
+      B({u:(west+east)/2,v:facade-1.013,y,w:east-west,h:.058,d:.056,mat:amber,solid:false});
+    }
     const shadow=(x,z,rx,rz=rx,y=floor)=>{
       K.quad('jwLobbyContact',RECT(x-rx,z-rz,x+rx,z+rz).map(([a,b])=>[a,y+.007,b]),[0,1,0]);
     };
@@ -2973,7 +2981,7 @@ export function build(K) {
     }
     for(const x of [u-2.49,u+2.49]){
       CY(x,v+1.04,floor,.37,.76,'jwDarkMarble',{seg:18});
-      FLOWER(x,v+1.04,floor+.76,.97,[0xf3d799,0xf6ecdc,0xedbf72,0x788a45],{stems:21});
+      FLOWER(x,v+1.04,floor+.76,.97,[0xf3d799,0xf6ecdc,0xedbf72,0x788a45],{stems:21,roundStems:true});
       shadow(x,v+1.04,.61);
     }
     SOFA(west+.81,v+7.44,floor,4.24,'E',0xa26f4d);

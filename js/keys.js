@@ -135,7 +135,7 @@ export function startKeysText() {
 // Only gameplay keyboard controls are editable. Dialog navigation, mouse buttons and
 // the settings shortcut remain available even if the saved bindings are damaged.
 export const KEY_GROUPS = [
-  ['이동과 운전', ['forward', 'back', 'left', 'right', 'run', 'jump', 'car', 'handbrake']],
+  ['이동과 운전', ['forward', 'back', 'left', 'right', 'run', 'crouch', 'jump', 'car', 'handbrake']],
   ['탐색과 비행', ['interact', 'respawn', 'fly', 'up', 'down', 'map', 'zoomIn', 'zoomOut']],
   ['화면과 소리', ['view', 'night', 'live', 'weather', 'mute', 'volDown', 'volUp', 'help']],
   ['GTA', ['weapon', 'unarmed', ...SLOTS, 'reload']],
@@ -143,7 +143,7 @@ export const KEY_GROUPS = [
 const editable = new Set(KEY_GROUPS.flatMap(([, ids]) => ids));
 const special = {
   ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Enter: 'Enter',
-  ShiftLeft: 'Shift', ShiftRight: 'Shift', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=',
+  ControlLeft: 'Ctrl', ControlRight: 'Ctrl', ShiftLeft: 'Shift', ShiftRight: 'Shift', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=',
   Backquote: '`', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/',
   NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadMultiply: 'Num ×', NumpadDivide: 'Num ÷', NumpadDecimal: 'Num .',
 };
@@ -215,7 +215,8 @@ function save(changes, list) {
 }
 
 export function setKeyBinding(id, code) {
-  if (!editable.has(id) || !codeLabel(code)) return { ok: false, error: '이 키는 지정할 수 없어요. 다른 키를 눌러 주세요.' };
+  if (id === 'crouch' && code === 'ControlRight') code = 'ControlLeft';
+  if (!editable.has(id) || !codeLabel(code) || (id !== 'crouch' && code.startsWith('Control'))) return { ok: false, error: '이 키는 지정할 수 없어요. 다른 키를 눌러 주세요.' };
   const changes = { ...overrides, [id]: code };
   if (DEFAULT_KEYS.find(k => k.id === id).codes[0] === code) delete changes[id];
   const list = configured(changes);

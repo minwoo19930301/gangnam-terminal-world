@@ -47,7 +47,17 @@
   .view { padding:3px; border-radius:9px; background:#24292e; gap:2px; }
   .view button { flex:1; border-color:transparent; color:var(--muted); }
   .view button[aria-pressed=true] { background:#e8ecf0; color:#14191d; }
-  .block { border-top:1px solid var(--line); padding-top:18px; margin-top:20px; }
+  .block { border-top:1px solid var(--line); padding-top:14px; margin-top:14px; }
+  .choice { display:grid; grid-template-columns:45px 1fr; align-items:center; gap:8px; }
+  .choice + .choice { margin-top:8px; }
+  .choice strong { font-size:13px; font-weight:600; color:var(--muted); }
+  .choice button { padding:7px 6px; }
+  [hidden] { display:none !important; }
+  #palette button { flex:1; height:35px; padding:0; }
+  #palette button::after { content:""; width:21px; height:21px; border:1px solid #ffffff33;
+    background:var(--swatch); border-radius:50%; }
+  #palette button[aria-pressed=true]::after { outline:2px solid #f3f4f5; outline-offset:1px; }
+  .choice button:disabled { cursor:wait; }
   .inline { gap:5px; }
   .inline button { flex:1; padding-inline:6px; }
   .options { margin-top:10px; }
@@ -68,7 +78,7 @@
     h1 { font-size:20px; } h1 span { font-size:14px; }
     a { padding:7px 10px; }
     .workspace { display:flex; flex-direction:column; gap:13px; }
-    #stage { height:clamp(295px,calc(100svh - 432px),640px); }
+    #stage { height:clamp(295px,calc(100svh - 480px),640px); }
     .actions { bottom:10px; right:10px; gap:4px; }
     #stats { top:9px; left:12px; font-size:11px; }
     aside { padding:0; }
@@ -93,7 +103,7 @@
 <main>
   <header>
     <h1>3D 인물 조형 <span>민준</span></h1>
-    <a href="../?view=3"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>게임에서 보기</a>
+    <a href="../?view=3"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span id="gameLabel">게임에서 보기</span></a>
   </header>
   <div class="workspace">
     <section id="stage" aria-label="민준 3D 모델">
@@ -107,9 +117,41 @@
       <div id="status" role="status">민준의 3D 모델을 불러오고 있습니다.</div>
     </section>
     <aside>
-      <div class="view" role="group" aria-label="화면 구도">
-        <button id="head" aria-pressed="true">얼굴</button>
-        <button id="body" aria-pressed="false">전신</button>
+      <div class="choice">
+        <strong>모델</strong>
+        <div class="view" role="group" aria-label="모델">
+          <button id="local" aria-pressed="true">게임 인물</button>
+          <button id="valid" aria-pressed="false">VALID 비교</button>
+        </div>
+      </div>
+      <div class="choice">
+        <strong>인물</strong>
+        <div class="view" role="group" aria-label="인물">
+          <button id="male" aria-pressed="true">민준 · 남성</button>
+          <button id="female" aria-pressed="false">지원 · 여성</button>
+        </div>
+      </div>
+      <div class="choice">
+        <strong>의상</strong>
+        <div class="view" role="group" aria-label="의상">
+          <button id="basic" aria-pressed="true">민소매</button>
+          <button id="jacket" aria-pressed="false">재킷</button>
+        </div>
+      </div>
+      <div class="choice" hidden>
+        <strong>색상</strong>
+        <div class="inline" role="group" aria-label="재킷 색상" id="palette">
+          <button data-dye="374f70" aria-label="남색" title="남색"></button>
+          <button data-dye="385d52" aria-label="녹색" title="녹색"></button>
+          <button data-dye="83494c" aria-label="버건디" title="버건디"></button>
+          <button data-dye="393943" aria-label="진회색" title="진회색"></button>
+        </div>
+      </div>
+      <div class="block">
+        <div class="view" role="group" aria-label="화면 구도">
+          <button id="head" aria-pressed="true">얼굴</button>
+          <button id="body" aria-pressed="false">전신</button>
+        </div>
       </div>
       <div class="inline block" role="group" id="angles" aria-label="카메라 방향">
         <button data-deg="0">정면</button><button data-deg="35">사선</button>
@@ -125,6 +167,7 @@
       </div>
       <div class="inline options" role="group" aria-label="모델 표시">
         <button id="wire" aria-pressed="false">와이어프레임</button>
+        <button id="bindpose" aria-pressed="false" hidden>T 자세</button>
         <button id="hair" aria-pressed="true" title="머리카락, 눈썹, 속눈썹 표시">머리카락</button>
       </div>
       <div class="block controls">
@@ -137,6 +180,9 @@
       </div>
       <div class="block">
         <h2>기본 자세</h2>
+        <p id="credit" hidden>비교용 원본 모델입니다. 게임 인물과 같은 조명에서 얼굴과 전신을 살펴보세요.
+          <a href="https://github.com/c-frame/valid-avatars-glb" target="_blank" rel="noopener">VALID · Tiffany Do · MIT ↗</a>
+        </p>
         <p id="details">게임에서 쓰는 피부와 의상 재질을 스튜디오 조명으로 보여 줍니다. 무채색으로 바꾸면 색과 질감을 빼고 형태를 살펴볼 수 있습니다.</p>
       </div>
     </aside>
@@ -149,7 +195,45 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { heroMaterials, eyeMaterial } from '../js/character/hero-mat.js';
 
 const $ = id => document.getElementById(id);
-const base = '../assets/characters/minjun/';
+const url = new URL(location.href);
+const initialStyle = url.searchParams.get('style');
+let valid = ['valid-m','valid-f'].includes(initialStyle);
+let female = ['basic-f','jacket-f','valid-f'].includes(initialStyle);
+let jacket = ['jacket','jacket-f'].includes(initialStyle);
+let full = url.searchParams.get('view') === 'body';
+const swatches = [...$('palette').children];
+let dye = swatches.find(b => b.dataset.dye === url.searchParams.get('dye')) ?? swatches[0];
+function syncControls() {
+  const name = valid ? (female ? 'VALID 여성' : 'VALID 남성') : (female ? '지원' : '민준');
+  $('male').textContent = valid ? '남성' : '민준 · 남성';
+  $('female').textContent = valid ? '여성' : '지원 · 여성';
+  $('gameLabel').textContent = valid ? '게임으로' : '게임에서 보기';
+  $('game').textContent = valid ? '원본 재질' : '게임 재질';
+  $('basic').closest('.choice').hidden = $('hair').hidden = $('details').hidden = valid;
+  $('credit').hidden = $('bindpose').hidden = !valid;
+  document.title = name + ' · 3D 인물 조형';
+  document.querySelector('h1 span').textContent = name;
+  $('stage').setAttribute('aria-label',name+' 3D 모델');
+  for (const [id,active] of Object.entries({local:!valid,valid,male:!female,female,basic:!jacket,jacket,body:full,head:!full}))
+    $(id).setAttribute('aria-pressed',active);
+  $('palette').parentElement.hidden = valid || !jacket;
+  for (const b of swatches) {
+    b.style.setProperty('--swatch','#'+b.dataset.dye);
+    b.setAttribute('aria-pressed',b===dye);
+  }
+}
+function folder() {
+  if (valid) return female ? 'valid-f' : 'valid-m';
+  return jacket ? (female ? 'jacket-f' : 'jacket') : (female ? 'basic-f' : 'minjun');
+}
+function share() {
+  syncControls();
+  url.searchParams.set('style',folder());
+  if (full) url.searchParams.set('view','body'); else url.searchParams.delete('view');
+  if (!valid && jacket) url.searchParams.set('dye',dye.dataset.dye); else url.searchParams.delete('dye');
+  history.replaceState(null,'',url);
+}
+syncControls();
 const status = $('status');
 function toggle(button) {
   const active = button.getAttribute('aria-pressed') !== 'true';
@@ -166,56 +250,127 @@ async function studio() {
   controls.rotateSpeed = .65;
   controls.zoomSpeed = .78;
   controls.screenSpacePanning = true;
-  const manifest = await fetch(base + 'hero.json');
-  if (!manifest.ok) throw new Error('Could not fetch character manifest');
-  const {minjun:info} = await manifest.json();
-  const textures = {}, loader = new THREE.TextureLoader();
-  const [glb] = await Promise.all([
-    new GLTFLoader().loadAsync(base + 'minjun.glb'),
-    ...Object.entries(info.tex).map(async ([role, file]) => {
-      textures[role] = await loader.loadAsync(base + file);
-    })
-  ]);
-  const materials = heroMaterials(textures, 'minjun');
-  materials.eyes = eyeMaterial(textures, 'minjun', Object.assign([...info.eyes], {r:info.eye_r}));
-  scene.add(glb.scene);
-
-  // Draw the GLB in its rest pose, with its original mesh, skeleton and blink targets.
-  const parts = [], wire = new THREE.MeshBasicMaterial({
+  // The four looks share most textures. Cache by resolved URL so alternate
+  // manifests using ../minjun/ do not decode another copy of the same sheet.
+  const sheets = new Map(), variants = new Map(), loader = new THREE.TextureLoader();
+  const wire = new THREE.MeshBasicMaterial({
     wireframe:true, color:0x182927, transparent:true, opacity:.27, depthWrite:false
   });
-  glb.scene.traverse(o => {
-    if (!o.isMesh) return;
-    const match = /^minjun_(body|eyes|cloth|shoes|hair|brows|lashes)$/.exec(o.name);
-    if (!match) { o.visible = false; return; }
-    const name = match[1], strands = ['hair', 'brows', 'lashes'].includes(name);
-    const clay = new THREE.MeshStandardMaterial({
-      color: strands ? 0x746e66 : 0xcac6c1, roughness:.8,
-      side: strands || name === 'cloth' ? THREE.DoubleSide : THREE.FrontSide
+  let model, parts = [], materials, eyes = [], arms = [];
+  async function loadVariant(base) {
+    const manifest = await fetch(base + 'hero.json');
+    if (!manifest.ok) throw new Error('Could not fetch character manifest');
+    const {minjun:info} = await manifest.json();
+    const textures = {};
+    const [glb] = await Promise.all([
+      new GLTFLoader().loadAsync(base + 'minjun.glb'),
+      ...Object.entries(info.tex).map(async ([role, file]) => {
+        const path = new URL(base+file,document.baseURI).href;
+        if (!sheets.has(path)) sheets.set(path,loader.loadAsync(path).catch(e=>{ sheets.delete(path); throw e; }));
+        textures[role] = await sheets.get(path);
+      })
+    ]);
+    const materials = heroMaterials(textures, 'minjun');
+    materials.eyes = eyeMaterial(textures, 'minjun', Object.assign([...info.eyes], {r:info.eye_r}));
+
+
+    // Draw the GLB in its rest pose, with its original mesh, skeleton and blink targets.
+    const parts = [];
+    glb.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const match = /^minjun_(body|eyes|cloth|shoes|hair|brows|lashes)$/.exec(o.name);
+      if (!match) { o.visible = false; return; }
+      const name = match[1], strands = ['hair', 'brows', 'lashes'].includes(name);
+      const clay = new THREE.MeshStandardMaterial({
+        color: strands ? 0x746e66 : 0xcac6c1, roughness:.8,
+        side: strands || name === 'cloth' ? THREE.DoubleSide : THREE.FrontSide
+      });
+      if (strands) {
+        // In clay mode retain only the cutout, never the strand pigment.
+        clay.map = textures[name];
+        clay.alphaTest = .14;
+        clay.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
+            'diffuseColor.a *= texture2D(map, vMapUv).a;');
+        };
+      }
+      o.material = materials[name];
+      o.visible = true;
+      // The overlay uses the same triangle indices and follows the same eyelid weights.
+      const edges = new THREE.SkinnedMesh(o.geometry, wire);
+      edges.bind(o.skeleton, o.bindMatrix);
+      edges.morphTargetInfluences = o.morphTargetInfluences;
+      edges.visible = false;
+      edges.renderOrder = 1;
+      const blink = o.morphTargetDictionary?.blink;
+      if (blink !== undefined) o.morphTargetInfluences[blink] = 0;
+      parts.push({name, mesh:o, edges, strands, blink, clay});
     });
-    if (strands) {
-      // In clay mode retain only the cutout, never the strand pigment.
-      clay.map = textures[name];
-      clay.alphaTest = .14;
-      clay.onBeforeCompile = shader => {
-        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
-          'diffuseColor.a *= texture2D(map, vMapUv).a;');
-      };
+    if (!parts.some(p => p.name === 'body' && p.blink !== undefined)) throw new Error('Missing full resolution head or blink target');
+    for (const {mesh,edges} of parts) mesh.add(edges);
+    const {uEyeL, uEyeR, uGazeL, uGazeR} = materials.eyes.userData.eye;
+    return {model:glb.scene, parts, materials, eyes:[[uEyeL.value,uGazeL.value],[uEyeR.value,uGazeR.value]]};
+  }
+  // VALID stays opt-in. Keep its own skinned meshes and maps under the same
+  // lights and camera, normalizing scale against the lead's eye height.
+  async function loadValid(isFemale) {
+    const {MeshoptDecoder} = await import('three/addons/libs/meshopt_decoder.module.js');
+    const file = 'Asian_' + (isFemale ? 'F' : 'M') + '_1_Casual.glb';
+    const {scene:model} = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+      .loadAsync('../assets/models/people/valid/'+file);
+    const eye = model.getObjectByName('LeftEye').getWorldPosition(new THREE.Vector3());
+    model.scale.multiplyScalar(1.662 / eye.y);
+    const parts = [], materials = {};
+    const clay = new THREE.MeshStandardMaterial({color:0xcac6c1,roughness:.8});
+    model.traverse(mesh => {
+      if (!mesh.isSkinnedMesh) return;
+      materials[mesh.name] = mesh.material;
+      // Only the two lid shapes are needed in the GPU morph texture.
+      const lids = Object.entries(mesh.morphTargetDictionary ?? {})
+        .filter(([name]) => name.endsWith('eyeClose_h')).map(([,i]) => i);
+      const morphs = mesh.geometry.morphAttributes;
+      for (const key of Object.keys(morphs)) morphs[key] = lids.map(i=>morphs[key][i]);
+      mesh.updateMorphTargets();
+      const edges = mesh.clone(false);
+      edges.material = wire;
+      edges.morphTargetInfluences = mesh.morphTargetInfluences;
+      edges.visible = false;
+      edges.renderOrder = 1;
+      parts.push({name:mesh.name,mesh,edges,clay,blink:lids.map((_,i)=>i)});
+    });
+    for (const {mesh,edges} of parts) mesh.parent.add(edges);
+    // Match the neutral standing pose, with an option to inspect the source T pose.
+    const arms = ['Left','Right'].map(side => {
+      const arm = model.getObjectByName(side+'Arm');
+      const axis = new THREE.Vector3(0,0,1).applyQuaternion(arm.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+      const angle = (side === 'Left' ? -1 : 1) * 1.33;
+      const rest = arm.quaternion.clone();
+      const relaxed = new THREE.Quaternion().setFromAxisAngle(axis,angle).multiply(rest);
+      return {arm,rest,relaxed};
+    });
+    return {model,parts,materials,eyes:[],arms};
+  }
+  async function switchVariant() {
+    const key = folder();
+    status.textContent = document.querySelector('h1 span').textContent+' 3D 모델을 불러오고 있습니다.';
+    status.hidden = false;
+    const buttons = document.querySelectorAll('.choice button');
+    for (const button of buttons) button.disabled = true;
+    try {
+      if (!variants.has(key)) variants.set(key,valid ? await loadValid(female) : await loadVariant('../assets/characters/'+key+'/'));
+      model?.removeFromParent();
+      ({model,parts,materials,eyes,arms=[]} = variants.get(key));
+      scene.add(model);
+      blink(Number($('lid').value)/100);
+      display();
+      status.hidden = true;
+    } catch (error) {
+      console.error(error);
+      status.textContent = '모델을 불러오지 못했습니다. 인물이나 의상을 다시 선택해 주세요.';
+    } finally {
+      for (const button of buttons) button.disabled = false;
     }
-    o.material = materials[name];
-    o.visible = true;
-    // The overlay uses the same triangle indices and follows the same eyelid weights.
-    const edges = new THREE.SkinnedMesh(o.geometry, wire);
-    edges.bind(o.skeleton, o.bindMatrix);
-    edges.morphTargetInfluences = o.morphTargetInfluences;
-    edges.visible = false;
-    edges.renderOrder = 1;
-    const blink = o.morphTargetDictionary?.blink;
-    if (blink !== undefined) o.morphTargetInfluences[blink] = 0;
-    parts.push({name, mesh:o, edges, strands, blink, clay});
-  });
-  if (!parts.some(p => p.name === 'body' && p.blink !== undefined)) throw new Error('Missing full resolution head or blink target');
-  for (const {mesh,edges} of parts) mesh.add(edges);
+  }
 
   const key = new THREE.DirectionalLight(0xfff8f3,2.2);
   key.position.set(-.86,.72,.69);
@@ -228,8 +383,6 @@ async function studio() {
 
   // Match the game's near-camera eye contact while keeping the bones
   // and blink slider at rest. The gaze releases toward a profile.
-  const {uEyeL, uEyeR, uGazeL, uGazeR} = materials.eyes.userData.eye;
-  const eyes = [[uEyeL.value,uGazeL.value], [uEyeR.value,uGazeR.value]];
   const dir = new THREE.Vector3(), rotation = new THREE.Matrix4(), euler = new THREE.Euler();
   // OrbitControls can emit multiple changes per frame. Only redraw the
   // latest pose, and leave the GPU idle when the viewer is stationary.
@@ -254,9 +407,11 @@ async function studio() {
     renderer.render(scene, camera);
   }
 
-  let full = false;
   const initialAngle = -18;
-  const fitWidth = () => Math.min(1, camera.aspect / (full ? .42 : .84));
+  const fitWidth = () => {
+    const span = valid && $('bindpose').getAttribute('aria-pressed') === 'true' ? 1 : .42;
+    return Math.min(1, camera.aspect / (full ? span : .84));
+  };
   function frame(degrees) {
     camera.fov = full ? 29 : 17;
     camera.updateProjectionMatrix();
@@ -289,8 +444,7 @@ async function studio() {
   new ResizeObserver(resize).observe(stage);
   $('head').onclick = $('body').onclick = e => {
     full = e.currentTarget.id === 'body';
-    $('head').setAttribute('aria-pressed',!full);
-    $('body').setAttribute('aria-pressed',full);
+    share();
     frame(THREE.MathUtils.radToDeg(controls.getAzimuthalAngle()));
   };
   for (const b of $('angles').children) b.onclick = () => frame(Number(b.dataset.deg));
@@ -311,6 +465,9 @@ async function studio() {
     const plain = $('clay').getAttribute('aria-pressed') === 'true';
     const hair = $('hair').getAttribute('aria-pressed') === 'true';
     const overlay = $('wire').getAttribute('aria-pressed') === 'true';
+    const original = $('bindpose').getAttribute('aria-pressed') === 'true';
+    for (const {arm,rest,relaxed} of arms) arm.quaternion.copy(original ? rest : relaxed);
+    materials?.wear?.({jacket,jacketColor:parseInt(dye.dataset.dye,16)});
     wire.color.set(plain ? 0x182927 : 0x5bdabc);
     for (const {mesh, name, edges, strands, clay} of parts) {
       mesh.visible = !strands || hair;
@@ -328,13 +485,19 @@ async function studio() {
     $('clay').setAttribute('aria-pressed',plain);
     display();
   };
+  $('bindpose').onclick = () => {
+    toggle($('bindpose'));
+    $('body').click();
+    display();
+  };
   $('wire').onclick = $('hair').onclick = e => {
     toggle(e.currentTarget);
     display();
   };
   let anim;
   function blink(weight) {
-    for (const {mesh,blink} of parts) if (blink !== undefined) mesh.morphTargetInfluences[blink] = weight;
+    for (const {mesh,blink} of parts) if (blink !== undefined)
+      for (const index of [].concat(blink)) mesh.morphTargetInfluences[index] = weight;
     $('lid').value = Math.round(weight*100);
     $('value').value = $('lid').value + '%';
     draw();
@@ -354,8 +517,29 @@ async function studio() {
     }
     anim = requestAnimationFrame(step);
   };
-  display();
-  status.hidden = true;
+  $('local').onclick = $('valid').onclick = e => {
+    valid = e.currentTarget.id === 'valid';
+    if (full && $('bindpose').getAttribute('aria-pressed') === 'true') $('body').click();
+    share();
+    switchVariant();
+  };
+  $('male').onclick = $('female').onclick = e => {
+    female = e.currentTarget.id === 'female';
+    share();
+    switchVariant();
+  };
+  $('basic').onclick = $('jacket').onclick = e => {
+    jacket = e.currentTarget.id === 'jacket';
+    if (!full) $('body').click();
+    share();
+    switchVariant();
+  };
+  for (const b of swatches) b.onclick = () => {
+    dye = b;
+    share();
+    $('game').click();
+  };
+  await switchVariant();
 }
 studio().catch(e => {
   console.error(e);

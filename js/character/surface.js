@@ -67,7 +67,7 @@ export const surfacePars = `
     float ear = smoothstep(.065,.082,f.x) * bell((f.y-1.64)/.036);
     float grainWeight = 1. - smoothstep(.0007,.003,length(fwidth(p)));
     float pore = grain(p.xy*655. + p.z*298.) * grainWeight;
-    color *= 1. + .051*pore - .31*neck - front*(.108*brow + .13*smoothstep(1.687,1.722,p.y));
+    color *= 1. + .051*pore - .14*neck * smoothstep(1.478,1.534,p.y) - front*(.108*brow + .13*smoothstep(1.687,1.722,p.y));
     color *= vec3(1.) + (front*cheek + .8*ear) * vec3(.06,-.047,-.022);
   }
 

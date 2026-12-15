@@ -10,6 +10,7 @@ import { treeInstances } from './streetscape.js';
 import { createRiverWater } from './river-water.js';
 import { fleetInstances, vehicleContacts, vehicleSize, vehicleShadows, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty, carMaterials } from './fleet.js';
 import { CAR_SPECS } from './cars/specs.js';
+import { carGeometries } from './cars/bake.js';
 import { relief, terrainPieces } from './banpo_relief.js';
 import { wheelContacts } from './vehicle_ground.js';
 // K = construction kit handed to every place module.  See docs/PLACE_API.md for the contract.
@@ -1064,7 +1065,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     const size = vehicleSize(kind), [w, h, d] = size, [halfTrack, halfAxle] = vehicleContacts(kind);
     const c = Math.cos(rotY), s = Math.sin(rotY);
     const color = o.color ?? ({ taxi: CAR_SPECS.taxi.fixedColor, taxiPrivate: CAR_SPECS.taxiPrivate.fixedColor, bus: 0x2a5aa8, cityBus: 0x3a9d4a, truck: 0xe8e8e8 }[kind] ?? seoulPaint(u(2)));
-    return withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, 0, (_atWheel, wheels, tilt) => {
+    return withParkedVehicle(x, y, z, rotY, halfTrack, halfAxle, o.grade ?? 0, (_atWheel, wheels, tilt) => {
       const pose = parkedModel({ x, y, z, rotY, kind, color, size, lamps: o.lamps }, kept => {
         if (kept && o.label && (kind === 'bus' || kind === 'cityBus')) {
           sign(o.label, { x: x + (d / 2 + .09) * s, y: y + h - .30, z: z + (d / 2 + .09) * c, w: 1.9, h: .27, rotY, bg: '#111', fg: '#ffb000' });
@@ -1235,7 +1236,31 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     });
   }
 
-  function updateParkedFleet(x, z, frustum) {
+  // Match createDriveCar at the door. Most garage tiles never come this close,
+  // so only allocate their detailed paint, interior, glazing and rims on demand.
+  function prepareCloseCars(group) {
+    const {kind, lamps} = group.vehicles[0], n = group.vehicles.length;
+    const [paint, trim, wheels] = fleetInstances(THREE, kind, n, {separateWheels:true, level:2});
+    const surfaces = carMaterials(THREE);
+    if (!lamps) wheels.material = trim.material = surfaces.parked;
+    const glass = hideWhenEmpty(new THREE.InstancedMesh(carGeometries(THREE,kind,2).glass, surfaces.glass, n));
+    glass.renderOrder = 2;
+    const parts = [paint,trim,wheels,glass];
+    for (const [i,part] of parts.entries()) {
+      part.name = kind + ' close ' + ['paint','trim','wheels','glass'][i];
+      part.userData.parkedFleet = part.userData.split = true;
+      // The source is already clipped per car. Share its layer mask so a
+      // streamed garage hidden by an intervening floor hides these parts too.
+      part.layers = group.paint.layers;
+      part.frustumCulled = false;
+      part.count = 0;
+      scene.add(part);
+    }
+    group.cabin = parts;
+  }
+
+  function updateParkedFleet(x, y, z, frustum) {
+    const feet = y + relief(x,z) - 1.6;
     // Share visibility across each car's parts. Track its tire LOD even while
     // hidden so a camera turn preserves the original distance hysteresis.
     for (const group of wheelBatches) {
@@ -1247,9 +1272,12 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
         const nearWheel = Number(dx*dx+dz*dz < (near.userData.lodDistance ?? 65)**2*(close[i] === 1 ? 1.094 : .91));
         if (close[i] !== nearWheel) { close[i] = nearWheel; changed = true; }
         if (bodyLevel) {
-          // 0 near, 1 far, 2 farther (a little hysteresis at both steps)
+          // 0 near, 1 distant, 2 welded, 3 full driving geometry. Allow for
+          // the bumper, boarding range and cull interval before the F prompt.
           const d = Math.sqrt(dx*dx+dz*dz), was = bodyLevel[i];
-          const lvl = d < CAR_BODY_LOD*(was === 0 ? 1.08 : .92) ? 0 : d < CAR_FAR2_LOD*(was <= 1 ? 1.05 : .95) ? 1 : 2;
+          const close = d < (was === 3 ? 9 : 7.5) && Math.abs(feet-car.wheels.height) < 2.4;
+          const lvl = close ? 3 : d < CAR_BODY_LOD*(was === 0 || was === 3 ? 1.08 : .92) ? 0 :
+            d < CAR_FAR2_LOD*(was <= 1 ? 1.05 : .95) ? 1 : 2;
           if (was !== lvl) { bodyLevel[i] = lvl; bodyChanged = changed = true; }
         }
         if (group.shown) {
@@ -1265,12 +1293,19 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   function packParked(group, bodyChanged) {
     const {paint,trim,near,far,source,vehicles,close,bodies,bodyLevel,plates,shadows} = group;
     near.count = far.count = shadows.count = 0;
+    if (group.cabin) for (const part of group.cabin) part.count = 0;
     if (bodyChanged) { paint.count = trim.count = 0; if (bodies) for (const [p, t] of bodies) p.count = t.count = 0; }
     for (let i=0;i<vehicles.length;i++) {
       if (vehicles[i].promoted || (group.shown && !group.shown[i])) continue;
-      if (bodyChanged) {
+      const full = bodyLevel?.[i] === 3;
+      if (full && !group.cabin) prepareCloseCars(group);
+      if (bodyChanged || full) {
         const matrix = group.bodyMatrices.subarray(16*i, 16*(i+1));
-        const [bp, bt] = bodies ? bodies[bodyLevel[i]] : [paint, trim];
+        const [bp, bt] = full ? group.cabin : bodies ? bodies[bodyLevel[i]] : [paint, trim];
+        if (full) {
+          const glass = group.cabin[3];
+          glass.instanceMatrix.array.set(matrix, 16*glass.count++);
+        }
         bp.instanceMatrix.array.set(matrix, 16*bp.count);
         bt.instanceMatrix.array.set(matrix, 16*bt.count);
         bp.instanceColor.array.set(group.bodyColors.subarray(3*i, 3*(i+1)), 3*bp.count);
@@ -1280,12 +1315,16 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       }
       if (bodyLevel && bodyLevel[i] === 2) continue;   // (the far body carries its own wheels)
       if (close[i]) shadows.instanceMatrix.array.set(group.bodyMatrices.subarray(16*i,16*(i+1)),16*shadows.count++);
-      const batch = close[i] ? near : far;
+      const batch = full ? group.cabin[2] : close[i] ? near : far;
       batch.instanceMatrix.array.set(source.subarray(64*i,64*(i+1)),16*batch.count);
       batch.count += 4;
     }
     near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true;
     if (shadows.count) shadows.instanceMatrix.needsUpdate = true;
+    if (group.cabin) for (const part of group.cabin) if (part.count) {
+      part.instanceMatrix.needsUpdate = true;
+      if (part.instanceColor) part.instanceColor.needsUpdate = true;
+    }
     if (bodyChanged) {
       for (const m of bodies ? bodies.flat() : [paint, trim]) {
         if (!m) continue;
@@ -1298,17 +1337,17 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   const parkedFrustum = new THREE.Frustum(), projection = new THREE.Matrix4(), lastProjection = new THREE.Matrix4();
   let clippedParkedFleet = false;
   let roofX, roofY, roofZ;
-  function updateParkedView(x, z, camera, refresh) {
+  function updateParkedView(x, y, z, camera, refresh) {
     if (camera && (under || streetView || deckVisibility?.active)) {
       camera.updateWorldMatrix(true, false);
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       if (!refresh && clippedParkedFleet && projection.equals(lastProjection)) return;
       lastProjection.copy(projection);
       parkedFrustum.setFromProjectionMatrix(projection);
-      updateParkedFleet(x, z, parkedFrustum);
+      updateParkedFleet(x, y, z, parkedFrustum);
       clippedParkedFleet = true;
     } else if (refresh || clippedParkedFleet) {
-      updateParkedFleet(x, z, null);
+      updateParkedFleet(x, y, z, null);
       clippedParkedFleet = false;
     }
   }
@@ -1334,7 +1373,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       under = !!zone && INDOOR.has(zone.place) && phys.ceilingAbove(x, z, y, y+8) < Infinity;
       roofX = x; roofY = y; roofZ = z;
     }
-    updateParkedView(x, z, camera, refresh || deckChanged);
+    updateParkedView(x, y, z, camera, refresh || deckChanged);
     if (!refresh && !deckChanged) return;
     if (refresh) {
       last = { x, y, z, n: 0 };

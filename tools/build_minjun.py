@@ -1,8 +1,5 @@
-"""Build the playable character from empty meshes with stock Blender + NumPy.
-
-blender -b --factory-startup --python tools/build_minjun.py -- --stage build \
-  --out assets/characters/minjun --blend shots/next-hero/minjun.blend
-"""
+"""Build one player style in Blender. Run python3 tools/build_cast.py to fit
+the MakeHuman sections first and publish all playable styles together."""
 
 import json
 import math
@@ -31,7 +28,7 @@ from hero_tailoring import material_maps, outfit
 from minjun_hair import style_hair
 from minjun_limbs import hands, shoes
 from minjun_rig import B2G, G2B, game_bones
-from minjun_sculpt import Part, head
+from minjun_sculpt import Part, head, FIELD
 
 
 def save_px(a, path, fmt="JPEG", quality=88):
@@ -413,6 +410,8 @@ def build():
         "source": "minjun_sculpt, minjun_hair, minjun_limbs, hero_tailoring",
         "head_vertices": len(skin.p),
     }
+    if FIELD is not None:
+        report["anatomy"] = "CC0 MakeHuman MPFB sections"
     return ro, objs, closed, report
 
 

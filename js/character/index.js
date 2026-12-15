@@ -59,18 +59,46 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
   const st = { loaded: false, loading: null, hero: null, last: null, face: 0, fadeT: 0, fadeTo: 0, fadeRate: 3, shown: false, intent: 0 };
   scene.add(group);
 
-  async function load() {
-    if (st.loaded) return true;
-    st.loading ??= (async () => {
-      const { loadHero, makeHero } = await import('./hero.js');
-      // a Korean man in December clothes (assets/characters/minjun/, built by tools/build_minjun.py)
-      const H = await loadHero('minjun', { fade });
-      if (!H) return false;
-      st.hero = makeHero(H, ch, mdlG, rig.skeleton, IDENT);
-      st.loaded = true;
+  // Keep one animated skeleton and mount only the selected outfit. Reusing
+  // the four lazy model promises avoids rebuilding GPU assets on each toggle.
+  const styles = new Map(), textures = new Map();
+  let selected, wearChain;
+  function load(look = {}) {
+    const style = look.jacket ? (look.female ? 'jacket-f' : 'jacket') : (look.female ? 'basic-f' : 'minjun');
+    selected = look;
+    if (st.request === style) {
+      if (st.style === style) dress(look);
+      return st.loading;
+    }
+    st.request = style;
+    if (!styles.has(style)) {
+      styles.set(style, import('./hero.js').then(async ({ loadHero, makeHero, necklace }) => {
+        const H = await loadHero('minjun', { fade, textures, url: 'assets/characters/' + style + '/' });
+        if (!H) return Promise.reject(new Error('Missing character ' + style));
+        wearChain ??= necklace(rig.bones.spine3, fade);
+        const model = new THREE.Group();
+        return { model, hero: makeHero(H, ch, model, rig.skeleton, IDENT) };
+      }));
+    }
+    st.loading = styles.get(style).then(({ model, hero }) => {
+      if (style !== st.request) return false;
+      st.model?.removeFromParent();
+      mdlG.add(model);
+      Object.assign(st, { model, hero, style, loaded: true });
+      dress(selected);
       return true;
-    })().catch(e => { console.warn('[character] could not load', e); return false; });
+    }).catch(e => {
+      styles.delete(style);
+      if (st.request === style) st.request = null;
+      console.warn('[character] could not load', e);
+      return false;
+    });
     return st.loading;
+  }
+  function dress(look) {
+    st.hero.wear(look);
+    wearChain(look);
+    st.look = look;
   }
 
   // dissolve in (1) or out (0) over `seconds`
@@ -81,6 +109,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
   // walker this frame, left out of the walking speed) }
   function update(dt, p) {
     if (!st.loaded) { group.visible = false; return; }
+    if (p.look && p.look !== selected) load(p.look);
     // fade
     if (fade.value !== st.fadeTo) {
       const d = st.fadeTo - fade.value, k = st.fadeRate * dt;
@@ -173,6 +202,6 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     get fadeTarget() { return st.fadeTo; },
     get hero() { return st.hero; },
     // the clip mix for tests: the speed it plays at and whether a start, stop or turn is laid over the loops
-    get state() { return { speed: ch.speed, transition: s.mo?.tr?.kind ?? null, standing: !!s.mo?.standing, lod: st.hero?.lod ?? -1, fade: fade.value, heading: group.rotation.y, seen: { ...seen } }; },
+    get state() { return { style: st.style, look: st.look, speed: ch.speed, transition: s.mo?.tr?.kind ?? null, standing: !!s.mo?.standing, lod: st.hero?.lod ?? -1, fade: fade.value, heading: group.rotation.y, seen: { ...seen } }; },
   };
 }

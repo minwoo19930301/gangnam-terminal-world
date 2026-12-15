@@ -122,7 +122,7 @@ function enter(u,v,y=11.525){
 }
 function walkTo(u,v,y=11.525){
   const [x,z]=hotel(u,v);
-  for(let n=0;n<500;n++){
+  for(let n=0;n<800;n++){
     const distance=Math.hypot(x-guest.x,z-guest.z);
     if(distance<.08)break;
     guest.yaw=Math.atan2(guest.x-x,guest.z-z);
@@ -141,8 +141,19 @@ for(const side of [-1,1]){
   walkTo(20.5,58.5); // below the two ballroom belts
   walkTo(1.4,58.5);
 }
-enter(1.4,74.5);
-walkTo(1.4,70.8);
+// Continue from the House lift's hotel boutiques (L) via the existing
+// lower escalator and the arcade into the same raised arrival hall.
+enter(19,5.55,7);
+walkTo(19,1.7,7);
+walkTo(30.55,1.7,7);
+walkTo(30.55,21.7);
+walkTo(26.08,21.7);
+walkTo(26.08,58.5);
+walkTo(1.4,58.5);
+walkTo(1.4,62.7);
+walkTo(3.5,64.1);
+walkTo(3.5,68.8);
+walkTo(3.5,70.8);
 walkTo(7.05,70.8);
 walkTo(7.05,52,21);
 walkTo(8.7,52,21);

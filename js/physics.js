@@ -265,9 +265,7 @@ export function createPlayer(phys, opts = {}) {
   pl.teleport = (x, y, z, yaw) => { pl.crouch = 0; pl.eye = 1.62; pl.height = 1.75; pl.x = x; pl.z = z; pl.y = y; pl.vy = 0; if (yaw !== undefined) pl.yaw = yaw; const s = phys.support(x, z, y + 1.0); if (s.s) pl.y = s.y; };
   pl.update = (dt, input) => {
     const low = !pl.fly && pl.grounded && !!input.crouch && !input.jump;
-    const target = low ? 1 : 0;
-    const bend = Math.max(target, pl.crouch - dt * 5.6);
-    const next = low ? Math.min(1, pl.crouch + dt * 6.5) : bend;
+    const next = low ? Math.min(1, pl.crouch + dt * 6.5) : Math.max(0, pl.crouch - dt * 5.6);
     if (pl.fly || next >= pl.crouch || phys.ceilingAbove(pl.x,pl.z,pl.y+pl.height-.01,pl.y+1.75-.46*next) === Infinity)
       pl.crouch = pl.fly ? 0 : next;
     pl.eye = 1.62 - pl.crouch * .46;

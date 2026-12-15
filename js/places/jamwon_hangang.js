@@ -1438,14 +1438,7 @@ export function build(K){
     onDeck(()=>{for(let i=1;i<=last;i++){K.slab([fl[i-1],fr[i-1],fr[i],fl[i]],8.5,{mat:'jamwon_lot',under:0x91aa94,thick:1.4});rail(fl[i-1],fl[i],8.5);rail(fr[i-1],fr[i],8.5);}});
     for(const[x,z]of[[985,-2215],[985.5,-2234],[973.5,-2259.5],[957.7,-2277.3]])pier(x,z,1.5,7.1,1.5);
     function detailedCar(x,z,rot,color,tall=false){
-      K.parkedModel({x,y:.025,z,rotY:rot,kind:tall?'suv':'car',color,size:[1.82,tall?1.65:1.45,4.6]},
-        ()=>drawCar(x,z,rot,color,tall));
-    }
-    function drawCar(x,z,rot,col,tall){const F=frame(x,z,rot),H=tall?1.55:1.35,v=(xx,yy,zz)=>{const p=F(xx,zz);return[p[0],yy+.025,p[1]];},add=(xx,yy,zz,w,h,d,mat)=>{const p=F(xx,zz);box(p[0],yy+.025,p[1],w,h,d,mat,false,rot);};
-      box(x,.325,z,1.82,.57,4.45,col,true,rot);add(0,.87,-.2,1.60,.08,2.35,col);add(0,H,-.35,1.53,.1,1.85,col);K.quad(0x344b55,[v(-.77,.89,1.02),v(.77,.89,1.02),v(.7,H,.56),v(-.7,H,.56)],[0,.4,1]);K.quad(0x344b55,[v(.77,.89,-1.36),v(-.77,.89,-1.36),v(-.7,H,-1.26),v(.7,H,-1.26)],[0,.2,-1]);
-      for(const side of[-1,1]){K.quad(0x344b55,[v(side*.81,.9,-1.3),v(side*.81,.9,.98),v(side*.765,H,.55),v(side*.765,H,-1.25)],[side,0,0]);add(side*.82,.9,-.22,.045,H-.82,.08,col);add(side*.83,.77,-.49,.025,.035,.20,0xdddeda);add(side*.98,.9,.7,.22,.12,.24,col);}
-      add(0,.38,2.25,1.56,.16,.06,0x4d5756);add(0,.63,2.26,.65,.18,.025,0x2b3435);for(const side of[-1,1]){add(side*.62,.68,2.26,.48,.16,.04,0xe2e8d4);add(side*.68,.68,-2.26,.31,.16,.04,0xb7483a);}add(0,.48,2.29,.43,.12,.02,0xe4e2d7);
-      for(const zz of[-1.43,1.43])for(const side of[-1,1]){for(let j=0;j<12;j++){const t=j*Math.PI/6,t2=(j+1)*Math.PI/6;beam(v(side*.93,.35+.32*Math.cos(t),zz+.32*Math.sin(t)),v(side*.93,.35+.32*Math.cos(t2),zz+.32*Math.sin(t2)),.07,0x232928);if(j%2===0)beam(v(side*.99,.35,zz),v(side*.99,.35+.25*Math.cos(t),zz+.25*Math.sin(t)),.022,0xb7beb9);}}
+      K.vehicle({x,y:.025,z,rotY:rot,body:tall?'suv':'car',color});
     }
     K.detail({name:'한남대교 하부와 제4주차장',floor:'1F',rect:[875,-2370,1064,-2106],y0:0,y1:6},()=>{
       for(let row=0;row<3;row++)for(let i=0;i<16;i++){const x=973.6+i*.72,z=-2194-row*3.1;bicycle(x,z,Math.PI/2,.07,[0x394240,0x993f37,0xd4d7ca][(i+row)%3]);box(x,.87,z-.6,.36,.25,.36,0x5b6762);box(x,1.12,z-.6,.37,.025,.37,0xa1aaa2);}

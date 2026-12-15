@@ -2,34 +2,34 @@
  "minjun": {
   "lod": [
    {
-    "body": 20287,
+    "body": 22554,
     "eyes": 880,
     "brows": 180,
     "lashes": 144,
-    "hair": 6584,
-    "shoes": 3080,
-    "cloth": 7580,
-    "total": 38735
+    "hair": 6788,
+    "shoes": 3288,
+    "cloth": 5424,
+    "total": 39258
    },
    {
-    "body": 2636,
+    "body": 2932,
     "eyes": 210,
     "brows": 180,
-    "hair": 2238,
-    "shoes": 616,
-    "cloth": 2121,
-    "total": 8001
+    "hair": 2307,
+    "shoes": 656,
+    "cloth": 1518,
+    "total": 7803
    },
    {
-    "body": 810,
+    "body": 902,
     "eyes": 88,
-    "hair": 1185,
-    "shoes": 200,
-    "cloth": 832,
-    "total": 3115
+    "hair": 1221,
+    "shoes": 213,
+    "cloth": 595,
+    "total": 3019
    }
   ],
-  "bytes": 2564220,
+  "bytes": 2582384,
   "tex": {
    "body_albedo": "minjun_skin.jpg",
    "body_normal": "minjun_skin_normal.jpg",
@@ -59,9 +59,11 @@
   ],
   "built": {
    "source": "minjun_sculpt, minjun_hair, minjun_limbs, hero_tailoring",
-   "head_vertices": 7856,
-   "blink_body_verts": 628,
-   "blink_lashes_verts": 102
+   "head_vertices": 7690,
+   "anatomy": "CC0 MakeHuman MPFB sections",
+   "blink_body_verts": 625,
+   "blink_lashes_verts": 102,
+   "style": "basic"
   }
  }
 }

@@ -89,7 +89,18 @@ export function hook(m, kind, extra = {}) {
   return m;
 }
 
-function tex(t, srgb) { if (!t) return null; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; }
+function tex(t, srgb) {
+  if (!t) return null;
+  const space = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  // Avoid another upload when a second style reuses this texture.
+  if (t.flipY || t.anisotropy !== 8 || t.colorSpace !== space) {
+    t.flipY = false;
+    t.colorSpace = space;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+  }
+  return t;
+}
 
 const SKIN_ROUGH = 0.51, CLOTH_ROUGH = 0.85;   // (when a part has no roughness map)
 // T: the textures of the hero (hero.js loads them by hero.json's names): body_albedo, body_normal, body_rough, cloth_albedo,
@@ -100,6 +111,8 @@ const SKIN_ROUGH = 0.51, CLOTH_ROUGH = 0.85;   // (when a part has no roughness 
 export function heroMaterials(T, key, fade) {
   const N = (n) => { n.name = 'ch_hero_' + key + '_' + n.name; return n; };
   const breath = { value: 0 };
+  const dye = { value: new THREE.Color() }, pigment = { value: new THREE.Color() }, makeup = { value: 0 };
+  const shell = new THREE.Color(0x5b3f30);
   const faceDetail = `{
     complexion(diffuseColor.rgb);
     vec3 p = vFigureRest;
@@ -119,7 +132,7 @@ export function heroMaterials(T, key, fade) {
     float throat = bell((p.y-1.523)/.057) * (1.-smoothstep(.036,.07,p.z));
     float tendon = fold((x-.034-.35*(p.y-1.51))/.009);
     float jawShade = bell((p.y-1.536-4.1*x*x)/.019) * (1.-smoothstep(.025,.073,p.z));
-    diffuseColor.rgb *= 1.-throat*(.15+.10*tendon)-.23*jawShade;
+    diffuseColor.rgb *= 1.-throat*(.08+.082*tendon)-.19*jawShade;
     roughnessFactor -= .069*tZone + .156*lip;
     // Diffuse skylight falls off under plane changes even in open shade.
     float facingUp = dot(normal, mat3(viewMatrix)[1]);
@@ -164,6 +177,10 @@ export function heroMaterials(T, key, fade) {
     float beard = bell((p.y-1.579)/.036)*front*(1.-lip)*closeUp;
     diffuseColor.rgb *= 1.-.32*corner*front+.16*lipLines;
     diffuseColor.rgb *= 1.-beard*(.033+.062*grain(p.xy*510. + p.z*116.));
+    float tint = (1.-smoothstep(.003,.007,abs(lipU) + .005*pow(x/.025,3.)))*front;
+    vec3 stain = uPigment * (.51 + 1.65*diffuseColor.g);
+    diffuseColor.rgb = mix(diffuseColor.rgb, stain, uMakeup * (.72*tint + .16*flush*front));
+    roughnessFactor -= uMakeup * .08*tint;
 
   }`;
   // A window of blue sky reflected on the moist areas of the face. The
@@ -187,11 +204,16 @@ export function heroMaterials(T, key, fade) {
     map: tex(a, true), vertexColors: true,   // (the vertex colour darkens the scalp under the hair: tools/build_minjun.py)
     normalMap: tex(n), normalScale: new THREE.Vector2(.52, -.52), roughnessMap: tex(r), aoMap: r || null, aoMapIntensity: 0.65,
     roughness: r ? 1 : SKIN_ROUGH, metalness: 0, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.22, 0.2),
-  }), { name })), 'skin', { surface: faceDetail, frag: skinLight, breath, fade, env: 0.48, sss: [0.32, 0.1, 0.04], amb: 1.26 });
+  }), { name })), 'skin', { uniforms: { uPigment: pigment, uMakeup: makeup },
+    fragPars: 'uniform vec3 uPigment; uniform float uMakeup;', surface: faceDetail, frag: skinLight, breath, fade, env: 0.48, sss: [0.32, 0.1, 0.04], amb: 1.26 });
   const jacket = `{
     // The bottom row in Blender becomes the top row in glTF.
     // Suppress tension folds on hardware and ribbing.
-    if (vMapUv.y > .66666 && vMapUv.x < .75) fabricDetail(diffuseColor.rgb,normal);
+    if (vMapUv.y > .66666 && vMapUv.x < .75) {
+      fabricDetail(diffuseColor.rgb,normal);
+      // SHELL and RIB only. Preserve the denim, lining and metal hardware.
+      if (vMapUv.x < .25 || vMapUv.x > .5) diffuseColor.rgb *= uDye;
+    }
   }`;
   const cloth = (a, n, orm, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
     // Blender bakes the visibility inside the seams and folds into Col.
@@ -200,6 +222,7 @@ export function heroMaterials(T, key, fade) {
     roughness: orm ? 1 : CLOTH_ROUGH, metalness: orm ? 1 : 0,
     side: THREE.DoubleSide, sheen: 0.12, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.3, 0.3, 0.31),
   }), { name })), 'cloth', { breath, fade, env: 0.25, key: name,
+    uniforms: { uDye: dye }, fragPars: 'uniform vec3 uDye;',
     surface: name === 'cloth' ? jacket : '' });
   // Smooth the cards' discontinuous highlights around the head in bind space.
   // Keep the sign of each card normal so three.js can flip its back faces.
@@ -228,6 +251,15 @@ export function heroMaterials(T, key, fade) {
     hair: strands(T.hair, 'hair', 0.05, true),
     brows: T.brows ? strands(T.brows, 'brows', 0.04, false) : null,
     lashes: T.lashes ? strands(T.lashes, 'lashes', 0.04, false) : null,
+  };
+  mats.wear = look => {
+    makeup.value = look.makeup ? 1 : 0;
+    pigment.value.setHex(look.makeupColor ?? 0xb74659);
+    dye.value.setRGB(1, 1, 1);
+    if (look.jacket) {
+      const color = dye.value.setHex(look.jacketColor ?? 0x36455f);
+      color.setRGB(color.r / shell.r, color.g / shell.g, color.b / shell.b);
+    }
   };
   mats.breath = breath;
   return mats;

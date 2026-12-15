@@ -475,6 +475,8 @@ async function boot() {
 
   // ---- HUD / input ----
   const keys = {};
+  // A brief press can begin and end between render frames.
+  let jumpPressed = false;
   const hudZone = $('zone'), hudSub = $('zone-sub'), hudPrompt = $('prompt'), hudCoord = $('coord'), hudWeather = $('weather');
   function setWeather(name) {
     if (!weather.state.set(name)) return;
@@ -602,7 +604,10 @@ async function boot() {
       return;
     }
     if (settings.active || editing || counter.active || guide.active || response.down) return;
-    if (playable() && (keyIs('crouch', e) || (e.ctrlKey && keyHeld('crouch', keys) && MOVE_CODES.has(e.code)))) e.preventDefault();
+    if (playable()) {
+      if (keyIs('crouch', e) || keyIs('jump', e) || (e.ctrlKey && keyHeld('crouch', keys) && MOVE_CODES.has(e.code))) e.preventDefault();
+      if (!e.repeat && keyIs('jump', e) && !player.fly && !drive?.active && !boarding) jumpPressed = true;
+    }
     keys[e.code] = true;
     if (liftMenuOpen) { if (keyIs('floor', e)) pickFloorByKey(e.code); if (keyIs('menuClose', e)) closeMenu(); return; }
     if (arcade.press(e)) return;
@@ -684,7 +689,7 @@ async function boot() {
   addEventListener('touchend', endTouches, { passive: true });
   addEventListener('touchcancel', endTouches, { passive: true });
   // a key held while the window loses focus never sends its keyup: drop every held key (a car would keep accelerating)
-  const releaseKeys = () => { for (const k in keys) keys[k] = false; };
+  const releaseKeys = () => { jumpPressed = false; for (const k in keys) keys[k] = false; };
   addEventListener('blur', () => { resetTouch(); releaseKeys(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { resetTouch(); releaseKeys(); } });
   $('btn-use').addEventListener('click', () => nearIt && use(nearIt));
@@ -1181,8 +1186,9 @@ async function boot() {
       f: (keyHeld('forward', keys) ? 1 : 0) - (keyHeld('back', keys) ? 1 : 0) - touch.mz,
       s: (keyHeld('right', keys) ? 1 : 0) - (keyHeld('left', keys) ? 1 : 0) + touch.mx,
       crouch: !boarding && !drive?.active && !player.fly && keyHeld('crouch', keys),
-      run: keyHeld('run', keys) || touch.run, jump: keyHeld('jump', keys), up: keyHeld('up', keys), down: keyHeld('down', keys),
+      run: keyHeld('run', keys) || touch.run, jump: jumpPressed || keyHeld('jump', keys), up: keyHeld('up', keys), down: keyHeld('down', keys),
     };
+    jumpPressed = false;
     if (input.crouch) input.run = false;
     if (menuIsOpen() || map.isOpen()) { resetTouch(); input.f = input.s = 0; input.jump = input.up = input.down = false; }
     // Low frame rates should not shorten every step. Keep collision and gravity

@@ -42,6 +42,14 @@ try {
   await page.goto(url);
   await ready();
   assert.equal((await look()).jacket,false);
+  await page.waitForFunction(()=>__world.character.avatar?.state.style === 'minjun');
+  await page.keyboard.down('ControlLeft');
+  await page.waitForFunction(()=>__world.player.crouch === 1);
+  await page.keyboard.up('ControlLeft');
+  await page.waitForFunction(()=>__world.player.crouch === 0);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(()=>__world.character.avatar.ch.jump);
+  await page.waitForFunction(()=>__world.player.grounded);
   await inventory();
   await action('inv-female');
   assert.equal((await look()).female,true);
@@ -82,10 +90,19 @@ try {
   await page.keyboard.press('Escape');
   const rendered = () => page.waitForFunction(()=>__world.scene.getObjectByName('거리의 내 물건')?.children.length===1);
   await rendered();
+  const dressed = async () => {
+    await page.waitForFunction(() => {
+      const av = __world.character.avatar;
+      return av?.state.style === 'jacket-f' && av.state.look.makeup && av.group.getObjectByName('pendant')?.visible;
+    });
+    assert.equal(await page.evaluate(() => __world.character.avatar.group.getObjectsByProperty('name','hero_body').length),3);
+  };
+  await dressed();
   await shot('placed');
   await page.reload();
   await ready();
   await rendered();
+  await dressed();
   const restored = await look();
   for(const key of ['female','jacket','makeup','necklace']) assert.equal(restored[key],true);
   assert.deepEqual((await bag()).placed,original.placed);
@@ -104,6 +121,7 @@ try {
   });
   assert.deepEqual(outcomes,['fulfilled','rejected']);
   assert.equal((await look()).necklace,false);
+  await page.waitForFunction(()=>!__world.character.avatar.group.getObjectByName('pendant').visible);
   assert.equal((await bag()).items.length,4);
   // Generate ordinary walking steps, separated by a teleport and flight.
   await page.evaluate(() => {
