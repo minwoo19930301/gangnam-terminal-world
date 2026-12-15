@@ -124,7 +124,7 @@ def join_neck(m, shoulders, neck):
         (1516, 50, 56, 14, 10, 0.88),
     ):
         layer = []
-        width = radius * (0.923 + 0.077 * weight if FEMALE else 1)
+        width = radius * (0.923 + 0.077 * weight if FEMALE else 1 - 0.065 * weight)
         for i in range(32):
             a = i * pi / 16
             x = width * power(sin(a), 0.94)

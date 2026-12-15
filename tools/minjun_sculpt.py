@@ -144,7 +144,18 @@ def shape(xyz):
         depth += 1.7 * bell(x / 8) * bell((h + 34) / 12)
         height += 1.9 * bell((h + 68) / 8) * bell((a - 21) / 7) * fade(50, 85, d)
     else:
-        # Retain the mouth, nose and jaw of the original VALID actor.
+        # Taper below the cheekbone into the jaw angle. Keep the ear rim
+        # and centre of the face fixed, including the lids at full blink.
+        side = fade(19, 51, a) * fade(-16, -36, h)
+        cheek = bell((h + 54) / 28)
+        jaw = bell((h + 82) / 30)
+        width *= 1 - side * (0.048 * cheek + 0.096 * jaw) * fade(-38, 1, d)
+        depth -= 2.8 * cheek * bell((a - 42) / 19) * fade(13, 53, d) * fade(-16, -36, h)
+        # Give the chin a clear underside, easing back into the throat.
+        depth += 1.5 * bell((h + 98) / 12) * bell(x / 23) * fade(51, 74, d)
+        height += 4.1 * bell((h + 107) / 18) * fade(73, 45, d) * fade(-8, 19, d)
+        width *= 1 - 0.073 * fade(-71, -113, h) * fade(56, 19, d)
+        depth -= 3.4 * fade(-82, -113, h) * fade(65, 41, d) * fade(-5, 24, d)
         depth += 1.25 * bell((h + 14) / 6) * bell((a - 32) / 14) * fade(55, 75, d)
     return np.stack((width, depth, height), axis=1)
 
@@ -185,12 +196,16 @@ def blend_neck(skin, rim, xyz):
         for i, theta in zip(rim, angle):
             x, d, h = xyz[i]
             u = min(1, t)
-            r = (43 if FEMALE else 48) - 2 * sin(u * pi)
+            r = (43 if FEMALE else 45) - 2 * sin(u * pi)
             height = -140 - 6 * cos(theta) - 69 * max(0, t - 1)
+            # Match the shoulder ring at the nape and ease into the skull.
+            depth = (1 - u) * d + u * (-14 + 52 * cos(theta))
+            if not FEMALE:
+                depth += max(0, -cos(theta)) ** 2 * (14 * u * (1 - u) - 2.1 * u)
             row.append(
                 skin.add(
                     (1 - u) * x + u * r * sin(theta),
-                    (1 - u) * d + u * (-14 + 52 * cos(theta)),
+                    depth,
                     h + u * (height - h),
                     uv=(0.231, 0.24),
                     neck=0.35 + 0.65 * u,

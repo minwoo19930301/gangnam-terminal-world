@@ -21,7 +21,10 @@ const LOD_IN = [9, 24], LOD_HYST = 1.5;     // metres: full detail within 9 m, t
 // The viewer and the game must use the same GLB and skin UV layout, even
 // across a deployment while the previous face is still cached by the browser.
 export async function loadHeroFiles(url, key, textures) {
-  const asset = file => new URL(url + file + '?v=valid16', document.baseURI).href;
+  const asset = file => {
+    const revision = file.endsWith('.glb') || file === 'hero.json' ? 'valid17' : 'valid16';
+    return new URL(url + file + '?v=' + revision, document.baseURI).href;
+  };
   const man = await fetch(asset('hero.json')).then(r => r.ok ? r.json() : null).catch(() => null);
   const info = man?.[key]; if (!info) return null;
   // The four styles reuse shoes, hair and some skin maps. Resolve the
