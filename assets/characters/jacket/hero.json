@@ -21,15 +21,15 @@
     "total": 7950
    },
    {
-    "body": 707,
+    "body": 706,
     "eyes": 76,
     "hair": 1416,
     "shoes": 213,
     "cloth": 749,
-    "total": 3161
+    "total": 3160
    }
   ],
-  "bytes": 2548644,
+  "bytes": 2548576,
   "tex": {
    "body_albedo": "../minjun/minjun_skin.jpg",
    "body_normal": "../minjun/minjun_skin_normal.jpg",

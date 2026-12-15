@@ -12,13 +12,13 @@
     "total": 37762
    },
    {
-    "body": 2610,
+    "body": 2611,
     "eyes": 182,
     "brows": 228,
     "hair": 2676,
     "shoes": 656,
     "cloth": 1517,
-    "total": 7869
+    "total": 7870
    },
    {
     "body": 802,
@@ -29,7 +29,7 @@
     "total": 3102
    }
   ],
-  "bytes": 2623748,
+  "bytes": 2623996,
   "tex": {
    "body_albedo": "minjun_skin.jpg",
    "body_normal": "minjun_skin_normal.jpg",
