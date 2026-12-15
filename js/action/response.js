@@ -48,6 +48,7 @@ export function createResponse(options) {
   const health = document.getElementById('health');
   const down = document.getElementById('down-screen');
   const caption = down.querySelector('p'), duration = 3;
+  const noCars = [];
   let patrol, siren, checkpoint, elapsed = 0;
   function countdown() {
     const remaining = Math.max(0,duration-elapsed);
@@ -107,6 +108,7 @@ export function createResponse(options) {
       }
       return Math.min(1,elapsed/.68);
     },
+    get cars() { return patrol?.cars ?? noCars; },
     get car() { return patrol?.car; },
     get availableCar() { return patrol?.availableCar ?? null; },
     takeCar(v) { return patrol?.takeCar(v) ?? false; },
@@ -126,13 +128,17 @@ export function createResponse(options) {
         return;
       }
       if (!pos) { status.hidden = true; stopSiren(); return; }
-      const dx = pos.x - player.x, dz = pos.z - player.z, range = Math.hypot(dx,dz);
+      const dx = pos.x - player.x, dz = pos.z - player.z;
       const m = camera.matrixWorld.elements;
       const angle = Math.atan2(dx*m[0]+dz*m[2], -dx*m[8]-dz*m[10]);
       const approaching = patrol.state === 'approaching';
-      if (approaching && patrol.car && sound?.ctx && sound.sfx && !sound.muted && !document.hidden) {
+      // Backup can arrive while the HUD still tracks a pursuing officer.
+      const incoming = patrol.incoming;
+      if (incoming && sound?.ctx && sound.sfx && !sound.muted && !document.hidden) {
+        const x = incoming.x-player.x, z = incoming.z-player.z;
+        const range = Math.hypot(x,z);
         siren ??= startSiren(sound);
-        siren.update(range, Math.sin(angle));
+        siren.update(range, (x*m[0]+z*m[2])/(range||1));
       } else stopSiren();
       if (status.hidden) status.hidden = false;
       stamina.hidden = false;

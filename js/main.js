@@ -463,7 +463,7 @@ async function boot() {
   const coverRing = new Float32Array(8);
   const drive = (!SHOT || Q.has('drive')) && Q.get('drive') !== '0'
     ? createDriving({ THREE, scene, camera, phys, relief, player, osm, bounds: driveBounds, areaBox: AREA.box, areaId: AREA.id, parked: K._.parked, traffic, getResponse: () => response, carry: carCarry, notice: t => toast(t), audio: createEngineSound({ mixer: sound }), walkFov: camera.fov,
-      onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); if (e.tag === 'car' && e.ref !== response.car?.ref && !drive.cars.includes(e.ref)) traffic?.hit(e.ref); } })
+      onHit: e => { if (e.vehicle === drive?.car) sound?.hit(e.speed); if (e.tag === 'car' && !e.ref?.patrol && !drive.cars.includes(e.ref)) traffic?.hit(e.ref); } })
     : null;
   // (a touch's pointerdown is not a user activation in every browser: pointerup and touchend are, so a first tap starts it)
   if (sound) for (const type of ['keydown', 'pointerdown', 'pointerup', 'touchend']) addEventListener(type, () => sound.unlock(), true);
@@ -1117,7 +1117,7 @@ async function boot() {
       nearBoxes.push(b);
     }
     if (!drive?.active && !player.fly && Math.abs(player.y) < 1) { walkerBox.x = player.x; walkerBox.z = player.z; nearBoxes.push(walkerBox); }
-    if (response.car) nearBoxes.push(response.car);
+    nearBoxes.push(...response.cars);
     return near;
   }
   // the player's cars for the pedestrians to step out of the way of (fwd: -1 while reversing)
@@ -1130,7 +1130,7 @@ async function boot() {
       b.x = v.pos.x; b.z = v.pos.z; b.sh = Math.sin(v.heading); b.ch = Math.cos(v.heading); b.speed = Math.abs(v.speed); b.fwd = v.speed < -0.1 ? -1 : 1;
       pedCarList.push(b);
     }
-    if (response.car && Math.abs(player.y - response.car.ref.pos.y) < 2) pedCarList.push(response.car);
+    for (const b of response.cars) if (Math.abs(player.y - b.ref.pos.y) < 2) pedCarList.push(b);
     return pedCarList;
   }
   // Driving: only outdoor districts change (25 m past the edge, after 0.6 s), never into a building.

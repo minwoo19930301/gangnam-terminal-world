@@ -29,7 +29,7 @@ export function markCar(car) {
   const {group} = car;
   car.patrol = true;
   car.name = group.name = '순찰차';
-  let driver;
+  let driver, passenger;
   const paint = group.children[0];
   const label = canvasMap(512,128,g => {
     g.fillStyle = 'white';
@@ -82,13 +82,22 @@ export function markCar(car) {
     return {lens, halo, pool, tint};
   });
   const inv = new THREE.Quaternion();
-  car.patrolLights = (time,camera,seated=false) => {
+  car.patrolLights = (time,camera,seated=false,riding=false) => {
     paint.material.envMapIntensity = shared.envMapIntensity;
     if (camera && seated) {
       driver ??= createDriverFigure(THREE);
       if (!driver.mesh.parent) group.add(driver.mesh);
       driver.update(car,true,camera);
     } else if (driver?.mesh.parent) driver.mesh.removeFromParent();
+    if (camera && riding && car.seat) {
+      if (!passenger) {
+        passenger = createDriverFigure(THREE);
+        passenger.mesh.name = 'passenger';
+        passenger.vehicle = {group,seat:[-car.seat[0],car.seat[1],car.seat[2]]};
+      }
+      if (!passenger.mesh.parent) group.add(passenger.mesh);
+      passenger.update(passenger.vehicle,true,camera);
+    } else if (passenger?.mesh.parent) passenger.mesh.removeFromParent();
     for (let i=0;i<lights.length;i++) {
       const {lens, halo, pool, tint} = lights[i];
       const strength = .5+.48*Math.sin(2*Math.PI*1.65*time + i*Math.PI);
