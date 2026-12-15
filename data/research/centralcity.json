@@ -1,4 +1,10 @@
 {
+  "house_relevel_20261215": {
+    "source": "house_food_hall_walk_20261214.jaju(사진 279–281)와 계단 벽등(사진 1298), hos_plaza_entry_20261117.layout·height_fit, Round14 호남선–파미에 약한 단차 하강 기록, https://an-clinic.com/sub/AN-CLINIC/Contact-Us, https://biz.newdaily.co.kr/site/data/html/2024/08/28/2024082800166.html",
+    "evidence": "JAJU 쪽 로비에서 와인셀러로 오르는 검은 계단이 사진에 있다. 파미에 입구에는 따로 반층 계단이 있다고 기록돼 있다. 광장 쪽 입구와 두 번의 꺾임은 평평하다. 호남선 대합실에서 파미에 쪽으로는 약하게 내려간다. 그래서 실제 단차는 파미에·JAJU 쪽과 하우스 1F 사이에 있고, 하우스 1F는 센트럴시티 1F와 거의 같은 높이로 보인다. 호텔 로비는 하우스 2F이고 1M은 그 아래 중층이다.",
+    "model": "모델은 파미에를 센트럴시티 1F와 같은 0m로 둔다. 그래서 반층 계단의 높이 1.05m는 센트럴시티 1F 연결통로 가운데 관찰되지 않은 구간(입구 안쪽 2.4m 뒤 약 31m)에서 맞춘다. 이것은 근거가 아니라 모델의 타협이다. 하우스 1F는 1.05m, 1M은 4.5m, 전용 승강기 L층과 호텔 연결통로는 7m(호텔 로비 = 백화점 2F)다. 연결통로는 평평하고 동쪽 빈 공간을 합쳐 폭 약 4.9m가 됐다. 1M 오크 통로의 경사는 2.1m에서 0.9m로 줄었다. 1M에서 L로 가는 상행 에스컬레이터는 2.5m를 오른다.",
+    "estimate": "계단 높이와 단수는 실측하지 않았다. 사진은 계단 길이와 단수를 보여 주지 않는다. 벽등 세 개가 약 4m에 걸쳐 있어 실제 계단은 모델의 여섯 단(2.25m)보다 길 수 있다. 1.05m는 L층을 7m에 두고 1F에서 1M까지 3.45m(기존 1F 매장과 와인셀러 천장 높이)를 지킬 때 가능한 가장 큰 값(약 1.11m)에 가깝고, 기존 아래쪽 여섯 단을 그대로 쓴다. 더 낮추면 두 경사는 완만해지지만 1M에서 L로 가는 에스컬레이터가 가팔라진다. 1M 아래 7m 바닥 밑 여유는 2.36m다. 로비에서 1M으로 내려가는 하행 에스컬레이터는 자리가 부족해 만들지 않았다."
+  },
   "house_food_hall_walk_20261214": {
     "source": "사용자 현장 설명, 11월 7일 사진 277–292, 11월 22일 사진 1297–1309 및 1373–1423, 신세계 강남점 B1·1F·1M 안내도",
     "floor_guide": "https://www.shinsegae.com/store/floor.do?storeCd=SC00002",
@@ -12,7 +18,7 @@
     "atrium": "라운지 양옆에는 JAJU 진입부와 별도로 B1–1F, 1F–1M에 한 쌍씩 있다. 사진 285·287·290·1307·1308 및 1391–1416을 따라 아래에서 위를 볼 때 오른쪽 상행, 왼쪽 하행으로 구성했다. 키보 아츠아츠 카운터는 상행 승강장과 분리했다.",
     "exits": "B1은 스위트 파크와 JAJU 쪽으로 이어진다. 와인층은 JAJU 계단과 스타벅스 쪽 문, 1M은 순대실록·중화가정 앞 격자문에서 꺾이는 통로와 연결된다. 1M 신세계안피부과 인근 JW 유리문과 안쪽 상행은 사진 1386을 참고했다.",
     "model": "스위트 파크 접근부와 두 파이브가이즈 구획에 낮은 세 단을 두고 푸드홀의 비어 있던 주방 뒤 공간을 닫았다. 라운지에 B1, 1F, 1M이 보이도록 층별 난간 테두리와 목재 띠를 강조했다.",
-    "estimate": "파이브가이즈 층고 5.04m(기준 4.2m의 1.2배), 바닥 45cm와 푸드홀 48cm의 단차, 접근 계단 수, 영업 구역 경계, 에스컬레이터의 정확한 치수와 JW 상부 도착 지점은 실측하지 않았다. 1M 연결 복도는 기존 지도 양끝 높이 차 2.1m를 경사로 흡수한다. 스타벅스 쪽은 기존 두 문 사이 약 65m에 호텔 공간이 겹쳐 E키로 양방향 이동한다."
+    "estimate": "파이브가이즈 층고 5.04m(기준 4.2m의 1.2배), 바닥 45cm와 푸드홀 48cm의 단차, 접근 계단 수, 영업 구역 경계, 에스컬레이터의 정확한 치수와 JW 상부 도착 지점은 실측하지 않았다. 1M 연결 복도는 양끝 높이 차 0.9m를 완만한 경사로 흡수한다(house_relevel_20261215 전에는 2.1m). 스타벅스 쪽은 기존 두 문 사이 약 65m에 호텔 공간이 겹쳐 E키로 양방향 이동한다."
   },
   "sweetpark_hangwa_gangjeong_20261213": {
     "floor_plan": "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/12/10/yS6fDbYKOX8U.png",
@@ -167,7 +173,7 @@
     "entrance_view": "https://view.mk.co.kr/trip-food/article/184826/",
     "layout": "On the walk from Shake Shack past Woori Bank, the plaza entrance opens to the right of L’Occitane. The entrance photograph shows the shop to the left, lift to the right and a recessed glazed timber doorway ahead. The restaurant’s own walk shows a level approach then a left turn and a right turn toward the restaurant aisle. The Famille entrance has its own half-flight of stairs. The model uses one plaza store at the shared entrance.",
     "lift": "One through-car serves all three stops. Its 1F door faces the plaza; upper doors meet the existing 1M and 2F side landings. The narrow aisle along the 2F lift retains its indoor routing to the department-store landing.",
-    "height_fit": "The entrance and both observed turns are level. A 33.4 model metre grade farther along reconciles the independently registered plaza and House 1F floors (0 and 2.1 m); its length and slope are model estimates."
+    "height_fit": "The entrance and both observed turns are level. A 33.4 model metre grade farther along reconciles the plaza floor (0) with the House 1F (1.05 m since house_relevel_20261215, 2.1 m before); its length and slope are model estimates."
   },
   "hos_public_landings_20261117": {
     "guides": ["https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/03/10/8p0O5JDfiYV3.jpg", "https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/07/02/pU2GDKD9YgCz.jpg"],
@@ -455,7 +461,7 @@
     "floors_above": 2,
     "floors_below": 1,
     "height_m": 9,
-    "floor_height_m": "B1=-6m, 1F=0m, HOS 1M=3.6m, 터미널·파미에 2F=5m, R=9m. 파미에 1F 거리 조명 8.2m·지붕 하부 8.6m, 점포 내부 높이는 유형별 근사. 별도 원형관 2F=4.2m·지붕 정상 22.6m는 유지. 층고와 수직 정합은 실측이 아닌 모델 치수다.",
+    "floor_height_m": "B1=-6m, 1F=0m, HOS 1F=1.05m·1M=4.5m(house_relevel_20261215), 터미널·파미에 2F=5m, R=9m. 파미에 1F 거리 조명 8.2m·지붕 하부 8.6m, 점포 내부 높이는 유형별 근사. 별도 원형관 2F=4.2m·지붕 정상 22.6m는 유지. 층고와 수직 정합은 실측이 아닌 모델 치수다.",
     "round_pavilion": {
       "osm_id": 593858530,
       "floors_above": 2,
@@ -799,7 +805,7 @@
   ],
   "modeling": {
     "frame": "local s(남쪽, 서측 파사드 방향)/t(동쪽) 축. 스트립 s -22..151 · t 0..38.5, 남측 블록 s 151..204 · t -98..38",
-    "floors": "B1 -6m: 신세계·지하철 연결, 스위트파크·HOS 푸드홀·보이드 라운지. 1F 0m: 호남선 대합실·파미에·HOS 와인셀러/레스토랑과 B1 보이드 상부 코트. HOS 1M3.6m: 아트·카페. 터미널/파미에2F5m·R9m 및 원형관 층수 유지. HOS 상층은 서측 승차홈 앞마당과 충돌하는 잠정 등록이며 실측 미확정.",
+    "floors": "B1 -6m: 신세계·지하철 연결, 스위트파크·HOS 푸드홀·보이드 라운지. 1F 0m: 호남선 대합실·파미에·HOS 와인셀러/레스토랑과 B1 보이드 상부 코트. HOS 1F 와인셀러/레스토랑 바닥은 반층 위 1.05m, HOS 1M은 4.5m(house_relevel_20261215): 아트·카페. 터미널/파미에2F5m·R9m 및 원형관 층수 유지. HOS 상층은 서측 승차홈 앞마당과 충돌하는 잠정 등록이며 실측 미확정.",
     "bays": "번호별 붉은 아치 문틀·흰 숫자/푸른 LED·아날로그 시계는 cc_hall05/13/14 기준. 승차홈1/11/13 사진이 있으나 전체 연속 배치·간격·번호별 버스 배정은 미확인.",
     "station_band": "B1 남측 경계는 역 모듈의 7호선 B1 대합실(경로 (45,150)->(-45,186)->(-68,195)->(-88,220)->(-175,262), 폭 14 m)에서 7.6 m 이상 떨어지도록 잘라냄",
     "guesses": [

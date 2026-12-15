@@ -14,18 +14,18 @@ export const JUNCTIONS = [
   // ---- B1 (y = -6) underground network ----
   { id: 'J1', a: 'gotomall', b: 'shinsegae', y: LEVELS.B1, pa: [-70, -89], pb: [-70, -35], handoff: [-70, -86.6], width: 8, owner: 'shinsegae',
     note: 'GOTO south wall opening near x=-70 → corridor south (under 신반포로 sidewalk) → 신세계 B1 north wall (식품관 entrance).' },
-  { id: 'J2', a: 'gotomall', b: 'gyeongbu', y: LEVELS.B1, pa: [120, -159], pb: [120, -100], width: 8, owner: 'gyeongbu',
+  { id: 'J2', a: 'gotomall', b: 'gyeongbu', y: LEVELS.B1, pa: [120, -159], pb: [120, -100], handoff: [120, -157.2], width: 8, owner: 'gyeongbu',
     note: 'GOTO south wall opening near x=120 → corridor south → 경부선 터미널 B1 (다이소 강남고속터미널점 B1 is here).' },
   { id: 'J_GB_ST_WEST', a: 'gyeongbu', b: 'station', y: LEVELS.B1, pa: [34.96, 22.49], pb: [31.22, 23.91], width: 8, owner: 'none',
     note: '경부선 B1 서문(경부 W(0,88), v 84..92) ↔ 3호선 ENTER6 대합실 전실. 양쪽 바닥 -6, 평탄. pa = 경부 W(1.5,88), pb = W(-2.5,88): 문은 문턱 0.5 m 안쪽, 대합실 서쪽 끝벽까지 28 m 미만.' },
-  { id: 'J3', a: 'gotomall', b: 'centralcity', y: LEVELS.B1, pa: [-150, -57.5], pb: [-128, -5], width: 8, owner: 'centralcity',
+  { id: 'J3', a: 'gotomall', b: 'centralcity', y: LEVELS.B1, pa: [-150, -57.5], pb: [-128, -5], handoff: [-149.0, -55.0], width: 8, owner: 'centralcity',
     note: 'GOTO south wall opening near x=-150 → corridor → 센트럴시티 B1 (north tip of the complex).' },
   // ---- shared walls between adjacent buildings (openings both sides, no corridor) ----
   { id: 'J4', a: 'shinsegae', b: 'centralcity', y: 0, pa: [-88, 14], pb: [-96, 17], width: 8, owner: 'none',
     note: 'Retained unnumbered west-side 1F opening at (-91.73,15.53). The rotated plan has no numbered gate here; round20 moves the former B1 link to J_CC_9GATE.' },
   { id: 'J5', a: 'shinsegae', b: 'centralcity', y: 0, pa: [-46, 39], pb: [-44, 47], width: 6, owner: 'centralcity', alsoY: [3.6],
     note: 'Real 3GATE crosses the south wall at (-45.96,43.08), into the Central City corridor under JW. The 1M bridge is level at y3.6 above this connection (photos #479–481).' },
-  { id: 'J_CC_9GATE', a: 'shinsegae', b: 'centralcity', y: LEVELS.B1, pa: gate9MarketApproach, pb: sweetParkPoint(...gate9Plan), width: 6.5, owner: 'centralcity',
+  { id: 'J_CC_9GATE', a: 'shinsegae', b: 'centralcity', y: LEVELS.B1, pa: gate9MarketApproach, pb: sweetParkPoint(...gate9Plan), handoff: gate9MarketApproach, width: 6.5, owner: 'centralcity',
     note: 'The B1 food hall approach continues to the centre of the Sweet Park opening between the two wall ends on the November 25 customer guide.' },
   // The B1 café aisle continues from Nespresso and Pierre Marcolini to Sweet
   // Park. Both sides are already walkable; include its neighbouring tile set.
@@ -44,8 +44,8 @@ export const JUNCTIONS = [
     note: 'Retained unnumbered west-side 1F auxiliary connection at (-82.640,39.138), 신세계 local (u=0,v=68). No numbered gate appears here on the rotated plan. Real 3GATE is J5; B1 9GATE is J_CC_9GATE.' },
   { id: 'J9', a: 'centralcity', b: 'shinsegae', y: 7, pa: [-27.63, 89.62], pb: [-26.9235, 91.1825], width: 3.4, owner: 'none', streamOnly: true,
     note: '광장 상행기 → 신세계 2층 명품관.' },
-  { id: 'J_HOS_JW_LOBBY', authoredDoor: true, a: 'centralcity', b: 'jwmarriott', y: 7.52, pa: [3.083,105.601], pb: [2.724,104.668], width: 2, owner: 'centralcity',
-    note: '하우스 오브 신세계 전용 승강기 L층 ↔ JW 메리어트 로비 부티크 공용 통로. 아래층 매장과 분리된 모델 경사로 중간.' },
+  { id: 'J_HOS_JW_LOBBY', authoredDoor: true, a: 'centralcity', b: 'jwmarriott', y: 7, pa: [3.083,105.601], pb: [2.724,104.668], width: 2, owner: 'centralcity',
+    note: '하우스 오브 신세계 전용 승강기 L층 ↔ JW 메리어트 로비 부티크 공용 통로. 호텔 로비 높이의 평평한 홀 서쪽 2m. 아래 1M 오크 통로에 닿지 않게 좁게 둠.' },
   { id: 'J_SSG_JW_ARCADE', a: 'shinsegae', b: 'jwmarriott', y: 7, pa: [-0.205, 89.336], pb: [0.400, 90.925], width: 2.1, owner: 'jwmarriott',
     note: '신세계 2층 불가리 옆 통로 ↔ JW 메리어트 현관층 연결 갤러리.' },
   // The plaza also loads the neighboring hotel structure for its views.
@@ -64,7 +64,7 @@ export const JUNCTIONS = [
     note: '보행통로 끝 → 반포나들목 지하차도 → 반포한강공원.' },
   // ---- famille (round 20) ----
   { id: 'JF1', a: 'famille', b: 'centralcity', y: 0, pa: [20.033,148.919], pb: [18.517,145.002], width: 4, owner: 'famille',
-    note: '사진 #273 HOUSE OF SHINSEGAE 문 (19.6,147.8): 파미에 벽돌 홀 → 문 안 3 m 로비. 홀 바닥 y0; HOS 1F y+2.1 계단은 centralcity 소유.' },
+    note: '사진 #273 HOUSE OF SHINSEGAE 문 (19.6,147.8): 파미에 벽돌 홀 → 문 안 3 m 로비. 홀 바닥 y0; HOS 1F y+1.05 반층 계단은 centralcity 소유.' },
   { id: 'JF2', a: 'famille', b: 'centralcity', y: 0, pa: [-32.206,172.918], pb: [-37.794,175.082], width: 4.5, owner: 'famille',
     note: 'JW 남면 평행 v≈5 갤러리 이음 (-35,174). 동쪽은 famille, 서쪽은 centralcity. 11.5 m 볼트 갤러리 내 보행 중심선.' },
 ];

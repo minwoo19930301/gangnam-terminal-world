@@ -351,6 +351,13 @@ async function boot() {
     for (const [mid, v] of Object.entries(META)) {
       if (OUTDOOR.has(mid)) continue;
       const inArea = !OWNP && AREA.box && v.box && !(v.box[2] < AREA.box[0] - 150 || v.box[0] > AREA.box[2] + 150 || v.box[3] < AREA.box[1] - 150 || v.box[1] > AREA.box[3] + 150);
+      // Junctions first: where a link is also recorded as an entrance, the sign goes on the junction's door at the mouth.
+      if (OWNP && OWNP.has(mid)) for (const j of v.junctions || []) { // corridors to the next building
+        if (OWNP.has(j.other) || j.nx == null) continue;
+        const link = JUNCTIONS.find(link => link.id === j.id);
+        const width = link?.width || 7;
+        add(j.x, j.z, j.y, width, j.nx, j.nz, areaIdAt({ place: j.other }, j.x, j.y, j.z), `${META[j.other]?.name || j.other} 가기`, `${j.other}/${j.y < -1 ? 'B1' : '1F'}`,link?.authoredDoor);
+      }
       for (const e of v.entrances || []) {
         // Some same-floor connections are also recorded as street-level entrances.
         // Both sides already exist in the same scene, including when viewed outdoors.
@@ -362,12 +369,6 @@ async function boot() {
         } else if (!OWNP && inArea) { // outdoors: a door into this building (walking against n enters)
           add(e.x, e.z, e.y, e.w, -e.nx, -e.nz, areaIdAt({ place: mid }, 0, 0, 0), `${v.name} 들어가기`, `${mid}/1F`, e.authoredDoor);
         }
-      }
-      if (OWNP && OWNP.has(mid)) for (const j of v.junctions || []) { // corridors to the next building
-        if (OWNP.has(j.other) || j.nx == null) continue;
-        const link = JUNCTIONS.find(link => link.id === j.id);
-        const width = link?.width || 7;
-        add(j.x, j.z, j.y, width, j.nx, j.nz, areaIdAt({ place: j.other }, j.x, j.y, j.z), `${META[j.other]?.name || j.other} 가기`, `${j.other}/${j.y < -1 ? 'B1' : '1F'}`,link?.authoredDoor);
       }
     }
     // the visible door: thin glowing frame, a light curtain and a sign above (one sign per 18 m cluster of doors to the same place)
@@ -382,13 +383,13 @@ async function boot() {
       const bar = (bw, bh, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.06), frameMat); m.position.set(x, y, 0); g.add(m); };
       bar(0.07, h, -w / 2, h / 2); bar(0.07, h, w / 2, h / 2); bar(w, 0.07, 0, h);
       const c = new THREE.Mesh(new THREE.PlaneGeometry(w, h), curtainMat); c.position.y = h / 2; g.add(c);
-      if (!signed.some(s => s.label === p.label && Math.hypot(s.x - p.x, s.z - p.z) < 18)) {
+      if (!signed.some(s => s.label === p.label && Math.abs(s.y - p.y) < 2.5 && Math.hypot(s.x - p.x, s.z - p.z) < 18)) {
         signed.push(p);
         const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112; const cx = cv.getContext('2d');
         cx.fillStyle = 'rgba(16,40,70,0.88)'; cx.beginPath(); cx.roundRect ? cx.roundRect(4, 4, 504, 104, 22) : cx.rect(4, 4, 504, 104); cx.fill();
         cx.fillStyle = '#fff'; cx.font = `700 44px ${FONT}`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(p.label + ' ▸', 256, 58, 480);
         const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-        const sm = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, fog: false, forceSinglePass: true }));
+        const sm = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.7), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, forceSinglePass: true }));
         sm.position.set(0, h - 0.5, 0.45); g.add(sm); // inside the top of the frame, a little toward the side you approach from
       }
       g.renderOrder = 3; scene.add(g); p.mesh = g;

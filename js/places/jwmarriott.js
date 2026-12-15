@@ -898,8 +898,8 @@ export function build(K) {
     CROWD([29.3, 2.7, 32.4, 10.4], 7, 3, 303);
     // The shorter zone covers the corner, where its centre faces a flat panel.
     // Both indexed arrivals look down the open customer aisle toward the lift.
-    for(const [bounds,u,v,y] of [[[21.04,4.54,23.87,6.70],22.84,5.75,7],
-                                   [[21.80,6.60,23.87,14.79],22.84,10.7,7.26]]){
+    for(const [bounds,u,v,y] of [[[21.04,4.54,26.86,6.70],22.84,5.75,7],
+                                   [[21.80,6.60,26.86,14.79],24.35,10.7,7]]){
       const [x,z]=P(u,v);
       K.zone({name:'하우스 전용 승강기 연결통로',floor:'1F',sub:'호텔 로비 · 하우스 오브 신세계',
         poly:RECT(...bounds),y0:6.94,y1:10.97,priority:17,mapArrival:{x,z,y,yaw:R+Math.PI}});
@@ -3014,8 +3014,8 @@ export function build(K) {
     K.slab([[24.25,29.15],[27.05,29.15],[27.05,56.5],[24.25,56.5],[24.25,42],
       [25.12,41.4],[25.12,31],[24.25,30.2]].map(([u,v])=>P(u,v)),deck+3.46,soffit);
     registerRetailGallery(baseKit,P,RECT,R,deck);
-    // Below the 3F floor these partitions still close the House 1M side of the former ramp slot.
-    WL(24.25,3.00,24.25,29.25,7,deck-.3,{mat:passageMat});
+    // Below the 3F floor the House lift hall (centralcity, walnut east wall at JW u 26.83), the hall
+    // timber at u 27.30 and the partition below close the House side of the former ramp slot.
     WL(27.05,20.5,27.05,29.25,7,deck-.3,{mat:passageMat});
     // The elevated belts run forward over the lower retail gallery. The
     // bridge underside clears its ceiling, preserving both public routes.
