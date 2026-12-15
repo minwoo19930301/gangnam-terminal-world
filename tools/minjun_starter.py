@@ -31,15 +31,15 @@ def section(z):
         (1040, 146, 105, 6),
         (1125, 136, 96, 7),
         (1190, 139, 101, 7),
-        (1250, 148, 104, 9),
-        (1300, 158, 108, 11),
-        (1350, 167, 115, 13),
-        (1385, 177, 112, 14),
-        (1420, 182, 101, 13),
-        (1450, 181, 88, 12),
-        (1466, 165, 80, 12),
-        (1484, 134, 73, 11),
-        (1501, 95, 66, 10),
+        (1250, 151, 107, 9),
+        (1300, 162, 111, 11),
+        (1350, 173, 115, 13),
+        (1385, 182, 112, 14),
+        (1420, 188, 103, 13),
+        (1450, 187, 89, 12),
+        (1466, 176, 80, 12),
+        (1484, 133, 72, 11),
+        (1498, 91, 65, 12),
         (1515, 55, 55, 12),
         (1524, 38, 44, 11),
     ]
@@ -65,8 +65,13 @@ def chest(z, a):
             * bell((ax - 68) / 65)
         )
         d -= (3 if FEMALE else 6) * bell(x / 18) * bell((z - 1366) / 63)
-        d += 5 * bell((z - 1449 - 0.12 * ax) / 9) * bell((ax - 69) / 66)
-        d -= 4 * bell((z - 1467 - 0.10 * ax) / 17) * bell((ax - 74) / 45)
+        # The clavicles meet at the jugular notch. Hollow the fossa above
+        # each bone and round the pectoral immediately below it.
+        clavicle = z - 1444 - 0.13 * ax
+        d += (4.0 if FEMALE else 5.3) * bell(clavicle / 10) * bell((ax - 58) / 41)
+        d -= 4.0 * bell((clavicle - 17) / 15) * bell((ax - 60) / 39)
+        d -= 5.6 * bell(x / 17) * bell((z - 1456) / 24)
+        d += 4 * bell((ax - 65) / 45) * bell((z - 1404) / 39)
     else:
         d += 5 * bell((ax - 90) / 55) * bell((z - 1362) / 79)
         d -= 4 * bell(x / 17) * bell((z - 1310) / 128)
@@ -112,21 +117,28 @@ def join_neck(m, shoulders, neck):
     neck = neck[start:] + neck[:start]
     ring = shoulders
     for z, radius, depth, posterior, tilt, weight in (
-        (1485, 134, 73, 12, 1, 0.04),
-        (1499, 96, 66, 13, 3, 0.14),
-        (1505, 69, 60, 14, 6, 0.42),
-        (1511, 56, 56, 15, 8, 0.79),
+        (1484, 133, 72, 11, 1, 0.04),
+        (1495, 92, 65, 12, 4, 0.14),
+        (1503, 71, 61, 13, 7, 0.37),
+        (1510, 57, 58, 14, 9, 0.66),
+        (1516, 50, 56, 14, 10, 0.88),
     ):
         layer = []
-        width = radius * (0.923 if FEMALE else 1)
+        width = radius * (0.923 + 0.077 * weight if FEMALE else 1)
         for i in range(32):
             a = i * pi / 16
             x = width * power(sin(a), 0.94)
             y = posterior - depth * power(cos(a), 0.97)
             h = z - tilt * cos(a)
             if cos(a) > 0:
-                y -= 2.1 * bell((abs(x) - 27) / 9) - 1.8 * bell(x / 11)
-                h -= 2.8 * bell(x / 17) * (1 - weight)
+                # Fan the sternocleidomastoid towards the skull. Preserve
+                # the groove down the middle, softening it by the larynx.
+                tendon = abs(x) - 19 - 0.24 * (h - 1455)
+                y -= 4.6 * bell(tendon / 14) - 1.9 * bell(x / 15)
+                y += 4 * bell((abs(x) - 56) / 20) * bell((h - 1476) / 28)
+                h -= 4.5 * bell(x / 17) * (1 - weight)
+            else:
+                y += 3.0 * bell((abs(x) - 24) / 20) - 2.7 * bell(x / 14)
             layer.append(m.vertex((x, y, h), {"neck": weight, "spine3": 1 - weight}))
         m.loft([ring, layer])
         ring = layer
@@ -150,15 +162,24 @@ def torso_skin(m):
     m.side = 1
     # Leave an armhole in the thorax. The deltoid shares a single
     # closed contour with it so an arm swing cannot pull the skin apart.
-    levels = (1258, 1290, 1323, 1350, 1377, 1403, 1430, 1454, 1470)
+    levels = (1258, 1290, 1325, 1354, 1383, 1405, 1428, 1450, 1470)
     neck = [v for v in m.bm.verts if v.is_boundary and v.co.z < 1.54 and m.indices["neck"] in v[m.deform]]
     rings = {}
     for j, z in enumerate(levels):
         for i in range(32):
             if 1 < j < 8 and 5 < i % 16 < 11:
                 continue
-            x, y, _ = chest(z, i * pi / 16)
-            rings[j, i] = m.vertex((x, y, z), upper_weights(x, z))
+            # Refine the sample spacing on the sternum without changing
+            # the 26-point seam shared by each shoulder and upper arm.
+            a = (i if i < 16 else i - 32) * pi / 16
+            if abs(a) < 5 * pi / 16:
+                a *= 1 - 0.58 * (1 - abs(a) / (5 * pi / 16))
+            x, y, _ = chest(z, a)
+            h = z
+            if j == 7 and cos(a) > 0:
+                h = 1444 + 0.13 * abs(x) + 4 * bell((abs(x) - 73) / 24)
+                x, y, _ = chest(h, a)
+            rings[j, i] = m.vertex((x, y, h), upper_weights(x, h))
         if j:
             for i in range(32):
                 if 1 < j <= 8 and 5 <= i % 16 < 11:
@@ -180,20 +201,22 @@ def arm(m, n, wrist, seam):
     # Wrist to shoulder, including the styloid, extensor pad, olecranon,
     # the hollow in front of the elbow and a rounded deltoid over the cap.
     rows = [
-        (942, 225, 5, 25, 29, 0),
-        (988, 223, 11, 29, 34, 0),
-        (1045, 220, 19, 38, 43, 0),
-        (1087, 219, 22, 39, 44, 0),
-        (1130, 215, 26, 33, 36, 0),
-        (1154, 213, 25, 37, 37, 0),
-        (1183, 213, 22, 35, 40, 0),
-        (1242, 210, 20, 43, 52, 2),
-        (1284, 208, 19, 45, 54, 14),
-        (1321, 204, 19, 45, 56, 37),
-        (1348, 198, 18, 48, 63, 62),
-        (1367, 189, 17, 43, 68, 75),
-        (1378, 178, 14, 29, 66, 85),
-        (1380, 160, 14, 18, 65, 88),
+        (949, 225, 6, 24, 29, 0),
+        (992, 223, 11, 29, 34, 0),
+        (1041, 222, 16, 36, 42, 0),
+        (1076, 221, 21, 40, 45, 0),
+        (1101, 220, 24, 39, 43, 0),
+        (1133, 217, 26, 35, 36, 0),
+        (1154, 216, 24, 36, 38, 0),
+        (1185, 215, 21, 38, 41, 0),
+        (1234, 215, 17, 43, 51, 1),
+        (1279, 214, 16, 44, 54, 13),
+        (1320, 211, 16, 46, 54, 28),
+        (1349, 206, 15, 49, 64, 54),
+        (1367, 199, 15, 46, 70, 67),
+        (1376, 191, 15, 41, 71, 77),
+        (1382, 181, 14, 35, 70, 85),
+        (1383, 160, 14, 18, 65, 88),
     ]
     rings = []
     for z, c, y, w, d, tilt in reversed(rows):
@@ -201,15 +224,24 @@ def arm(m, n, wrist, seam):
         for k in range(len(wrist)):
             a = pi * (k / 16 if k <= 8 else (k - 8) / 10 + 0.5 if k <= 18 else (k - 18) / 16 + 1.5)
             a += (k * pi / 13 - a) * sat((z - 1087) / 275)
-            scale = 1 - (0.118 * sat((z - 934) / 92) if FEMALE else 0)
-            x = c - (7 * sat((z - 1140) / 247) if FEMALE else 0)
-            x += scale * (w * cos(a) - 2 * bell((z - 1329) / 18) * max(0, cos(a)))
+            scale = 1 - (0.158 * sat((z - 934) / 92) if FEMALE else 0)
+            x = c - (14 * sat((z - 1140) / 247) if FEMALE else 0)
+            # Offset the forearm extensor plane and sculpt a deltoid cap
+            # which tapers between biceps and triceps. Keep wrist and
+            # shoulder rings aligned with the armhole and hand seams.
+            h = z + tilt * cos(a)
+            extensor = bell((z - 1094) / 66) * bell((sin(a) - 0.42) / 0.56)
+            deltoid = bell((h - 1405) / 59) * max(0, cos(a))
+            insertion = bell((h - 1330 + 33 * cos(a)) / 24)
+            radius = w + 2 * extensor + 6 * deltoid - 2 * insertion
+            x += scale * radius * cos(a)
             depth = (
                 d + 4 * bell((z - 1250) / 44) * max(0, sin(a)) - 3 * bell((z - 1166) / 13) * max(0, sin(a))
             )
             depth += 5 * bell((z - 1154) / 13) * max(0, -sin(a))
+            depth += 4 * bell((z - 1253) / 62) * max(0, -sin(a))
+            depth -= 4 * insertion * max(0, sin(a))
             v = y - depth * scale * sin(a)
-            h = z + tilt * cos(a)
             t = sat((z - 1103) / 103)
             clav = 0.72 * sat((z - 1325) / 70)
             row.append(
@@ -242,14 +274,16 @@ def tank(pt, quad, cord, coords, skin, torso, tile, rib):
     def vertex(z, a, offset=0):
         x, y, h = chest(z, a)
         fold = (
-            5.3 * bell((z - 991 + 0.29 * x) / 17)
-            - 4.6 * bell((z - 1009 + 0.29 * x) / 12)
-            + 4.1 * bell((z - 1026 - 0.25 * x) / 15)
-            + 3 * bell((z - 1126 + 0.53 * abs(x)) / 18)
-            + 3.5 * bell((z - 1222 - 0.32 * abs(x)) / 21)
+            7.4 * bell((z - 984 + 0.25 * x) / 15)
+            - 5.2 * bell((z - 1004 + 0.24 * x) / 13)
+            + 6.9 * bell((z - 1028 - 0.22 * x) / 17)
+            + 5.2 * bell((z - 1132 + 0.48 * abs(x)) / 21)
+            + 4.4 * bell((z - 1222 - 0.32 * abs(x)) / 24)
+            + 4 * bell((z - 1299 - 0.22 * x) / 33) * bell((abs(x) - 117) / 30)
+            + 2.4 * sin(16 * a + z * 0.012) * bell((z - 1220) / 145)
         )
         ease = 8 + fold + 1.4 * sin(a * 9 + z * 0.008) * bell((z - 1181) / 134)
-        ease += 10 * bell((h - 1340) / 95) * abs(sin(a)) ** 4
+        ease += 6.0 * bell((h - 1340) / 95) * abs(sin(a)) ** 4
         w = upper_weights(x, z) if z >= 1290 else torso(z * 0.001)
         return pt(
             ((x + (ease + offset) * sin(a)) * 0.001, (y - (ease + offset) * cos(a)) * 0.001, h * 0.001), w
@@ -298,6 +332,9 @@ def tank(pt, quad, cord, coords, skin, torso, tile, rib):
                 (j + 1) / 26,
             )
     straps = {}
+    # Top panel edges already sit on the trapezius, so the binding
+    # over the shoulder and the one around the arm use the same cut.
+    shoulder = 0.86 if FEMALE else 0.93
     for front in (True, False):
         panels = []
         for j in range(12):
@@ -312,7 +349,9 @@ def tank(pt, quad, cord, coords, skin, torso, tile, rib):
                 t = j / 11
                 h = 1284 + ((1380 if front else 1422) - 1284) * t
                 h += (1468 - (1380 if front else 1422)) * t**1.6 * min(1, (abs(p) / 0.54) ** 2.3)
-                a = p * (pi / 2 - 0.66 * (1 - (1 - t) ** 1.9) ** 0.6)
+                # Ease the outside edge of the strap into the armhole.
+                a = p * (pi / 2 - (pi / 2 - shoulder) * (1 - (1 - t) ** 1.9) ** 0.6)
+                a -= p**5 * 0.116 * sin(t * pi) * (0.64 + t)
                 row.append(vertex(h, a if front else pi - a))
             panels.append(row)
         for j, (lo, hi) in enumerate(pairwise(panels)):
@@ -340,7 +379,7 @@ def tank(pt, quad, cord, coords, skin, torso, tile, rib):
                 x = a[0]
                 # Project every strap row onto the thorax, following its
                 # changing pitch instead of bridging the shoulder in air.
-                start = (0.6 + 0.1 * k) * (pi / 2 - 0.66)
+                start = (0.6 + 0.1 * k) * shoulder
                 angle = start + (pi - 2 * start) * t
                 lo, hi = 1468, 1518
                 for _ in range(12):
@@ -352,7 +391,7 @@ def tank(pt, quad, cord, coords, skin, torso, tile, rib):
                 y = (chest(lo, angle)[1] - 7 * cos(angle)) * 0.001
                 # Extra ease towards the outside edge follows the deltoid
                 # cap. Bind to the shoulder underneath, before the offset.
-                lift = (1.2 + 3.6 * (k / 4) ** 1.5) * sin(t * pi)
+                lift = (0.9 + 1.2 * (k / 4) ** 1.5) * sin(t * pi)
                 z = (lo + lift) * 0.001
                 row.append(pt((x, y, z), upper_weights(x * 1000, lo)))
             bridge.append(row)
@@ -370,3 +409,33 @@ def tank(pt, quad, cord, coords, skin, torso, tile, rib):
         for edge in (0, -1):
             path = [r[edge] for r in bridge]
             cord([coords[i] for i in path], 0.003, rib, [skin[i] for i in path], 4)
+
+
+def skin_tones(mesh, colors):
+    """Bake the recesses at the collar and the sun-exposed sides of both arms."""
+    for vert in mesh.vertices:
+        x, y, z = (value * 1000 for value in vert.co)
+        x = abs(x)
+        if z > 1560 or z < 935:
+            continue
+        front = sat((10 - y) / 40)
+        # Darken the two small hollows above and below each clavicle. The
+        # cloth hides these in the jacket, but both share the neck shading.
+        level = z - 1444 - 0.13 * x
+        hollow = (bell((level - 18) / 13) + 0.27 * bell((level + 17) / 10)) * bell((x - 57) / 46)
+        notch = bell(x / 16) * bell((z - 1458) / 19)
+        tendon = bell((x - 36 - 0.31 * (z - 1492)) / 11) * bell((z - 1499) / 39)
+        recess = front * (0.32 * hollow + 0.25 * notch + 0.12 * tendon)
+        recess += (1 - front) * 0.125 * bell(x / 15) * bell((z - 1475) / 54)
+        arm = sat((x - 129) / 40) * sat((z - 935) / 58)
+        joint = arm * bell((z - 1152) / 21)
+        recess += arm * (
+            0.21 * bell((x - 168) / 21) * bell((z - 1318) / 89)
+            + 0.13 * bell((z - 1334 + 0.6 * (x - 207)) / 22)
+            + 0.12 * bell((y - 12) / 20) * bell((z - 1240) / 85)
+        )
+        colors[vert.index, :3] *= (
+            1 - 0.82 * recess - 0.04 * joint,
+            1 - recess - 0.08 * joint - 0.025 * arm,
+            1 - recess - 0.09 * joint - 0.04 * arm,
+        )

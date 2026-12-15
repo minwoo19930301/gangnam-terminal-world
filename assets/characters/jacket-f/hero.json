@@ -2,36 +2,36 @@
  "minjun": {
   "lod": [
    {
-    "body": 20611,
-    "eyes": 880,
-    "brows": 180,
-    "lashes": 144,
-    "hair": 6408,
+    "body": 17814,
+    "eyes": 760,
+    "brows": 228,
+    "lashes": 88,
+    "hair": 7128,
     "shoes": 3288,
     "cloth": 6826,
-    "total": 38337
+    "total": 36132
    },
    {
-    "body": 2679,
-    "eyes": 210,
-    "brows": 180,
-    "hair": 2178,
+    "body": 2314,
+    "eyes": 182,
+    "brows": 228,
+    "hair": 2423,
     "shoes": 656,
     "cloth": 1910,
-    "total": 7813
+    "total": 7713
    },
    {
-    "body": 823,
-    "eyes": 88,
-    "hair": 1153,
+    "body": 711,
+    "eyes": 76,
+    "hair": 1282,
     "shoes": 213,
     "cloth": 750,
-    "total": 3027
+    "total": 3032
    }
   ],
-  "bytes": 2485100,
+  "bytes": 2422312,
   "tex": {
-   "body_albedo": "../minjun/minjun_skin.jpg",
+   "body_albedo": "../basic-f/minjun_skin.jpg",
    "body_normal": "../minjun/minjun_skin_normal.jpg",
    "body_rough": "../minjun/minjun_skin_orm.jpg",
    "hair": "../minjun/minjun_hair.png",
@@ -44,25 +44,25 @@
    "shoes_albedo": "../minjun/minjun_shoes_albedo.jpg",
    "shoes_orm": "../minjun/minjun_shoes_orm.jpg"
   },
-  "eye_r": 0.0132,
+  "eye_r": 0.01478,
   "eyes": [
    [
-    0.0315,
-    1.662,
-    0.06506
+    0.02961,
+    1.66248,
+    0.06727
    ],
    [
-    -0.0315,
-    1.662,
-    0.06506
+    -0.02961,
+    1.66248,
+    0.06727
    ]
   ],
   "built": {
    "source": "minjun_sculpt, minjun_hair, minjun_limbs, hero_tailoring",
-   "head_vertices": 7856,
-   "anatomy": "CC0 MakeHuman MPFB sections",
-   "blink_body_verts": 632,
-   "blink_lashes_verts": 102,
+   "head_vertices": 6459,
+   "anatomy": "VALID Asian_F_1_Casual \u00b7 Tiffany Do \u00b7 MIT",
+   "blink_body_verts": 535,
+   "blink_lashes_verts": 72,
    "style": "jacket-f"
   }
  }

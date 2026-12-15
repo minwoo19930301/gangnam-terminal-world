@@ -23,7 +23,7 @@
 
 `js/seoul-wardrobe.js`에 모델별로 다섯 가지 색 조합을 지정합니다. 배낭과 쇼핑백은 `js/people-carry.js`에서 만들어 인물 메시와 한 번에 그립니다. 손이 움직일 때 쇼핑백은 손잡이를 중심으로 약하게 기울어집니다. 유니폼 색을 지정한 직원과 좌석에 앉은 손님에게는 소지품이 표시되지 않습니다. 좌석에는 바지 차림을 배치하고 손을 허벅지 쪽으로 내립니다. 운전자도 지호 모델을 사용하며, 운전 자세는 기존 동작을 유지합니다.
 
-[편집용 Blender 원본](seoul-midseason.blend)은 게임에 쓰이는 여섯 명의 근거리·원거리 메시와 22개 가중치 그룹을 담습니다. Blender 5.2.2에서 [MPFB 2.0.18 및 시스템 자산](../../../tools/HERO.md)을 설치한 뒤 아래 두 단계를 실행합니다. 첫 단계는 여섯 명의 얼굴과 체형, 옷, 공용 텍스처를 만들고 모델별 눈높이를 `street-people.json`의 `eyeY`에 기록합니다. 기존 인물 파일 없이도 실행할 수 있습니다. 두 단계 모두 `COMMUTER_OUT`으로 별도 출력 폴더를 지정할 수 있습니다.
+[편집용 Blender 원본](seoul-midseason.blend)은 게임에 쓰이는 여섯 명의 근거리·원거리 메시와 22개 가중치 그룹을 담습니다. Blender 5.2.2에서 [MPFB 2.0.18 및 시스템 자산](../../../tools/HERO.md#보행자-제작용-mpfb-준비)을 설치한 뒤 아래 두 단계를 실행합니다. 첫 단계는 여섯 명의 얼굴과 체형, 옷, 공용 텍스처를 만들고 모델별 눈높이를 `street-people.json`의 `eyeY`에 기록합니다. 기존 인물 파일 없이도 실행할 수 있습니다. 두 단계 모두 `COMMUTER_OUT`으로 별도 출력 폴더를 지정할 수 있습니다.
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tools/blender_banpo_commuters.py

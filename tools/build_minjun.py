@@ -1,5 +1,5 @@
 """Build one player style in Blender. Run python3 tools/build_cast.py to fit
-the MakeHuman sections first and publish all playable styles together."""
+the VALID heads first and publish all playable styles together."""
 
 import json
 import math
@@ -28,7 +28,7 @@ from hero_tailoring import material_maps, outfit
 from minjun_hair import style_hair
 from minjun_limbs import hands, shoes
 from minjun_rig import B2G, G2B, game_bones
-from minjun_sculpt import Part, head, FIELD
+from minjun_sculpt import Part, head, skin_map, FEMALE
 
 
 def save_px(a, path, fmt="JPEG", quality=88):
@@ -63,8 +63,7 @@ def make_textures(d):
         pixels[..., :3] = value
         return pixels
 
-    # Skin colour is uniform across the atlas. The mesh itself carries
-    # the vascular tones. No image of a face is loaded or projected.
+    # Reserve the lower strip for the arms, chest, hands and nails.
     v, u = np.mgrid[:1024, :1024] / 1024
     pore = rng.normal(0, 1, u.shape).astype("f")
     noise = pore * 0.008
@@ -80,6 +79,7 @@ def make_textures(d):
         )
     color = rgba(np.array([0.866, 0.695, 0.591]) + noise[..., None])
     color[(u < 0.18) & (v < 0.18), :3] = (0.88, 0.687, 0.628)
+    skin_map(color)
     save("body_albedo", "skin", color)
     dy, dx = np.gradient(pore)
     save(
@@ -380,6 +380,9 @@ def build():
         colors = np.ones((len(mesh.vertices), 4), np.float32)
         if key == "body":
             colors[: len(skin.tint), :3] = skin.tint
+            from minjun_starter import skin_tones
+
+            skin_tones(me, colors)
             # Ray-cast to the undercoat and strands. Smooth the occlusion
             # over adjacent loops to avoid a hard edge at the hairline.
             from mathutils.bvhtree import BVHTree
@@ -410,8 +413,7 @@ def build():
         "source": "minjun_sculpt, minjun_hair, minjun_limbs, hero_tailoring",
         "head_vertices": len(skin.p),
     }
-    if FIELD is not None:
-        report["anatomy"] = "CC0 MakeHuman MPFB sections"
+    report["anatomy"] = "VALID Asian_" + ("F" if FEMALE else "M") + "_1_Casual · Tiffany Do · MIT"
     return ro, objs, closed, report
 
 
@@ -458,7 +460,7 @@ def export(ro, objs, closed, report, tex):
     for sgn in (1, -1):
         e = co[co[:, 0] * sgn > 0]
         c = (e.min(0) + e.max(0)) / 2
-        eyes.append((c, 0.0132))
+        eyes.append((c, 0.01478 if FEMALE else 0.0132))
     glb = os.path.join(OUT, KEY + ".glb")
     bpy.ops.object.select_all(action="DESELECT")
     ro.select_set(True)
