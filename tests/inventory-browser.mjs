@@ -70,6 +70,26 @@ try {
   for (const slot of ['jacket','makeup','necklace']) {
     await action('inv-next');
     await selected();
+    assert.equal(await get('inv-try').getAttribute('aria-pressed'),'true');
+    assert.equal((await look())[slot],false, 'Trying on a purchase must not equip it.');
+    const canvas = get('inv-stage').locator('canvas');
+    assert.equal(await canvas.count(),1);
+    if (slot === 'jacket') {
+      const preview = await canvas.screenshot();
+      await page.locator('#inv-modes [data-show=current]').click(); await selected();
+      assert.ok(!(await canvas.screenshot()).equals(preview),'The fitting room should show the new outfit.');
+      await page.locator('#inv-modes [data-show=product]').click(); await selected();
+      assert.equal(await get('inv-stage').getAttribute('data-avatar'),'false');
+      await action('inv-try'); await selected();
+    }
+    if (slot === 'makeup') {
+      assert.equal(await page.locator('#inv-camera [data-frame=face]').getAttribute('aria-pressed'),'true');
+      await shot('lip-preview');
+      await action('inv-male'); await selected();
+      assert.equal(await get('inv-try').getAttribute('aria-pressed'),'true');
+      assert.equal((await look()).makeup,false);
+      await action('inv-female'); await selected();
+    }
     await action('inv-wear');
     assert.equal((await look())[slot],true);
     await selected();
@@ -136,10 +156,76 @@ try {
   assert.equal((await bag()).coins,original.coins + 15);
   await page.setViewportSize({width:390,height:844});
   await inventory(); await selected();
+  assert.equal(await page.locator('#inv-modes [data-show=current]').getAttribute('aria-pressed'),'true');
+  assert.equal(await get('inv-try').isVisible(),true, 'Recovered necklace must not be worn on reopen.');
   await shot('wardrobe-mobile');
   assert.equal(await get('settings').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+  await page.keyboard.press('Escape');
+
+  // A second trip layers clothes, jewellery and base cosmetics over the
+  // original jacket and lipstick. Removing base cosmetics keeps the lipstick.
+  const purchases = await page.evaluate(async () => {
+    const {findMerchant,gotoDirectoryEntries} = await import('/js/shopping/catalog.js');
+    const {buyItem,slotOf} = await import('/js/shopping/wallet.js');
+    const items = [];
+    for (const [name,floor,slot] of [
+      ['SK-Ⅱ','1F','complexion'], ['로로피아나','2F','shoes'], ['CFCL','3F','bottom'],
+      ['스톤헨지','1M','bracelet'], ['까르띠에','2F','watch'], ['스피넬리킬콜린','1F','earrings'],
+      ['레이벤 선글라스','1F','glasses'], ['헬렌카민스키','2F','hat'], ['메시카','1F','ring'],
+      ['아크네스튜디오','3F','scarf'],
+    ]) {
+      const item = findMerchant(name,'shinsegae',floor).items.find(line => slotOf(line) === slot);
+      if (!item || !(await buyItem(name,item,{place:'shinsegae',floor})).paid) throw new Error('Missing purchase '+slot);
+      items.push({slot,name:item.name});
+    }
+    const clip = gotoDirectoryEntries().find(entry => entry.units.includes('A-015'));
+    const hairclip = clip.merchant.items.find(item => item.shape === 'hairclip');
+    if (!(await buyItem(clip.name,hairclip,{place:'gotomall',floor:'B1',unit:'A-015'})).paid) throw new Error('Missing hairclip');
+    items.push({slot:'hairclip',name:hairclip.name});
+    return items;
+  });
+  const balance = (await bag()).coins;
+  await inventory(); await selected();
+  const category = async id => {
+    await page.locator('#inv-filters [data-filter='+id+']').click();
+    await selected();
+  };
+  await category('beauty');
+  assert.equal(await get('inv-strip').locator('button').count(),2);
+  for (const {slot,name} of purchases) {
+    if (slot === 'shoes') await category('clothes');
+    if (slot === 'bracelet') await category('jewels');
+    await get('inv-strip').locator('button').filter({hasText:name}).first().click();
+    await selected();
+    assert.equal((await look())[slot],false);
+    await action('inv-wear'); await selected();
+    assert.equal((await look())[slot],true);
+    if (['ring','scarf','hairclip'].includes(slot)) await shot(slot+'-mobile');
+    assert.equal((await look()).makeup,true);
+  }
+  assert.equal(await get('inv-stage').locator('canvas').count(),1);
+  assert.equal(await get('settings').evaluate(e=>e.scrollWidth<=e.clientWidth),true);
+  // Jump out of the current filter through the equipped clothing row.
+  await get('inv-look').getByText('상의',{exact:true}).click(); await selected();
+  assert.match(await get('inv-name').innerText(),/재킷/);
+  assert.equal(await get('inv-wear').getAttribute('aria-pressed'),'true');
+  await get('inv-look').getByText('베이스',{exact:true}).click(); await selected();
+  await action('inv-wear'); await selected();
+  assert.equal((await look()).complexion,false);
+  assert.equal((await look()).makeup,true);
+  await action('inv-wear'); await selected();
+  assert.equal((await bag()).coins,balance);
+  await page.setViewportSize({width:1150,height:790});
+  await shot('makeup');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>__world.character.avatar?.state.look?.ring);
+  const current = await look();
+  await page.reload(); await ready();
+  await page.waitForFunction(()=>__world.character.avatar?.state.look?.ring);
+  assert.deepEqual(await look(),current);
+  for (const {slot} of purchases) assert.equal(current[slot],true);
   assert.deepEqual(errors,[]);
-  console.log('OK: catalog, two avatars, three equipment slots, placement, persistence, street pickup, concurrent recovery, narrow inventory');
+  console.log('OK: catalog, two avatars, preview, 14 equipment slots, filters, placement, persistence, pickup, concurrent recovery, mobile');
 } finally {
   await browser.close();
   await new Promise(r=>server.close(r));

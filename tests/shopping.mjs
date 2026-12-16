@@ -72,6 +72,8 @@ try {
   assert.match(await page.locator('#shop-product').textContent(), /베이글/);
   const start = await page.locator('#shop-balance').textContent();
   assert.match(start, /1,000/);
+  assert.equal(await page.locator('#shop-fit').isVisible(),false);
+  assert.equal(await page.locator('#shop-wear').isVisible(),false);
   await photo('fourb');
   await page.keyboard.press('Digit2');
   assert.match(await page.locator('#shop-product').textContent(), /샌드위치/);
@@ -134,6 +136,41 @@ try {
   assert.match(await page.locator('#shop-product').textContent(), /버뮤다팬츠/);
   assert.match(await page.locator('#shop-floor').textContent(), /C-016.*방문기/);
   await photo('gotomall-bermudas');
+  // Trying on a real store item uses the player without changing the wallet.
+  // Charge once on purchase. On a return visit both actions must be free.
+  const wardrobe = () => page.evaluate(async () => {
+    const { readBag, getLook } = await import('/js/shopping/wallet.js');
+    const { coins, items } = await readBag();
+    return {coins, count:items.find(row => row.unit === 'C-016' && row.shape === 'bermudas')?.count ?? 0,
+      bottom:getLook().bottomShape};
+  });
+  const fittingReady = () => page.waitForFunction(() => !document.getElementById('model-status').textContent);
+  const wear = page.locator('#shop-wear'), fit = page.locator('#shop-fit');
+  const product = page.locator('#product-stage canvas');
+  const before = await wardrobe();
+  const price = parseInt(await page.locator('#shop-buy').textContent(),10);
+  const flat = await product.screenshot();
+  await fit.click(); await fittingReady();
+  assert.equal(await fit.getAttribute('aria-pressed'),'true');
+  assert.ok(!(await product.screenshot()).equals(flat),'Mirror must replace the individual product view.');
+  assert.deepEqual(await wardrobe(),before);
+  await photo('gotomall-try');
+  const apply = async label => {
+    assert.equal(await wear.textContent(),label);
+    await wear.click();
+    await page.waitForFunction(previous => document.getElementById('shop-wear').textContent !== previous, label);
+    await fittingReady();
+  };
+  await apply('구매 후 착용');
+  const paid = { coins:before.coins-price, count:1, bottom:'bermudas' };
+  assert.deepEqual(await wardrobe(),paid);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#shop[open]', {state:'detached'});
+  await shop('이쁘다');
+  await apply('착용 해제');
+  assert.deepEqual(await wardrobe(),{...paid,bottom:undefined});
+  await apply('보유 상품 착용');
+  assert.deepEqual(await wardrobe(),paid);
   await page.keyboard.press('Escape');
   await page.waitForSelector('#shop[open]', {state:'detached'});
   const unit = await page.evaluate(() => {
@@ -231,5 +268,5 @@ try {
   await phone.waitForSelector('#shop[open]', {state:'detached'});
   await mobile.close();
   assert.deepEqual(errors, []);
-  console.log('Shopping passed: FOURB, Agra, Leica, Gotomall numbered shop, Banpo dining, Gatten Sushi and Supermonster. Bag persistence, concurrent purchases and touch checkout passed.');
+  console.log('Shopping passed: FOURB, Agra, Leica, Gotomall fitting and rewear, Banpo dining, Gatten Sushi and Supermonster. Bag persistence, concurrent purchases and touch checkout passed.');
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }

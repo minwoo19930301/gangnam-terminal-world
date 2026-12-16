@@ -21,15 +21,15 @@
     "total": 7713
    },
    {
-    "body": 711,
+    "body": 712,
     "eyes": 76,
-    "hair": 1282,
+    "hair": 1283,
     "shoes": 213,
-    "cloth": 750,
-    "total": 3032
+    "cloth": 749,
+    "total": 3033
    }
   ],
-  "bytes": 2422312,
+  "bytes": 2421600,
   "tex": {
    "body_albedo": "../basic-f/minjun_skin.jpg",
    "body_normal": "../minjun/minjun_skin_normal.jpg",
@@ -58,7 +58,7 @@
    ]
   ],
   "built": {
-   "source": "minjun_sculpt, minjun_hair, minjun_limbs, hero_tailoring",
+   "source": "jiwon.blend",
    "head_vertices": 6459,
    "anatomy": "VALID Asian_F_1_Casual \u00b7 Tiffany Do \u00b7 MIT",
    "blink_body_verts": 535,

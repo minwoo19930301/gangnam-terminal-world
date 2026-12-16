@@ -45,11 +45,16 @@ export async function productModel(item) {
   return { model, bounds, longest:Math.max(size.x,size.y,size.z) };
 }
 
-// Render on selection, rotation or resize. Browsing a shop adds no permanent animation loop.
+// The shop and bag are mutually exclusive dialogs. Move one canvas between
+// them so the fitting room's textures only need one upload to the GPU.
+let sharedRenderer;
 export function createProductView(host) {
-  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0, 0);
+  if (!sharedRenderer) {
+    sharedRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    sharedRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    sharedRenderer.setClearColor(0, 0);
+  }
+  const renderer = sharedRenderer, canvas = renderer.domElement;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(33, 1, .01, 20);
   camera.position.set(1.2, .82, 2.1);
@@ -62,27 +67,42 @@ export function createProductView(host) {
   const fill = new THREE.DirectionalLight(0xe5f2ff, 1.2);
   fill.position.set(3, 2, -3);
   scene.add(fill);
-  host.prepend(renderer.domElement);
-  let version = 0, dragging = null;
+  let version = 0, dragging = null, preview = null;
+  const size = new THREE.Vector2();
   function draw() {
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
+    if (canvas.parentNode !== host) host.prepend(canvas);
+    renderer.getSize(size);
+    if (w !== size.x || h !== size.y) renderer.setSize(w, h, false);
+    if (preview) return preview.draw(renderer, w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.render(scene, camera);
   }
   new ResizeObserver(draw).observe(host);
-  const canvas = renderer.domElement;
-  canvas.addEventListener('pointerdown', e => { dragging = e.clientX; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => {
+  host.addEventListener('pointerdown', e => {
+    if (e.target !== canvas) return;
+    dragging = e.clientX;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  host.addEventListener('pointermove', e => {
     if (dragging === null) return;
-    stage.rotation.y += (e.clientX - dragging) * .014;
+    const delta = (e.clientX - dragging) * .014;
+    if (preview) preview.rotate(delta);
+    else stage.rotation.y += delta;
     dragging = e.clientX;
     draw();
   });
-  canvas.addEventListener('lostpointercapture', () => { dragging = null; });
-  function clear() { version++; stage.clear(); draw(); }
+  host.addEventListener('lostpointercapture', () => { dragging = null; });
+  function present(room = null) {
+    version++;
+    dragging = null;
+    stage.clear();
+    preview = room;
+    draw();
+  }
+  function clear() { present(); }
   async function show(item) {
     clear();
     const ticket = version;
@@ -97,5 +117,5 @@ export function createProductView(host) {
     stage.add(fit);
     draw();
   }
-  return { show, clear };
+  return { show, clear, present, draw };
 }

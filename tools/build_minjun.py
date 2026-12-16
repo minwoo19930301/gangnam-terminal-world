@@ -28,7 +28,8 @@ from hero_tailoring import material_maps, outfit
 from minjun_hair import style_hair
 from minjun_limbs import hands, shoes
 from minjun_rig import B2G, G2B, game_bones
-from minjun_sculpt import Part, head, skin_map, FEMALE
+from minjun_sculpt import Part, head, skin_map
+from minjun_starter import BASIC, FEMALE
 
 
 def save_px(a, path, fmt="JPEG", quality=88):
@@ -330,6 +331,82 @@ def fabric_light(me):
         colors.data[v.index].color = (value, value, value, 1.0)
 
 
+def apply_sculpt(path, objs, closed, head_count, scalp_end, denim_count):
+    """Transfer edits before calculating visibility and simplifying the mesh.
+
+    The editable Blender models are the sleeveless variants. A jacket has a
+    separate collar, covered arms, and the same head, hands and trousers.
+    """
+    with bpy.data.libraries.load(path) as (_, data):
+        data.meshes = [obj.data.name for obj in objs.values()]
+    meshes = dict(zip(objs, data.meshes, strict=True))
+    for name, mesh in meshes.items():
+        if mesh is None:
+            raise ValueError(f"{path}: missing {KEY}_{name}")
+
+    def vertices(mesh):
+        return np.array([v.co for v in mesh.vertices], np.float32)
+
+    # The common hand topology ends at the wrist. Use the unedited
+    # weights to match that boundary even after sculpting the wrist higher.
+    def hand_mask(mesh):
+        weighted = np.array([any(g.group in hand_groups for g in v.groups) for v in mesh.vertices])
+        # Include the adjacent wrist ring weighted entirely to the forearm.
+        mask = weighted.copy()
+        for edge in mesh.edges:
+            i, j = edge.vertices
+            if weighted[i] or weighted[j]:
+                mask[i] = mask[j] = True
+        return mask
+
+    if not BASIC:
+        hand_groups = {
+            g.index for g in objs["body"].vertex_groups
+            if g.name.startswith(("hand", "fL", "fR", "tL", "tR"))
+        }
+        sleeve = hand_mask(objs["body"].data)
+        bare = hand_mask(meshes["body"])
+
+    def transfer(part, target, source):
+        if BASIC or part not in ("body", "cloth"):
+            if source.shape != target.shape:
+                raise ValueError(f"{path}: incompatible {part} topology")
+            target[:] = source
+        elif part == "body":
+            target[:head_count] = source[:head_count]
+            target[sleeve] = source[bare]
+        else:
+            target[-denim_count:] = source[-denim_count:]
+
+    # The jacket hair pattern has extra clearance over its lapels. Keep the
+    # edited strands and add only the displacement introduced by the coat.
+    if not BASIC and FEMALE:
+        hair = objs["hair"]
+        base = hair.copy()
+        base.data = hair.data.copy()
+        style_hair(base, scalp_end, basic=True)
+        drape = vertices(hair.data) - vertices(base.data)
+        bpy.data.objects.remove(base, do_unlink=True)
+
+    for part, obj in objs.items():
+        source = meshes[part]
+        target = vertices(obj.data)
+        edited = vertices(source)
+        if part == "eyes":
+            iris_scale = np.ptp(edited[:, 2]) / np.ptp(target[:, 2])
+        if part == "hair" and not BASIC and FEMALE:
+            edited += drape
+        if part in closed:
+            key = source.shape_keys.key_blocks["blink"]
+            shut = np.array([v.co for v in key.data], np.float32)
+            transfer(part, closed[part], shut)
+        transfer(part, target, edited)
+        obj.data.vertices.foreach_set("co", target.ravel())
+        obj.data.update()
+    bpy.ops.outliner.orphans_purge(do_recursive=True)
+    return float(iris_scale)
+
+
 def build():
     # a clean scene with the game's skeleton
     for o in list(bpy.data.objects):
@@ -357,7 +434,7 @@ def build():
         for bone in names:
             obj.vertex_groups.new(name=bone)
         objs[name] = obj
-    objs["cloth"] = outfit(KEY, names)
+    objs["cloth"], denim_count = outfit(KEY, names)
     skin, lashes, brows, globes = Part(), Part(), Part(), Part()
     head(skin, lashes, brows, globes)
     closed = {"body": skin.write(objs["body"]), "lashes": lashes.write(objs["lashes"])}
@@ -371,6 +448,9 @@ def build():
     assert np.allclose(xyz[: len(skin.p)], skin.p)
     xyz[: len(skin.p)] = closed["body"]
     closed["body"] = xyz
+    iris_scale = 1.0
+    if arg("sculpt"):
+        iris_scale = apply_sculpt(arg("sculpt"), objs, closed, skin.portrait_end, skin.scalp_end, denim_count)
     for ob in objs.values():
         for f in ob.data.polygons:
             f.use_smooth = True
@@ -414,10 +494,12 @@ def build():
         "head_vertices": len(skin.p),
     }
     report["anatomy"] = "VALID Asian_" + ("F" if FEMALE else "M") + "_1_Casual · Tiffany Do · MIT"
-    return ro, objs, closed, report
+    if arg("sculpt"):
+        report["source"] = os.path.basename(arg("sculpt"))
+    return ro, objs, closed, report, iris_scale
 
 
-def export(ro, objs, closed, report, tex):
+def export(ro, objs, closed, report, tex, iris_scale):
     sc = bpy.context.scene
     # levels of detail
     lods = {0: dict(objs)}
@@ -460,7 +542,7 @@ def export(ro, objs, closed, report, tex):
     for sgn in (1, -1):
         e = co[co[:, 0] * sgn > 0]
         c = (e.min(0) + e.max(0)) / 2
-        eyes.append((c, 0.01478 if FEMALE else 0.0132))
+        eyes.append((c, iris_scale * (0.01478 if FEMALE else 0.0132)))
     glb = os.path.join(OUT, KEY + ".glb")
     bpy.ops.object.select_all(action="DESELECT")
     ro.select_set(True)
@@ -508,13 +590,13 @@ if STAGE == "tex":
     print("TEX", make_textures(OUT))
 
 if STAGE in ("build", "mesh", "face"):
-    ro, objs, closed, report = build()
+    ro, objs, closed, report, iris_scale = build()
     if STAGE == "mesh":
         with open(os.path.join(OUT, "hero.json")) as manifest:
             tex = {k: os.path.join(OUT, v) for k, v in json.load(manifest)[KEY]["tex"].items()}
     else:
         tex = make_textures(OUT)
-    info = export(ro, objs, closed, report, tex)
+    info = export(ro, objs, closed, report, tex, iris_scale)
     print("INFO", json.dumps(info))
     if STAGE == "face" or arg("blend"):
         for ob in bpy.context.scene.objects:

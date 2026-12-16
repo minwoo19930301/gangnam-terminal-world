@@ -212,6 +212,9 @@ def blend_neck(skin, rim, xyz):
                 )
             )
         skin.bridge(row, prev, wrap=True)
+        if t == 1:
+            # The portrait ends here. Only the jacket continues below its collar.
+            skin.portrait_end = len(skin.p)
         prev = row
 
 

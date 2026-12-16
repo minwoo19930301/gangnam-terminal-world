@@ -16,6 +16,7 @@
 // The night and indoor light reach these materials through js/night-lighting.js, which patches
 // three's physical shader for every material.
 import * as THREE from 'three';
+import { fabrics } from './fabrics.js';
 import { surfacePars } from './surface.js';
 
 const DIFF_KNEE = 0.42, DIFF_MAX = 1.0, SPEC_KNEE = 0.55, SPEC_MAX = 1.4;
@@ -111,8 +112,10 @@ const SKIN_ROUGH = 0.51, CLOTH_ROUGH = 0.85;   // (when a part has no roughness 
 export function heroMaterials(T, key, fade) {
   const N = (n) => { n.name = 'ch_hero_' + key + '_' + n.name; return n; };
   const breath = { value: 0 };
-  const dye = { value: new THREE.Color() }, pigment = { value: new THREE.Color() }, makeup = { value: 0 };
-  const shell = new THREE.Color(0x5b3f30);
+  const pigment = { value: new THREE.Color() }, makeup = { value: 0 };
+  const lipSize = { value:new THREE.Vector2(.023,1.5955) };
+  const base = { value:0 }, rouge = { value:new THREE.Color() };
+  const clothes = fabrics();
   const faceDetail = `{
     complexion(diffuseColor.rgb);
     vec3 p = vFigureRest;
@@ -169,19 +172,28 @@ export function heroMaterials(T, key, fade) {
     float cheek = bell((p.y-1.635)/.022)*bell((x-.037)/.02);
     diffuseColor.rgb *= 1. + (vec3(.038,.077,.083)*blush - vec3(.037,.046,.052)*freckle)
       * (1.+cheek) * front * closeUp;
-    float lipU = p.y-1.5926+.00052*pow(x/.026,3.)-.00024*p.x/.026
-        +.00054*bell(x/.005)-.00055*bell((x-.008)/.006);
+    // Follow the lip line of each sculpt, including the higher corners.
+    float u = x/uLipSize.x;
+    float lipU = p.y-uLipSize.y-.0015*u*u+.00055*bell(x/.004)-.0004*bell((x-.008)/.006);
     float seam = bell(lipU/.00056) * (1.-smoothstep(.019,.026,x))*front*closeUp;
     diffuseColor.rgb *= vec3(1.)-vec3(.07,.09,.08)*seam;
     float lipLines = grain(vec2(p.x*1220.,p.y*235.)) * lip * closeUp;
     float beard = bell((p.y-1.579)/.036)*front*(1.-lip)*closeUp;
     diffuseColor.rgb *= 1.-.10*corner*front+.12*lipLines;
     diffuseColor.rgb *= 1.-beard*(.033+.062*grain(p.xy*510. + p.z*116.));
-    float tint = (1.-smoothstep(.003,.007,abs(lipU) + .005*pow(x/.025,3.)))*front;
-    vec3 stain = uPigment * (.51 + 1.65*diffuseColor.g);
-    diffuseColor.rgb = mix(diffuseColor.rgb, stain, uMakeup * (.72*tint + .16*flush*front));
-    roughnessFactor -= uMakeup * .08*tint;
-
+    float face = front*smoothstep(1.535,1.58,p.y)*(1.-smoothstep(1.68,1.72,p.y));
+    if (uBase > .5) {
+      float powder = float(uBase < 1.5);
+      diffuseColor.rgb *= 1. + face*(.055 + .048*powder);
+      diffuseColor.rgb = mix(diffuseColor.rgb,uRouge,face*flush*(.10 + .25*powder));
+      roughnessFactor += face*mix(-.105,.09,powder);
+    }
+    float bow = .0048 + .0014*bell((x-.007)/.005) - .0007*bell(x/.003);
+    float rim = mix(.0086,bow,smoothstep(-.001,.001,lipU))*max(0.,1.-u*u);
+    float tint = front*(1.-smoothstep(.76,1.,u))*(1.-smoothstep(rim-.0015,rim+.001,abs(lipU)));
+    vec3 stain = uPigment * (.14 + 2.45*diffuseColor.g);
+    diffuseColor.rgb = mix(diffuseColor.rgb, stain, uMakeup*.86*tint);
+    roughnessFactor -= uMakeup * .095*tint;
   }`;
   // A window of blue sky reflected on the moist areas of the face. The
   // hemisphere light only provides diffuse irradiance in this scene.
@@ -200,21 +212,22 @@ export function heroMaterials(T, key, fade) {
 
     reflectedLight.indirectSpecular += vec3(.078,.078,.086) * sky * wet * smoothstep(.015,.24,ambientLightColor.r);
   }`;
+  const tuck = { value: 0 };
   const skin = (a, n, r, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
     map: tex(a, true), vertexColors: true,   // (the vertex colour darkens the scalp under the hair: tools/build_minjun.py)
     normalMap: tex(n), normalScale: new THREE.Vector2(.52, -.52), roughnessMap: tex(r), aoMap: r || null, aoMapIntensity: 0.65,
     roughness: r ? 1 : SKIN_ROUGH, metalness: 0, specularIntensity: 0.55, sheen: 0.12, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.22, 0.2),
-  }), { name })), 'skin', { uniforms: { uPigment: pigment, uMakeup: makeup },
-    fragPars: 'uniform vec3 uPigment; uniform float uMakeup;', surface: faceDetail, frag: skinLight, breath, fade, env: 0.48, sss: [0.32, 0.1, 0.04], amb: 1.26 });
-  const jacket = `{
-    // The bottom row in Blender becomes the top row in glTF.
-    // Suppress tension folds on hardware and ribbing.
-    if (vMapUv.y > .66666 && vMapUv.x < .75) {
-      fabricDetail(diffuseColor.rgb,normal);
-      // SHELL and RIB only. Preserve the denim, lining and metal hardware.
-      if (vMapUv.x < .25 || vMapUv.x > .5) diffuseColor.rgb *= uDye;
-    }
-  }`;
+  }), { name })), 'skin', { uniforms: { uPigment: pigment, uMakeup: makeup, uLipSize:lipSize, uBase:base, uRouge:rouge, uTuck:tuck },
+    // Lift the baked shadow of the long side locks only where tucking
+    // them behind the ears brings the skin back into the light.
+    vertPars: 'uniform float uTuck;',
+    vert: `{
+      float lift = uTuck * smoothstep(.042,.061,abs(position.x))
+        * smoothstep(1.575,1.614,position.y) * (1.-smoothstep(1.659,1.712,position.y))
+        * smoothstep(-.063,-.022,position.z);
+      vColor.rgb = mix(vColor.rgb,max(vColor.rgb,vec3(.88)),lift);
+    }`,
+    fragPars: 'uniform vec3 uPigment, uRouge; uniform vec2 uLipSize; uniform float uMakeup, uBase;', surface: faceDetail, frag: skinLight, breath, fade, env: 0.48, sss: [0.32, 0.1, 0.04], amb: 1.26 });
   const cloth = (a, n, orm, name) => hook(N(Object.assign(new THREE.MeshPhysicalMaterial({
     // Blender bakes the visibility inside the seams and folds into Col.
     vertexColors: name === 'cloth', color: name === 'cloth' ? new THREE.Color(1.23, 1.23, 1.23) : 0xffffff,
@@ -222,8 +235,7 @@ export function heroMaterials(T, key, fade) {
     roughness: orm ? 1 : CLOTH_ROUGH, metalness: orm ? 1 : 0,
     side: THREE.DoubleSide, sheen: 0.12, sheenRoughness: 0.85, sheenColor: new THREE.Color(0.3, 0.3, 0.31),
   }), { name })), 'cloth', { breath, fade, env: 0.25, key: name,
-    uniforms: { uDye: dye }, fragPars: 'uniform vec3 uDye;',
-    surface: name === 'cloth' ? jacket : '' });
+    ...(name === 'cloth' ? clothes.shader : {}) });
   // Smooth the cards' discontinuous highlights around the head in bind space.
   // Keep the sign of each card normal so three.js can flip its back faces.
   const hairNormals = `{
@@ -243,6 +255,15 @@ export function heroMaterials(T, key, fade) {
     transparent: true, depthWrite: aniso, forceSinglePass: true, opacity: aniso ? 1 : name === 'lashes' ? .88 : .83,
     anisotropy: aniso ? 0.58 : 0, anisotropyRotation: Math.PI / 2, specularIntensity: 0.24,
   }), { name })), 'hair', { sat: 0.6, env: 0.35, fade, key: name, vertNormal: aniso ? hairNormals : '',
+    // Sweep Jiwon's long side locks behind the earlobes when wearing
+    // earrings. Keeping the tips fixed preserves the drape on her shoulders.
+    uniforms: aniso ? { uTuck:tuck } : undefined, vertPars: 'uniform float uTuck;',
+    vert: aniso ? `{
+      float sweep = uTuck * smoothstep(.03,.058,abs(position.x))
+        * smoothstep(1.46,1.571,position.y) * (1.-smoothstep(1.632,1.704,position.y));
+      transformed.z -= sweep * max(0., position.z+.054) * .93;
+      transformed.x *= 1. - .08 * sweep * smoothstep(-.102,.002,position.z);
+    }` : '',
     // Longitudinal swatches from the same atlas as the Blender groom.
     surface: aniso ? 'diffuseColor.rgb *= .97 + .64*smoothstep(.003,.019,diffuseColor.r);' : name === 'brows' ? `
       float browX = abs(vFigureRest.x);
@@ -258,13 +279,13 @@ export function heroMaterials(T, key, fade) {
     lashes: T.lashes ? strands(T.lashes, 'lashes', 0.04, false) : null,
   };
   mats.wear = look => {
+    tuck.value = look.female && look.earrings ? 1 : 0;
     makeup.value = look.makeup ? 1 : 0;
     pigment.value.setHex(look.makeupColor ?? 0xb74659);
-    dye.value.setRGB(1, 1, 1);
-    if (look.jacket) {
-      const color = dye.value.setHex(look.jacketColor ?? 0x36455f);
-      color.setRGB(color.r / shell.r, color.g / shell.g, color.b / shell.b);
-    }
+    lipSize.value.set(...(look.female ? [.024,1.5967] : [.023,1.5955]));
+    base.value = !look.complexion ? 0 : look.complexionShape === 'compact' ? 1 : 2;
+    rouge.value.setHex(look.complexionColor ?? 0xd58b78);
+    clothes.wear(look);
   };
   mats.breath = breath;
   return mats;

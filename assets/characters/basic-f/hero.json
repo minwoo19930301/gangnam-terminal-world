@@ -29,7 +29,7 @@
     "total": 2975
    }
   ],
-  "bytes": 2498296,
+  "bytes": 2503876,
   "tex": {
    "body_albedo": "minjun_skin.jpg",
    "body_normal": "../minjun/minjun_skin_normal.jpg",
@@ -58,7 +58,7 @@
    ]
   ],
   "built": {
-   "source": "minjun_sculpt, minjun_hair, minjun_limbs, hero_tailoring",
+   "source": "jiwon.blend",
    "head_vertices": 6395,
    "anatomy": "VALID Asian_F_1_Casual \u00b7 Tiffany Do \u00b7 MIT",
    "blink_body_verts": 535,

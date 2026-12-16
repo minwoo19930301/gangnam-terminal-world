@@ -10,7 +10,7 @@
 
 ## 두 캐릭터와 의상 다시 만들기
 
-저장소 루트에서 실행합니다. Blender 실행 파일은 환경 변수 `BLENDER`로 지정할 수 있습니다. 아래 명령은 게임 자산과 편집용 파일을 갱신하므로 Blender에서 따로 수정한 작업은 다른 파일에 보관하세요.
+저장소 루트에서 실행합니다. Blender 실행 파일은 환경 변수 `BLENDER`로 지정할 수 있습니다. 기본 빌드는 저장소의 민준 v3와 지원 v7 편집본을 읽어 게임 자산을 갱신합니다. 두 Blender 파일의 내용은 그대로 유지됩니다.
 
 ```sh
 export BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
@@ -18,6 +18,8 @@ python3 tools/build_cast.py
 ```
 
 [빌드 스크립트](build_cast.py)의 기본 작업 폴더는 `shots/cast16/`입니다. 완성한 게임 자산은 다음 경로에 들어갑니다. 편집용 파일은 `assets/models/people/minjun.blend`와 `assets/models/people/jiwon.blend`입니다.
+
+두 파일의 가장 정밀한 메시를 수정할 때는 메시 이름과 정점 순서를 유지하세요. 눈꺼풀과 속눈썹은 `Basis`와 `blink` 모양 키를 함께 맞춰 주세요. 두 파일을 별도 폴더에 같은 이름으로 두고 `--sculpts 폴더경로`를 지정하면 외부 편집본으로 빌드할 수 있습니다. `--update-sculpts`를 추가하면 새로 생성한 거리별 메시와 재질을 포함한 모델로 저장소의 Blender 파일 두 개를 교체합니다.
 
 | 캐릭터 | 민소매와 청바지 | 재킷 착용 |
 | --- | --- | --- |
@@ -27,7 +29,7 @@ python3 tools/build_cast.py
 1. [decode_valid.mjs](decode_valid.mjs)가 두 원본 GLB의 메시 압축을 풉니다. [fit_portrait.py](fit_portrait.py)가 Blender에서 두상과 안구의 정점, 면, UV 좌표, 피부색, 눈꺼풀의 움직임을 추출해 `atlas/M.npz`와 `atlas/F.npz`에 저장합니다.
 2. [minjun_sculpt.py](minjun_sculpt.py)가 두상에 맞춰 눈매와 피부색을 조절하고 턱 아래부터 목까지 게임 뼈대에 연결합니다. 눈꺼풀과 속눈썹에는 눈을 감는 `blink` 모양 키를 둡니다. 생성기에 직접 진입하면 `MINJUN_FIT` 경로에 따라 얼굴 결과가 달라지므로 전체 재생성에는 위 명령을 사용하세요.
 3. [minjun_hair.py](minjun_hair.py)는 머리카락, [minjun_limbs.py](minjun_limbs.py)는 손과 운동화, [minjun_starter.py](minjun_starter.py)는 민소매와 노출된 팔, [hero_tailoring.py](hero_tailoring.py)는 재킷과 바지를 만듭니다. [minjun_rig.py](minjun_rig.py)의 뼈대에 각 부위를 연결합니다.
-4. [build_minjun.py](build_minjun.py)가 거리별 메시 세 단계를 내보냅니다. GLB를 따로 열면 세 단계가 겹쳐 보일 수 있습니다. 게임은 [hero.js](../js/character/hero.js)에서 한 번에 한 단계만 표시합니다. 구매한 상의는 각 캐릭터의 재킷 메시를 공유하며 [상품별 색](../js/shopping/wallet.js)을 적용합니다.
+4. [build_minjun.py](build_minjun.py)가 편집본의 조형과 눈 감기 동작을 반영합니다. 재킷에도 같은 얼굴과 손, 청바지를 적용하고 지원의 긴 머리는 재킷 위로 늘어뜨립니다. 눈 위치와 크기를 다시 계산하고 거리별 메시 세 단계를 내보냅니다. GLB를 따로 열면 세 단계가 겹쳐 보일 수 있습니다. 게임은 [hero.js](../js/character/hero.js)에서 한 번에 한 단계만 표시합니다.
 
 각 캐릭터 폴더 안의 파일명은 모두 `minjun.glb`와 `hero.json`입니다. 같은 텍스처는 한 번만 저장하며 다른 폴더에서 `hero.json`의 상대 경로로 참조합니다. 게임 자산을 옮길 때는 네 폴더의 상대 경로를 유지하세요.
 

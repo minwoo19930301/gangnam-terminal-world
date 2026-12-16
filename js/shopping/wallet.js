@@ -1,36 +1,14 @@
+import { itemKey, slotOf, appearance, outfitWith } from './wardrobe.js';
+export { itemKey, slotOf, wearLabel, slotLabels, usesJacket, appearance as previewLook } from './wardrobe.js';
+
 // Every mutation reads, edits and commits the same IndexedDB record. This also
 // serializes purchases, equipment and transfers between concurrent tabs.
 const STARTING_COINS = 1000;
 export const WALK_METRES = 100, WALK_COINS = 15;
-const tops = new Set(['jacket','shirt','knitwear','stripedshirt','sweatshirt','cardigan','puffer',
-  'vest','coat','hoodie','dress','blouse','hanbok','pajamas','sleeveless']);
-const cosmetics = new Set(['lipstick','compact','skincare','birchsunscreen']);
-export function slotOf(item) {
-  if (tops.has(item.shape)) return 'jacket';
-  if (cosmetics.has(item.shape)) return 'makeup';
-  if (item.shape === 'ballpendant' || item.shape === 'jewelry') return 'necklace';
-  return null;
-}
-export const itemKey = line => JSON.stringify([line.merchant, line.place, line.floor, line.unit, line.name]);
 const emptyBag = () => ({ coins: STARTING_COINS, items: [], equipped: {}, placed: [], female:false });
 const listeners = new Set();
 let database, look = appearance(emptyBag()), channel;
 
-function appearance(bag) {
-  const worn = slot => bag.items.find(line => itemKey(line) === bag.equipped[slot]);
-  const top = worn('jacket'), cosmetic = worn('makeup');
-  const shade = (item, colors) => {
-    let hash = 0;
-    for (const ch of item.name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-    return colors[hash % colors.length];
-  };
-  return {
-    female:!!bag.female, jacket:!!top, makeup:!!cosmetic, necklace:!!worn('necklace'),
-    jacketColor:top ? shade(top,[0x374f70,0x786651,0x385d52,0x83494c,0x393943,0x805e70]) : 0x36455f,
-    makeupColor:cosmetic?.shape === 'lipstick' ? shade(cosmetic,[0xb33352,0xaf3840,0xc45755,0xa9335a])
-      : cosmetic ? 0xc77971 : 0xb74659,
-  };
-}
 export function getLook() { return look; }
 
 export function watchBag(callback) {
@@ -64,6 +42,11 @@ async function transact(change) {
     let bag, result, error;
     request.onsuccess = () => {
       bag = { ...emptyBag(), ...request.result }; // v1 bags only have coins and items
+      // Earlier versions treated base cosmetics and lip colour as one slot.
+      if (bag.equipped.makeup && slotOf(bag.items.find(line => itemKey(line) === bag.equipped.makeup)) === 'complexion') {
+        bag.equipped.complexion ??= bag.equipped.makeup;
+        delete bag.equipped.makeup;
+      }
       if (!change) return;
       try {
         result = change(bag);
@@ -88,12 +71,19 @@ function addOne(bag, item) {
   bag.items.push({ ...previous, ...item, count:(previous?.count ?? 0) + 1 });
 }
 
-export function buyItem(merchant, item, {place, floor, unit} = {}) {
+export function buyItem(merchant, item, {place, floor, unit} = {}, equip = false) {
   if (!merchant || !item.name || !Number.isSafeInteger(item.price) || item.price <= 0) throw new Error('상품 정보 오류');
   return transact(bag => {
+    // A second tab might have bought the preview while this shop was open.
+    const line = {merchant, place, floor, unit, name:item.name, shape:item.shape, model:item.model};
+    if (equip && bag.items.some(row => itemKey(row) === itemKey(line))) {
+      setEquipment(bag,owned(bag,line),true);
+      return true;
+    }
     if (bag.coins < item.price) return false;
     bag.coins -= item.price;
-    addOne(bag, {merchant, place, floor, unit, name:item.name, shape:item.shape, model:item.model});
+    addOne(bag, line);
+    if (equip) setEquipment(bag,line,true);
     return true;
   });
 }
@@ -113,12 +103,16 @@ function owned(bag, item) {
   line.model ??= item.model;
   return line;
 }
+function setEquipment(bag,line,equip) {
+  const slot = slotOf(line), key = itemKey(line);
+  if (!slot) throw new Error('착용할 수 없는 상품입니다.');
+  if (equip) bag.equipped = outfitWith(bag,line);
+  else if (bag.equipped[slot] === key) delete bag.equipped[slot];
+}
+
 export function wearItem(item, equip) {
   return transact(bag => {
-    const line = owned(bag,item), slot = slotOf(line), key = itemKey(line);
-    if (!slot) throw new Error('착용할 수 없는 상품입니다.');
-    if (equip) bag.equipped[slot] = key;
-    else if (bag.equipped[slot] === key) delete bag.equipped[slot];
+    setEquipment(bag,owned(bag,item),equip);
     return true;
   });
 }
