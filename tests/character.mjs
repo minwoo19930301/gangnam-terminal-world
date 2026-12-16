@@ -139,13 +139,14 @@ for (const pace of [0, 4.2]) {
     assert.equal(total, parts.total, 'triangle total for level ' + level);
   }
   assert.ok(info.eyes[0][0] > 0 && info.eyes[1][0] < 0 && Math.abs(info.eyes[0][1] - 1.66) < 0.05 && info.eye_r > 0.01 && info.eye_r < 0.016, 'eyes ' + JSON.stringify(info.eyes));
-  // Keep both ear contours in the full mesh.
+  // The slimmer portrait spans 158 mm between helix tips. Verify both
+  // pinnae independently in the outer 6 mm on each side.
   const skin = acc(nodes.minjun_body.primitives[0].attributes.POSITION);
   for (const sign of [-1,1]) {
     let ear = 0;
     for (let i=0; i<skin.length; i+=3)
-      if (skin[i]*sign > .078 && skin[i+1] > 1.60 && skin[i+1] < 1.67) ear++;
-    assert.ok(ear > 80, 'ear contour missing on side ' + sign);
+      if (skin[i]*sign > .073 && skin[i+1] > 1.60 && skin[i+1] < 1.67) ear++;
+    assert.ok(ear > 90, 'ear contour missing on side ' + sign);
   }
   // The topology should still describe a face with every texture removed.
   // At eye height the nose stands proud of the cheeks, and the lips turn

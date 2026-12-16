@@ -8,6 +8,7 @@
 // walker's speed over the ground (./lead-pose.js: idle, walk, jog, run, sprint, starts, stops, turns on the spot), with
 // its feet held where they touch the ground.
 // The clips run on the walker's motion, with a dissolve when boarding and an optional upper-body overlay.
+import { usesJacket } from '../shopping/wardrobe.js';
 import { createStance } from './stance.js';
 import { makeRig } from './rig.js';
 import { fingerQuats, fingerBoneName } from './fingers.js';
@@ -62,9 +63,9 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
   // Keep one animated skeleton and mount only the selected outfit. Reusing
   // the four lazy model promises avoids rebuilding GPU assets on each toggle.
   const styles = new Map(), textures = new Map();
-  let selected, wearChain;
+  let selected, wearAccessories;
   function load(look = {}) {
-    const style = look.jacket ? (look.female ? 'jacket-f' : 'jacket') : (look.female ? 'basic-f' : 'minjun');
+    const style = usesJacket(look) ? (look.female ? 'jacket-f' : 'jacket') : (look.female ? 'basic-f' : 'minjun');
     selected = look;
     if (st.request === style) {
       if (st.style === style) dress(look);
@@ -72,10 +73,10 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     }
     st.request = style;
     if (!styles.has(style)) {
-      styles.set(style, import('./hero.js').then(async ({ loadHero, makeHero, necklace }) => {
+      styles.set(style, import('./hero.js').then(async ({ loadHero, makeHero, accessories }) => {
         const H = await loadHero('minjun', { fade, textures, url: 'assets/characters/' + style + '/' });
         if (!H) return Promise.reject(new Error('Missing character ' + style));
-        wearChain ??= necklace(rig.bones.spine3, fade);
+        wearAccessories ??= accessories(rig.bones, fade);
         const model = new THREE.Group();
         return { model, hero: makeHero(H, ch, model, rig.skeleton, IDENT) };
       }));
@@ -97,7 +98,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
   }
   function dress(look) {
     st.hero.wear(look);
-    wearChain(look);
+    wearAccessories(look);
     st.look = look;
   }
 

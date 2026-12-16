@@ -58,7 +58,7 @@ def hair_map():
     return out
 
 
-def style_hair(hair, scalp_end):
+def style_hair(hair, scalp_end, basic=BASIC):
     skin = bpy.data.objects[hair.name.rsplit("_", 1)[0] + "_body"].data
     # VALID includes the pinnae in the body mesh. Keep the short hair
     # tucked behind them even when a ray passes through the helix.
@@ -286,7 +286,7 @@ def style_hair(hair, scalp_end):
             depth = 20 + 106 * cos(a)
             shoulder = smooth((1645 - h) / 220)
             x = across + 6 * sin(11 * t + u * 2) * t + 3 * sin(7 * u + 12 * t)
-            y = depth + shoulder * (26 + 99 * edge**2 + (11 if not BASIC else 0))
+            y = depth + shoulder * (26 + 99 * edge**2 + (11 if not basic else 0))
             y += 9 * sin(11 * t + 3 * u) * t
             y -= 10 * smooth((1350 - h) / 100)
             curls = 3 * sin(31 * u + 8 * t) + 1.8 * sin(14 * u + 10 * t)
@@ -349,7 +349,7 @@ def style_hair(hair, scalp_end):
                 x += u * wx + 0.022 * wy * volume + 4 * sin(11 * t + sign)
                 y += u * wy - 0.031 * wx * volume + 3 * sin(8 * t + sign)
                 y += 5 * sign * smooth((1550 - h) / 110)
-                if not BASIC:
+                if not basic:
                     # Clear the turned-down lapel before settling on the jacket.
                     y -= 14 * smooth((1580 - h) / 83) + 25 * bell((h - 1445) / 84)
                 root = envelope(

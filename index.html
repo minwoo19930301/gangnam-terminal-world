@@ -204,18 +204,50 @@
     </section>
     <section id="settings-keys" hidden></section>
     <section id="settings-inventory" hidden>
-      <div class="inv-heading">내 쇼핑백<strong id="inv-balance"></strong></div>
-      <div class="inv-display">
-        <div id="inv-stage" role="img" aria-label="구매한 상품 3D 모형"></div>
-        <span id="inv-status" role="status"></span>
-        <button type="button" id="inv-prev" aria-label="이전 상품"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
-        <button type="button" id="inv-next" aria-label="다음 상품"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+      <div class="inv-mirror">
+        <div class="inv-profile">
+          <strong>내 캐릭터</strong>
+          <div role="group" aria-label="캐릭터 선택" class="inv-switch">
+            <button type="button" id="inv-male" aria-label="민준 · 남성">민준</button>
+            <button type="button" id="inv-female" aria-label="지원 · 여성">지원</button>
+          </div>
+        </div>
+        <div class="inv-display">
+          <div id="inv-stage" role="img" aria-label="구매한 상품 3D 모형"></div>
+          <span id="inv-status" role="status"></span>
+          <button type="button" id="inv-prev" aria-label="이전 상품"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+          <button type="button" id="inv-next" aria-label="다음 상품"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+          <div id="inv-camera" class="inv-switch" role="group" aria-label="확대할 부분">
+            <button type="button" data-frame="full">전신</button>
+            <button type="button" data-frame="face">얼굴</button>
+            <button type="button" id="inv-focus" data-frame="detail">상세</button>
+          </div>
+          <button type="button" id="inv-turn" title="드래그로 회전" aria-label="캐릭터 돌리기">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13c-6-4-2-8 7-8s13 4 7 8M16 10l2 4 4-2M12 2v6m0 3v5m0 3v3"/></svg>
+          </button>
+        </div>
+        <div id="inv-modes" class="inv-switch" role="group" aria-label="미리보기 방식">
+          <button type="button" data-show="current">현재 모습</button>
+          <button type="button" data-show="try" id="inv-try">착용 미리보기</button>
+          <button type="button" data-show="product">상품 보기</button>
+        </div>
       </div>
-      <div id="inv-details" aria-live="polite">
-        <strong id="inv-name"></strong><span id="inv-index"></span>
-        <small id="inv-shop"></small>
+      <div class="inv-bag">
+        <div class="inv-heading"><strong>내 쇼핑백 <span id="inv-count"></span></strong><span id="inv-balance"></span></div>
+        <div id="inv-filters" role="group" aria-label="구매한 상품 분류"></div>
+        <div id="inv-strip" role="group" aria-label="구매 내역"></div>
+        <div id="inv-details" aria-live="polite">
+          <strong id="inv-name"></strong><span id="inv-index"></span>
+          <small id="inv-shop"></small>
+        </div>
+        <div id="inv-actions">
+          <button type="button" id="inv-wear" hidden></button>
+          <button type="button" id="inv-place" hidden>앞에 놓기</button>
+        </div>
+        <p id="inv-feedback" role="status"></p>
       </div>
-      <div id="inv-strip" aria-label="구매 내역"></div>
+      <div id="inv-look" aria-label="현재 착용"></div>
+      <details id="inv-placed" hidden><summary></summary><div></div></details>
       <p id="inv-tip"></p>
     </section>
     <button type="button" data-resume class="resume" autofocus>계속하기 <kbd></kbd></button>
@@ -230,7 +262,10 @@
     <div class="shop-body">
       <div id="product-stage" role="img" aria-label="상품 모형" aria-describedby="model-caption"><span id="model-status"></span><small id="model-caption"></small></div>
       <div class="shop-offer"><div id="shop-items" role="group" aria-label="판매 상품"></div>
-        <p id="shop-product"></p><button type="button" id="shop-buy">구매</button>
+        <p id="shop-product"></p>
+        <button type="button" id="shop-fit" hidden>착용 미리보기</button>
+        <div class="shop-pay"><button type="button" id="shop-buy">구매</button>
+          <button type="button" id="shop-wear" hidden>구매 후 착용</button></div>
         <a id="shop-source" target="_blank" rel="noopener noreferrer">상품 자료 ↗</a>
       </div>
     </div>

@@ -13,7 +13,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BONE_INDEX, REST } from './rig.js';
 import { groundShadows, figureCapacity, silhouetteBones } from '../ground-shadows.js';
-import { heroMaterials, eyeMaterial, hook } from './hero-mat.js';
+import { heroMaterials, eyeMaterial } from './hero-mat.js';
+import { fitClothes } from './garments.js';
+export { accessories } from './accessories.js';
 
 export const HERO_URL = 'assets/characters/minjun/';
 const LOD_IN = [9, 24], LOD_HYST = 1.5;     // metres: full detail within 9 m, the middle model to 24 m, then the far one
@@ -22,7 +24,7 @@ const LOD_IN = [9, 24], LOD_HYST = 1.5;     // metres: full detail within 9 m, t
 // across a deployment while the previous face is still cached by the browser.
 export async function loadHeroFiles(url, key, textures) {
   const asset = file => {
-    const revision = file.endsWith('.glb') || file === 'hero.json' ? 'valid17' : 'valid16';
+    const revision = file.endsWith('.glb') || file === 'hero.json' ? 'wardrobe18' : 'valid16';
     return new URL(url + file + '?v=' + revision, document.baseURI).href;
   };
   const man = await fetch(asset('hero.json')).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -60,35 +62,6 @@ export async function loadHero(key = 'minjun', { url = HERO_URL, fade = { value:
     lods[m[3] ? +m[3] : 0][m[2]] = geo;
   });
   return { key, lods, tex: T, mats: heroMaterials(T, key, fade), info, fade };
-}
-
-// One chain per avatar, in the local coordinates of the upper chest bone.
-// It follows the torso through seated, airborne and bent poses.
-export function necklace(bone, fade) {
-  const gold = hook(new THREE.MeshStandardMaterial({
-    color: 0xffd590, roughness: .24, metalness: .48, emissive: 0x54370b,
-  }), 'pendant', { fade });
-  const jewel = new THREE.Group();
-  jewel.name = 'pendant';
-  // Clear the ribbed neckline and the clavicle, then turn down behind
-  // the neck. Heights follow the cross-sections of minjun_starter.py.
-  const half = [[0,1.355,.114],[.031,1.38,.116],[.044,1.397,.11],
-                [.058,1.445,.09],[.060,1.475,.072],[.058,1.493,.055],
-                [.056,1.504,.031],[.055,1.509,-.003],[.053,1.507,-.055]];
-  const points = [...half, [0,1.51,-.082], ...half.slice(1).reverse().map(([x,y,z])=>[-x,y,z])];
-  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p).sub(REST.spine3)), true);
-  const chain = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, .0018, 6, true), gold);
-  const charm = new THREE.Mesh(new THREE.IcosahedronGeometry(.012, 1), gold);
-  charm.position.copy(curve.points[0]);
-  charm.position.y -= .009;
-  charm.scale.set(.88, 1.18, .6);
-  jewel.add(chain, charm);
-  bone.add(jewel);
-  return look => {
-    jewel.visible = !!look.necklace;
-    jewel.scale.set(look.jacket ? 1.22 : 1, look.jacket ? .86 : 1, look.jacket ? 1.26 : 1);
-    jewel.position.z = look.female && !look.jacket ? .002 : 0;
-  };
 }
 
 const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -155,14 +128,16 @@ export function makeHero(H, c, mdlG, skeleton, IDENT) {
     g.visible = li === 0; mdlG.add(g);
     return { g, meshes };
   });
+  const wardrobe = fitClothes(levels, skeleton, H.fade, H.mats.breath);
   const morphMeshes = Object.values(levels[0].meshes).filter((m) => m.geometry.userData.morphs);
   const head = c.bones.head, eyeC = H.info.eyes.map((e) => new THREE.Vector3(...e));
   const st = { lod: 0, blinkT: 2 + Math.random() * 2, blink: 0, sacT: 0.6, sac: new THREE.Vector2(), gz: [new THREE.Vector2(), new THREE.Vector2()], breathP: Math.random() * 6, breathRate: 0.24, t: 0 };
   const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _e = new THREE.Euler(), _cam = new THREE.Vector3(), _hp = new THREE.Vector3();
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   return {
-    levels, meshes: levels[0].meshes, eyeMat, wear: H.mats.wear,
-    tris: () => heroTris(H, st.lod),
+    levels, meshes: levels[0].meshes, eyeMat,
+    wear(look) { H.mats.wear(look); wardrobe(look); },
+    tris: () => levels[st.lod].g.children.reduce((sum, mesh) => sum + tri(mesh.geometry), 0),
     get lod() { return st.lod; },
     // cam: the camera position in the world; dist: metres from it
     update(dt, cam, dist, surface, floorY) {

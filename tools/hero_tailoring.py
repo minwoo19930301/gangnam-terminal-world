@@ -253,8 +253,8 @@ def outfit(key, bones):
                 x *= (
                     1
                     - 0.09 * bell((z - 1.15) / 0.119)
-                    - 0.042 * bell((z - 1.39) / 0.11)
-                    + 0.037 * bell((z - 0.965) / 0.078)
+                    - 0.086 * bell((z - 1.39) / 0.11)
+                    + 0.124 * bell((z - 0.965) / 0.078)
                 )
                 d -= 0.008 * bell((z - 1.166) / 0.104)
                 if cos(a) > 0:
@@ -427,9 +427,13 @@ def outfit(key, bones):
                 z, r, d, rise = row
                 t = (z - 0.895) / 0.55
                 if FEMALE:
-                    r *= 0.92
+                    r *= 0.92 - 0.052 * bell((z - 1.344) / 0.14)
                     d *= 0.92
                 x = 0.228 - 0.027 * t + 0.005 * sin(t * pi)
+                if FEMALE:
+                    # Keep the cuff clear of the fuller high hip and follow
+                    # the narrower deltoid towards the armhole.
+                    x += 0.008 * bell((z - 0.97) / 0.058) - 0.019 * bell((z - 1.36) / 0.138)
                 y = 0.026 * sin(t * 2.16) + 0.005 * bell((z - 1.152) / 0.048)
                 # Taper the arm at the wrist. The elbow bulges outwards
                 # where the cloth bunches on the opposite side.
@@ -629,6 +633,7 @@ def outfit(key, bones):
             4,
         )
 
+    denim_start = len(coords)
     trousers(-1, "R")
     trousers(1, "L")
     me = bpy.data.meshes.new(key + "_cloth")
@@ -642,4 +647,4 @@ def outfit(key, bones):
         for bone, value in links.items():
             if value > 0:
                 groups[bone].add([i], value, "REPLACE")
-    return obj
+    return obj, len(coords) - denim_start

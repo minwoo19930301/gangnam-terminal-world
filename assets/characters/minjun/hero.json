@@ -12,12 +12,12 @@
     "total": 37762
    },
    {
-    "body": 2611,
+    "body": 2610,
     "eyes": 182,
     "brows": 228,
     "hair": 2676,
     "shoes": 656,
-    "cloth": 1517,
+    "cloth": 1518,
     "total": 7870
    },
    {
@@ -25,11 +25,11 @@
     "eyes": 76,
     "hair": 1416,
     "shoes": 213,
-    "cloth": 595,
-    "total": 3102
+    "cloth": 596,
+    "total": 3103
    }
   ],
-  "bytes": 2623996,
+  "bytes": 2623696,
   "tex": {
    "body_albedo": "minjun_skin.jpg",
    "body_normal": "minjun_skin_normal.jpg",
@@ -44,21 +44,21 @@
    "shoes_albedo": "minjun_shoes_albedo.jpg",
    "shoes_orm": "minjun_shoes_orm.jpg"
   },
-  "eye_r": 0.0132,
+  "eye_r": 0.01241,
   "eyes": [
    [
-    0.03074,
-    1.66164,
-    0.06734
+    0.02899,
+    1.6627,
+    0.06486
    ],
    [
-    -0.03074,
-    1.66164,
-    0.06734
+    -0.0288,
+    1.6627,
+    0.06486
    ]
   ],
   "built": {
-   "source": "minjun_sculpt, minjun_hair, minjun_limbs, hero_tailoring",
+   "source": "minjun.blend",
    "head_vertices": 6331,
    "anatomy": "VALID Asian_M_1_Casual \u00b7 Tiffany Do \u00b7 MIT",
    "blink_body_verts": 560,

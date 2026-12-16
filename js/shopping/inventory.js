@@ -1,4 +1,5 @@
-import { readBag, slotOf, itemKey, setFemale, wearItem, takeItem, WALK_COINS, WALK_METRES } from './wallet.js';
+import { readBag, slotOf, itemKey, setFemale, wearItem, takeItem, WALK_COINS, WALK_METRES,
+  slotLabels, wearLabel, previewLook, getLook } from './wallet.js';
 import { placeOutside } from './placement.js';
 import { keyLabel } from '../keys.js';
 
@@ -9,56 +10,62 @@ async function product(line) {
   const shop = line.place === 'gotomall' && line.unit
     ? gotoDirectoryEntries().find(entry => entry.units.includes(line.unit.split('·')[0]))?.merchant : null;
   const found = (shop ?? findMerchant(line.merchant, line.place, line.floor))?.items.find(item => item.name === line.name);
-  return found && {...line, shape:found.shape, model:found.model};
+  return found ? {...line, shape:found.shape, model:found.model} : line;
 }
+
+const categories = { all:'전체', clothes:'의류·신발', jewels:'장신구', beauty:'화장품', other:'기타' };
+function category(item) {
+  switch (slotOf(item)) {
+    case 'jacket': case 'bottom': case 'shoes': return 'clothes';
+    case 'makeup': case 'complexion': return 'beauty';
+    case null: return 'other';
+    default: return 'jewels';
+  }
+}
+function button(text, click) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = text;
+  b.onclick = click;
+  return b;
+}
+function pressed(b, state) { b.setAttribute('aria-pressed', String(!!state)); }
 
 export function createInventory(panel) {
   const el = id => panel.querySelector('#inv-' + id);
   const stage = el('stage'), status = el('status'), strip = el('strip');
   const prev = el('prev'), next = el('next'), tip = el('tip');
-  const heading = panel.querySelector('.inv-heading');
-  heading.insertAdjacentHTML('beforebegin', `
-    <div class="inv-profile">
-      <strong>내 캐릭터</strong>
-      <div role="group" aria-label="캐릭터 선택">
-        <button type="button" id="inv-male">남성</button>
-        <button type="button" id="inv-female">여성</button>
-      </div>
-    </div>
-    <div id="inv-look" aria-label="현재 착용"></div>`);
-  strip.insertAdjacentHTML('beforebegin', `
-    <div id="inv-actions">
-      <button type="button" id="inv-wear" hidden></button>
-      <button type="button" id="inv-place" hidden>앞에 놓기</button>
-    </div>
-    <p id="inv-feedback" role="status" aria-live="polite"></p>`);
-  tip.insertAdjacentHTML('beforebegin', `
-    <details id="inv-placed" hidden><summary></summary><div></div></details>`);
   const wear = el('wear'), place = el('place'), placed = el('placed'), feedback = el('feedback');
   const male = el('male'), female = el('female');
-  const slots = {jacket:'상의', makeup:'화장', necklace:'목걸이'};
-  let rows = [], bag, index = 0, revision = 0, view, drag, busy = false, session = 0;
+  const modes = el('modes'), camera = el('camera'), filters = el('filters');
+  let rows = [], bag, index = 0, revision = 0, view, room, drag, busy = false, session = 0;
+  let filter = 'all', mode, frame;
+  const wearing = item => bag.equipped[slotOf(item)] === itemKey(item);
+
   function close() {
     session++; revision++;
     view?.clear();
     drag = null;
   }
   function displayLook() {
-    male.setAttribute('aria-pressed',String(!bag.female));
-    female.setAttribute('aria-pressed',String(!!bag.female));
+    pressed(male,!bag.female);
+    pressed(female,bag.female);
     const look = el('look');
-    look.replaceChildren();
-    for (const [slot, label] of Object.entries(slots)) {
-      const i = rows.findIndex(row => itemKey(row) === bag.equipped[slot]);
-      const b = document.createElement('button');
-      b.type = 'button'; b.disabled = i < 0;
-      b.textContent = i >= 0 ? label+' ✓' : slot === 'jacket' ? '민소매 · 청바지' : label+' 없음';
-      if (i >= 0) {
-        b.title = rows[i].name;
-        b.onclick = () => select(i);
-      }
+    look.replaceChildren('착용 중');
+    for (const [slot, label] of Object.entries(slotLabels)) {
+      const key = bag.equipped[slot];
+      if (!key) continue;
+      const item = bag.items.find(row => itemKey(row) === key);
+      if (!item) continue;
+      const b = button(label, () => {
+        if (!rows.includes(item)) list('all');
+        select(rows.indexOf(item));
+      });
+      b.title = item.name;
+      b.setAttribute('aria-label',label+' · '+item.name);
       look.append(b);
     }
+    if (!look.children.length) look.append(' · 기본 복장');
   }
   function displayPlaced() {
     placed.hidden = !bag.placed.length;
@@ -66,15 +73,14 @@ export function createInventory(panel) {
     const list = placed.querySelector('div');
     list.replaceChildren();
     for (const entry of bag.placed) {
-      const row = document.createElement('div'), name = document.createElement('span'), b = document.createElement('button');
+      const row = document.createElement('div'), name = document.createElement('span');
       name.textContent = entry.item.name+' · x '+Math.round(entry.x)+'  z '+Math.round(entry.z);
-      b.type = 'button'; b.textContent = '회수';
-      b.onclick = () => change(() => takeItem(entry.id),'쇼핑백에 다시 담았어요.', 0);
-      row.append(name,b);
+      const recover = button('회수', () => change(() => takeItem(entry.id),'쇼핑백에 다시 담았어요.', 'recover'));
+      row.append(name,recover);
       list.append(row);
     }
   }
-  async function change(operation, message, nextIndex = index) {
+  async function change(operation, message, action) {
     if (busy) return;
     const current = session;
     busy = true;
@@ -83,8 +89,9 @@ export function createInventory(panel) {
     try {
       const result = await operation();
       if (current !== session) return;
-      render(result.bag, nextIndex);
-      feedback.textContent = message;
+      if (action === 'recover') { filter = 'all'; index = 0; }
+      await render(result.bag, action);
+      if (current === session) feedback.textContent = message;
     } catch (error) {
       if (current === session) feedback.textContent = error.message || '저장할 수 없어요.';
     } finally {
@@ -93,60 +100,108 @@ export function createInventory(panel) {
     }
   }
   function switchCharacter(value) {
-    if (bag && bag.female !== value) change(() => setFemale(value),'캐릭터를 바꿨어요. 3인칭에서 확인해 보세요.');
+    if (bag && bag.female !== value) change(() => setFemale(value),'캐릭터를 바꿨어요.', 'switch');
   }
   female.onclick = () => switchCharacter(true);
   male.onclick = () => switchCharacter(false);
 
-  async function select(i, direction = 0) {
-    if (!rows.length) return;
-    index = (i + rows.length) % rows.length;
-    const row = rows[index], ticket = ++revision;
-    feedback.textContent = '';
-    wear.hidden = place.hidden = true;
-    el('name').textContent = row.name + (row.count > 1 ? ' × ' + row.count : '');
-    el('shop').textContent = [row.merchant, row.floor, row.unit].filter(Boolean).join(' · ');
-    el('index').textContent = (index + 1) + ' / ' + rows.length;
-    for (const [n, button] of Array.from(strip.children).entries()) {
-      button.setAttribute('aria-pressed', String(n === index));
-      if (n === index) strip.scrollLeft = button.offsetLeft - (strip.clientWidth - button.offsetWidth)/2;
-    }
+  function setFrame(value) {
+    frame = value;
+    for (const b of camera.children) pressed(b,b.dataset.frame === frame);
+    return frame === 'detail' ? slotOf(rows[index]) : frame;
+  }
+  for (const b of camera.children) b.onclick = () => {
+    room?.focus(setFrame(b.dataset.frame));
+    view?.draw();
+  };
+  el('turn').onclick = () => { room?.rotate(Math.PI / 2); view?.draw(); };
+  for (const b of modes.children) b.onclick = () => preview(b.dataset.show);
+
+  // Trying on a selection is local to this mirror. Only wearItem commits it.
+  async function preview(show) {
+    const ticket = ++revision, item = rows[index], slot = slotOf(item);
+    mode = show;
+    const avatar = mode !== 'product';
+    const detail = slot && !['makeup','complexion','glasses'].includes(slot);
+    modes.hidden = !item;
+    el('try').hidden = !slot || wearing(item);
+    el('focus').hidden = !detail;
+    el('focus').textContent = slotLabels[slot] ?? '';
+    for (const b of modes.children) pressed(b,b.dataset.show === mode);
+    camera.hidden = el('turn').hidden = true;
+    stage.dataset.avatar = String(avatar);
+    stage.setAttribute('aria-label',avatar ? (bag.female ? '지원' : '민준') +
+      (mode === 'try' ? ' · '+item.name+' 미리보기' : ' · 현재 모습') : item.name+' 3D 모형');
     view?.clear();
-    status.textContent = '상품 불러오는 중';
+    status.textContent = avatar ? '캐릭터 불러오는 중' : '상품 불러오는 중';
     try {
-      const item = await product(row);
-      if (revision !== ticket) return;
-      if (!item?.model && !item?.shape) {
-        status.textContent = '이전에 구매한 상품의 모형이 없습니다.';
-        return;
+      const { createProductView } = await import('./product-view.js');
+      if (ticket !== revision) return;
+      view ??= createProductView(stage);
+      if (!avatar) {
+        if (!item.model && !item.shape) {
+          status.textContent = '이전에 구매한 상품의 모형이 없습니다.';
+          return;
+        }
+        await view.show(item);
+      } else {
+        const { getFittingRoom } = await import('./fitting-room.js');
+        if (ticket !== revision) return;
+        room ??= getFittingRoom();
+        const look = mode === 'try' ? previewLook(bag,item) : getLook();
+        await room.show(look, setFrame(frame));
+        if (ticket !== revision) return;
+        view.present(room);
+        camera.hidden = el('turn').hidden = false;
       }
-      const slot = slotOf(item), equipped = slot && bag.equipped[slot] === itemKey(row);
-      if (slot) {
-        wear.hidden = false;
-        wear.setAttribute('aria-pressed',String(!!equipped));
-        wear.textContent = slot === 'makeup' ? (equipped ? '화장 지우기' : '화장하기') :
-          (equipped ? '착용 해제' : slot === 'jacket' ? '상의 입기' : '목걸이 착용');
-        wear.onclick = () => change(() => wearItem(item,!equipped),
-          equipped ? '기본 모습으로 바꿨어요.' : '적용했어요. 3인칭에서 확인해 보세요.');
-      }
-      place.textContent = equipped && row.count === 1 ? '해제하고 놓기' : '앞에 놓기';
-      place.hidden = false;
-      place.onclick = () => change(() => placeOutside(item),
-        '앞에 놓았어요. 가까이서 '+keyLabel('interact')+' 키로 다시 주울 수 있어요.');
-      const module = await import('./product-view.js');
-      if (revision !== ticket) return;
-      view ??= module.createProductView(stage);
-      await view.show(item);
-      if (revision !== ticket) return;
-      status.textContent = '';
-      if (direction && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        stage.animate([{ transform:'translateX(' + direction*35 + '%)', opacity:.2 }, { transform:'none', opacity:1 }], {duration:240,easing:'ease-out'});
-      }
+      if (ticket !== revision) return;
+      status.textContent = item ? '' : bag.placed.length ? '모든 물건을 밖에 놓았어요.' : '아직 구매한 물건이 없어요.';
     } catch {
       if (ticket === revision) status.textContent = '모형을 불러오지 못했습니다.';
     }
   }
-  const step = d => { if (rows.length > 1) select(index + d, d); };
+
+  function select(i, action = 'browse') {
+    index = rows.length ? (i + rows.length) % rows.length : 0;
+    const item = rows[index], slot = slotOf(item);
+    feedback.textContent = '';
+    wear.hidden = !slot;
+    place.hidden = !item;
+    if (!item) {
+      for (const id of ['name','shop','index']) el(id).textContent = '';
+      frame = 'full';
+      return preview('current');
+    }
+    el('name').textContent = item.name + (item.count > 1 ? ' × ' + item.count : '');
+    el('shop').textContent = [item.merchant, item.floor, item.unit].filter(Boolean).join(' · ');
+    el('index').textContent = (index + 1) + ' / ' + rows.length;
+    for (const [n, b] of Array.from(strip.children).entries()) {
+      pressed(b,n === index);
+      if (n === index) {
+        strip.scrollLeft = b.offsetLeft - (strip.clientWidth - b.offsetWidth)/2;
+        strip.scrollTop = b.offsetTop - (strip.clientHeight - b.offsetHeight)/2;
+      }
+    }
+    const equipped = wearing(item);
+    if (slot) {
+      pressed(wear,equipped);
+      wear.textContent = wearLabel(item,equipped);
+      wear.onclick = () => change(() => wearItem(item,!equipped),
+        equipped ? '적용을 해제했어요.' : '적용했어요. 게임으로 돌아가도 유지돼요.', 'wear');
+    }
+    place.textContent = equipped && item.count === 1 ? '해제하고 놓기' : '앞에 놓기';
+    place.onclick = () => change(() => placeOutside(item),
+      '앞에 놓았어요. 가까이서 '+keyLabel('interact')+' 키로 다시 주울 수 있어요.');
+    // Reopening the bag always shows saved clothes. While fitting an item,
+    // changing characters keeps the same close-up and does not commit it.
+    if (action === 'switch') return preview(slot && !equipped && mode === 'try' ? 'try' : 'current');
+    if (action === 'wear') return preview('current');
+    frame = action === 'open' || !slot || slot === 'bottom' || slot === 'jacket' ? 'full' :
+      ['makeup','complexion','glasses'].includes(slot) ? 'face' : 'detail';
+    return preview(!slot ? 'product' : equipped || action === 'open' ? 'current' : 'try');
+  }
+
+  const step = d => { if (rows.length > 1) select(index + d); };
   prev.onclick = () => step(-1);
   next.onclick = () => step(1);
   panel.closest('dialog').addEventListener('keydown', e => {
@@ -154,9 +209,9 @@ export function createInventory(panel) {
     e.preventDefault(); e.stopPropagation();
     step(e.key === 'ArrowLeft' ? -1 : 1);
   });
-  // Swipe across a product on touch screens. Mouse drags rotate its 3D preview.
+  // Swiping a product browses the bag. Drag the character to turn it.
   stage.addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'touch') return;
+    if (e.pointerType !== 'touch' || mode !== 'product') return;
     e.stopPropagation();
     drag = { id:e.pointerId, x:e.clientX, y:e.clientY };
     stage.setPointerCapture(e.pointerId);
@@ -168,46 +223,56 @@ export function createInventory(panel) {
     drag = null;
   };
   stage.onpointercancel = () => { drag = null; };
-  function render(saved, i) {
-    bag = saved;
-    rows = bag.items.slice().reverse();
-    el('balance').textContent = bag.coins.toLocaleString('ko-KR') + ' 코인';
-    displayLook();
-    displayPlaced();
-    strip.replaceChildren();
+  function list(group) {
+    filter = group;
+    rows = bag.items.filter(row => filter === 'all' || category(row) === filter).reverse();
+    for (const b of filters.children) pressed(b,b.dataset.filter === filter);
     next.hidden = prev.hidden = rows.length < 2;
-    panel.classList.toggle('inv-empty', !rows.length);
-    tip.textContent = WALK_METRES+'m 걸을 때마다 '+WALK_COINS+' 코인을 받아요.';
-    if (!rows.length) {
-      revision++;
-      index = 0;
-      view?.clear();
-      wear.hidden = place.hidden = true;
-      for (const id of ['name','shop','index']) el(id).textContent = '';
-      status.textContent = bag.placed.length ? '모든 물건을 밖에 놓았어요.' : '아직 구매한 물건이 없어요.';
-      return;
-    }
+    strip.replaceChildren();
     rows.forEach((row, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = (bag.equipped[slotOf(row)] === itemKey(row) ? '✓ ' : '') + row.name;
-      b.onclick = () => select(i, Math.sign(i-index));
+      const b = button(row.name, () => select(i));
+      const tag = document.createElement('small');
+      tag.textContent = wearing(row) ? '착용 중' : slotLabels[slotOf(row)] ?? '상품';
+      if (wearing(row)) tag.className = 'equipped';
+      b.append(tag);
       strip.append(b);
     });
-    return select(Math.min(i,rows.length-1));
+  }
+  async function render(saved, action = 'open') {
+    const ticket = ++revision;
+    const items = await Promise.all(saved.items.map(product));
+    if (ticket !== revision) return;
+    bag = {...saved, items};
+    el('balance').textContent = bag.coins.toLocaleString('ko-KR') + ' 코인';
+    el('count').textContent = items.length;
+    displayLook();
+    displayPlaced();
+    panel.classList.toggle('inv-empty', !items.length);
+    tip.textContent = (items.length ? '' : '매장에서 ‘상품 보기’를 누르면 쇼핑할 수 있어요. ') + WALK_METRES+'m 걸을 때마다 '+WALK_COINS+' 코인을 받아요.';
+    const groups = new Set(items.map(category));
+    filters.hidden = groups.size < 2;
+    filters.replaceChildren();
+    for (const [code,label] of Object.entries(categories)) {
+      if (code !== 'all' && !groups.has(code)) continue;
+      const b = button(label, () => { list(code); select(0); });
+      b.dataset.filter = code;
+      filters.append(b);
+    }
+    list(groups.has(filter) ? filter : 'all');
+    return select(Math.min(index,rows.length-1), action);
   }
   async function open() {
     const ticket = ++revision;
     session++;
-    bag = null;
+    bag = null; index = 0; filter = 'all';
     rows = [];
     strip.replaceChildren();
-    for (const id of ['balance','name','shop','index','tip','feedback','look']) el(id).textContent = '';
-    next.hidden = prev.hidden = wear.hidden = place.hidden = placed.hidden = true;
+    for (const id of ['balance','name','shop','index','count','tip','feedback','look']) el(id).textContent = '';
+    for (const control of [next, prev, wear, place, placed, camera, modes, filters, el('turn')]) control.hidden = true;
     status.textContent = '쇼핑백 여는 중';
     try {
       const saved = await readBag();
-      if (ticket === revision) await render(saved,0);
+      if (ticket === revision) await render(saved);
     } catch {
       if (ticket === revision) status.textContent = '쇼핑백을 열 수 없습니다. 사이트 저장 권한을 확인해 주세요.';
     }

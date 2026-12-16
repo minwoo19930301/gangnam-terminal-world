@@ -9,13 +9,28 @@ const io = new NodeIO();
 async function portrait(style) {
   const base = new URL('../assets/characters/' + style + '/', import.meta.url);
   const doc = await io.read(fileURLToPath(new URL('minjun.glb', base)));
-  const { eyes } = JSON.parse(await readFile(new URL('hero.json', base), 'utf8')).minjun;
+  const female = style.endsWith('-f');
+  const { eyes, eye_r } = JSON.parse(await readFile(new URL('hero.json', base), 'utf8')).minjun;
   const part = name => doc.getRoot().listNodes().find(n => n.getName() === 'minjun_' + name)
     .getMesh().listPrimitives()[0];
   const body = part('body');
   const skin = body.getAttribute('POSITION').getArray();
   const blink = body.listTargets().find(t => t.getName() === 'blink').getAttribute('POSITION').getArray();
   const hair = part('hair').getAttribute('POSITION').getArray();
+
+  // Match the gaze origin to each edited cornea, including the small
+  // left/right asymmetry. Reloading a different coat must keep this fit.
+  const globe = part('eyes').getAttribute('POSITION').getArray();
+  for (const center of eyes) {
+    for (let axis = 0; axis < 3; axis++) {
+      const side = [];
+      for (let i = 0; i < globe.length; i += 3)
+        if (globe[i] * center[0] > 0) side.push(globe[i + axis]);
+      const mid = (Math.min(...side) + Math.max(...side)) / 2;
+      assert.ok(Math.abs(mid - center[axis]) < .00001, style + ' eye centre');
+    }
+  }
+  assert.ok(Math.abs(eye_r - (female ? .01478 : .01241)) < .0001, style + ' iris size');
 
   // Sample the free eyelid margins in a 6 mm strip through each pupil.
   // A small overlap when shut keeps the eyeball covered at oblique angles.
@@ -33,14 +48,32 @@ async function portrait(style) {
       }
     }
     const label = style + (x > 0 ? ' left' : ' right');
-    assert.ok(upper - lower > .007 && upper - lower < .014, label + ' open eyelids');
+    const [lo, hi] = female ? [.010, .012] : [.0055, .007];
+    assert.ok(upper - lower > lo && upper - lower < hi, label + ' open eyelids');
     assert.ok(shutUpper - shutLower < .0005 && shutUpper - shutLower > -.004, label + ' closed eyelids');
     return upper - lower;
   });
   assert.equal(gaps.length, 2);
   assert.ok(Math.abs(gaps[0] - gaps[1]) < .001, style + ' balanced eyelids');
 
-  if (style.endsWith('-f')) {
+  // The edited head and high hip must survive both reductions. Measure
+  // denim by its texture tile so the jacket cuffs cannot affect the span.
+  for (const level of ['', '_1', '_2']) {
+    const cloth = part('cloth' + level);
+    const p = cloth.getAttribute('POSITION').getArray(), uv = cloth.getAttribute('TEXCOORD_0').getArray();
+    const xs = [];
+    for (let i = 0; i < p.length / 3; ++i) {
+      if (p[3*i+1] > .83 && p[3*i+1] < .95 && uv[2*i] > .25 && uv[2*i] < .5 && uv[2*i+1] > 2/3)
+        xs.push(p[3*i]);
+    }
+    const width = Math.max(...xs) - Math.min(...xs);
+    assert.ok(Math.abs(width - (female ? .405 : .332)) < .022, style + ' denim width ' + level);
+    const strands = part('hair' + level).getAttribute('POSITION');
+    const span = strands.getMax([])[0] - strands.getMin([])[0];
+    assert.ok(Math.abs(span - (female ? .236 : .163)) < .007, style + ' hair width ' + level);
+  }
+
+  if (female) {
     // The jacket displaces the long locks. Both outfits must have substantial
     // strands below the shoulders, on the chest as well as down the back.
     let front = 0, back = 0;
