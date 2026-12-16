@@ -85,15 +85,15 @@ function addGlass(K,origin,angle){
   K.addMesh(part);
 }
 
-export function warakuShop(K,{P,R,lzone},s0,t0,s1,t1){
-  const T=K.THREE,front=s1+.42,mid=(t0+t1-.34)/2,angle=R+Math.PI;
-  const W=(x,d)=>P(front-d,mid-x),at=(x,d,h)=>{const [xx,zz]=W(x,d);return [xx,h,zz];};
+export function warakuShop(K,{P,R},u,v){
+  const T=K.THREE,angle=R+Math.PI;
+  const W=(x,d)=>P(u+x,v+d),at=(x,d,h)=>{const [xx,zz]=W(x,d);return [xx,h,zz];};
   const poly=(x0,d0,x1,d1)=>[W(x0,d0),W(x1,d0),W(x1,d1),W(x0,d1)];
   const [ox,oz]=W(0,0),c=Math.cos(angle),s=Math.sin(angle);
   const local=p=>[(p.x-ox)*c-(p.z-oz)*s,(p.x-ox)*s+(p.z-oz)*c];
   // The right edge meets an established gate column. All restaurant fixtures stay on its shop side.
-  function wall(x,d,xx,dd,top,rad=.023,base=0){K.phys.addWall(...W(x,d),...W(xx,dd),base,top,rad,'centralcity');}
-  function solid(x0,d0,x1,d1,h){K.phys.addPolyWalls(poly(x0,d0,x1,d1),0,h,.017,'centralcity');}
+  function wall(x,d,xx,dd,top,rad=.023,base=0){K.phys.addWall(...W(x,d),...W(xx,dd),base,top,rad,'famille');}
+  function solid(x0,d0,x1,d1,h){K.phys.addPolyWalls(poly(x0,d0,x1,d1),0,h,.017,'famille');}
   wall(-2.15,.01,-.64,.01,2.42);wall(.46,.01,2.15,.01,2.42);
   wall(-2.15,.04,-2.15,2.73,2.85);wall(2.145,.04,2.145,2.73,2.85);wall(-2.15,2.73,2.15,2.73,2.85);
   wall(-.803,.21,-.803,1.90,2.85);
@@ -101,8 +101,8 @@ export function warakuShop(K,{P,R,lzone},s0,t0,s1,t1){
   solid(-1.073,-.46,-.76,-.209,1.12);
   solid(.774,1.19,1.64,2.34,.793);solid(1.55,.96,2.04,2.565,.882);
   solid(.39,1.73,.82,2.15,.844);
-  K.phys.addSurface(poly(-2.17,-.08,2.17,front-s0+.04),0,{tag:'centralcity'});
-  lzone(front-2.75,mid-2.16,front,mid+2.15,{name:'와라쿠샤샤',place:'famille',floor:'1F',sub:'파미에스테이션 114호 · 앞쪽 2인석',y0:0,y1:3.36,priority:23});
+  K.phys.addSurface(poly(-2.17,-.08,2.17,2.76),0,{tag:'famille'});
+  K.zone({poly:poly(-2.15,0,2.16,2.75),name:'와라쿠샤샤',place:'famille',floor:'1F',sub:'파미에스테이션 114호 · 앞쪽 2인석',y0:0,y1:3.36,priority:23});
 
   const pieces=[
     ['entry',21,25,1.48,[-2.18,-.02,2.18,.31],[[0,.06]]],

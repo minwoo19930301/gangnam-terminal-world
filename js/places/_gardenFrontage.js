@@ -243,6 +243,32 @@ export function buildGardenFrontage(K, road) {
       return xyz(p,court+(terrace-court)*blend-relief(...p));
     });
     const a=row(s), b=row(s+2);
-    for(let k=1;k<a.length;k++) bank(K,a[k-1],b[k-1],b[k],a[k],k===1?verge:'sidewalk');
+    for(let k=1;k<a.length;k++){
+      // The spiral stands in the open air. Continuing the roof across
+      // this court captured the foot of the stairs on the fourth floor.
+      const open=s>=-18 && (k===2||k===3);
+      if(!open)bank(K,a[k-1],b[k-1],b[k],a[k],k===1?verge:'sidewalk');
+    }
+    // The well is ringed by a stone fascia and an open steel guard.
+    const edge=(p,q)=>{
+      const [x,y,z]=p,[u,h,v]=q;
+      const L=Math.hypot(u-x,v-z), n=Math.ceil(L/1.65);
+      const beam=(base,height,w,mat)=>K.box({x:(x+u)/2,z:(z+v)/2,y:(y+h)/2+base,
+        w:L+.03,d:w,h:height,rotY:Math.atan2(z-v,u-x),mat,solid:false});
+      beam(-.48,.6,.24,stone);
+      for(const k of [.41,.71,1.04])beam(k,.048,.065,0x758080);
+      for(let i=0;i<n;i++)K.box({x:x+(u-x)*i/n,z:z+(v-z)*i/n,y:y+(h-y)*i/n,w:.06,d:.06,h:1.06,mat:0x596764,solid:false});
+      K.phys.addWall(x,z,u,v,y-.12,y+1.09,.07,'streets',h-y);
+    };
+    if(s>=-18){
+      edge(a[1],b[1]);edge(a[3],b[3]);
+      if(s===-18) for(let v=16.72;v<39;v+=2){
+        const at=t=>{
+          const p=gardenPoint(s,t);
+          return xyz(p,hotelCourtDatum(...p)+11.5-relief(...p));
+        };
+        edge(at(v),at(Math.min(v+2,39)));
+      }
+    }
   }
 }

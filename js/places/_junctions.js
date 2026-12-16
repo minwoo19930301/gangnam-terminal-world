@@ -63,6 +63,8 @@ export const JUNCTIONS = [
   { id: 'J_ONEBAILEY_PARK', a: 'onebailey', b: 'hangang', y: 0.07, pa: [-567.9792, -603.6965], pb: [-592, -625], width: 5, owner: 'onebailey',
     note: '보행통로 끝 → 반포나들목 지하차도 → 반포한강공원.' },
   // ---- famille (round 20) ----
+  { id:'JF_ST', a:'famille', b:'station', y:LEVELS.B1, pa:[13.580,167.877], pb:[12.833,168.166], width:2.7, alsoY:[0], owner:'none', streamOnly:true,
+    note:'파미에 후면 상가에서 7호선 대합실로 내려오는 계단. 양방향 접근 시 계단 앞 평지에서 두 구역을 함께 로드.' },
   { id: 'JF1', a: 'famille', b: 'centralcity', y: 0, pa: [20.033,148.919], pb: [18.517,145.002], width: 4, owner: 'famille',
     note: '사진 #273 HOUSE OF SHINSEGAE 문 (19.6,147.8): 파미에 벽돌 홀 → 문 안 3 m 로비. 홀 바닥 y0; HOS 1F y+1.05 반층 계단은 centralcity 소유.' },
   { id: 'JF2', a: 'famille', b: 'centralcity', y: 0, pa: [-32.206,172.918], pb: [-37.794,175.082], width: 4.5, owner: 'famille',

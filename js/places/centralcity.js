@@ -37,18 +37,15 @@ import {placeOpenStageLounge} from '../../assets/models/open-stage-lounge/model.
 import {galleryLights} from '../../assets/models/famille-atrium/model.js';
 import {placeLejardin} from '../../assets/models/lejardin-shop/model.js';
 import {tianjinShop} from '../../assets/models/tianjin-baozi/room.js';
-import {warakuShop} from '../../assets/models/waraku/room.js';
 import {gelatiShop} from '../../assets/models/gelati/room.js';
 import {seesShop} from '../../assets/models/sees/room.js';
 import { halffCoffee } from '../../assets/models/halff/room.js';
 import {outbackFront} from '../../assets/models/outback-central/front.js';
 import { dimDimsum } from '../../assets/models/dimdimsum/restaurant.js';
 import { buildHonamGateCoffee } from '../../assets/models/honam-gate-coffee/model.js';
-import { beanBrothers } from '../../assets/models/bean-brothers/room.js';
 import { OPEN_STAGE_FRONT } from './_junctions.js';
 import { loadArchitecture, placeArchitecture } from '../../assets/models/interior-architecture/model.js';
 import {gateOneShops} from './famille_gate1_plan.js';
-import {buildGateOneRestaurants} from './famille_gate1_dining.js';
 import { buildFamilleAtrium } from './famille_atrium.js';
 import {displayGoods} from '../../assets/models/shopping-goods/counter.js';
 import { buildGardenGallery } from './famille_garden_gallery.js';
@@ -3602,21 +3599,20 @@ function buildPlace(K,facadeGround=relief) {
   const FP=(px,py)=>[203-(py-47)*32/233,-96+(px-83)*132/1202];
   const famCells=[
     // Round20 famille/L2,L15: JAJU/아그라 and the east-end node belong to famille.js.
-    [4,'센트럴연세치과',866,99,992,137,'N','office'],
+    [4,'',866,99,992,137,'N','office'],
     [7,'크리스피프레시',754,48,862,89,'N','food'],[8,'천진포자',747,161,837,249,'W','food'],[9,'청담미역',720,87,785,131,'N','food'],
     [10,'마르르',706,216,744,248,'S','food'],[11,'한우리',705,161,728,213,'W','food'],
     [13,'에토레',632,207,688,249,'W','food'],[14,'이마트24 파미에 2호점',616,161,688,205,'S','store'],[15,'차이797',632,48,668,131,'N','food'],
     [16,'폴바셋',581,87,630,131,'N','cafe'],[17,'일상정원',591,161,630,249,'S','food'],[18,'슈가스컬',553,161,589,249,'S','food'],
-    [26,'오장동 함흥냉면',553,280,628,319,'S','food'],[27,'와라쿠샤샤',631,280,676,324,'S','food'],
-    [28,'부다스벨리',354,92,405,131,'N','food'],[29,'와필레',316,49,352,131,'N','food'],
+    [26,'',553,280,628,319,'S','food'],[27,'',631,280,676,324,'S','food'],
+    [28,'부다스벨리',354,92,405,131,'N','food'],[29,'',316,49,352,131,'N','food'],
     [30,'',195,151,302,249,'E','food'],[31,'',478,87,521,131,'N','food']
   ];
-  for(const [name,t0,t1,kind,galleryReturn] of [
-    ['M플라워샵',28.8,36.95,'flower','left'],
-    ['이마트24 파미에 1호점',17.1,21.8,'store','right']
-  ]) {
-    officialShop(name,192.8,t0,198.5,t1,'N',kind,0,{galleryReturn});
-    lzone(192.8,t0,198.5,t1,{name,place:'famille',floor:'1F',sub:'파미에스테이션',y0:0,y1:3.7,priority:22});
+  // The convenience store, dentist and florist now face the passage behind
+  // Agra. Keep the old memorial plaza corners open for seated visitors.
+  for(const [t0,t1] of [[28.8,36.95],[17.1,21.8]]){
+    famOpenShell(192.8,t0,198.5,t1,0);
+    for(let t=t0+1.25;t<t1-.9;t+=2.7)famDiningTable(196,t,0,0x54685f,0);
   }
   const famProjected=[];
   const otherShops=famCells.map(([id,raw,x0,y0,x1,y1,face,kind])=>{
@@ -3630,8 +3626,7 @@ function buildPlace(K,facadeGround=relief) {
     return [id,raw,s0,a[1]+.12,s1,b[1]-.12,face,kind,fit];
   });
   for(const [id,raw,s0,t0,s1,t1,face,kind,fit] of [...otherShops,...gateOneShops]){
-    // The two unassigned shells retained from the older plan are not Gate 1
-    // units 30 and 31; those numbered restaurant entrances sit beside the stair.
+    // Empty names mark tenants whose physical shop and counter are in famille.js.
     const name=raw||'파미에스테이션';
     if(id===23||id===25){
       gateDessertShop(name,s0,t0,s1,t1);
@@ -3640,7 +3635,6 @@ function buildPlace(K,facadeGround=relief) {
     }
     if(id===20){seesShop(K,{P,R,lbox,lwall,lzone},s0,t0,s1,t1);continue;}
     if(id===8){tianjinShop(K,{P,R,lzone},s0,t0,s1,t1);continue;}
-    if(id===27){warakuShop(K,{P,R,lzone},s0,t0,s1,t1);continue;}
     if(id===22){gelatiShop(K,{P,R,lbox,lwall,lzone},s0,t0,s1,t1);continue;}
     if(id===28)famOpenShell(s0,t0,s1,t1,0);else officialShop(name,s0,t0,s1,t1,face,kind,0,fit); // 에토레 door sits clear of the 일상정원 side wall
     famProjected.push({id,name:raw,s0,t0,s1,t1,face});
@@ -3738,11 +3732,10 @@ function buildPlace(K,facadeGround=relief) {
     }
     for(const d of [-(jamb-.83),jamb-.83])lbox(170.8,tt+d,1.0,.035,.1,3.35,'glass',{solid:false});
     for(let i=0;i<16;i++){const a=i*PI/16,b=(i+1)*PI/16;beam([170.12,tt+2.95*Math.cos(a),3.7+1.1*Math.sin(a)],[170.12,tt+2.95*Math.cos(b),3.7+1.1*Math.sin(b)],.16,0xe9dec8);}
-    const bandEnd=id===1?178.4:188.6;
+    const bandEnd=id===1?175:188.6;
     lbox((170.8+bandEnd)/2,tt,bandEnd-170.8,.16,.033,.006,0x9b8257,{solid:false});
-    lfloorText('파미에스테이션 ↑',174,tt,.042,3.3,1.0,'S',{fg:'#4c5c47'});
+    if(id!==1)lfloorText('파미에스테이션 ↑',174,tt,.042,3.3,1.0,'S',{fg:'#4c5c47'});
   }
-  buildGateOneRestaurants(K,{P,RECT,F,lbox,lwall,lsign,lperson,lcyl,ground:facadeGround});
   buildHonamGateCoffee(K,P,R);
   // Facing Gate 1, the left pier is coursed stone with a House arrow. The
   // right brick pier retains the gate number (https://bigbread.tistory.com/90).
@@ -3790,7 +3783,26 @@ function buildPlace(K,facadeGround=relief) {
       w:landingWidth,ya:honamLanding,yb:0,mat:0xe4ded2,nosing:0x60564f,rails:false,
     });
   });
-  lsign(['파미에스테이션 ↑','1게이트 · 식당가'],155,21.95,3.15,3.8,.65,'N',{bg:'#324639',fg:'#fff1cd'});
+  // Continue the hall's approach all the way to the stair, then turn left
+  // into the gallery via the short return behind the two corner shops.
+  const gateSign={bg:'#324639',fg:'#fff1cd',pxPerM:110,box:.06,boxMat:0x343530};
+  for(const [s,y] of [[143,3.58],[176.75,4.3]])for(const t of [20.24,23.76])
+    lbox(s,t,.035,.035,y,C1-y,0x343530,{solid:false});
+  lsign(['파미에스테이션 ↑','1게이트 · 식당가'],143,22,3.24,4.2,.73,'N',gateSign);
+  lsign(['← 갓덴스시 · 와필레','← 하우스 오브 신세계'],176.75,22,4.01,4.3,.63,'N',gateSign);
+  lsign(['갓덴스시 · 와필레 →','하우스 오브 신세계 →'],175,37.73,2.32,4.05,.82,'W',gateSign);
+  lsign('← 호남선 터미널',172.57,35.51,2.24,2.56,.42,'S',gateSign);
+  lzone(138.1,19,169.4,25.4,{name:'호남선 · 파미에스테이션 연결통로',floor:'1F',
+    sub:'1게이트 · 갓덴스시 · 하우스 오브 신세계 방면',y0:0,y1:4.65,priority:8});
+  lzone(172.4,34.1,184.6,37.7,{place:'famille',name:'파미에스테이션',floor:'1F',
+    sub:'갓덴스시 · 와필레 · 하우스 오브 신세계 방면',y0:0,y1:4.6,priority:9});
+  for(const [s,t,ds,dt] of [[175,28.625,.16,13.41],[182.25,35.25,14.5,.16],[189.5,37.2,.16,4.06]])
+    lbox(s,t,ds,dt,.033,.006,0x9b8257,{solid:false});
+  // The return screens the drop-off shops from the lower gallery. Keep
+  // the cellar door at the other end of the screen accessible from the hall.
+  lwall(171.35,27.3,172.38,27.3,0,4.3,{mat:'ccFamBuffBrick',thick:.16});
+  lwall(172.38,27.3,172.38,37.81,0,C1,{mat:'ccFamBuffBrick',thick:.16});
+  lbox(175,37.79,5.24,.11,.015,3.81,'ccFamBuffBrick',{solid:false});
   lsign(['호남선 터미널 ↑','승차홈 · 매표소'],171.48,22,3.72,4.6,.55,'S',{bg:'#324639',fg:'#fff1cd'});
   K.detail({name:'파미에 1게이트 · 짧은 계단과 구형 가로등',floor:'1F',y0:0,y1:4.8,poly:RECT(162.3,18.5,176,27.8)},()=>{
     for(const t of [18.9,26.5]){
@@ -3850,11 +3862,41 @@ function buildPlace(K,facadeGround=relief) {
     for(let i=1;i<rows;i++)trim(s+ds*(i/rows-.5),t,.041,dt-.06,top-.13,.056,bronze);
     for(let j=1;j<cols;j++)trim(s,t+dt*(j/cols-.5),ds-.06,.041,top-.132,.058,bronze);
   }
-  groundDetail('호남선 계단 · 유백색 격자 천장',RECT(151.4,18.6,170.1,26.7),()=>{
-    for(let i=0;i<5;i++)lightBay(153.5+i*3.65,22.33,3.15,5.65,C1,2,3);
-    for(const t of [19.08,25.58]){
-      lbox(160.8,t,18.6,.28,C1-.19,.19,plaster,{solid:false});
-      for(let i=0;i<10;i++)lcyl(152.6+i*1.825,t,C1-.206,.065,.02,opal,{solid:false});
+  groundDetail('호남선 연결통로 · 유백색 격자 천장과 난간',RECT(138.8,18.6,170.1,26.7),()=>{
+    for(let i=-3;i<5;i++)lightBay(153.5+i*3.65,22,3.15,5.65,C1,2,3);
+    for(const side of [-1,1]){
+      const t=22+side*3.25, edge=22+side*landingWidth/2;
+      lbox(155.325,t,29.2,.28,C1-.19,.19,plaster,{solid:false});
+      for(let i=0;i<16;i++)lcyl(141.65+i*1.825,t,C1-.206,.065,.02,opal,{solid:false});
+      // Guard the existing drop along both sides of the sloped approach.
+      // The parallel level walk stays outside the rails.
+      for(let k=0;k<=12;k++){
+        const s=149.4+k*5/3, y=.015+(honamLanding-.015)*Math.min(1,k/9);
+        lbox(s,edge,.065,.065,y,1.04,bronze,{solid:false});
+      }
+      for(const h of [.11,.55,1.04]){
+        entryTube([149.4,edge,.015+h],[164.4,edge,honamLanding+h],.055,bronze);
+        entryTube([164.4,edge,honamLanding+h],[169.4,edge,honamLanding+h],.055,bronze);
+      }
+      lbox(144.9,edge,9,.11,.022,.008,0x9b8257,{solid:false});
+    }
+  });
+  groundDetail('1게이트 · 갤러리 모퉁이',RECT(172.4,26,184.7,37.85),()=>{
+    for(let i=0;i<3;i++)lightBay(175+i*3.77,35.87,3.22,2.75,C1,2,2);
+    for(const s of [178,180.95,183.9]){
+      lbox(s,37.69,.32,.28,.015,4.4,plaster,{solid:false});
+      lbox(s,37.56,.11,.10,2.27,.6,opal,{solid:false});
+    }
+    lbox(181.1,37.75,6.98,.2,.01,.76,{tex:'wood',color:0x74553a},{solid:false});
+    lbox(181.1,37.65,6.98,.13,.77,.06,bronze,{solid:false});
+    for(const t of [27.65,30.9,34.15,37.4]){
+      lbox(172.52,t,.27,.38,0,C1,plaster,{solid:false});
+      lbox(172.52,t,.37,.52,3.74,.15,0xf0e6d0,{solid:false});
+    }
+    for(const t of [29.3,32.55,35.8]){
+      lbox(172.49,t,.07,2.77,.16,1.05,{tex:'wood',color:0x74553a},{solid:false});
+      lbox(172.53,t,.11,2.88,1.21,.06,bronze,{solid:false});
+      lbox(172.54,t,.12,.15,2.93,.52,opal,{solid:false});
     }
   });
   groundDetail('1게이트 · 매장 앞 천장과 고창',RECT(171.3,.1,177.85,34.3),()=>{
@@ -3908,7 +3950,7 @@ function buildPlace(K,facadeGround=relief) {
         if(ss>190&&Math.abs(tt-25.2)<1.1)continue; // keepofficialM1escalatorfreeofdecorativepiers
         if(ss<190&&tt>-71&&tt<-60)continue; // photographed 6.5m stand-off in front of BUDDHA'S BELLY
         if(ss<190&&tt>-45&&tt<-35)continue; // HgbY_36 open plaza, without a pier through its centre.
-        if(ss>190&&Math.abs(tt+68.4)<1.1)continue; // keep the 와필레 doorway clear of the decorative pier
+        if(ss>190&&Math.abs(tt+68.4)<1.1)continue; // keep the doorway clear of the decorative pier
         lbox(ss,tt,.42,.5,0,4.3,'ccFamBuffBrick');lbox(ss,tt,.65,.7,4.3,.22,0xe6dcc8,{solid:false});
         // The ribs rise above the 2F floor, so they stay inside the 2F void (s 187.8..191.1): at the pier
         // lines they arched over the 2F walkways. None over the 2F crossing (t 22.1..26.5) or past the
@@ -3991,11 +4033,11 @@ function buildPlace(K,facadeGround=relief) {
         ['3F',96,1,['STARBUCKS']],
         ['2F',180,3,['HALF COFFEE','카츠8','매우매오','빈브라더스','ebt PIZZA','무월식탁','빗경','루경','담꽃','위치네일스','KERVAN','신세계아카데미','소이연남','서초구 육아나눔터','차알','딤딤섬']],
         ['M·2·3',337,1,['OUTBACK','딤딤섬']],
-        ['1F',415,3,['JAJU','아그라','센트럴연세치과','M플라워샵','이마트24','크리스피프레시','천진포자','청담미역','마르르','한우리','FOURB','에토레','차이797','Paul Bassett','일상정원','슈가스컬','키커피 컴퍼니','씨즈캔디','호호식당','GELATI GELATI','크림라벨','더블해피니스','오장동 함흥냉면','와라쿠샤샤',"BUDDHA’S BELLY",'와필레']]
+        ['1F',415,3,['JAJU','아그라','센트럴연세치과','M플라워샵','이마트24','크리스피프레시','천진포자','청담미역','마르르','한우리','FOURB','에토레','차이797','Paul Bassett','일상정원','슈가스컬','키커피 컴퍼니','씨즈캔디','호호식당','GELATI GELATI','크림라벨','더블해피니스','오장동 함흥냉면','와라쿠샤샤',"BUDDHA’S BELLY",'갓덴스시','달가마','와필레']]
       ];
       rows.forEach(([floor,yy,count,brands])=>{
         g.textAlign='left';g.fillStyle='#83776a';g.font='21px sans-serif';g.fillText(floor,40,yy);
-        const cols=count===1?Math.max(3,brands.length):9,dx=846/cols;
+        const cols=count===1?Math.max(3,brands.length):Math.max(9,Math.ceil(brands.length/count)),dx=846/cols;
         brands.forEach((brand,i)=>{
           const xx=136+(i%cols+.5)*dx,by=yy+Math.floor(i/cols)*43;
           g.fillStyle=['#a34437','#375c45','#463e32','#987c45','#37435b','#835c7a'][i%6];
@@ -4040,7 +4082,7 @@ function buildPlace(K,facadeGround=relief) {
     [1,'하프커피',[777,78,1188,225],'S','cafe'],
     [2,'카츠8',[376,104,596,225],'S','food'],
     [3,'매우매오',[531,10,640,95],'N','food'],
-    [4,'빈브라더스',[758,37,900,76],'N','cafe'],
+    [4,'파미에스테이션 휴게공간',[758,37,900,76],'N',null],
     [5,'이비티 피자',[421,51,492,98],'N','food'],
     [6,'무월식탁',[342,51,421,98],'N','food'],
     [8,'케르반 레스토랑',[293,51,342,98],'N','food'],
@@ -4071,8 +4113,27 @@ function buildPlace(K,facadeGround=relief) {
       continue;
     }
     if(id===4){
-      KNOWN.add(name);
-      beanBrothers(K,{P,RECT,lbox,lwall,lsign,R},s0,t0,s1,t1,Y2);
+      // The coffee bar now opens onto the east gallery from EBT. Keep
+      // this bay open for seating off the aisle opposite Halff Coffee.
+      famOpenShell(s0,t0,s1,t1,Y2,0xe9e6de);
+      lzone(s0,t0,s1,t1,{name,place:'famille',floor:'2F',y0:Y2,y1:8.45,priority:12});
+      K.detail({name,floor:'2F',poly:RECT(s0,t0,s1,t1),y0:Y2,y1:8.45},()=>{
+        const oak={tex:'wood',color:0xb6936e}, brass=0x82664d;
+        K.hpoly(oak,RECT(s0,t0,s1,t1),Y2+.018,true);
+        for(let i=0;i<4;i++){
+          const t=t0+(i+.5)*(t1-t0)/4;
+          lbox(s1-.52,t,.74,2.72,Y2,.41,oak);
+          lbox(s1-.52,t,.74,2.72,Y2+.41,.09,0x527069,{solid:false});
+          lbox(s1-.21,t,.18,2.72,Y2+.5,.49,0x527069);
+          for(const dt of [-.96,.96]){
+            lcyl(s1-1.32,t+dt,Y2,.07,.61,brass,{seg:10,solid:false});
+            lcyl(s1-1.32,t+dt,Y2+.61,.32,.055,oak,{seg:16});
+          }
+          lbox(s1-.1,t, .06,2.3,7.52,.08,{tex:'emit',color:0xffdfac},{solid:false});
+          if(i%2===0)lperson(s1-.61,t,Y2,{sit:true,rotY:R+PI});
+        }
+      });
+      continue;
     }else if([5,8,10].includes(id)){
       famOpenShell(s0,t0,s1,t1,Y2,id===5?0xe9ddc6:'ccFamBuffBrick');
       if(id===5){
@@ -4181,7 +4242,7 @@ function buildPlace(K,facadeGround=relief) {
   // Frame HgbY_flKpMI_29 shows a short local step down, not an entire B1 drop.
   // The authoritative 1F guide places both terminal gates on the same floor;
   // keep the two existing level connections and lead onward to the real exit.
-  for (const [side,face,label] of [[-1,'N','파미에스테이션 ↑'],[1,'S','호남선 터미널 ↑']]) {
+  for (const [side,face,label] of [[-1,'N','파미에스테이션 · 계단 ↓'],[1,'S','호남선 터미널 ↑']]) {
     lsign(label,167+side*.015,21.8,3.77,4.7,.5,face,{bg:'#302d26',fg:'#f7d66a'});
   }
   onGardenDatum(cafeDatum,()=>buildGardenGallery(K,{P,RECT,lbox,lwall,lcyl,lsign,lzone,beam,y:Y2}));
