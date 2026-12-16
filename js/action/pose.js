@@ -67,6 +67,7 @@ const HAND_M = gunMatrixForHand();
 // avatar scale, local relief and floor elevation when passed back to the world effects.
 export function createActionPose(b, fingers) {
   const cache = new Map();
+  const swingDuration = .41;
   let bare = false;
   let model = null, def = null, focused = false;
   let aimW = 0, gripW = 0, age = Infinity, progress = 0;
@@ -106,7 +107,7 @@ export function createActionPose(b, fingers) {
 
   function pose(dt, pitch, speed, phase) {
     if (bare) {
-      const u = Math.min(1,age/.41);
+      const u = Math.min(1,age/swingDuration);
       const swing = Math.sin(Math.PI*u)**2;
       const w = Math.max(swing,aimW += ((focused ? 1 : 0)-aimW)*(1-Math.exp(-dt*14)));
       addE(b.spine2,0,.22*swing,0);
@@ -136,6 +137,8 @@ export function createActionPose(b, fingers) {
   return {
     set, pose,
     get visible() { return bare || !!model; },
+    // Relaxed empty hands can rest on the forward leg when kneeling.
+    get posing() { return !!model || (bare && (focused || age < swingDuration || aimW > .05)); },
     get focused() { return focused; },
     origin(out) { return model ? model.localToWorld(out.fromArray(def.muzzle)) : null; }
   };

@@ -35,7 +35,7 @@ import { driveWorldOptions } from './drive/world.js';
 import { createEngineSound } from './drive/engine-sound.js';
 import { createWeatherSystem, shelterAt, coverReach, WEATHERS } from './weather/index.js';
 import { createCitySound } from './sound/city-sound.js';
-import { MOVE_CODES, keyIs, keyHeld, keyLabel, helpHTML, startKeysText } from './keys.js';
+import { MOVE_CODES, releaseKey, keyIs, keyHeld, keyLabel, helpHTML, startKeysText } from './keys.js';
 
 import { installRelief, relief } from './banpo_relief.js';
 import { jamwonRiverExtension } from './banpo_dem.js';
@@ -603,9 +603,11 @@ async function boot() {
       }
       return;
     }
-    if (settings.active || editing || counter.active || guide.active || response.down) return;
+    if (settings.active || editing || counter.active || guide.active || response.down || map.isOpen()) return;
     if (playable()) {
-      if (keyIs('crouch', e) || keyIs('jump', e) || (e.ctrlKey && keyHeld('crouch', keys) && MOVE_CODES.has(e.code))) e.preventDefault();
+      const crouching = !player.fly && !drive?.active && !boarding && keyHeld('crouch', keys);
+      if (keyIs('crouch', e) || keyIs('jump', e) ||
+          ((e.ctrlKey || e.metaKey) && crouching && MOVE_CODES.has(e.code))) e.preventDefault();
       if (!e.repeat && keyIs('jump', e) && !player.fly && !drive?.active && !boarding) jumpPressed = true;
     }
     keys[e.code] = true;
@@ -640,7 +642,7 @@ async function boot() {
     if (response.down) return;
     setView(player.fly ? previousView : 'explore');
   }
-  addEventListener('keyup', e => { keys[e.code] = false; });
+  addEventListener('keyup', e => releaseKey(keys, e));
   function toast(t, pointerHint = false) { const el = $('toast'); el.classList.toggle('pointer-hint',pointerHint); el.textContent = t; el.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 1800); }
   window.__toast = toast;
   // The visible left pad moves; a separate finger anywhere outside UI looks.
@@ -909,7 +911,7 @@ async function boot() {
     onFoot: () => !drive?.active && !boarding });
   const canAct = () => view === 'gta' && !player.fly && !boarding && !drive?.active &&
     !menuIsOpen() && !map.isOpen() && $('start').classList.contains('hidden') && $('help').classList.contains('hidden');
-  const response = createResponse({scene, driveSys: drive?.sys, player, camera, sound, phys, relief, osm, traffic, parked: pedCars,
+  const response = createResponse({scene, isInterior: AREA.id.startsWith('in:'), driveSys: drive?.sys, player, camera, sound, phys, relief, osm, traffic, parked: pedCars,
     canStrike: canAct,
     onDown() {
       resetTouch(); releaseKeys(); cancelBoarding();

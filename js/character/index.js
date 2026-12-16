@@ -189,7 +189,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     ch.jump = !!p.airborne;
     leadFeet(ch, s, rig.bones, group, mt, ch.jump ? 0 : 1, p.carry);
     stance(mt, {crouch: p.crouch || 0, airborne: ch.jump, vy: p.vy || 0, speed: ch.speed,
-      active: !!action?.visible, dirA, soleRise: ch.soleRise, phase: s.phase});
+      active: !!action?.posing, dirA, soleRise: ch.soleRise, phase: s.phase});
     group.updateMatrixWorld(true);
     const cam = p.camera.position;
     st.hero.update(dt, cam, cam.distanceTo(group.position), p.surface, p.y);
