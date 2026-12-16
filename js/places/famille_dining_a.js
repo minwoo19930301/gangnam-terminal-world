@@ -6,26 +6,26 @@ const iron = 0x302e2b;
 const metal = 0xabaead;
 
 // These are the existing case, countertop and pickup heights used by buildFourb.
-export function registerFourbCounter(K,s,angle,ground) {
+export function registerFourbCounter(K,s,angle,ground,floorY) {
   const cz=s.d*.77;
   const onSurface=(x,z,y)=>{
     const [wx,wz]=s.point(x,z);
-    return [wx,y,wz];
+    return [wx,floorY+y,wz];
   };
   for(const [label,shape,xs] of [
     ['플레인 베이글','bagel',[-2.53,-2.32]],
     ['잠봉뵈르 베이글 샌드위치','bagelsandwich',[-1.91,-1.67]],
     ['광화문 라떼','coffee',[.93]],
   ]) {
-    displayGoods(K,{name:'포비 · '+label,shape,angle,ground,
+    displayGoods(K,{name:'포비 · '+label,shape,angle,ground,floorY,
       positions:xs.map(x=>onSurface(x,cz-.39,1.068))});
   }
   // The barista stands behind the machine. The player speaks from the open aisle.
   const [x,z]=s.point(1.02,cz-1.03);
-  K.interact({place:'famille',shop:'포비',floor:'1F',x,y:0,z,r:1.8,label:'포비 · 직원에게 상품 문의'});
+  K.interact({place:'famille',shop:'포비',floor:'1F',x,y:floorY,z,r:1.8,label:'포비 · 직원에게 상품 문의'});
   // Keep the arrival within speaking distance as the counter moves.
   const [ax,az] = s.point(1.02,cz-1.6);
-  return { x:ax, y:0, z:az, yaw:Math.atan2(ax-x,az-z) };
+  return { x:ax, y:floorY, z:az, yaw:Math.atan2(ax-x,az-z) };
 }
 
 export function buildFourb(s) {

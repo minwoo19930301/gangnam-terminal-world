@@ -6,7 +6,7 @@ import {placePedestrianHead} from '../../assets/models/sinbanpo-crossing/model.j
 import {crossingWay as flyoverCrossingWay,carriageways as flyoverRoads,markingWidth as flyoverWidth,markingFaces as flyoverMarkings,landings as flyoverLandings} from '../../assets/models/sinbanpo-crossing/layout.js';
 import {placeSingleDetail} from '../../assets/models/interior-architecture/single-detail.js';
 import {crossingWay as banpoStopWay, markingFaces as banpoStopMarkings, markingColor as banpoStopPaint} from '../../assets/models/banpo-stop-crossing/layout.js';
-import {diningWallOpening} from './_familleUpperPlan.js';
+import {diningWallOpening,upperPoint as famillePoint} from './_familleUpperPlan.js';
 import {placeExit8Lamp} from '../../assets/models/exit8-sidewalk-lamp/model.js';
 import {placeGoterCrossing} from '../../assets/models/goter-crossing/model.js';
 import {placeSeoulCityBus} from '../../assets/models/seoul-city-bus/model.js';
@@ -309,6 +309,12 @@ export function build(K) {
   // The slip road 1122880433 (primary_link, city-drawn) leaves 사평대로 at x 520..540 at a shallow angle: its last
   // three pieces open the south sidewalk band in the same way (the band lay across its yellow centre line).
   for(const r of [byId.get(1122880433)].filter(Boolean))for(let i=r.pts.length-3;i<r.pts.length;i++){const poly=stripPoly(r.pts[i-1],r.pts[i],r.width);sideCuts.push({poly,bb:K.polyBBox(poly)});}
+  // Surface footway 831108569 crosses the lowered east vestibule and the
+  // rear stair. End the paving, including its bend patches, at the walls.
+  for(const [a,b,c,d] of [[-9,.52,4,23.72],[-11.56,.595,-9,3.295],[-11.56,20.51,-9,23.21]]){
+    const poly=[famillePoint(a,b),famillePoint(c,b),famillePoint(c,d),famillePoint(a,d)];
+    sideCuts.push({poly,bb:K.polyBBox(poly)});
+  }
   const nearSideCut=(x,z,r=1.5)=>sideCuts.some(c=>polyNear(c.poly,x,z,r)); // street furniture keeps out of the opened mouths
   const sideCutsNear=poly=>{const b=K.polyBBox(poly);const area=q=>Math.abs(K.polyArea(q)),A=area(poly);return sideCuts.filter(c=>c.bb[0]<b[2]&&c.bb[2]>b[0]&&c.bb[1]<b[3]&&c.bb[3]>b[1]).map(c=>c.poly).filter(c=>clipped(poly,[c]).reduce((sum,q)=>sum+area(q),0)<A-.01);};
   const flyoverCrossing=byId.get(flyoverCrossingWay);
@@ -2578,8 +2584,11 @@ function buildFamilleWalk(K) {
     }
     // Pave over the unused ground between the two wells. The subway
     // stair treads and their moving neighbours retain their own floors.
+    // Follow the jambs of the recessed Famille entrance, so the plaza
+    // surface does not bridge the stair or project into the vestibule.
     K.slab([[30,120],[42,120],[42,120.24],[49,120.24],[49,120],[65,120],[65,139.8],
-      [58,144.3],[40,144.3],[30,141.4]],base,{mat:paving,thick:.09,ceil:false,
+      [58,144.3],[40,144.3],famillePoint(-9,3.37),famillePoint(-11.56,3.37),
+      famillePoint(-11.56,.52),famillePoint(-5.26,.52),[30,141.4]],base,{mat:paving,thick:.09,ceil:false,
       holes:[rect(34.6,125.09,40.4,140.19),rect(52.21,124.09,58.01,139.19)]});
     warning(45.5,116.52,6.6,upper);
     warning(45.5,120.84,6.6,base);
@@ -2589,7 +2598,9 @@ function buildFamilleWalk(K) {
     }
     K.hpoly(amber,rect(37.35,122.1,55.26,122.4),base+.008);
     K.hpoly(amber,rect(45.35,121.14,45.65,141.7),base+.008);
-    K.hpoly(amber,rect(37,141.7,58.6,142),base+.008);
+    K.hpoly(amber,rect(40.78,141.7,58.6,142),base+.008);
+    K.hpoly('famille-walk-dots',[famillePoint(-11.66,.76),famillePoint(-12.08,.76),
+      famillePoint(-12.08,3.13),famillePoint(-11.66,3.13)],base+.01);
     // Pair of black lightboxes left of the steps, ribbed vent to the right.
     for(const [x,title,detail] of [[39.5,'파미에스테이션','카페 · 레스토랑'],[40.92,'동관  2F','식당가  →']]){
       box(x,base,120.28,1.36,2.1,.26,dark,true);
@@ -2612,7 +2623,7 @@ function buildFamilleWalk(K) {
     box(x,0,z,.75,.44,.75,dark);
     box(x,h-.54,z,1.52,.5,1.25,0x85817d);
   }
-  K.sign('파미에스테이션 동관   →',{x:46,z:143.5,y:3.4,w:5.9,h:.64,bg:'#2a4945',fg:'#fff5da',box:.1});
+  K.sign('파미에스테이션   →',{x:46,z:143.5,y:3.4,w:5.9,h:.64,bg:'#2a4945',fg:'#fff5da',box:.1});
   box(46,3.72,143.5,6.2,.13,.48,0x494740);
   for(const x of [43.25,48.75])post(x,143.5,3.83,.99,.028,dark);
   buildExitThreeWalk(K,box,post,stone,granite,steel);

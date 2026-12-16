@@ -134,6 +134,10 @@ export function createMap(opts) {
     return { text, x, z, font, width: metric.measureText(text).width, size };
   }
   const placeIndex = new Map();
+  // Famille's signed 1F is below the Honam pavement. Keep the altitude
+  // heuristic for unlabelled positions, including the station tunnels.
+  const underground = (y, floor) => y < -1 && floor !== '1F';
+  const surfaceZone = r => !underground(r.y0, r.source.floor);
   for (const p of places) placeIndex.set(p.id, { id: p.id, name: p.name, zones: [], floors: [], spawns: [], x: 0, z: 0 });
   for (const z of zones) if (!placeIndex.has(z.place)) placeIndex.set(z.place, { id: z.place, name: z.name, zones: [], floors: [], spawns: [], x: 0, z: 0 });
   for (const s of spawns) if (!placeIndex.has(s.place)) placeIndex.set(s.place, { id: s.place, name: s.group || s.name, zones: [], floors: [], spawns: [], x: s.x, z: s.z });
@@ -149,7 +153,7 @@ export function createMap(opts) {
   const placeMarks = [];
   for (const p of placeIndex.values()) {
     p.floors.sort((a, b) => b.y - a.y);
-    const r = p.zones.find(r => r.y0 >= -1) || p.zones[0]; p.surfaceZone = r; const s = p.spawns[0];
+    const r = p.zones.find(surfaceZone) || p.zones[0]; p.surfaceZone = r; const s = p.spawns[0];
     if (r || s) { p.x = r ? r.x : s.x; p.z = r ? r.z : s.z; p.y = r ? r.y0 : s.y; p.label = label(p.name, p.x, p.z, 14, true); placeMarks.push(p); }
   }
   // A place can annotate any OSM footprint containing one of its zone
@@ -158,7 +162,7 @@ export function createMap(opts) {
   const zoneCell = 48, zoneGrid = new Map();
   for (const [order, place] of placeMarks.entries()) {
     for (const zone of place.zones) {
-      if (!(zone.y0 >= -1) || !Number.isFinite(zone.x) || !Number.isFinite(zone.z)) continue;
+      if (!surfaceZone(zone) || !Number.isFinite(zone.x) || !Number.isFinite(zone.z)) continue;
       const key = Math.floor(zone.x / zoneCell) + ',' + Math.floor(zone.z / zoneCell);
       let points = zoneGrid.get(key);
       if (!points) zoneGrid.set(key, points = []);
@@ -288,6 +292,7 @@ export function createMap(opts) {
   let floorLevel = 0;
   let open = false, dirty = true, liveDirty = true, layer = 'surface', floorPlace = null, floorLabel = '', selected = null;
   let previousFocus = null, miniClock = 1, miniZoomIndex = 2, miniFloorText = '', miniPlace = null, lastY = NaN;
+  let miniUnderground = false;
   let lastPX = NaN, lastPZ = NaN, lastYaw = NaN, lastScale = NaN, lastHeaderZone = null, statusTimer;
   const miniScales = [0.42, 0.65, 0.95, 1.45, 2.2, 3.4];
   const view = { x: player.x, z: player.z, scale: 1.1, w: 1, h: 1, cos: 1, sin: 0, x0: 0, x1: 0, z0: 0, z1: 0, dpr: 1 };
@@ -334,7 +339,11 @@ export function createMap(opts) {
   // a room label is drawn only when the room is at least about as big on screen as its text
   const zoneFits = (r, v) => r.area * v.scale * v.scale > r.label.width * r.label.size * 0.9;
   function activeZone(r, isMini) {
-    if (isMini) return player.y < -1 ? r.y0 <= player.y && player.y < r.y1 : miniPlace === r.place && r.y0 <= player.y && player.y < r.y1;
+    if (isMini) {
+      if (!miniUnderground && miniPlace !== r.place) return false;
+      if (miniFloorText === '1F') return r.floor === '1F';
+      return r.y0 <= player.y && player.y < r.y1;
+    }
     return layer === 'underground' ? r.y0 <= -6 && -6 < r.y1 : layer === 'floor' && floorPlace?.id === r.place && r.floor === floorLabel;
   }
   const baseRecords = {areaRecords, roadRecords, buildingRecords, zoneRecords, roadLabels};
@@ -367,11 +376,11 @@ export function createMap(opts) {
     // Detailed places without an OSM claim still get their real registered footprint.
     for (const p of placeMarks) {
       const r = p.surfaceZone;
-      if (r && visible(r, v) && r.y0 >= -1 && p.floors.length > 1) { ctx.fillStyle = '#f4ddc5'; ctx.strokeStyle = '#ceac87'; ctx.lineWidth = 1 / v.scale; ctx.fill(r.path); ctx.stroke(r.path); }
+      if (r && visible(r, v) && surfaceZone(r) && p.floors.length > 1) { ctx.fillStyle = '#f4ddc5'; ctx.strokeStyle = '#ceac87'; ctx.lineWidth = 1 / v.scale; ctx.fill(r.path); ctx.stroke(r.path); }
     }
-    const indoor = isMini ? player.y < -1 || !!miniPlace : layer !== 'surface';
+    const indoor = isMini ? miniUnderground || !!miniPlace : layer !== 'surface';
     if (indoor) {
-      pixelTransform(ctx, v); ctx.fillStyle = (isMini ? player.y < -1 : layer === 'underground') ? 'rgba(222,230,230,.76)' : 'rgba(246,247,244,.58)'; ctx.fillRect(0, 0, v.w, v.h); worldTransform(ctx, v);
+      pixelTransform(ctx, v); ctx.fillStyle = (isMini ? miniUnderground : layer === 'underground') ? 'rgba(222,230,230,.76)' : 'rgba(246,247,244,.58)'; ctx.fillRect(0, 0, v.w, v.h); worldTransform(ctx, v);
       for (const r of records.zoneRecords) if (activeZone(r, isMini) && visible(r, v)) {
         ctx.fillStyle = r.area > 800 ? '#d1eee4' : '#e7f6dd'; ctx.strokeStyle = '#41a493'; ctx.lineWidth = 1.5 / v.scale; ctx.fill(r.path); ctx.stroke(r.path);
       }
@@ -520,7 +529,7 @@ export function createMap(opts) {
     selectedDetail.textContent = [item.group, item.floor, item.sub].filter(Boolean).join(' · ') || '주변을 둘러본 후 이 위치로 이동하세요.'; selection.hidden = false;
     const place = placeIndex.get(item.place);
     if (item.floor && place?.floors.some(f => f.label === item.floor)) { chooseFloorPlace(place); setLayer('floor'); floorLabel = item.floor; floorSelect.value = floorLabel; updateFloorLevel(); }
-    else if (item.y < -1) setLayer('underground'); else setLayer('surface');
+    else setLayer(underground(item.y, item.floor) ? 'underground' : 'surface');
     flyTo(item.x, item.z, Math.max(view.scale, item.floor ? 4 : 2.3)); full.classList.remove('panel-open'); panelToggle.setAttribute('aria-expanded', 'false'); panelToggle.setAttribute('aria-label', '장소 목록 열기'); liveDirty = true;
   }
   function resultButton(parent, item) {
@@ -673,8 +682,18 @@ export function createMap(opts) {
       previousFocus = document.activeElement; document.exitPointerLock?.();
       for (const code of MOVE_CODES) window.dispatchEvent(new KeyboardEvent('keyup', { code }));
       view.x = player.x; view.z = player.z; view.scale = 1.1; flight.active = false; velocityX = velocityZ = 0;
-      setLayer(player.y < -1 ? 'underground' : 'surface');
-      if (player.y >= -1) { const p = placeAt(player.x, player.z); if (p?.floors.length > 1 && player.y > 1) { chooseFloorPlace(p); const r = p.zones.find(r => r.y0 <= player.y && player.y < r.y1); if (r) { floorLabel = r.floor; floorSelect.value = floorLabel; updateFloorLevel(); } setLayer('floor'); } }
+      const current = zoneAt?.();
+      const below = underground(player.y, current?.floor);
+      setLayer(below ? 'underground' : 'surface');
+      if (!below && Math.abs(player.y) > 1) {
+        const p = placeIndex.get(current?.place) || placeAt(player.x, player.z);
+        if (p?.floors.length > 1) {
+          chooseFloorPlace(p);
+          const floor = current?.floor || p.zones.find(r => r.y0 <= player.y && player.y < r.y1)?.floor;
+          if (floor) { floorLabel = floor; floorSelect.value = floor; updateFloorLevel(); }
+          setLayer('floor');
+        }
+      }
       resize(); closeButton.focus({ preventScroll: true });
     } else { flight.active = false; pointerA.id = pointerB.id = null; velocityX = velocityZ = 0; previousFocus?.focus?.({ preventScroll: true }); miniClock = 1;
       opts.onClose?.(reason === 'teleport'); }
@@ -742,11 +761,12 @@ export function createMap(opts) {
     const elapsed = Math.min(Math.max(dt, 0), 0.1); miniClock += elapsed;
     if (player.y !== lastY || miniClock >= 0.05) {
       lastY = player.y; const current = zoneAt?.(); miniPlace = null;
-      if (player.y >= -1 && current && (placeIndex.get(current.place)?.floors.length || 0) > 1) miniPlace = current.place;
-      if (player.y >= -1 && !miniPlace) for (const r of zoneRecords) if (r.y0 <= player.y && player.y < r.y1 && (placeIndex.get(r.place)?.floors.length || 0) > 1 && player.x >= r.x0 && player.x <= r.x1 && player.z >= r.z0 && player.z <= r.z1 && pointIn(player.x, player.z, r.poly)) { miniPlace = r.place; break; }
-      let floor = current?.floor || (player.y < -1 ? '지하' : '지상');
-      if (!current?.floor && player.y < -1) for (const level of levelLabels) if (player.y >= level[1] - 0.3) { floor = level[0]; break; }
-      if (!current?.floor && player.y < -1) for (const r of zoneRecords) if (r.y0 <= player.y && player.y < r.y1 && pointIn(player.x, player.z, r.poly)) { floor = r.floor || '지하'; break; }
+      miniUnderground = underground(player.y, current?.floor);
+      if (!miniUnderground && current && (placeIndex.get(current.place)?.floors.length || 0) > 1) miniPlace = current.place;
+      if (!miniUnderground && !miniPlace) for (const r of zoneRecords) if (r.y0 <= player.y && player.y < r.y1 && (placeIndex.get(r.place)?.floors.length || 0) > 1 && player.x >= r.x0 && player.x <= r.x1 && player.z >= r.z0 && player.z <= r.z1 && pointIn(player.x, player.z, r.poly)) { miniPlace = r.place; break; }
+      let floor = current?.floor || (miniUnderground ? '지하' : '지상');
+      if (!current?.floor && miniUnderground) for (const level of levelLabels) if (player.y >= level[1] - 0.3) { floor = level[0]; break; }
+      if (!current?.floor && miniUnderground) for (const r of zoneRecords) if (r.y0 <= player.y && player.y < r.y1 && pointIn(player.x, player.z, r.poly)) { floor = r.floor || '지하'; break; }
       const caption = current?.name || '주변 지도';
       if (miniCaption.textContent !== caption) miniCaption.textContent = caption;
       if (floor !== miniFloorText) { miniFloorText = floor; miniFloor.textContent = floor; }

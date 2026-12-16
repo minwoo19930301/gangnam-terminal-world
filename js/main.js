@@ -1,4 +1,5 @@
-import { getLook } from './shopping/wallet.js';
+import { Q, SHOT, startView, entry } from './entry.js';
+import { getLook, readBag } from './shopping/wallet.js';
 import { createPlacements } from './shopping/placement.js';
 import { createPickups } from './shopping/pickups.js';
 import { createResponse } from './action/response.js';
@@ -20,10 +21,9 @@ import { buildCityWithCover, createTraffic } from './city-scene.js';
 import { setFleetDaylight } from './fleet.js';
 import { createDriverFigure } from './drive/driver.js';
 import { loadParcelCover } from './parcel-cover-area.js';
-import { PLACES } from './places/index.js';
 import { createMap } from './map.js';
 import { FONT } from './textures.js';
-import { planArea, areaIdAt, areaIdForKey, areaName, districtAt, OUTDOOR } from './areas.js';
+import { areaIdAt, areaIdForKey, areaName, districtAt, OUTDOOR } from './areas.js';
 import { JUNCTIONS, OPEN_STAGE_FRONT } from './places/_junctions.js';
 import { LANDMARKS } from './landmarks.js';
 import { pickReModels, reModelStandIns, loadReModels } from './remodels.js';
@@ -35,20 +35,20 @@ import { driveWorldOptions } from './drive/world.js';
 import { createEngineSound } from './drive/engine-sound.js';
 import { createWeatherSystem, shelterAt, coverReach, WEATHERS } from './weather/index.js';
 import { createCitySound } from './sound/city-sound.js';
-import { MOVE_CODES, releaseKey, keyIs, keyHeld, keyLabel, helpHTML, startKeysText } from './keys.js';
+import { MOVE_CODES, releaseKey, keyIs, keyHeld, keyLabel, movementLabel, helpHTML, startKeysText } from './keys.js';
 
 import { installRelief, relief } from './banpo_relief.js';
 import { jamwonRiverExtension } from './banpo_dem.js';
 import { cutSurface } from './ground.js';
-const Q = new URLSearchParams(location.search);
-const SHOT = Q.has('shot');
 // ?debug prints build statistics and checks every shader program (a synchronous GPU round trip per program)
 const DEBUG = Q.has('debug');
 const $ = id => document.getElementById(id);
-// the help panel (H) and the start card's line come from the one key table (js/keys.js)
+// the help panel (H) and the quick controls come from the one key table (js/keys.js)
 function refreshKeys() {
   $('help-keys').innerHTML = helpHTML();
   $('start-keys').textContent = startKeysText();
+  $('move-key').textContent = movementLabel();
+  $('start-explore').querySelector('kbd').textContent = keyLabel('fly');
   $('btn-use').textContent = keyLabel('interact');
 }
 refreshKeys();
@@ -97,18 +97,7 @@ async function boot() {
   ]).catch(() => {}).then(() => mark('fonts'));
   const osmP = fetch('data/osm.json').then(r => r.json());
   const reP = fetch('js/places/_re_models.json').then(r => r.ok ? r.json() : null).catch(() => null);
-  // ---- area loading: an address builds only its area (js/areas.js); ?area=all, ?places=… and screenshots build everything
-  const META = await fetch('js/places/_meta.json').then(r => r.json()).catch(() => null);
-  const hashR = /^#\/([^?]*)(?:\?(.*))?$/.exec(location.hash || '');
-  const hashKey = hashR ? hashR[1].split('/').map(decodeURIComponent).join('/') : '';
-  const hashPos = hashR && new URLSearchParams(hashR[2] || '').get('p') ? new URLSearchParams(hashR[2] || '').get('p').split(',').map(Number) : null;
-  // Explicit camera links use the same starting position to select the outdoor
-  // district and place the player. Otherwise a multi-district module can boot
-  // at its bounding-box centre and force a second load after the first step.
-  const requestedPos=Q.get('pos')?.split(',').map(Number);
-  const start=requestedPos?.length>=3&&requestedPos.slice(0,3).every(Number.isFinite)?requestedPos:null;
-  const AREA_ID = (!META || SHOT || Q.get('places') || Q.get('area') === 'all') ? 'all' : (Q.get('area') || areaIdForKey(hashKey, start??hashPos, META));
-  const AREA = META ? planArea(AREA_ID, META, JUNCTIONS) : { id: 'all', modules: PLACES, keep: null, keepDetail: null };
+  const { META, AREA, start, modP } = await entry;
   const exteriorTerrain = !AREA.id.startsWith('in:');
   // Fetch with the district. Offline and texture-less previews keep the procedural surface.
   function roadImage(file) {
@@ -127,11 +116,6 @@ async function boot() {
   installRelief(THREE, exteriorTerrain);
   const AREA_NAME = AREA.id === 'all' ? '전체 지도' : areaName(AREA.id, META);
   status(`${AREA_NAME} 불러오는 중…`); progress(.05);
-  const wantIds = Q.get('places') ? Q.get('places').split(',') : PLACES.filter(id => AREA.modules.includes(id));
-  const modP = wantIds.map(id => import(`./places/${id}.js`).then(async m => {
-    if (AREA.id === 'all') await m.prepareFullDetail?.();
-    return {id, m};
-  }).catch(e => ({id, e})));
   const osm = applyRoadEdits(await osmP); mark('osm');
 
   // Quality: ?q=low forces the light path (no MSAA, lower pixel-ratio ceiling); phones and small-memory devices
@@ -150,6 +134,13 @@ async function boot() {
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
   const phys = createPhysics();
+  // The third-person model used to start downloading only after the entire
+  // city had been built. Resolve the saved outfit before starting that same
+  // request, and share its promise with setView. First-person stays lazy.
+  let avatar = null, avatarP = null;
+  const sun = exteriorTerrain ? { dx: 0, dz: 0, strength: 0 } : undefined;
+  if (startView === '3' || startView === 'gta') readBag().catch(() => {}).then(ensureAvatar);
+
   const K = createKit(THREE, scene, { osm, phys, asphalt: await asphaltReady, repairs: await repairsReady, maxAniso: renderer.capabilities.getMaxAnisotropy(), maxTex: renderer.capabilities.maxTextureSize, low: LOW, keep: AREA.keep, keepDetail: AREA.keepDetail, mayKeep: AREA.mayKeep, canSkip: AREA.canSkip, streetView: AREA.id.startsWith('out:'), interiorView: Boolean(AREA.interiorOwners), interiorOwners: AREA.interiorOwners });
   K._.atlas.start(); // sign rects are reserved during the build; text is painted once the fonts are in
   const timeControl = $('sky-mode'), timeLabel = $('sky-clock');
@@ -332,7 +323,7 @@ async function boot() {
   // Phones and small-memory devices keep the room light volume at its former size.
   installElectricLighting(THREE,K,phys,streetLuminaires,gl.getParameter(gl.MAX_3D_TEXTURE_SIZE),LOW ? 10e6 : 24e6);
   K._.cull(6, 1.6, -125, true);
-  const streetShade = exteriorTerrain && roadsInfo ? createStreetShade(THREE, K._, osm.buildings, LOW, osm.roads) : null;
+  const streetShade = exteriorTerrain && roadsInfo ? createStreetShade(THREE, K._, osm.buildings, LOW, osm.roads, sun) : null;
   const reStand = reModels.length ? reModelStandIns({ THREE, K, osm, scene, models: reModels, terrain: exteriorTerrain }) : new Map();
   const traffic = roadsInfo && Q.get('traffic') !== '0' ? createTraffic(K, roadsInfo, exteriorTerrain ? (LOW ? 400 : 560) : 180, AREA.box) : null;
   // People walk and shift their weight. Screenshots and automated test pages keep a
@@ -356,7 +347,7 @@ async function boot() {
         if (OWNP.has(j.other) || j.nx == null) continue;
         const link = JUNCTIONS.find(link => link.id === j.id);
         const width = link?.width || 7;
-        add(j.x, j.z, j.y, width, j.nx, j.nz, areaIdAt({ place: j.other }, j.x, j.y, j.z), `${META[j.other]?.name || j.other} 가기`, `${j.other}/${j.y < -1 ? 'B1' : '1F'}`,link?.authoredDoor);
+        add(j.x, j.z, j.y, width, j.nx, j.nz, areaIdAt({ place: j.other }, j.x, j.y, j.z), `${META[j.other]?.name || j.other} 가기`, `${j.other}/${j.y < -2 ? 'B1' : '1F'}`,link?.authoredDoor);
       }
       for (const e of v.entrances || []) {
         // Some same-floor connections are also recorded as street-level entrances.
@@ -477,7 +468,7 @@ async function boot() {
   const keys = {};
   // A brief press can begin and end between render frames.
   let jumpPressed = false;
-  const hudZone = $('zone'), hudSub = $('zone-sub'), hudPrompt = $('prompt'), hudCoord = $('coord'), hudWeather = $('weather');
+  const hud = $('hud'), hudZone = $('zone'), hudSub = $('zone-sub'), hudPrompt = $('prompt'), hudCoord = $('coord'), hudWeather = $('weather');
   function setWeather(name) {
     if (!weather.state.set(name)) return;
     try { sessionStorage.setItem('gtw.weather', name); } catch {}
@@ -489,6 +480,21 @@ async function boot() {
   }
   function updateText(node, value) {
     if (node.textContent !== value) node.textContent = value;
+  }
+  // Keep the current name available to Settings even after it fades. A short
+  // dwell on subsequent entries skips slivers of adjacent zones at doorways.
+  let titleAnimation;
+  function showPlace(name, sub) {
+    if (hudZone.textContent === name && hudSub.textContent === sub) return;
+    const first = !hudZone.textContent;
+    updateText(hudZone, name);
+    updateText(hudSub, sub);
+    if (SHOT) return;
+    titleAnimation?.cancel();
+    const fade = matchMedia('(prefers-reduced-motion: reduce)').matches ? .01 : .18;
+    titleAnimation = hud.animate([
+      {opacity:0}, {opacity:1,offset:fade}, {opacity:1,offset:1-fade}, {opacity:0}
+    ], {duration:3500,delay:first ? 0 : 350,easing:'ease-in-out'});
   }
   let liftMenuOpen = false, nearIt = null;
   // Walking and driving outside a retail area do not need the indoor merchandise lists.
@@ -552,7 +558,7 @@ async function boot() {
   if (SHOT) document.body.classList.add('shot');
   const canvas = renderer.domElement;
   const playable = () => !SHOT && !leaving && !menuIsOpen() && !map.isOpen() &&
-    $('start').classList.contains('hidden') && $('loading').classList.contains('hidden');
+    $('loading').classList.contains('hidden');
   const pointer = gamePointer(canvas, {
     playable,
     release: () => arcade.release(),
@@ -584,14 +590,16 @@ async function boot() {
       pointer.start(e);
     },
   });
-  $('start').addEventListener('click', e => {
-    if (e.target.closest('#start-explore')) {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-      e.preventDefault();
-      setView('explore');
-    }
-    $('start').classList.add('hidden');
-    pointer.start(e);
+  // The bottom hints never gate input. Mouse capture still needs a real gesture.
+  const hideHints = () => $('start').classList.add('hidden');
+  const lookAround = e => { hideHints(); pointer.start(e); };
+  canvas.addEventListener('click', hideHints);
+  $('start').addEventListener('click', lookAround);
+  $('start-explore').addEventListener('click', e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    setView('explore');
+    lookAround(e);
   });
   addEventListener('keydown', e => {
     const editing = e.target.matches?.('input, select');
@@ -605,6 +613,7 @@ async function boot() {
     }
     if (settings.active || editing || counter.active || guide.active || response.down || map.isOpen()) return;
     if (playable()) {
+      if (!e.repeat && MOVE_CODES.has(e.code)) hideHints();
       const crouching = !player.fly && !drive?.active && !boarding && keyHeld('crouch', keys);
       if (keyIs('crouch', e) || keyIs('jump', e) ||
           ((e.ctrlKey || e.metaKey) && crouching && MOVE_CODES.has(e.code))) e.preventDefault();
@@ -665,13 +674,15 @@ async function boot() {
     touch.mz = distance ? dy / distance * strength : 0;
   }
   addEventListener('touchstart', e => {
-    if (menuIsOpen() || map.isOpen() || !$('start').classList.contains('hidden')) return;
+    if (!playable()) return;
     for (const t of e.changedTouches) {
       if (t.target.closest?.('#stick')) {
+        hideHints();
         if (touch.id === null) { touch.id = t.identifier; stick.classList.add('on'); movePad(t); }
         continue;
       }
-      if (t.target.closest?.('button,select,#map-full,#elev,#start,.gt-mini')) continue;
+      if (t.target.closest?.('button,select,#map-full,#elev,#controls,.gt-mini')) continue;
+      hideHints();
       if (touch.lookId === null) { touch.lookId = t.identifier; touch.lx = t.clientX; touch.ly = t.clientY; }
     }
   }, { passive: true });
@@ -900,7 +911,7 @@ async function boot() {
   }
   // While the avatar loads, or when there isn't room for the camera boom,
   // keep the eye-height camera available. Exploration never needs the avatar.
-  let view = 1, avatar = null, avatarP = null, boarding = null, avatarPin = null, camBlend = null;
+  let view = 1, boarding = null, avatarPin = null, camBlend = null;
   const tpCC = makeCamCollide(phys, relief), tpPivot = new THREE.Vector3(), tpDir = new THREE.Vector3(), tpPos = new THREE.Vector3();
   const WALK_RUN = player.run;
   // a respawn (R), a map jump or a floor pick on the way to the door calls the walk off (otherwise it would go on
@@ -910,7 +921,7 @@ async function boot() {
     area: AREA.id.startsWith('in:') ? AREA.id : 'out', areaName: AREA_NAME,
     onFoot: () => !drive?.active && !boarding });
   const canAct = () => view === 'gta' && !player.fly && !boarding && !drive?.active &&
-    !menuIsOpen() && !map.isOpen() && $('start').classList.contains('hidden') && $('help').classList.contains('hidden');
+    playable() && $('help').classList.contains('hidden');
   const response = createResponse({scene, isInterior: AREA.id.startsWith('in:'), driveSys: drive?.sys, player, camera, sound, phys, relief, osm, traffic, parked: pedCars,
     canStrike: canAct,
     onDown() {
@@ -932,7 +943,7 @@ async function boot() {
   async function ensureAvatar() {
     if (avatar?.loaded) return true;
     avatarP ??= import('./character/index.js').then(async ({ createAvatar }) => {
-      avatar = createAvatar({ THREE, scene, relief, floorAt: phys.support, sun: streetShade?.sun });
+      avatar = createAvatar({ THREE, scene, relief, floorAt: phys.support, sun });
       return avatar.load(getLook());
     }).catch(e => { console.warn('[character]', e); return false; });
     return avatarP;
@@ -1092,10 +1103,7 @@ async function boot() {
       face: avatarPin ? avatarPin.face : boarding && boarding.path.length <= 1 && Math.hypot(boarding.to.x - player.x, boarding.to.z - player.z) < 0.3 ? boarding.face : avatarFrame.face, snap: avatarFrame.face !== undefined });
     avatarFrame.face = undefined;
   }
-  let keptMode;
-  try { keptMode = sessionStorage.getItem('gtw.view'); } catch {}
-  const requestedMode = Q.has('fly') ? 'explore' : Q.get('view') ?? (SHOT ? '1' : keptMode);
-  const initialView = setView(['1','3','explore','gta'].includes(requestedMode) ? requestedMode : '3', true);
+  const initialView = setView(startView, true);
 
   // ---- the city traffic reacts to the player (js/traffic-react.js): the player's cars, and the walker when
   // standing on the street level, are boxes the cars near the player stop for; the city cars near the player
@@ -1171,18 +1179,16 @@ async function boot() {
       requestAnimationFrame(frame);
       return;
     }
+    const fall = response.recovery(Math.min(elapsed, .25));
     if (response.down) {
-      const fall = response.recovery(dt);
       if (fall && avatar?.loaded) {
         const ease = fall * fall * (3 - 2 * fall);
         avatar.group.rotation.set(0, avatar.group.rotation.y, -ease*1.54, 'YXZ');
         avatar.group.position.y = player.y + relief(player.x,player.z) + .19 * ease;
       }
-      if (response.down) {
-        renderer.render(scene,camera);
-        requestAnimationFrame(frame);
-        return;
-      }
+      renderer.render(scene,camera);
+      requestAnimationFrame(frame);
+      return;
     }
     t += dt;
     const input = {
@@ -1249,9 +1255,8 @@ async function boot() {
     }
     updateEnvironment(dt, driving);
     reLive?.update(camera, performance.now());
-    const zname = currentZone ? currentZone.name : (player.y < -2 ? '지하' : '거리');
-    updateText(hudZone, zname + (currentZone?.floor ? ` · ${currentZone.floor}` : ''));
-    updateText(hudSub, currentZone?.sub || '');
+    const zname = currentZone?.name || (player.y < -2 ? '지하' : districtAt(player.x, player.z).name);
+    showPlace(zname + (currentZone?.floor ? ` · ${currentZone.floor}` : ''), currentZone?.sub || '');
     if (!driving && !boarding && playable() && !menuIsOpen() && !map.isOpen()) placements.update(movementTime);
     nearIt = !driving && !boarding ? placements.nearest() : null;
     let closest = nearIt ? 0 : Infinity;
@@ -1271,14 +1276,14 @@ async function boot() {
       closest = distance; nearIt = it;
     }
     if (!driving && !boarding && !nearIt) nearIt = shopAt(currentZone);
-    const carPrompt = drive?.prompt() || '';
+    const carPrompt = drive?.prompt() || (driving ? `${drive.kmh().toFixed(0)} km/h` : '');
     const actionPrompt = nearIt ? `${keyLabel('interact')} · ${nearIt.label}` : '';
     updateText(hudPrompt, nearIt?.placedItem ? actionPrompt : carPrompt || actionPrompt);
     hudPrompt.classList.toggle('show', !!(carPrompt || nearIt));
     $('btn-use').classList.toggle('show', !!nearIt);
     $('btn-car').classList.toggle('show', !!(carPrompt || drive?.active));
     frames++; { const now = performance.now(); if (now - fpsT0 > 1000) { fps = frames * 1000 / (now - fpsT0); frames = 0; fpsT0 = now; adaptResolution(fps); } }
-    updateText(hudCoord, `x ${player.x.toFixed(0)}  z ${player.z.toFixed(0)}  높이 ${(player.y + relief(player.x, player.z)).toFixed(1)}m  ${player.fly ? '✈ ' : ''}${driving ? `🚗 ${drive.kmh().toFixed(0)} km/h  ` : ''}${fps.toFixed(0)}fps${pixelRatio < Math.min(devicePixelRatio, 2) - 0.01 ? ` · 해상도 ${Math.round(pixelRatio / Math.min(devicePixelRatio, 2) * 100)}%` : ''}`);
+    if (!$('help').classList.contains('hidden')) updateText(hudCoord, `x ${player.x.toFixed(0)}  z ${player.z.toFixed(0)}  높이 ${(player.y + relief(player.x, player.z)).toFixed(1)}m  ${player.fly ? '✈ ' : ''}${driving ? `🚗 ${drive.kmh().toFixed(0)} km/h  ` : ''}${fps.toFixed(0)}fps${pixelRatio < Math.min(devicePixelRatio, 2) - 0.01 ? ` · 해상도 ${Math.round(pixelRatio / Math.min(devicePixelRatio, 2) * 100)}%` : ''}`);
     map.update(dt);
     // lazy floor detail near the camera (bounded per frame); screenshots paint new sign text immediately
     if (K._.ensureDetail(player.x, player.y + player.eye, player.z, SHOT ? 60 : 48, SHOT ? Infinity : 2, SHOT ? null : camera) && SHOT && K._.atlas.pending()) { K._.atlas.flushAll(); for (const p of K._.atlas.pages) p.t.needsUpdate = true; }
@@ -1287,18 +1292,6 @@ async function boot() {
     if (signsGo && K._.atlas.pending()) uploadSignRects(K._.atlas.flush(1.5, player.x, player.z, 8));
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
-  }
-  if (SHOT || start) $('start').classList.add('hidden');
-  // arrived by walking into this area (reload): no intro card again, just a hint to click back in
-  let hopped = false; try { const h = JSON.parse(sessionStorage.getItem('areaHops') || '[]'); hopped = h.length && Date.now() - h[h.length - 1] < 30000; } catch (e) { }
-  if (hopped) {
-    $('start').classList.add('hidden');
-    // Touch movement resumes on the existing pad. Only a mouse needs to recapture the view.
-    if (!matchMedia('(hover: none) and (pointer: coarse)').matches) setTimeout(() => {
-      if (!pointer.active() && !$('toast').classList.contains('show')) {
-        toast(`${areaName(AREA.id, META)} · 화면을 클릭하면 계속 걸어요`,true);
-      }
-    }, 300);
   }
   // Noto Sans KR is served in unicode-range slices; load the slices for every character the signs use, otherwise
   // canvas text silently falls back to another font for glyphs whose slice is not loaded yet.

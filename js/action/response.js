@@ -1,6 +1,13 @@
-// Siren adapted from Patrick Sun's GTA-Times-Square, src/audio/loops.js (MIT).
+// Siren and recovery timing adapted from Patrick Sun's GTA-Times-Square (MIT),
+// src/audio/loops.js and src/game/downed.js.
 // Licence: LICENSES/GTA-Times-Square-MIT.txt
 import { createPatrol } from './patrol.js';
+
+const WORD = 2, HOLD = 6, FADE = 2.5, BLACK = .35, BACK = .9;
+function ease(t) {
+  t = Math.max(0, Math.min(1, t));
+  return t*t*(3-2*t);
+}
 
 function startSiren(mixer) {
   const ctx = mixer.ctx;
@@ -47,21 +54,21 @@ export function createResponse(options) {
   const stamina = document.getElementById('stamina');
   const health = document.getElementById('health');
   const down = document.getElementById('down-screen');
-  const caption = down.querySelector('p'), duration = 3;
+  const fade = document.getElementById('down-fade');
   const noCars = [];
-  let patrol, siren, checkpoint, elapsed = 0;
-  function countdown() {
-    const remaining = Math.max(0,duration-elapsed);
-    const text = Math.ceil(remaining)+'초 후 추격이 시작된 곳에서 다시 일어납니다.';
-    if (caption.textContent !== text) caption.textContent = text;
-    down.style.setProperty('--remaining',remaining/duration);
+  let patrol, siren, checkpoint, elapsed = 0, returning = 0;
+  function present(t) {
+    down.style.setProperty('--drain', .26*ease(t/.15) + .74*ease((t-.35)/1.15));
+    down.style.setProperty('--warm', 1-ease((t-.08)/1.9));
+    down.style.setProperty('--title', ease((t-WORD)/.22));
+    fade.style.opacity = ease((t-HOLD)/FADE);
   }
   function onContact() {
     if (down.hidden === false) return;
     health.value = Math.max(0, health.value - 25);
     if (!health.value) {
       elapsed = 0;
-      countdown();
+      present(0);
       down.hidden = false;
       document.body.classList.add('player-down');
       stopSiren();
@@ -78,6 +85,8 @@ export function createResponse(options) {
   function reset() {
     patrol?.reset();
     recover();
+    returning = 0;
+    fade.style.opacity = 0;
     status.hidden = true;
     stopSiren();
   }
@@ -95,16 +104,23 @@ export function createResponse(options) {
     react(amount,actor) { patrol?.react(amount,actor); },
     get down() { return !down.hidden; },
     get health() { return health.value; },
-    // Use the simulation clock, so pausing freezes the recovery as well.
+    // Presentation time is unscaled. Pausing stops both halves of the fade.
     recovery(dt) {
+      if (returning > 0) {
+        returning = Math.max(0, returning-dt);
+        fade.style.opacity = ease(returning/BACK);
+      }
       if (down.hidden) return;
       elapsed += dt;
-      countdown();
-      if (elapsed >= duration) {
+      present(elapsed);
+      if (elapsed >= HOLD+FADE) {
         const {x,y,z,yaw} = checkpoint;
+        const overshoot = elapsed - (HOLD+FADE);
         reset();
         player.teleport(x,y,z,yaw);
         player.pitch = 0;
+        returning = BLACK+BACK-overshoot;
+        fade.style.opacity = 1;
       }
       return Math.min(1,elapsed/.68);
     },

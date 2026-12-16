@@ -22,7 +22,7 @@ try {
 
   await page.goto('http://127.0.0.1:'+server.address().port+'/index.html#/shinsegae/6F');
   await waitArea('in:shinsegae');
-  await page.getByRole('button',{name:'들어가기'}).click();
+  await page.locator('#start button').click();
   await page.waitForFunction(() => location.hash.includes('?p='));
   const original = await timeOrigin();
 

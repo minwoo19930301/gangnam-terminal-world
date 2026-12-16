@@ -1,4 +1,5 @@
 import {displayGoods} from '../../assets/models/shopping-goods/counter.js';
+import {shopSign} from './famille_signs.js';
 
 // Approaching House from Gate 1, the two dining fronts lead into Wafille.
 // Keep the backs clear of JW's shared wall (v≈.3), with the gallery axis at 5.75.
@@ -20,12 +21,14 @@ export function buildGalleryRestaurants(K, {P, rect, B, wall, sign, cyl, R, grou
       openings:[{at:door-lo,w:doorWidth,y0:.025,y1:2.95}]});
     for(const x of [lo+.07,door-doorWidth/2,door+doorWidth/2,hi-.07])
       B(x,front,.025,.09,.12,2.93,timber);
-    B(u,front,2.95,6.5,.25,.82,timber);
-    sign(name,u,front+.15,3.36,2.86,.48,'v',{fg:'#fff5e2',pxPerM:130});
+    const fascia=sushi?0x161517:timber;
+    B(u,front,2.95,6.5,.25,.82,fascia);
+    shopSign(K,name,u,front+.134,3.36,6.48,.77);
     // A return sign is visible while walking from the terminal along the gallery.
     if(sushi){
-      B(hi+.05,1.95,2.86,.08,2.8,.91,timber);
-      sign(name,hi+.10,1.95,3.31,2.23,.41,'u',{fg:'#fff5e2',pxPerM:130});
+      B(hi+.05,1.95,2.86,.08,2.8,.91,fascia);
+      // The clock at v=1.15 projects across the left-hand end of this panel.
+      shopSign(K,name,hi+.10,2.48,3.31,1.72,.43,'u');
     }
     B(counterU,counterV,.025,4.95,.65,.88,timber,true);
     B(counterU,counterV,.905,5.05,.73,.05,sushi?0x9a9c97:0x98866e);

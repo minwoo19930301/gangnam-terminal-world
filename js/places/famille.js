@@ -1,6 +1,8 @@
 import {buildRearArcade} from './famille_rear_arcade.js';
+import {shopSign} from './famille_signs.js';
 import {vaultPoints, vaultTriangles} from '../../assets/models/interior-architecture/vault-contact.js';
-import {buildFamilleSubway} from './_familleSubway.js';
+import {buildFamilleSubway,familleSubwayWell} from './_familleSubway.js';
+import {familleY,retailKit} from './famille_grade.js';
 import {buildGalleryRestaurants} from './famille_gate1_dining.js';
 import {galleryShopfronts} from '../../assets/models/famille-shopfront/model.js';
 import {FA,FB,upperPoint as FP,diningSpan} from './_familleUpperPlan.js';
@@ -29,9 +31,14 @@ const galleryFixtures = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder
 const galleryRib = await loadArchitecture('gallery-rib.glb');
 
 export const meta = {
-  id: 'famille', name: '파미에스테이션 동관', claims: [414891732],
+  id: 'famille', name: '파미에스테이션', claims: [414891732],
   claimRoads: [],
-  additionalEntrances: [{"x":45.28,"z":161.14,"y":0,"w":2.7,"nx":0.933,"nz":-0.361,"other":null},{"x":37.18,"z":142.98,"y":0,"w":2.7,"nx":0.933,"nz":-0.361,"other":null},{"x":74.47,"z":148.36,"y":12.6,"w":3.4,"nx":-0.956,"nz":0.295,"other":null},{"x":73.44,"z":147.19,"y":9,"w":5,"nx":-0.896,"nz":0.445,"other":null},{"x":261.26,"z":86.28,"y":12.6,"w":10,"nx":0.896,"nz":-0.445,"other":null}],
+  // A scene transfer advances the player by 1.5 m. Keep both arrivals on
+  // the flat side of the sill, clear of the eight exterior treads.
+  additionalEntrances: [...[21.86,1.945].map(v=>{
+    const [x,z]=FP(-7.35,v);
+    return {x,z,y:familleY,w:2.7,nx:FA,nz:-FB,other:null,authoredDoor:true};
+  }),{"x":74.47,"z":148.36,"y":12.6,"w":3.4,"nx":-0.956,"nz":0.295,"other":null},{"x":73.44,"z":147.19,"y":9,"w":5,"nx":-0.896,"nz":0.445,"other":null},{"x":261.26,"z":86.28,"y":12.6,"w":10,"nx":0.896,"nz":-0.445,"other":null}],
   sources: [
     'refs/user_walk/20261107/manifest.json', 'refs/user_walk/20261107/places.json',
     '.codex-jobs/evidence/up20_famille.json',
@@ -45,7 +52,7 @@ const zinc=0x4e6763, flashing=0x79918a;
 export function build(K) {
   familleMaterials(K);
   buildDeck(K);
-  buildHall(K);
+  K.withTerrainSurface(relief(...FP(15,4))+familleY,()=>buildHall(retailKit(K),K));
   buildUpper(K);
 }
 
@@ -144,7 +151,7 @@ function buildUpper(K){
   K.slab(aisle,8.43,{mat:zinc,under:cream,thick:.20,walk:false});
   W(14.4,north,52,north,5,8.23,'famille-buff');
   for(const [a,b] of [[14.4,22.5],[37.5,52]]) W(a,south,b,south,5,8.23,'famille-buff');
-  hallZone(aisle,'파미에스테이션 동관','빈브라더스 · 신세계아카데미 · 서초구 육아나눔터');
+  hallZone(aisle,'파미에스테이션','빈브라더스 · 신세계아카데미 · 서초구 육아나눔터');
 
   // The FP203 coffee bar uses depth s and transverse t. Here +s follows
   // +v into the shop and positive t runs back towards the escalators.
@@ -158,7 +165,7 @@ function buildUpper(K){
   },south,-37.5,south+3,-22.5,5);
   hallZone(cafe,'빈브라더스','파미에스테이션 · 카페',21);
   B(30,south,7.81,15,.18,.62,0x292a29,{solid:false});
-  S('BEAN BROTHERS',30,south-.1,8,3.65,.32,'-v',{fg:'#ffefcf',pxPerM:140});
+  shopSign(K,'BEAN BROTHERS',30,south-.11,7.98,3.12,.34,'-v');
   S('빈브라더스',22.42,south-.47,7.37,.92,.32,'-u',{bg:'#252726',box:.065,twoSided:true});
 
   // Ease into the garden at the existing stair guard. Use the terminal
@@ -246,8 +253,8 @@ function buildUpper(K){
   metalRoof(-14,11.8,8.35,25.2,9.55,0x141414);
   metalRoof(8.35,20,14.4,25.2,9.55,0x2a201a);
   // L6: K.escalator expects low -> high even for the down conveyor.
-  K.escalator(22,155.5,25.9,165.8,{ya:0,yb:5,w:1.1,dir:'down'});
-  K.escalator(20.2,156.2,24.1,166.5,{ya:0,yb:5,w:1.1,dir:'up'});
+  K.escalator(22,155.5,25.9,165.8,{ya:familleY,yb:5,w:1.1,dir:'down'});
+  K.escalator(20.2,156.2,24.1,166.5,{ya:familleY,yb:5,w:1.1,dir:'up'});
   // Head comb plates bridge the 9 cm v-coordinate difference, without filling
   // any of the descending void below v=19.2.
   slab(8.35,18.7,9.95,20.05,5,'famille-plank',{thick:.16});
@@ -279,7 +286,7 @@ function buildUpper(K){
   K.slab([[67.1,150.2],[71.7,150.2],[71.7,154.8],[67.1,154.8]],0,{mat:'tile',thick:.18});
   K.slab([[67.1,150.2],[71.7,150.2],[71.7,154.8],[67.1,154.8]],5,{mat:'carpet',thick:.2});
   K.elevator({name:'파미에 동관 승강기',x:ex,z:ez,rotY:FROT+Math.PI,w:2.2,d:2.1,floors:[{label:'1F',y:0,name:'지상 출입구'},{label:'2F',y:5,name:'식당가 · 주차장'}]});
-  K.zone({name:'파미에스테이션 동관',floor:'2F',sub:'차알 · 소이연남 · 케르반 · 이비티',poly:FR(-41,11.8,14.4,25.2),y0:4.8,y1:9.65,priority:15});
+  K.zone({name:'파미에스테이션',floor:'2F',sub:'차알 · 소이연남 · 케르반 · 이비티',poly:FR(-41,11.8,14.4,25.2),y0:4.8,y1:9.65,priority:15});
   K.spawn({name:'파미에 2층 식당가',x:47.8,y:5,z:157.7,yaw:111*Math.PI/180,group:'파미에스테이션'});
   K.spawn({name:'파미에 에스컬레이터 상단',x:25.5,y:5,z:167.2,yaw:21*Math.PI/180,group:'파미에스테이션'});
 
@@ -716,10 +723,11 @@ function buildDeck(K) {
 }
 
 // Photo-first east hall and gallery, round 20. Geometry helpers are local to this function.
-function buildHall(K) {
-  const H=Math.hypot(62,24), C=62/H,S=24/H, R=Math.atan2(S,C), PI=Math.PI;
-  const P=(u,v)=>[29-C*u+S*v,144+S*u+C*v];
-  const rect=(u0,v0,u1,v1)=>[P(u0,v0),P(u1,v0),P(u1,v1),P(u0,v1)];
+function buildHall(K,upperKit) {
+  const C=FA,S=FB,R=FROT,PI=Math.PI,P=FP,rect=FR;
+  // Keep the upper storey and roof on their existing structural datum.
+  const upper=draw=>K.withTerrainSurface(relief(...P(15,4)),draw);
+  const high=y=>y-familleY;
   const B=(u,v,y,w,d,h,mat,solid=false)=>{const[x,z]=P(u,v);return K.box({x,z,y,w,d,h,rotY:R,mat,solid});};
   const wall=(a,b,c,d,y0,y1,opts={})=>K.wall(...P(a,b),...P(c,d),y0,y1,{mat:'famille-buff',thick:.24,...opts});
   const sign=(text,u,v,y,w,h,face='v',opts={})=>{const[x,z]=P(u,v);K.sign(text,{x,z,y,w,h,rotY:face==='u'?R-PI/2:face==='-u'?R+PI/2:face==='-v'?R+PI:R,bg:null,fg:'#f6f1e5',...opts});};
@@ -730,6 +738,14 @@ function buildHall(K) {
   const brick='famille-buff',cream=0xe9e1cf,iron=0x282928,brass=0xb28e4e;
   const tile={tex:'tile',color:0xddd6c7,scale:[.6,.6],gloss:.3};
   const hall=rect(4,0,22,20),gallery=rect(22,0,70.56,11.5);
+  // Trace the entire retail perimeter, including the shallow shops and
+  // both links to Central City. The subway stairs keep their own opening.
+  K.groundHole([[-9,.52],[4,.52],[4,0],[8.15,0],[8.15,-3.5],[12.25,-3.5],
+    [12.25,0],[22.55,0],[22.55,-2.44],[27.85,-2.44],[27.85,0],
+    [70.56,0],[70.56,2.75],[73.7,2.75],[73.7,7.25],[70.56,7.25],
+    [70.56,11.5],[67.05,11.5],[67.05,23.72],[46.2,23.72],[46.2,29.35],
+    [24,29.35],[24,23.72],[22.4,23.72],[22.4,26.9],[17.6,26.9],
+    [17.6,23.72],[-9,23.72]].map(([u,v])=>P(u,v)),[familleSubwayWell]);
   // These slabs are shallow ceilings over the station, not masses that fill its B1/B2 voids.
   K.slab(hall,0,{mat:tile,under:'concrete',thick:.18});
   K.slab(gallery,0,{mat:tile,under:'concrete',thick:.18});
@@ -738,29 +754,30 @@ function buildHall(K) {
   // JF2 reaches the centreline seam only, without replacing centralcity's west gallery.
   K.slab(rect(69.9,2.75,73.7,7.25),0,{mat:tile,thick:.12});
   // Hall north facade: broad bronze-framed opening, with a fully clear central 4m door.
-  wall(4,0,22,0,0,10,{openings:[{at:6.15,w:8,y0:0,y1:4.35},{at:14.3,w:6.1,y0:0,y1:3.8}]});
+  wall(4,0,22,0,0,high(10),{openings:[{at:6.15,w:8,y0:0,y1:4.35},{at:14.3,w:6.1,y0:0,y1:3.8}]});
   // East JAJU / Agra frontage. Upper openings preserve sight into the 2F restaurants.
-  wall(4,0,4,20,0,10,{openings:[{at:1.95,w:2.75,y0:0,y1:3.55},{at:18.84,w:2.02,y0:0,y1:3.48},{at:7.2,w:5.8,y0:0,y1:4.25},{at:14.2,w:5.8,y0:0,y1:4.25},{at:7.2,w:5.6,y0:5,y1:8.65},{at:14.2,w:5.6,y0:5,y1:8.65},{at:19.2,w:1.6,y0:5,y1:9.45}]});
+  wall(4,0,4,20,0,high(10),{openings:[{at:1.95,w:2.75,y0:0,y1:3.55},{at:18.84,w:2.02,y0:0,y1:3.48},{at:7.2,w:5.8,y0:0,y1:4.25},{at:14.2,w:5.8,y0:0,y1:4.25},{at:7.2,w:5.6,y0:high(5),y1:high(8.65)},{at:14.2,w:5.6,y0:high(5),y1:high(8.65)},{at:19.2,w:1.6,y0:high(5),y1:high(9.45)}]});
   K.slab(rect(-9,.52,4.2,3.37),0,{mat:tile,thick:.16});
   sign('나가는 곳',4.21,1.95,3.27,1.4,.24,'u');
   sign('하우스 오브 신세계',10.15,.31,3.1,3.6,.3,'v',{bg:'#332d27'});
   sign('호남선 터미널 ↑',69.38,.16,3.59,2.22,.38,'v',{bg:'#33483e'});
   B(69.38,0,3.35,2.36,.26,.50,iron);
   sign('← 하우스 오브 신세계',69.38,-.16,3.59,2.22,.38,'-v',{bg:'#33483e'});
-  for(const v of [3.32,8.18])B(64.14,v,3.99,.038,.038,6.92,iron);
+  for(const v of [3.32,8.18])B(64.14,v,3.99,.038,.038,high(6.92),iron);
   B(64.14,5.75,3.50,.10,5.76,.56,iron);
   sign('갓덴스시 · 와필레 · 하우스 오브 신세계 ↑',64.2,5.75,3.78,5.6,.44,'u',{bg:'#33483e'});
+  sign('↑ 호남선 터미널 · 파미에스테이션',64.08,5.75,3.78,5.6,.44,'-u',{bg:'#33483e'});
   // South return stays under the upper landing; the upper doorway is open u8..14.
-  wall(4,20,22,20,0,4.7,{openings:[{at:3,w:4.65,y0:0,y1:3.46},{at:13.9,w:6.5,y0:0,y1:3.46}]});
-  wall(4,20,8,20,4.7,10);wall(14,20,22,20,4.7,10);
+  wall(4,20,22,20,0,high(4.7),{openings:[{at:3,w:4.65,y0:0,y1:3.46},{at:13.9,w:6.5,y0:0,y1:3.46}]});
+  upper(()=>{wall(4,20,8,20,4.7,10);wall(14,20,22,20,4.7,10);});
   // Hall west is fully open to the gallery for its north 11.5m.
-  wall(22,11.5,22,20,0,10,{openings:[{at:5.2,w:3.3,y0:0,y1:3.46}]});
+  wall(22,11.5,22,20,0,high(10),{openings:[{at:5.2,w:3.3,y0:0,y1:3.46}]});
   buildFamilleSubway(K);
   buildRearArcade(K,{P,rect,B,wall,sign,cyl,dome,R,tile});
   // Shallow public-facing shop shells avoid a new wall inside the station exits.
-  K.slab(rect(-1,3.8,4,17.6),0,{mat:tile,thick:.18});
-  K.slab(rect(-1,3.8,4,11.8),5,{mat:'famille-plank',under:'ceiling',thick:.22});
-  wall(-1,3.8,-1,17.6,0,4.7);wall(-1,3.8,4,3.8,0,4.7);wall(-1,10.7,4,10.7,0,4.7);wall(-1,17.6,4,17.6,0,4.7);
+  K.slab(rect(-1,3.37,4,17.6),0,{mat:tile,thick:.18});
+  K.slab(rect(-1,3.8,4,11.8),high(5),{mat:'famille-plank',under:'ceiling',thick:.22});
+  wall(-1,3.8,-1,17.6,0,high(4.8));wall(-1,3.8,4,3.8,0,high(4.8));wall(-1,10.7,4,10.7,0,high(4.8));wall(-1,17.6,4,17.6,0,high(4.8));
   // Shared gallery zones cover these small rooms. Anchor the shop interactions
   // on the two existing attendants inside the respective storefronts.
   for(const [name,v] of [['자주',9],['아그라',13]]){
@@ -769,8 +786,14 @@ function buildHall(K) {
   }
   // The final opening, just beyond the last brick pier, brings the Gate 1
   // passage onto the gallery without cutting through either corner shop.
-  wall(22,0,70.56,0,0,8,{openings:[{at:47.38,w:2.36,y0:0,y1:3.85},{at:3.2,w:5.6,y0:0,y1:4.1},...Array.from({length:6},(_,i)=>({at:9.7+i*6.5,w:5.3,y0:0,y1:4.1})),...Array.from({length:7},(_,i)=>({at:3.2+i*6.5,w:5.3,y0:5,y1:7.9}))]});
-  wall(22,11.5,70.56,11.5,0,8,{openings:[...Array.from({length:7},(_,i)=>({at:3.2+i*6.5,w:5.3,y0:0,y1:4.1})),...Array.from({length:7},(_,i)=>({at:3.2+i*6.5,w:5.3,y0:5,y1:7.9}))]});
+  const diningBays=[38.2,44.7,51.2,57.7];
+  const diningPiers=[35.3,41.8,48.3,54.8,61.3];
+  const fanOpenings=Array.from({length:7},(_,i)=>({at:3.2+i*6.5,w:5.3,y0:high(5),y1:high(7.9)}));
+  // The four flat casements belong to the storefront meshes. Their sills
+  // follow the tenants, while the arched fanlights stay with the roof.
+  const southOpenings=fanOpenings.map((o,i)=>diningBays.includes(25.2+i*6.5)?{...o,y0:5,y1:7.9}:o);
+  wall(22,0,70.56,0,0,high(8),{openings:[{at:47.38,w:2.36,y0:0,y1:3.85},{at:3.2,w:5.6,y0:0,y1:4.1},...Array.from({length:6},(_,i)=>({at:9.7+i*6.5,w:5.3,y0:0,y1:4.1})),...fanOpenings]});
+  wall(22,11.5,70.56,11.5,0,high(8),{openings:[...Array.from({length:7},(_,i)=>({at:3.2+i*6.5,w:5.3,y0:0,y1:4.1})),...southOpenings]});
   // Wafille's photographer faces a left-hand counter and a mint banquette along
   // the right wall. Fit the two-table vignette in a shallow bay clear of JF1.
   const cafe=rect(22.55,-2.44,27.85,.10);
@@ -795,133 +818,132 @@ function buildHall(K) {
   }
   buildGalleryRestaurants(K,{P,rect,B,wall,sign,cyl,R,ground:relief});
   // Shallow displays continue along the shared JW boundary.
-  for(let u=45;u<69;u+=6.5){
-    B(u,-.13,0,5.25,.10,4.1,0x272620);
-    if(u>58) B(u,11.62,0,5.25,.10,4.1,0x302c26);
-  }
-  for(const u of [38.2,44.7,57.7]){
-    const diningBay=rect(u-2.7,11.4,u+2.7,14.6);
+  for(let u=45;u<69;u+=6.5)B(u,-.13,0,5.25,.10,4.1,0x272620);
+  // The last restaurant extends to the back aisle. The bay at u=64.2
+  // is a through passage and must stay open beyond the stone pier.
+  for(const [lo,hi] of [[35.5,42],[42,48.55]]){
+    const diningBay=rect(lo,11.5,hi,14.6);
     K.slab(diningBay,0,{mat:tile,thick:.16});
-    wall(u-2.7,14.6,u+2.7,14.6,0,4.1,{mat:0x856650});
-    wall(u-2.7,11.5,u-2.7,14.6,0,4.1);
+    wall(lo,14.6,hi,14.6,0,4.1,{mat:0x856650});
+    wall(lo,11.5,lo,14.6,0,4.1);
     K.slab(diningBay,4.1,{mat:cream,thick:.14});
-    K.coveredLightWell(diningBay,0,4.1);
+    K.coveredLightWell(diningBay,familleY,familleY+4.1);
   }
   // The operator photograph shows rectangular casements across from the fanlights.
   // IDBR's gallery photograph places the Wafille sign on the arched side.
-  const diningBays=[38.2,44.7,51.2,57.7];
-  const diningPiers=[35.3,41.8,48.3,54.8,61.3];
   galleryShopfronts(K,P,R,diningBays,diningPiers);
-  // Continuous cream cornices, matching the retained gallery's brick-pier / fanlight grammar.
-  for(const v of [0,11.5])for(const[y,h,d]of [[4.45,.18,.44],[4.66,.14,.6],[7.8,.2,.46]]){
-    const strips=v===11.5&&y<7?[[22,35.3],[61.3,70.56]]:[[22,70.56]];
-    for(const [a,b] of strips)B((a+b)/2,v,y,b-a,d,h,cream);
-  }
-  for(const v of [0,20])for(const[y,h,d]of [[4.7,.16,.48],[4.88,.13,.62],[9.2,.18,.5]])B(13,v,y,18,d,h,cream);
-  for(const[y,h,w]of [[4.7,.16,.48],[4.88,.13,.62],[9.2,.18,.5]])B(4,10,y,w,20,h,cream);
-  // The gallery is a full-width white barrel vault, with glazing only in the central crown strip.
-  const roof=(u0,u1)=>{
-    const spans=[];
-    for(let u=u0;u<=u1+.01;u+=6.5) {
-      const scale=Math.min(1,(u1-u)/6.5);
-      const [x,z]=P(u,5.75); spans.push([x,8,z,R,scale]);
-      const points=vaultPoints.map(([east,north,up])=>[...P(u-scale*east,5.75-north),8+up]);
-      for(const face of vaultTriangles){
-        const triangle=face.map(index=>points[index]);
-        K.phys.addCeiling(triangle.map(([x,z])=>[x,z]),triangle[0][2],{
-          heights:triangle.map(point=>point[2])});
+  upper(()=>{
+    // Continuous cream cornices, matching the retained gallery's brick-pier / fanlight grammar.
+    for(const v of [0,11.5])for(const[y,h,d]of [[4.45,.18,.44],[4.66,.14,.6],[7.8,.2,.46]]){
+      const strips=v===11.5&&y<7?[[22,35.3],[61.3,70.56]]:[[22,70.56]];
+      for(const [a,b] of strips)B((a+b)/2,v,y,b-a,d,h,cream);
+    }
+    for(const v of [0,20])for(const[y,h,d]of [[4.7,.16,.48],[4.88,.13,.62],[9.2,.18,.5]])B(13,v,y,18,d,h,cream);
+    for(const[y,h,w]of [[4.7,.16,.48],[4.88,.13,.62],[9.2,.18,.5]])B(4,10,y,w,20,h,cream);
+    // The gallery is a full-width white barrel vault, with glazing only in the central crown strip.
+    const roof=(u0,u1)=>{
+      const spans=[];
+      for(let u=u0;u<=u1+.01;u+=6.5) {
+        const scale=Math.min(1,(u1-u)/6.5);
+        const [x,z]=P(u,5.75); spans.push([x,8,z,R,scale]);
+        const points=vaultPoints.map(([east,north,up])=>[...P(u-scale*east,5.75-north),8+up]);
+        for(const face of vaultTriangles){
+          const triangle=face.map(index=>points[index]);
+          K.phys.addCeiling(triangle.map(([x,z])=>[x,z]),triangle[0][2],{
+            heights:triangle.map(point=>point[2])});
+        }
+      }
+      placeArchitecture(upperKit,galleryRib,'파미에 갤러리 아치와 벽등',spans,{skylight:true});
+    };
+    // The final 3 m of gallery floor run inside Central City's second floor.
+    const vaultStart=22, vaultEnd=67.4;
+    const vaultSpan=vaultEnd-vaultStart,vaultCenter=(vaultStart+vaultEnd)/2;
+    roof(vaultStart,vaultEnd);
+    B(vaultEnd+.06,5.75,8,.12,11.5,3,cream); // end wall closing the barrel above the arch
+    // A shallow continuous plaster vault over the JAJU hall meets the taller
+    // glazed gallery at u=22. Use each rendered plane for the lighting volume.
+    const hallHeight=v=>9.8+.55*Math.sin(v*PI/8);
+    const section=(u,v0,v1,lo0,lo1,hi0,hi1,mat)=>{
+      const points=[[u,v0,lo0],[u,v1,lo1],[u,v1,hi1],[u,v0,hi0]].map(xyz);
+      K.quad(mat,points,[C,0,-S]);
+      K.quad(mat,points,[-C,0,S]);
+    };
+    const skin=(u0,u1,v0,v1,a,b,mat,up)=>{
+      const points=[[u0,v0,a],[u1,v0,a],[u1,v1,b],[u0,v1,b]].map(xyz);
+      const angle=Math.atan2(a-b,v1-v0);
+      K.quad(mat,points,[S*Math.sin(angle)*up,Math.cos(angle)*up,C*Math.sin(angle)*up]);
+    };
+    for(let v=0;v<8;v+=.5){
+      const next=v+.5,a=hallHeight(v),b=hallHeight(next);
+      skin(4,22,v,next,a,b,0xeeeae0,-1);
+      skin(4,22,v,next,a+.22,b+.22,zinc,1);
+      K.phys.addCeiling(rect(4,v,22,next),a,{heights:[a,a,b,b]});
+      section(4,v,next,9.77,9.77,a+.22,b+.22,cream);
+      for(let u=4;u<=22;u+=3){
+        beam([u,v,a-.075],[u,next,b-.075],.16,cream);
+        beam([u,v,a+.22],[u,next,b+.22],.065,flashing);
       }
     }
-    placeArchitecture(K,galleryRib,'파미에 갤러리 아치와 벽등',spans,{skylight:true});
-  };
-  // The final 3 m of gallery floor run inside Central City's second floor.
-  const vaultStart=22, vaultEnd=67.4;
-  const vaultSpan=vaultEnd-vaultStart,vaultCenter=(vaultStart+vaultEnd)/2;
-  roof(vaultStart,vaultEnd);
-  B(vaultEnd+.06,5.75,8,.12,11.5,3,cream); // end wall closing the barrel above the arch
-  // A shallow continuous plaster vault over the JAJU hall meets the taller
-  // glazed gallery at u=22. Use each rendered plane for the lighting volume.
-  const hallHeight=v=>9.8+.55*Math.sin(v*PI/8);
-  const section=(u,v0,v1,lo0,lo1,hi0,hi1,mat)=>{
-    const points=[[u,v0,lo0],[u,v1,lo1],[u,v1,hi1],[u,v0,hi0]].map(xyz);
-    K.quad(mat,points,[C,0,-S]);
-    K.quad(mat,points,[-C,0,S]);
-  };
-  const skin=(u0,u1,v0,v1,a,b,mat,up)=>{
-    const points=[[u0,v0,a],[u1,v0,a],[u1,v1,b],[u0,v1,b]].map(xyz);
-    const angle=Math.atan2(a-b,v1-v0);
-    K.quad(mat,points,[S*Math.sin(angle)*up,Math.cos(angle)*up,C*Math.sin(angle)*up]);
-  };
-  for(let v=0;v<8;v+=.5){
-    const next=v+.5,a=hallHeight(v),b=hallHeight(next);
-    skin(4,22,v,next,a,b,0xeeeae0,-1);
-    skin(4,22,v,next,a+.22,b+.22,zinc,1);
-    K.phys.addCeiling(rect(4,v,22,next),a,{heights:[a,a,b,b]});
-    section(4,v,next,9.77,9.77,a+.22,b+.22,cream);
-    for(let u=4;u<=22;u+=3){
-      beam([u,v,a-.075],[u,next,b-.075],.16,cream);
-      beam([u,v,a+.22],[u,next,b+.22],.065,flashing);
+    // The weather skin and the end trims use the same section as the Blender
+    // gallery. Leave the daylight panes between its two shoulders exposed.
+    const profile=new Map();
+    for(const [east,north,up] of vaultPoints){
+      if(east!==0)continue;
+      const v=5.75-north;
+      profile.set(v,Math.max(profile.get(v)??0,8+up));
     }
-  }
-  // The weather skin and the end trims use the same section as the Blender
-  // gallery. Leave the daylight panes between its two shoulders exposed.
-  const profile=new Map();
-  for(const [east,north,up] of vaultPoints){
-    if(east!==0)continue;
-    const v=5.75-north;
-    profile.set(v,Math.max(profile.get(v)??0,8+up));
-  }
-  const rim=[...profile].sort(([a],[b])=>a-b);
-  const end=(v,y)=>Math.min(y,v<8?hallHeight(v):9.85)-.16;
-  const top=(v,y)=>Math.max(y+.14,v<8?hallHeight(v)+.22:10.12);
-  for(let i=1;i<rim.length;i++){
-    const [v0,a]=rim[i-1],[v1,b]=rim[i];
-    const lo0=end(v0,a),lo1=end(v1,b);
-    section(22,v0,v1,lo0,lo1,top(v0,a),top(v1,b),cream);
-    beam([22,v0,lo0],[22,v1,lo1],.16,0xd8cdb8);
-    if(v0<3.2-.001||v1>8.3+.001){
-      skin(vaultStart,vaultEnd,v0,v1,a+.14,b+.14,zinc,1);
-      for(let u=vaultStart;u<vaultEnd;u+=6.5)beam([u,v0,a+.14],[u,v1,b+.14],.07,flashing);
+    const rim=[...profile].sort(([a],[b])=>a-b);
+    const end=(v,y)=>Math.min(y,v<8?hallHeight(v):9.85)-.16;
+    const top=(v,y)=>Math.max(y+.14,v<8?hallHeight(v)+.22:10.12);
+    for(let i=1;i<rim.length;i++){
+      const [v0,a]=rim[i-1],[v1,b]=rim[i];
+      const lo0=end(v0,a),lo1=end(v1,b);
+      section(22,v0,v1,lo0,lo1,top(v0,a),top(v1,b),cream);
+      beam([22,v0,lo0],[22,v1,lo1],.16,0xd8cdb8);
+      if(v0<3.2-.001||v1>8.3+.001){
+        skin(vaultStart,vaultEnd,v0,v1,a+.14,b+.14,zinc,1);
+        for(let u=vaultStart;u<vaultEnd;u+=6.5)beam([u,v0,a+.14],[u,v1,b+.14],.07,flashing);
+      }
     }
-  }
-  for(const v of [3.2,8.3])B(vaultCenter,v,10.67,vaultSpan,.13,.21,zinc);
-  for(const v of [0,11.5]){
-    B(vaultCenter,v,8,vaultSpan,.62,.21,zinc);
-    B(vaultCenter,v,8.16,vaultSpan,.70,.07,flashing);
-  }
-  // The escalator's luminous black grid is a suspended ceiling. A separate
-  // standing-seam roof keeps its light panels inside the building at night.
-  B(13,14,9.97,18.45,12.4,.15,zinc);
-  for(let u=4;u<=22;u+=.75)B(u,14,10.12,.032,12.34,.048,flashing);
-  for(const v of [0,8,20]){
-    B(13,v,9.77,18.45,.45,.35,zinc);
-    B(13,v,9.71,18.52,.5,.09,cream);
-    B(13,v,10.11,18.54,.5,.07,flashing);
-  }
-  const ceilingPanel=(u,v,y,w,d,h,mat)=>{
-    const outline=B(u,v,y,w,d,h,mat);
-    K.phys.addCeiling(outline,y);
-  };
-  for(let u=4;u<22;u+=3)for(let v=8;v<20;v+=2){
-    ceilingPanel(u+1.5,v+1,9.85,2.92,1.92,.1,{tex:'emit',color:0xf2eddf});
-    B(u+1.5,v+1,9.82,.035,1.92,.055,0x968e7e);
-  }
-  for(let u=4;u<=22;u+=3)ceilingPanel(u,14,9.7,.13,12,.25,iron);
-  for(let v=8;v<=20;v+=2)ceilingPanel(13,v,9.7,18,.13,.25,iron);
+    for(const v of [3.2,8.3])B(vaultCenter,v,10.67,vaultSpan,.13,.21,zinc);
+    for(const v of [0,11.5]){
+      B(vaultCenter,v,8,vaultSpan,.62,.21,zinc);
+      B(vaultCenter,v,8.16,vaultSpan,.70,.07,flashing);
+    }
+    // The escalator's luminous black grid is a suspended ceiling. A separate
+    // standing-seam roof keeps its light panels inside the building at night.
+    B(13,14,9.97,18.45,12.4,.15,zinc);
+    for(let u=4;u<=22;u+=.75)B(u,14,10.12,.032,12.34,.048,flashing);
+    for(const v of [0,8,20]){
+      B(13,v,9.77,18.45,.45,.35,zinc);
+      B(13,v,9.71,18.52,.5,.09,cream);
+      B(13,v,10.11,18.54,.5,.07,flashing);
+    }
+    const ceilingPanel=(u,v,y,w,d,h,mat)=>{
+      const outline=B(u,v,y,w,d,h,mat);
+      K.phys.addCeiling(outline,y);
+    };
+    for(let u=4;u<22;u+=3)for(let v=8;v<20;v+=2){
+      ceilingPanel(u+1.5,v+1,9.85,2.92,1.92,.1,{tex:'emit',color:0xf2eddf});
+      B(u+1.5,v+1,9.82,.035,1.92,.055,0x968e7e);
+    }
+    for(let u=4;u<=22;u+=3)ceilingPanel(u,14,9.7,.13,12,.25,iron);
+    for(let v=8;v<=20;v+=2)ceilingPanel(13,v,9.7,18,.13,.25,iron);
+  });
   // Architectural columns are solid in the permanent build and clear of every passage.
   for(const[u,v]of [[4,0],[4,3.7],[4,10.7],[4,17.7],[22,0],[22,11.5],[22,20],[4,20]]){
     const corner=u===4&&v===20;
-    B(u,v,0,1.05,1.05,corner?4.7:9.3,brick,true);B(u,v,0,1.15,1.15,.3,cream);B(u,v,4.45,1.25,1.25,.45,cream);
-    if(corner)B(u,v+.85,5,1.05,1.05,4.3,brick,true);
-    B(u,v+(corner?.85:0),9.1,1.3,1.3,.22,cream);
+    B(u,v,0,1.05,1.05,high(corner?4.7:9.3),brick,true);B(u,v,0,1.15,1.15,.3,cream);B(u,v,high(4.45),1.25,1.25,.45,cream);
+    if(corner)B(u,v+.85,high(5),1.05,1.05,4.3,brick,true);
+    B(u,v+(corner?.85:0),high(9.1),1.3,1.3,.22,cream);
   }
   for(const u of [28.8,...diningPiers,67.8])for(const v of [0,11.5]){
-    B(u,v,0,.8,.65,8,brick,true);
+    B(u,v,0,.8,.65,high(8),brick,true);
     if(v===11.5&&diningPiers.includes(u))continue;
     B(u,v,0,1,.85,.23,cream);
-    B(u,v,4.45,1.1,.9,.42,cream);
+    B(u,v,high(4.45),1.1,.9,.42,cream);
   }
-  B(67.1,0,5,.62,.65,3,brick); // Central City 2F side: fills the corner between the north end pier and the wall, over the last fanlight's moulding foot
+  B(67.1,0,high(5),.62,.65,3,brick); // Central City 2F side: fills the corner between the north end pier and the wall, over the last fanlight's moulding foot
   K.zone({name:'파미에스테이션',floor:'1F',sub:'벽돌 홀 · 하우스 오브 신세계 · JAJU · 아그라',poly:hall,y0:0,y1:4.8,priority:18});
   // The east shop shells are roofed rooms too; without a zone they went dark at night.
   K.zone({name:'파미에스테이션',floor:'1F',sub:'벽돌 홀 · JAJU · 아그라',poly:rect(-1,3.8,4,17.6),y0:0,y1:4.7,priority:18});
@@ -941,18 +963,20 @@ function buildHall(K) {
     beam(pt(-rad-.4,base-.05),pt(rad+.4,base-.05),.20,cream);
     for(const a of [PI/6,PI/3,PI/2,2*PI/3,5*PI/6])beam(pt(0,base),pt(rad*Math.cos(a),base+ht*Math.sin(a)),.065,iron);
   };
-  // The long gallery's pairs of fanlights enter view progressively along the walk.
-  for (let bay=0; bay<7; bay+=2) {
-    const first=25.2+bay*6.5, last=25.2+Math.min(bay+1,6)*6.5;
-    K.detail({name:'파미에 갤러리 반원창',floor:'1F',y0:0,y1:10,poly:rect(first-3,0,last+3,11.5)},()=>{
-      for(let u=first;u<=last+.01;u+=6.5){
-        fan(u,.18,5.25);
-        if(!diningBays.includes(u))fan(u,11.32,5.25);
-      }
-    });
-  }
+  upper(()=>{
+    // The long gallery's pairs of fanlights enter view progressively along the walk.
+    for (let bay=0; bay<7; bay+=2) {
+      const first=25.2+bay*6.5, last=25.2+Math.min(bay+1,6)*6.5;
+      K.detail({name:'파미에 갤러리 반원창',floor:'1F',y0:0,y1:10,poly:rect(first-3,0,last+3,11.5)},()=>{
+        for(let u=first;u<=last+.01;u+=6.5){
+          fan(u,.18,5.25);
+          if(!diningBays.includes(u))fan(u,11.32,5.25);
+        }
+      });
+    }
+  });
   K.detail({name:'파미에 벽돌 홀 · 유리 천창 갤러리',floor:'1F',y0:0,y1:11,poly:[P(4,0),P(70.56,0),P(70.56,11.5),P(22,11.5),P(22,20),P(4,20)]},()=>{
-    fan(4.2,7.2,5.5,'u');fan(4.2,14.2,5.5,'u');
+    upper(()=>{fan(4.2,7.2,5.5,'u');fan(4.2,14.2,5.5,'u');});
     // Lower fascia and transom follow the brick bays; unnamed units receive no invented brand.
     for(let u=25.2;u<69;u+=6.5)for(const v of [.12,11.38]){
       if((v===11.38&&diningBays.includes(u))||(v===.12&&(u===31.7||u===38.2)))continue;
@@ -960,8 +984,9 @@ function buildHall(K) {
       B(u,v,4.02,5.5,.13,.35,'glass');
     }
     for(const v of [7.2,14.2]){B(4.15,v,3.35,.20,5.8,.7,0x101217);B(4.15,v,4.1,.18,5.8,.42,'glass');}
-    sign('JAJU',4.32,7.2,3.67,3.2,.48,'u',{fg:'#f7ffff'});sign('Agra',4.32,14.2,3.67,3.0,.48,'u',{fg:'#acdcff'});
-    sign('Wafille',25.2,.27,3.62,3.0,.43,'v',{fg:'#b4e1ff'});
+    shopSign(K,'JAJU',4.27,7.2,3.70,5.79,.69,'u');
+    shopSign(K,'Agra',4.27,14.2,3.74,5.79,.62,'u');
+    shopSign(K,'와필레',25.2,.225,3.625,5.49,.64);
     // HOS facade uses central black entrance and brass grilles on both sides, never a door blocker.
     const hu=10.15;
     for(const u of [hu-4.12,hu+4.12])B(u,.12,0,.20,.24,4.45,brass);
@@ -1039,11 +1064,13 @@ function buildHall(K) {
     for(const q of [[7,3.08],[14.6,2.2],[5.7,10.6],[5.8,17.5],[20.6,10.0]])plant(...q);
     for(const q of [[6.35,3.1],[14.8,2.2],[19.2,5.3],[6,18.1]])lamp(...q);
     for(const u of [41.8,54.8])plant(u,9.5,3.5);
-    for(let u=4.5;u<22;u+=.65){B(u,.32,9.35,.20,.43,.4,cream);B(u,19.66,9.35,.20,.43,.4,cream);}
-    for(let v=.5;v<20;v+=.65)B(4.34,v,9.35,.43,.20,.4,cream);
-    for(let u=28.8;u<67;u+=6.5)for(const v of [.50,11]){ // the u 67.8 piers stand inside Central City's 2F
-      beam([u,v,5.1],[u,v,5.8],.04,iron);beam([u,v,5.8],[u+.25,v,6.0],.04,iron);dome(u+.25,v,5.7,.17,.10,.17,{tex:'emit',color:0xfff4d8});
-    }
+    upper(()=>{
+      for(let u=4.5;u<22;u+=.65){B(u,.32,9.35,.20,.43,.4,cream);B(u,19.66,9.35,.20,.43,.4,cream);}
+      for(let v=.5;v<20;v+=.65)B(4.34,v,9.35,.43,.20,.4,cream);
+      for(let u=28.8;u<67;u+=6.5)for(const v of [.50,11]){ // the u 67.8 piers stand inside Central City's 2F
+        beam([u,v,5.1],[u,v,5.8],.04,iron);beam([u,v,5.8],[u+.25,v,6.0],.04,iron);dome(u+.25,v,5.7,.17,.10,.17,{tex:'emit',color:0xfff4d8});
+      }
+    });
     // Floor banding is flush, so no invented steps enter the approved walk.
     for(const v of [1.1,10.4])B(46.3,v,.006,48.5,.30,.008,0xa39b8e);
     for(let u=22;u<70;u+=6.5)B(u,5.75,.007,.32,11.5,.008,0xa39b8e);

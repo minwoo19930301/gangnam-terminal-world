@@ -367,6 +367,9 @@ function geometry(g) {
 }
 fs.mkdirSync(OUT, { recursive: true });
 const motion = bakeMotion(), animAt = push(motion.data);
+// Street meshes have their own geometry. Ship just the shared pose matrices
+// to those clients, while retaining the complete fallback and tool archive.
+fs.writeFileSync(path.join(OUT, 'people-motion.bin'), motion.data);
 const models = [];
 for (const v of PICK) {
   const p = bakePerson(v);
