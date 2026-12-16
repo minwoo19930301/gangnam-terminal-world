@@ -1,4 +1,12 @@
 {
+  "famille_exit_plaza_20261216": {
+    "sources": [
+      "https://mediahub.seoul.go.kr/archives/2015333",
+      "https://keonho0929.tistory.com/31"
+    ],
+    "observations": "11월 22일 현장 사진과 보행자 시점의 출구 주변 자료를 참고했다. 파미에 주차장 동관 앞은 계단과 통로가 있는 하부 광장이다. 흡연 구역은 3번 출구와 육교 사이 보행로 옆에 두었다.",
+    "fit": "주차장 상부와 별도로 하부 광장 바닥을 잡고 버스 주차장 쪽 계단을 9단, 약 1.53m로 추정했다. 통로와 출구 머리 공간을 확보하기 위해 게임의 7번 출구를 북쪽으로 약 6m 옮겼다. 실제 측량 좌표가 아니다."
+  },
   "g14_slip_lane_zebra_20251210": {
     "source": "https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=406159&cbIdx=61",
     "observation": "서초구 준공 항공사진에서 고투몰 G14 쪽 북서측 우회전차로에 흰색 막대 다섯 개와 인접한 작은 흰 삼각형 두 개가 보인다.",

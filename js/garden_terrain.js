@@ -19,6 +19,9 @@ function gradedRise(t,shoulder) {
   return rise/(1-shoulder);
 }
 
+// Nine short granite risers in the rear walk photos. Keep the top landing
+// and the last pair of 5 m terrain rows tied to the same estimate.
+export const familleWalkRise = 9 * .17;
 export function gardenReference(x,z,ground) {
   const s=.89563*(x-71.26)-.4448*(z-143.25);
   const v=.4448*(x-71.26)+.89563*(z-143.25);
@@ -56,6 +59,17 @@ export function gardenReference(x,z,ground) {
   const apron=westernTie*(1-blend(288,321,s));
   const foundation=mix(low,garageBase,mix(originalEdge,blend(-107,-40,v),apron));
   let reference=mix(ground,foundation-terminalSurveyHeight,weight);
+
+  // Exits 2 and 7 open onto a shared forecourt. The generic garage
+  // transition used to fold both wells across the full bus yard difference.
+  // Absorb the remainder up the yard. The single 115–120 grid cell sits
+  // *under* the landing and flight, not on the pavement between exits.
+  if (x>5 && x<115 && z>60 && z<155) {
+    const side=blend(5,30,x)*(1-blend(65,115,x));
+    const landing=hotelBase+familleWalkRise*(1-blend(115,120,z));
+    const level=mix(low,landing,blend(60,115,z));
+    reference=mix(reference,level-terminalSurveyHeight,side*(1-blend(140,155,z)));
+  }
 
   // The roof and approach road sit above Famille's covered street. The two
   // public halls meet on the east hall datum. Keep that lower reference inside

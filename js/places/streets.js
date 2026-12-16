@@ -12,6 +12,7 @@ import {placeGoterCrossing} from '../../assets/models/goter-crossing/model.js';
 import {placeSeoulCityBus} from '../../assets/models/seoul-city-bus/model.js';
 import {placeMedianShelters} from '../../assets/models/sinbanpo-bus-shelters/model.js';
 import { gardenPoint, gardenStation, gardenSurface, gardenKerb, gardenBend, gardenTerrainEdge, gardenSurveyY, hotelCourtDatum } from './_gardenGrade.js';
+import { familleWalkRise } from '../garden_terrain.js';
 import { relief, exteriorReliefEnabled } from '../banpo_relief.js';
 import { buildGardenPublicFork, publicForkRoads } from './_gardenPublicFork.js';
 import { buildGardenFrontage, frontageWays } from './_gardenFrontage.js';
@@ -40,6 +41,7 @@ const WALK_IDS = [301889787,301889789,308003937,606009741,665106093,665106094,66
 // These ways are built once at the parking district's local elevations.
 const gardenWays = [...frontageWays, 593858541, 1232132207, 593858544, 356129692, 593858532, 356129686, 593858542, 593858547, 921681575,
   1065783060, 1065783059, // deck-level links of 593858542: left to the city they were laid on the ground under the deck
+  1067157381, // actual granite steps on the rear plaza
   ...publicForkRoads];
 const MIDO_FIRST = [333257775,333257776,333257777,333257778,333257779,333257780,333257781,333257782];
 export const meta = {
@@ -1519,7 +1521,7 @@ export function build(K) {
   const fr=byId.get(301889788),fp=path(fr.pts),descent=fp.cum[2];
   // Sample the two different approach grades after the garden has been built.
   // Keep five metres clear to the underside above the raised collector.
-  const northLanding=K.phys.support(...fr.pts.at(-1),13).y;
+  const northLanding=K.phys.support(...fr.pts.at(-1),1.2).y;
   const roadUnder=K.phys.support(...fr.pts[1],13).y;
   const BRIDGE=Math.max(northLanding+4.85,roadUnder+5.25);
   const fh=s=>s<=descent?BRIDGE:mix(BRIDGE,northLanding,(s-descent)/(fp.L-descent));
@@ -2500,6 +2502,179 @@ function buildYardWall(K) {
   });
 }
 
+// Ground-level route from the bus yard through the subway forecourt
+// to the east wing. Both well cutouts include their end parapets.
+function buildFamilleWalk(K) {
+  const paving='garden-grey-paving', stone={tex:'concrete',color:0xc6b9aa};
+  const steel=0x9ca8a9, dark=0x383c3b, amber=0xefbd38;
+  const rect=(x,z,u,v)=>[[x,z],[u,z],[u,v],[x,v]];
+  const box=(x,y,z,w,h,d,mat,solid=false,rotY=0)=>K.box({x,y,z,w,h,d,mat,solid,rotY});
+  const post=(x,z,y,h,r,mat=steel,solid=false)=>K.cyl({x,y,z,h,r,mat,seg:10,solid});
+  const base=.08, upper=base+familleWalkRise;
+  const granite={tex:'concrete',color:0xab8980};
+  K.texture('famille-walk-dots',96,96,(g,w,h)=>{
+    g.fillStyle='#ba872c';g.fillRect(0,0,w,h);
+    g.fillStyle='#efbd38';g.fillRect(1,1,w-2,h-2);
+    for(let i=12;i<w;i+=24) for(let j=12;j<h;j+=24){
+      for(const k of [1,0]){
+        g.fillStyle=k?'#ad7722':'#ffcf52';
+        g.beginPath();g.arc(i+k,j+2*k,7,0,Math.PI*2);g.fill();
+      }
+    }
+  },[.3,.3]);
+  // Two backlit dining cards at the bottom of the forecourt steps.
+  for(const [key,bg] of [['bowl','#833d2e'],['coffee','#336151']]){
+    K.texture('famille-card-'+key,256,256,(g,w,h)=>{
+      g.fillStyle=bg;g.fillRect(0,0,w,h);
+      const disc=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();};
+      disc(134,139,102,'#311e1c');disc(128,128,103,'#f4e5c4');
+      if(key==='coffee'){
+        disc(128,128,78,'#ceb396');disc(192,127,24,'#fff6dd');disc(128,128,67,'#fff6dd');
+        disc(128,128,59,'#542d1d');disc(128,128,54,'#ad6132');
+        for(let i=-3;i<=3;i++){
+          disc(128+i*7,123+Math.abs(i)*3,12,'#fff3d9');
+          disc(128+i*6,116+Math.abs(i)*3,9,'#ad6132');
+        }
+        disc(128,115,9,'#fff3d9');
+      }else{
+        disc(128,128,89,'#b6643d');
+        for(let i=0;i<13;i++){
+          g.beginPath();g.arc(128+9*Math.sin(i),128+8*Math.cos(i),36+3*i,i*.9,i*.9+5.64);
+          g.strokeStyle='#efce8f';g.lineWidth=4;g.stroke();
+        }
+        for(let i=0;i<15;i++)disc(96+13*Math.sin(i*7),90+i*4,8,i%2?'#65905d':'#3b6448');
+        disc(146,135,31,'#fefadb');disc(145,133,18,'#edac30');
+        g.fillStyle='#311b17';g.rotate(-.38);g.fillRect(92,181,165,6);g.fillRect(89,193,164,6);
+      }
+    },[1,1]);
+  }
+  const warning=(x,z,w,h)=>K.hpoly('famille-walk-dots',rect(x-w/2,z-.3,x+w/2,z+.3),h+.009);
+  const rail=(a,b,z,y)=>{
+    const count=Math.ceil((b-a)/1.6);
+    for(let i=0;i<=count;i++)post(a+i*(b-a)/count,z,y,.96,.033);
+    for(const h of [.34,.58,.94]) box((a+b)/2,y+h,z,b-a,.045,.048,steel);
+    K.phys.addWall(a,z,b,z,y-.05,y+.98,.055,'streets');
+  };
+
+  K.withTerrainAnchor(45,135,()=>{
+    // Flat local interiors do not have the survey ramp up to the top.
+    if(!exteriorReliefEnabled()) {
+      K.ramp(47.5,85,47.5,115,{w:35,ya:base,yb:upper,rails:false,mat:paving});
+    }
+    const finish={mat:paving,thick:upper+.04,edgeMat:stone,ceil:false};
+    K.slab([[30,115],[65,115],[65,120],[49,120],[49,117],[42,117],[42,120],[30,120]],upper,finish);
+    K.stairs(45.5,120.24,45.5,117,{ya:base,yb:upper,w:7,mat:stone,nosing:dark,railMat:steel});
+    for(const [a,b] of [[30,42],[49,65]]){
+      rail(a,b,119.82,upper);
+      K.wall(a,120,b,120,-.03,upper,{mat:granite,thick:.14});
+      for(let x=a+.5;x<b;x++)box(x,base,120.079,.018,1.53,.012,0x856f67);
+      box((a+b)/2,upper-.1,120,b-a,.1,.28,stone);
+    }
+    for(const x of [30,65]) K.wall(x,115,x,120,base,upper,{mat:stone,thick:.12});
+    for(const x of [42,49]) K.phys.addWall(x,117,x,120,0,upper,.05,'streets');
+    for(const x of [42.6,44.05,46.95,48.4]){
+      post(x,115.8,upper,.82,.068,steel,true);
+      post(x,115.8,upper+.65,.06,.07,amber);
+    }
+    // Pave over the unused ground between the two wells. The subway
+    // stair treads and their moving neighbours retain their own floors.
+    K.slab([[30,120],[42,120],[42,120.24],[49,120.24],[49,120],[65,120],[65,139.8],
+      [58,144.3],[40,144.3],[30,141.4]],base,{mat:paving,thick:.09,ceil:false,
+      holes:[rect(34.6,125.09,40.4,140.19),rect(52.21,124.09,58.01,139.19)]});
+    warning(45.5,116.52,6.6,upper);
+    warning(45.5,120.84,6.6,base);
+    for(const [x,z] of [[37.5,124.25],[55.11,123.25]]){
+      warning(x,z,5.4,base);
+      K.hpoly(amber,rect(x-.15,122.25,x+.15,z-.3),base+.008);
+    }
+    K.hpoly(amber,rect(37.35,122.1,55.26,122.4),base+.008);
+    K.hpoly(amber,rect(45.35,121.14,45.65,141.7),base+.008);
+    K.hpoly(amber,rect(37,141.7,58.6,142),base+.008);
+    // Pair of black lightboxes left of the steps, ribbed vent to the right.
+    for(const [x,title,detail] of [[39.5,'파미에스테이션','카페 · 레스토랑'],[40.92,'동관  2F','식당가  →']]){
+      box(x,base,120.28,1.36,2.1,.26,dark,true);
+      box(x,.18,120.42,1.2,1.9,.03,{tex:'emit',color:0xffe7bc});
+      K.sign([title,detail],{x,z:120.45,y:1.69,w:1.14,h:.55,bg:'#f7ebd7',fg:'#3f352c'});
+      K.quad(x<40?'famille-card-bowl':'famille-card-coffee',
+        [[x-.51,.27,120.45],[x+.51,.27,120.45],[x+.51,1.29,120.45],[x-.51,1.29,120.45]],[0,0,1]);
+    }
+    box(53.8,upper,117.8,4,2.1,2.2,stone,true);
+    for(let i=0;i<16;i++)box(53.8,upper+.16+i*.11,118.92,3.63,.077,.08,0x53575a);
+    box(50,base,120.6,.73,1,.62,0xbc602e,true);
+    box(50,1.08,120.6,.8,.12,.69,0xe69b39);
+    box(50,.83,120.92,.54,.13,.025,dark);
+  });
+  // Ground-floor piers and a fascia beneath the vehicle deck, outside
+  // the subway wells, raised restaurant corridor and the parking lane.
+  for(const [x,z] of [[42.2,144.05],[49.9,144.6],[54.4,155.4],[60.5,178.7],[68.5,195.3]]){
+    const h=hotelCourtDatum(x,z)+11.2-relief(x,z);
+    box(x,0,z,.68,h,.68,stone,true);
+    box(x,0,z,.75,.44,.75,dark);
+    box(x,h-.54,z,1.52,.5,1.25,0x85817d);
+  }
+  K.sign('파미에스테이션 동관   →',{x:46,z:143.5,y:3.4,w:5.9,h:.64,bg:'#2a4945',fg:'#fff5da',box:.1});
+  box(46,3.72,143.5,6.2,.13,.48,0x494740);
+  for(const x of [43.25,48.75])post(x,143.5,3.83,.99,.028,dark);
+  buildExitThreeWalk(K,box,post,stone,granite,steel);
+}
+
+// Crossing 831108566, facing the footbridge. The open smoking bay runs
+// parallel to the road. The through path is outside the row of planters.
+function buildExitThreeWalk(K,box,post,stone,granite,steel) {
+  const rot=Math.atan2(5.92,13.65),c=Math.cos(rot),s=Math.sin(rot);
+  const p=(u,v)=>[64+u*c+v*s,171.63-u*s+v*c];
+  const quad=(a,b,d,e)=>[p(a,b),p(d,b),p(d,e),p(a,e)];
+  const block=(u,v,y,w,d,h,mat,solid=false)=>{
+    const [x,z]=p(u,v);box(x,y,z,w,h,d,mat,solid,rot);
+  };
+  const level=.56, mat='jw-court-granite', dark=0x343736;
+  K.stairs(...p(-1.35,0),...p(-.18,0),{w:4.8,ya:.05,yb:level,mat:stone,nosing:0x746961,rails:false});
+  K.slab(quad(-.18,-16,11,3.3),level,{mat,thick:.65,edgeMat:granite,ceil:false});
+  // Return the plaza to grade at the covered east wing and the spiral.
+  K.ramp(...p(5.41,-16),...p(5.41,-23),{w:11.18,ya:level,yb:.05,mat,rails:false});
+  K.ramp(...p(11,-6.35),...p(15.8,-6.35),{w:19.3,ya:level,yb:.05,mat,rails:false});
+  K.ramp(...p(5.41,3.3),...p(5.41,7),{w:11.18,ya:level,yb:.05,mat,rails:false});
+  for(const [u,y] of [[-1.79,.064],[.32,level+.01]])
+    K.hpoly('famille-walk-dots',quad(u-.3,-2.4,u+.3,2.4),y);
+  for(const [a,b] of [[-16,-2.4],[2.4,3.3]]){
+    block(.15,(a+b)/2,0,.66,b-a,level+.41,granite,true);
+    block(.15,(a+b)/2,level+.41,.76,b-a,.08,stone);
+  }
+  const planter=(u,v,w,d)=>{
+    block(u,v,level,w,d,.51,0x49372b,true);
+    for(let i=0;i<4;i++) block(u,v,level+.04+i*.119,w+.025,d+.025,.104,0x845538);
+    block(u,v,level+.51,w-.06,d-.06,.035,0x383929);
+    for(const off of [-.32,.32]) {
+      const [x,z]=p(u+off*w,v+off*d);
+      for(let i=0;i<3;i++)K.dome({x,z,y:level+.52+i*.33,rx:.24-i*.036,ry:.92+.21*off,seg:7,rings:4,mat:[0x264b34,0x345d39,0x477447][i]});
+    }
+  };
+  for(let i=0;i<6;i++)planter(4.85,-15+i*1.63,.58,1.55);
+  for(let i=0;i<3;i++)planter(1.08+i*1.02,-4.15,.98,.61);
+  for(let i=0;i<5;i++){
+    block(.81,-14.65+2.23*i,level,.77,2.23,1.28,{tex:'grass',color:0x52613c},true);
+    if(i%2===0)K.tree(...p(.81,-14.65+2.23*i),{y:level,h:3.23,kind:'pine'});
+  }
+  for(const v of [-13.1,-7.1]){
+    for(const dv of [-1.55,1.55]) block(1.58,v+dv,level,.4,.14,.39,dark);
+    for(const u of [1.39,1.56,1.73])block(u,v,level+.39,.15,4.2,.065,0x75452b,true);
+  }
+  for(const v of [-14,-11.48,-8.96,-6.44]){
+    const [x,z]=p(3.19,v);
+    post(x,z,level,.81,.146,steel,true);
+    post(x,z,level+.81,.053,.16,dark);
+    post(x,z,level+.864,.04,.18,steel);
+    post(x,z,level+.905,.008,.117,dark);
+  }
+  const [x,z]=p(3.55,-4.14);
+  post(x,z,level,1.78,.038,dark);
+  K.sign('흡연구역',{x,z,y:level+1.64,w:1.37,h:.43,rotY:rot,twoSided:true,bg:'#28534c',fg:'#ffffff',box:.07});
+  const [lx,lz]=p(.35,-2.91);
+  post(lx,lz,level,3.48,.07,dark);
+  post(lx,lz,level+3.48,.24,.19,{tex:'emit',color:0xfff0cf});
+  post(lx,lz,level+3.72,.09,.31,dark);
+}
+
 // Draw the raised restaurant aisles and the hotel motor court at their own
 // levels, above the ground-level services for the terminal and the hotel.
 function buildHotelDrive(K,clipPavement) {
@@ -2655,20 +2830,25 @@ function buildHotelDrive(K,clipPavement) {
       // Fit the opening to its two faces (v=20.68 and 23.72) along this wall.
       const a=retainingEdge[i-1],b=retainingEdge[i],length=Math.hypot(b[0]-a[0],b[1]-a[1]);
       const openings=i===retainingEdge.length-1
-        ? [{at:(25-22.2)*length/5,w:3.04*length/5,y0:5,y1:8.23}] : [];
-      openings.push(...garageWallOpening(a,b,-.09,height-.32),...diningWallOpening(a,b));
-      // The first three faces of the east edge stand in the open beside station exit 3 and the lower street:
-      // they block like the wall they show. The faces over the Famille hall stay as they were.
-      // Three ground-level crossings (OSM 831108568, 831108566, 831108567) pass under the court through this
-      // line: each keeps a 3 m gateway, so the exit 3 stair still reaches the plaza east of the wall.
-      if(retainingEdge===eastRetaining)for(const at of i===2?[1.98]:i===3?[3.51,22.24]:[])openings.push({at,w:3,y0:-.09,y1:3});
-      // The covered car ramp to the third parking floor (_familleGarageEntry) passes through the second face,
-      // 20.7 m along it: the face was drawn across the lane and, once solid, closed the ramp.
-      if(retainingEdge===eastRetaining&&i===2){
-        const p=[57.46,163.7],lane=Math.min(9+relief(...p),11.561+hotelCourtDatum(...p)-2.51)-hotelCourtDatum(...p);
-        openings.push({at:20.66,w:6.95,y0:lane-.09,y1:lane+2.09});
+        ? [{at:(25-22.2)*length/5,w:3.04*length/5,y0:5,y1:8.23},
+           {at:(25-21.92)*length/5,w:3.94*length/5,y0:-.09,y1:3.8}] : [];
+      // Two stacked east–west galleries pass through the return of the bank.
+      if(solid && i<=2){
+        const start=i===1?18.45:23, end=i===1?23:43;
+        const lo=Math.max(20.68,start),hi=Math.min(23.72,end),scale=length/(end-start);
+        openings.push({at:((lo+hi)/2-start)*scale,w:(hi-lo)*scale+.02,y0:5,y1:8.23});
+        const end1F=i===1?end:23.82;
+        openings.push({at:(end1F-start)*scale/2,w:(end1F-start)*scale+.02,y0:-.09,y1:3.8});
       }
-      K.wall(...a,...b,-.09,height-.32,{mat:side,thick:.08,solid:solid||(retainingEdge===eastRetaining&&i<=3),openings});
+      openings.push(...garageWallOpening(a,b,-.09,height-.32),...diningWallOpening(a,b));
+      // The hotel lane bridges two public levels here. Carry its edge
+      // on a shallow beam, leaving the street and gallery clear below.
+      if(retainingEdge===eastRetaining && i<=3){
+        K.wall(...a,...b,height-.73,height,{mat:0x928d84,thick:.28,solid:false});
+        K.wall(...a,...b,height-.22,height-.16,{mat:0x585856,thick:.3,solid:false});
+        continue;
+      }
+      K.wall(...a,...b,-.09,height-.32,{mat:side,thick:.08,solid,openings});
     }
   }
   const eastRetaining=[[38,142],[51.2,144],[59.4,169.8],[73.8,199.2],
@@ -2746,6 +2926,7 @@ function buildHotelDrive(K,clipPavement) {
     FP(-2,27),FP(16,27),FP(16,25),FP(21,20)];
   onCourt(()=>courtDeck(bankRetaining,[FP(21,11.45),FP(45,11.45)],deck,'concrete',true));
   buildHotelForecourtGarden(K);
+  buildFamilleWalk(K);
   buildFamilleGarageEntry(K);
   // Lay-by below the glass vaults, with a parallel surface lane on the garden side.
   onCourt(()=>{
@@ -2990,7 +3171,40 @@ function buildGardenTerrain(K) {
   // exit 3 stay outside it. Beyond the collector the ground climbs under the bank to 사평대로; the yard
   // wall builder carries this line on to the low walls at the foot of the bank once the bank exists.
   shut(6.6,16.8,0,16.8);
-  shut(0,16.8,0,52.5);
+  // A shallow covered arcade wraps the parking return, beside the
+  // footbridge. Keep the lower walk open through to the mapped turning
+  // point at (84.69,160.26), six metres inside the upper deck line.
+  shut(0,39,0,52.5);
+  const bayRot=Math.atan2(.4448,.89563);
+  const bayBox=(s,v,y,w,d,h,mat,solid=false)=>{
+    const [x,z]=P(s,v);K.box({x,z,y,w,d,h,rotY:bayRot,mat,solid});
+  };
+  K.slab([P(0,16.8),P(6.6,16.8),P(6.6,39),P(0,39)],.085,
+    {mat:'garden-grey-paving',thick:.11,ceil:false});
+  K.slab([P(0,16.8),P(6.6,16.8),P(6.6,39),P(0,39)],4.66,
+    {mat:'concrete',under:'ceiling',thick:.28});
+  K.wall(...P(6.6,16.8),...P(6.6,39),0,4.6,{mat:0x4d5350});
+  K.wall(...P(0,39),...P(6.6,39),0,4.6,{mat:'concrete'});
+  for(let j=0;j<=6;j++){
+    const v=16.8+j*3.7;
+    bayBox(0,v,0,.34,.34,H(0,v),0xd2d0c9,true);
+    if(j===6)break;
+    const m=v+1.85;
+    bayBox(2.9,m,4.32,1.6,.15,.07,{tex:'emit',color:0xfff1ce});
+    bayBox(6.41,m,0,.26,3.66,.67,0xb69587);
+    for(let k=0;k<3;k++){
+      bayBox(6.4,v+.59+1.23*k,.67,.12,1.16,3.49,{tex:'glass',color:0x729093});
+      bayBox(6.32,v+.05+1.23*k,.67,.08,.065,3.5,0xdcd9cd);
+    }
+    bayBox(0,m,4.35,.3,3.72,1.05,0xaba49d);
+    bayBox(0,m,5.4,.18,3.72,3.27,0x3d5156);
+    for(let k=0;k<3;k++)bayBox(-.12,v+k*1.23,5.4,.09,.07,3.27,0xc0c2bc);
+    for(const h of [5.52,7.82,8.6])bayBox(-.12,m,h,.09,3.7,.065,0xc1c7c5);
+    const y=H(0,m);
+    bayBox(0,m,8.67,.34,3.72,y-8.67,{tex:'concrete',color:0xc3c2bf});
+    for(const h of [9.1,9.7,10.3,10.9])if(h<y)bayBox(-.18,m,h,.03,3.7,.035,0x767773);
+    bayBox(0,m,y-.16,.37,3.69,1.09,0xcac7ba,true);
+  }
   // Beside the car ramp into the third floor (its side wall stands at offset 13.05) the same line was open
   // for 3.7 m: from the ramp head one looked over the glass guard into the closed hollow and the street below.
   shut(0,13.05,0,16.8);

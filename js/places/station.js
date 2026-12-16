@@ -2,6 +2,7 @@ import {placeExitFourPavilion} from '../../assets/models/exit4-pavilion/model.js
 import { loadFixtureScene, mountFixture } from '../../assets/models/onebailey/load.js';
 const stationSeats = await loadFixtureScene(new URL('../../assets/models/concourse-jewelry/station-seat.glb',import.meta.url));
 import { JUNCTIONS, WELLS } from './_junctions.js';
+import { familleSubwayWell } from './_familleSubway.js';
 
 // The hospital-side mouth faces the Famille car park. Automatic street-door
 // sampling misses it, so switch areas at the canopy edge before the stairs
@@ -707,8 +708,10 @@ export function build(K) {
   const b1Voids=[[17,145,25,163],[-126,235,-118,251]];
   // Destinations follow public visitor guides. Stair bearings and corridor turns are inferred.
   const exitSpecs=[
-    ['2',55.11,124.19,0,1, [45,150],'경부·영동선 터미널 · 반포미도아파트'],
-    ['7',37.5,131.19,0,1,[37,153],'센트럴시티 호남선 · 신세계백화점 · JW메리어트'],
+    ['2',55.11,124.19,0,1, [45,150],'경부·영동선 터미널 · 반포미도아파트',{apron:[3.65,4.6]}],
+    // Leave the covered 1F passage from JAJU clear behind the 15 m
+    // stairwell. Keep the B1 landing tied to the existing concourse.
+    ['7',37.5,125.19,0,1,[37,153],'센트럴시티 호남선 · 신세계백화점 · JW메리어트',{apron:[4.65,4.6]}],
     ['3',52.11,179.03,0,-1,[45,153],'사평대로 · JW메리어트 · 파미에스테이션'],
     ['4',...exit4Mouth,[-148,248],'서울성모병원'],
     // 5 and 6 stand on the 반포대로 west sidewalk between the kerb and cycleway 845497253: a stair pointing at the
@@ -727,7 +730,7 @@ export function build(K) {
   // its actual intersection. Project the 6 m corridor width onto that wall
   // (exit 6 is oblique), rather than opening both walls around the target.
   const exitMouths=exitSpecs.filter(e=>!e[7]?.shared).flatMap(e=>{
-    const target=e[5],via=e[7]?.route.at(-1)||[e[1]+16*e[3],e[2]+16*e[4]],ray=[via[0]-target[0],via[1]-target[1]],hits=[];
+    const target=e[5],via=e[7]?.route?.at(-1)||[e[1]+16*e[3],e[2]+16*e[4]],ray=[via[0]-target[0],via[1]-target[1]],hits=[];
     const cross=(a,b)=>a[0]*b[1]-a[1]*b[0],f=frame(b1Path);
     for(const side of [-7,7]){
       const edge=f.edge(side);
@@ -746,7 +749,12 @@ export function build(K) {
   // Shop openings avoid the existing ticket bank and staffed station office.
   const b1ShopStations=[20,38,44,50,74,80],b1ShopFrame=frame(b1Path);
   const shopOpen=b1ShopStations.map(s=>({...b1ShopFrame.at(s,7),w:4.7,full:true}));
-  const b1=hall(b1Path,14,B1,{floor:'B1',name:'고속터미널역 연결 대합실',sub:'2~7번 출구 · 파미에스테이션 · 센트럴시티 · 신세계',label:'2–7 출구  |  센트럴시티 · 신세계 · JW메리어트',signStations:[33,49,101],holes:b1Voids,roofHoles:[],openings:[...publicOpen,...shopOpen]});
+  // Use the bounding box only for clearing fixtures. The roof and its
+  // lower finish must follow the narrower, rotated stairwell exactly.
+  const b1RoofHoles=[K.polyBBox(familleSubwayWell)];
+  const b1Piers=[33,57]; // keep the second steel pier beyond the stair landing
+  const b1=hall(b1Path,14,B1,{floor:'B1',name:'고속터미널역 연결 대합실',sub:'2~7번 출구 · 파미에스테이션 · 센트럴시티 · 신세계',label:'2–7 출구  |  센트럴시티 · 신세계 · JW메리어트',signStations:[...b1Piers,101],holes:b1Voids,noRoof:true,roofHoles:b1RoofHoles,openings:[...publicOpen,...shopOpen]});
+  K.slab(b1.poly(-7,7),B1+2.9,{mat:'concrete',under:'station-grid',thick:.08,walk:false,holes:[familleSubwayWell]});
   const endA=b1.at(0,3.5),endB=b1.at(0,7);
   K.wall(endA.x,endA.z,endB.x,endB.z,B1,B1+2.9,{mat:'station-panels'});
   b1ShopStations.forEach((s,i)=>{
@@ -754,7 +762,7 @@ export function build(K) {
     const bay=localSlab(b1,s-2.35,s+2.35,6.65,8.45,B1,'station-marble');
     K.slab(bay,B1+2.9,{mat:'concrete',under:'station-grid',thick:.08,walk:false});
   });
-  for(let s=4;s<b1.length-3;s+=7.2)ceilingVent(b1,s,0,B1);
+  for(let s=4;s<b1.length-3;s+=7.2)if(!insideVoid(b1,s,0,b1RoofHoles))ceilingVent(b1,s,0,B1);
   // bridge the seam between this concourse and the 파미에스테이션 B1 floor at the two open fronts
   // (slightly raised finish so it does not z-fight either floor; ceiling strip closes the slot above)
   for(const q of [[-42.6,177.2],[-61.3,184.4]]){const ux=.9314,uz=-.3639,nx=-uz,nz=ux;const Q=(a,b)=>[q[0]+ux*a+nx*b,q[1]+uz*a+nz*b];const r=[Q(-4.3,-2.2),Q(4.3,-2.2),Q(4.3,2.2),Q(-4.3,2.2)];K.slab(r,B1+.015,{mat:'station-marble',thick:.05,under:false,edge:false,ceil:false});K.hpoly('station-grid',r,B1+2.82,false);}
@@ -792,7 +800,7 @@ export function build(K) {
     localSign(b1,standS,standV+.08,B1+.93,['신세계백화점','↑','파미에스테이션','→'],.49,1.15,true,'#f4f4f0','#33393b');
     });
   }
-  for(const s of [33,49]){
+  for(const s of b1Piers){
     const p=b1.at(s,-5.7);
     K.cyl({x:p.x,z:p.z,y:B1,r:.45,h:2.82,mat:'metal',seg:8});
     K.cyl({x:p.x,z:p.z,y:B1,r:.47,h:.1,mat:0x8f9692,seg:8,solid:false});
@@ -827,8 +835,9 @@ export function build(K) {
     // Photo 18: cream ceiling, circular cassette diffusers and inset lit shop
     // panels around the retained octagonal stainless columns.
     const ceil=[b1.at(26,-7),b1.at(54,-7),b1.at(54,7),b1.at(26,7)].map(p=>[p.x,p.z]);
-    K.hpoly(0xd8d4c8,ceil,B1+2.82,false);
+    K.hpoly(0xd8d4c8,ceil,B1+2.82,false,[familleSubwayWell]);
     for(const s of [28,35.2,42.4,49.6])for(const v of [-3.2,3.2]){
+      if(insideVoid(b1,s,v,b1RoofHoles,1.5))continue;
       const p=b1.at(s,v);K.cyl({x:p.x,z:p.z,y:B1+2.765,r:.11,h:.026,mat:paint(0xffedcc),seg:12,solid:false});
       for(const dv of [-1.2,1.2])localBox(b1,s,v+dv,B1+2.76,.035,.04,2.9,0x777b70);
       for(const ds of [-1.45,1.45])localBox(b1,s+ds,v,B1+2.76,2.4,.04,.035,0x777b70);
@@ -916,8 +925,8 @@ export function build(K) {
     // The 4th exit's lift approach runs alongside this stair. Keep the
     // freestanding station signs on the stair's opposite pavement edge.
     const furnitureSide=number==='4'?-1:1;
-    const pole=P(-1.2,furnitureSide*(fit.poleV||4.2));box({x:pole[0],z:pole[1],y:0,w:.2,h:3.3,d:.2,mat:0x445560});
-    sign([number+'번 출구','고속터미널'],pole[0]-ux*.17,3,pole[1]-uz*.17,1.8,1.25,rot+Math.PI,'#243340','#f3dd82');
+    const pole=P(-1.2,furnitureSide*(fit.poleV||4.2));box({x:pole[0],z:pole[1],y:0,w:.2,h:2.38,d:.2,mat:0x445560});
+    sign([number+'번 출구','고속터미널'],pole[0],3,pole[1],1.8,1.25,rot+Math.PI,'#243340','#f3dd82');
     const info=P(8,2.65);sign(dest,info[0],.4,info[1],5,.45,rot+Math.PI/2,'#33434c');
     // A modest paved forecourt and two narrow side aprons give each real OSM
     // entrance a street address without inventing an above-ground station hall.

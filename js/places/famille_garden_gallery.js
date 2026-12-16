@@ -32,9 +32,10 @@ export function buildGardenGallery(K, kit) {
         y:height,r:.027,h:1.07,mat:rail,seg:6,solid:false});
     }
   };
+  // Leave s=202.60..206.10 clear at the 2F link from EBT and Bean Brothers.
   for(const [a,b,h] of [
     [P(202.60,19),west,y],[stairCorner,east,y],[stairCorner,P(210.25,38.45),y],
-    [P(210.25,38.45),P(202.60,38.45),y],[P(202.6,38.45),P(202.6,37.1),y],
+    [P(210.25,38.45),P(206.10,38.45),y],[P(202.6,38.45),P(202.6,37.1),y],
     [P(206.55,19),west,top],[stairCorner,east,top],[stairCorner,P(210.25,26.2),top],
     [P(206.55,19),P(206.55,26.2),top],
   ])guard(a,b,h);
