@@ -10,7 +10,7 @@
 
 /* Keep settings compact until the bag and fitting mirror are open together. */
 #settings:has(#settings-inventory:not([hidden])) { width:min(816px, calc(100% - 24px)); }
-#settings:has(#settings-inventory.inv-empty:not([hidden])) { width:min(464px, calc(100% - 24px)); }
+#settings:has(#settings-inventory.inv-empty:not([hidden]) #inv-placed[hidden]) { width:min(464px, calc(100% - 24px)); }
 #settings-inventory {
   --stage:clamp(300px,48dvh,460px);
   display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.04fr); gap:12px 22px;
@@ -69,21 +69,25 @@
 #inv-name { font-size:17px; flex:1; overflow-wrap:anywhere; }
 #inv-shop { width:100%; }
 #settings #inv-actions button { flex:1; min-height:40px; background:#ffffff0a; border:1px solid #ffffff38; }
-#settings #inv-actions #inv-wear { color:#ffc585; border-color:#ffb36399; background:#ffaf6312; }
+#settings #inv-actions #inv-wear, #settings #inv-actions #inv-wear[hidden] + #inv-place { color:#ffc585; border-color:#ffb36399; background:#ffaf6312; }
 #settings #inv-actions button:hover { background:#ffffff22; }
-#settings-inventory[aria-busy] #inv-actions { opacity:.6; pointer-events:none; }
+#settings-inventory[aria-busy] :is(#inv-actions, #inv-placed) { opacity:.6; pointer-events:none; }
 #inv-feedback { min-height:18px; margin:7px 0 0; font-size:12px; font-weight:500; color:#ffc585; line-height:1.45; }
 #inv-look, #inv-placed, #inv-tip { grid-column:1/-1; font-size:13px; color:#bccbd9; }
 #inv-look { align-items:center; flex-wrap:wrap; gap:5px; }
 #settings #inv-look button { padding-inline:9px; font-size:12px; color:#a2e3d3; background:#6dcab319; }
 #settings #inv-look button:hover { background:#6dcab32b; }
 #inv-tip { margin:0; text-align:center; font-size:12px; }
-#inv-placed summary { cursor:pointer; padding:3px 0; }
-#inv-placed div div { padding:4px 0; font-weight:500; border-bottom:1px solid #ffffff12; }
-#settings #inv-placed button { color:var(--highlight); flex:none; padding-inline:8px; }
-#settings .inv-empty .inv-bag { grid-row:1; grid-column:1/-1; }
+#inv-placed { border-top:1px solid #ffffff24; margin-top:10px; padding-top:10px; }
+#inv-placed > div { max-height:clamp(108px,17dvh,180px); overflow:auto; scrollbar-width:thin; }
+#inv-placed div div { padding:7px 0; color:white; font-weight:500; border-bottom:1px solid #ffffff12; }
+#inv-placed span { overflow-wrap:anywhere; }
+#inv-placed small { display:block; font-size:12px; margin-top:3px; color:#bccbd9; }
+#settings #inv-placed button { flex:none; padding:8px 10px; font-size:13px; color:#a2e3d3; background:#6dcab319; }
+#settings #inv-placed button:hover { background:#6dcab32b; }
+#settings .inv-empty:has(#inv-placed[hidden]) .inv-bag { grid-row:1; grid-column:1/-1; }
 #settings .inv-empty .inv-heading { margin:0; min-height:0; }
-#settings .inv-empty .inv-mirror { grid-column:1/-1; }
+#settings .inv-empty:has(#inv-placed[hidden]) .inv-mirror { grid-column:1/-1; }
 .inv-empty #inv-details, .inv-empty #inv-strip, .inv-empty #inv-actions, .inv-empty #inv-feedback:empty { display:none; }
 .inv-empty #inv-status { inset:auto 10px 8px; width:auto; height:auto; justify-self:start; max-width:43%; padding:4px 7px; border-radius:5px; background:#ffffffcc; font-size:12px; }
 
@@ -105,5 +109,6 @@
   #inv-details { margin:6px 0 8px; border:0; padding:0; }
   #inv-name { font-size:15px; }
   #inv-modes { margin-top:6px; }
+  #settings .inv-empty .inv-bag { grid-row:1; }
   #inv-feedback:empty { display:none; }
 }

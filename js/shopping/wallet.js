@@ -117,11 +117,16 @@ export function wearItem(item, equip) {
   });
 }
 
-export function placeItem(item, {x,y,z,yaw,radius}) {
+export function overlapsPlacement(entries, {area='out',x,y,z,radius}) {
+  // Older saves contain outdoor placements only.
+  return entries.some(p => (p.area ?? 'out') === area && Math.abs(p.y-y)<.8 && Math.hypot(p.x-x,p.z-z) < p.radius+radius);
+}
+
+export function placeItem(item, {x,y,z,yaw,radius,area='out',location}) {
   if (![x,y,z,yaw,radius].every(Number.isFinite) || radius <= 0) throw new Error('배치 위치를 확인해 주세요.');
   return transact(bag => {
     const line = owned(bag,item);
-    if (bag.placed.some(p => Math.abs(p.y-y)<.8 && Math.hypot(p.x-x,p.z-z) < p.radius+radius)) {
+    if (overlapsPlacement(bag.placed,{x,y,z,radius,area})) {
       throw new Error('이미 물건이 있는 자리예요. 옆으로 이동해 주세요.');
     }
     if (--line.count === 0) {
@@ -130,7 +135,9 @@ export function placeItem(item, {x,y,z,yaw,radius}) {
       if (slot && bag.equipped[slot] === itemKey(line)) delete bag.equipped[slot];
     }
     const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
-    bag.placed.push({ id, x,y,z,yaw,radius, item:{ ...line, count:1 } });
+    // Keep model information resolved by the inventory for pre-model purchases.
+    const copy = { ...line, shape:line.shape ?? item.shape, model:line.model ?? item.model, count:1 };
+    bag.placed.push({ id, x,y,z,yaw,radius, area, location, item:copy });
     return id;
   });
 }

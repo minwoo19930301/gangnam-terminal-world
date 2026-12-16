@@ -20,7 +20,16 @@ function disposeModel(model) {
 function getModel(url) {
   let request = models.get(url);
   if (request) models.delete(url);
-  else request = loader.loadAsync(url).then(gltf => gltf.scene).catch(error => {
+  else request = loader.loadAsync(url).then(({scene}) => {
+    // Outdoor terrain is a global vertex shader. Never warp a preview or
+    // bend furniture whose world transform already follows the pavement.
+    scene.traverse(node => {
+      for (const material of [].concat(node.material ?? [])) {
+        material.defines = {...material.defines, BANPO_RIGID:1};
+      }
+    });
+    return scene;
+  }).catch(error => {
     if (models.get(url) === request) models.delete(url);
     throw error;
   });
@@ -57,8 +66,6 @@ export function createProductView(host) {
   const renderer = sharedRenderer, canvas = renderer.domElement;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(33, 1, .01, 20);
-  camera.position.set(1.2, .82, 2.1);
-  camera.lookAt(0, 0, 0);
   const stage = new THREE.Group();
   scene.add(stage, new THREE.HemisphereLight(0xfff6df, 0xd4c5ae, 2.1));
   const key = new THREE.DirectionalLight(0xfff3dd, 2.4);
@@ -114,6 +121,9 @@ export function createProductView(host) {
     fit.scale.setScalar(scale);
     fit.position.copy(bounds.getCenter(new THREE.Vector3())).multiplyScalar(-scale);
     stage.rotation.y = 0;
+    // Look down on the keyboard so the white keys stay visible at phone sizes.
+    camera.position.set(1.2, item.shape === 'piano' ? 1.35 : .82, 2.1);
+    camera.lookAt(0, 0, 0);
     stage.add(fit);
     draw();
   }
