@@ -11,7 +11,7 @@ const TAU = Math.PI*2, SCALE = .962;
 export function createStance(b) {
   const legs = ['L','R'].map((side,i)=>({
     sign:i ? -1 : 1, thigh:b['thigh'+side], shin:b['shin'+side], foot:b['foot'+side],
-    upper:b['upperarm'+side], lower:b['forearm'+side],
+    toe:b['toe'+side], upper:b['upperarm'+side], lower:b['forearm'+side],
     ankle:new Vector3(), shoe:new Quaternion(),
   }));
   const v = new Vector3(), t = new Vector3(), axis = new Vector3(), pole = new Vector3();
@@ -21,7 +21,7 @@ export function createStance(b) {
 
   // Solve the two rigid segments by intersecting their reach spheres. Use
   // the shoe heading as the bend plane so a sidestep turns both knees too.
-  function placeLeg({thigh,shin,foot,ankle,shoe,sign}, weight) {
+  function placeLeg({thigh,shin,foot,ankle,shoe,sign}, weight, kneel) {
     fk(thigh,hip,q);
     const a = shin.position.length(), c = foot.position.length();
     axis.subVectors(ankle,hip);
@@ -31,7 +31,7 @@ export function createStance(b) {
     const d = clamp(len,.28,a+c-.0001);
     const along = (a*a-c*c+d*d)/(2*d);
     const out = Math.sqrt(Math.max(0,a*a-along*along));
-    pole.set(sign*.17,0,1).applyQuaternion(shoe);
+    pole.set(sign*.17*(1-kneel),0,1).applyQuaternion(shoe);
     pole.y = 0;
     pole.addScaledVector(axis,-pole.dot(axis)).normalize();
     // Keep the original knee direction as the correction eases in.
@@ -85,7 +85,8 @@ export function createStance(b) {
     // A standing walk's stride would bring the trailing knee down to the
     // pavement. Use shorter steps for the lowered pelvis. In the planted
     // half cycle each ankle travels exactly opposite the root motion.
-    const walk = smoothstep(speed,.12,1.35)*low;
+    const travel = smoothstep(speed,.12,1.35);
+    const walk = travel*low;
     const side = dirA>Math.PI/2 ? dirA-Math.PI : dirA< -Math.PI/2 ? dirA+Math.PI : dirA;
     footYaw += (side-footYaw)*(1-Math.exp(-dt*13));
     const lateral = Math.sin(footYaw), forward = Math.cos(footYaw);
@@ -93,7 +94,9 @@ export function createStance(b) {
     stride += dt*speed/(SCALE*length)*(Math.cos(dirA)<0 ? -1 : 1);
     stride -= Math.floor(stride);
     const tuck = 1-smoothstep(Math.abs(vy),.4,4.8);
-    const lean = bend*(.65-.05*moving) + .16*air;
+    const still = (1-travel)*(1-air);
+    const kneel = still*low;
+    const lean = bend*(.65-.05*moving) - .34*kneel + .16*air;
     const weight = Math.min(1,3*(bend+air));
     for (const leg of legs) fk(leg.foot,leg.ankle,leg.shoe);
 
@@ -113,9 +116,15 @@ export function createStance(b) {
       b.head.rotateX(-.38*lean);
     }
     fk(b.head,v,q);
-    b.hips.position.z -= (.165-.055*moving)*bend;
+    b.hips.position.z -= (.165-.055*moving)*bend - .025*kneel;
     b.hips.position.y += headY-v.y - .46/SCALE*low - .14*dip*(1-low) - .04*air*tuck;
     b.hips.position.y += walk*(.017+.012*Math.cos((stride-.25)*2*TAU));
+    if (kneel) {
+      // The right knee centre sits 4 cm above the floor when the denim
+      // touches it. Settle the hip there regardless of chest lean or idle sway.
+      fk(b.thighR,hip,q);
+      b.hips.position.y += still*smoothstep(crouch,.8,1)*(.454-hip.y);
+    }
     for (let i=0; i<2; i++) {
       const leg = legs[i], {sign,ankle,shoe,upper,lower} = leg;
       if (walk) {
@@ -125,6 +134,25 @@ export function createStance(b) {
         const height = .085 + .10*lift + (soleRise?.[i]||0)/SCALE;
         ankle.lerp(t.set(x*forward+z*lateral,height,z*forward-x*lateral),walk);
         shoe.slerp(q.setFromEuler(e.set(.23*lift,footYaw+.1*sign,0)),walk);
+      }
+      if (kneel) {
+        const rise = (soleRise?.[i]||0)/SCALE;
+        if (i===0) {
+          // Step forward first, placing the heel before the rear knee lands.
+          const step = still*smoothstep(crouch,0,.45);
+          ankle.lerp(t.set(.177,.085+rise,.235),step);
+          ankle.y += .048*Math.sin(Math.PI*step);
+          shoe.slerp(q.setFromEuler(e.set(0,.18,0)),step);
+        } else {
+          // Fold the trailing foot onto its toe box and keep the toe flat.
+          const step = still*smoothstep(crouch,.45,1);
+          const pitch = 1.26*step;
+          ankle.lerp(t.set(-.148,.085+rise,-.448),step);
+          const toe = leg.toe.position;
+          ankle.y += toe.y*(1-Math.cos(pitch))+toe.z*Math.sin(pitch)+.046*Math.sin(Math.PI*step);
+          shoe.slerp(q.setFromEuler(e.set(1.26,0,0)),step);
+          leg.toe.quaternion.slerp(q.setFromEuler(e.set(-1.26,0,0)),step);
+        }
       }
       const ahead = sign===front;
       if (air) {
@@ -136,11 +164,15 @@ export function createStance(b) {
         ankle.lerp(t.set(.135*sign,.085+lift,reach),air);
         shoe.slerp(q.setFromEuler(e.set((ahead ? .14 : .48)*push,.08*sign,0)),air);
       }
-      placeLeg(leg,weight);
+      placeLeg(leg,weight,kneel);
       if (!active) {
         const sway = .18*moving*Math.cos(TAU*stride)*sign;
         upper.quaternion.slerp(q.setFromEuler(e.set(-.51+sway,-sign*.08,sign*.39)),bend);
         lower.quaternion.slerp(q.setFromEuler(e.set(-1.19-sway,0,-sign*.12)),bend);
+        if (kneel) {
+          upper.quaternion.slerp(q.setFromEuler(e.set(i ? -.1 : -.22,0,sign*(i ? .20 : .23))),kneel);
+          lower.quaternion.slerp(q.setFromEuler(e.set(i ? -.46 : -1.31,0,-sign*.14)),kneel);
+        }
         if (air) {
           upper.quaternion.slerp(q.setFromEuler(e.set(ahead ? .48 : -.83,0,sign*.39)),air);
           lower.quaternion.slerp(q.setFromEuler(e.set(ahead ? -.76 : -1.36,0,0)),air);

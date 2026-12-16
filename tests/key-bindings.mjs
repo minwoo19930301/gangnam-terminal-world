@@ -43,6 +43,8 @@ reject('view', 'Mouse0');
 reject('left', '__proto__');
 assert.equal(stored.size, 0);
 
+reject('car', 'MetaLeft');
+reject('forward', 'ControlRight');
 assign('crouch', 'KeyZ');
 assert.ok(keyHeld('crouch', { KeyZ: true }) && !keyHeld('crouch', {ControlLeft:true}));
 assign('crouch', 'ControlRight');
@@ -104,6 +106,36 @@ for (const raw of ['{', 'null', '{"settings":"KeyI","map":"Escape","car":["KeyW"
   stored.set('gtw.keys', raw);
   assert.equal(JSON.stringify((await reload()).KEYS), defaults, 'malformed or conflicting preferences: ' + raw);
 }
+// Verify both Apple and Windows semantics without relying on the test host.
+stored.clear();
+const source = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+for (const platform of ['MacIntel', 'Win32']) {
+  Object.defineProperty(globalThis, 'navigator', {value:{platform}, configurable:true});
+  const os = await reload(), mac = platform === 'MacIntel';
+  assert.equal(os.bindingLabel('crouch'), mac ? '⌘ / Ctrl' : 'Ctrl');
+  for (const side of ['Left','Right']) {
+    assert.ok(os.keyIs('crouch',event('Control'+side)));
+    assert.equal(os.keyIs('crouch',event('Meta'+side)),mac);
+    assert.equal(os.setKeyBinding('crouch','Meta'+side).ok,mac);
+    assert.equal(os.MOVE_CODES.has('Meta'+side),mac);
+    assert.equal(os.MAP_SWALLOWS.has('Meta'+side),mac);
+  }
+  assert.ok(os.setKeyBinding('crouch','KeyZ').ok);
+  const again = await reload();
+  assert.ok(again.keyHeld('crouch',{KeyZ:true}) && !again.keyHeld('crouch',{MetaLeft:true, ControlLeft:true}));
+  const remapped = {MetaLeft:true, KeyW:true, KeyZ:true};
+  again.releaseKey(remapped,event('MetaLeft'));
+  assert.ok(!remapped.MetaLeft && remapped.KeyW && remapped.KeyZ);
+  assert.ok(again.setKeyBinding('crouch',mac?'MetaRight':'ControlRight').ok);
+  assert.equal(again.bindingLabel('crouch'),mac ? '⌘ / Ctrl' : 'Ctrl');
+  const held = {MetaLeft:true, KeyW:true, ShiftRight:true};
+  again.releaseKey(held,event('MetaLeft'));
+  assert.equal(held.KeyW,!mac);
+  assert.ok(!held.MetaLeft && held.ShiftRight);
+  again.resetKeyBindings();
+}
+if (source) Object.defineProperty(globalThis,'navigator',source);
+else delete globalThis.navigator;
 Object.defineProperty(window, 'localStorage', { get() { throw new Error('access denied'); } });
 const blocked = await reload();
 assert.deepEqual(blocked.setKeyBinding('fly', 'KeyL'), { ok: true, saved: false });

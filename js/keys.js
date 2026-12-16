@@ -15,6 +15,12 @@ const FOOT = ['walk', 'fly', 'weapon'];
 const PLAY = ['walk', 'fly', 'drive', 'weapon'];
 const digits = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => 'Digit' + (from + i));
 
+// Command is Meta on Apple keyboards. Keep Ctrl there as an alternative
+// for browsers that reserve Command shortcuts. Never bind the Windows key.
+const apple = /Mac|iPhone|iPad|iPod/.test(globalThis.navigator?.platform ?? '');
+const command = ['MetaLeft', 'MetaRight'];
+const crouchKeys = [...(apple ? command : []), 'ControlLeft', 'ControlRight'];
+
 const DEFAULT_KEYS = [
   // moving
   { id: 'forward', codes: ['KeyW', 'ArrowUp'], label: 'W', ctx: [...FOOT, 'drive'], text: '앞으로 (운전: 가속)' },
@@ -22,7 +28,7 @@ const DEFAULT_KEYS = [
   { id: 'left', codes: ['KeyA', 'ArrowLeft'], label: 'A', ctx: [...FOOT, 'drive'], text: '왼쪽 (운전: 핸들)' },
   { id: 'right', codes: ['KeyD', 'ArrowRight'], label: 'D', ctx: [...FOOT, 'drive'], text: '오른쪽 (운전: 핸들)' },
   { id: 'run', codes: ['ShiftLeft', 'ShiftRight'], label: 'Shift', ctx: FOOT, text: '달리기 (비행: 빠르게)' },
-  { id: 'crouch', codes: ['ControlLeft', 'ControlRight'], label: 'Ctrl', ctx: ['walk', 'weapon'], text: '누르고 앉기 · 낮은 자세로 이동' },
+  { id: 'crouch', codes: crouchKeys, label: apple ? '⌘' : 'Ctrl', ctx: ['walk', 'weapon'], text: '한쪽 무릎 꿇기 · 낮은 자세로 이동' },
   { id: 'jump', codes: ['Space'], label: 'Space', ctx: ['walk', 'weapon'], text: '점프' },
   { id: 'up', codes: ['Space'], label: 'Space', ctx: ['fly'], text: '비행 상승' },
   { id: 'down', codes: ['KeyC', 'ControlLeft'], label: 'C', ctx: ['fly'], text: '비행 하강' },
@@ -92,6 +98,17 @@ const MAP_BLOCKED = [...MOVE_ACTIONS, 'car', 'fly', 'interact', 'respawn', 'nigh
 export const MAP_SWALLOWS = new Set();
 export const MOVE_CODES = new Set();
 
+export function releaseKey(held, e) {
+  held[e.code] = false;
+  // macOS can omit the letter's keyup while Command is down. Don't let the
+  // player keep walking after releasing a Command + movement chord.
+  if (command.includes(e.code) && !e.metaKey && keyIs('crouch', e)) {
+    for (const code of MOVE_CODES) {
+      if (!/^(Control|Shift)/.test(code)) held[code] = false;
+    }
+  }
+}
+
 // Pairs of actions sharing a code in one situation: [{ ctx, code, ids }]
 export function keyClashes(list = KEYS) {
   const out = [];
@@ -115,7 +132,7 @@ function makeHelp() {
   const slots = SLOTS.map(L);
   const select = slots.every((label, i) => label === String(i + 1)) ? '1~5' : slots.join(' ');
   return [
-    ['걷기', [[movementLabel(), '이동'], ['마우스', '시점'], [L('run'), '달리기'], [L('jump'), '점프'], [L('crouch'), '누르고 앉기'], [L('interact'), '엘리베이터/상호작용'], [L('map'), '지도(클릭해서 순간이동)'], [`${L('zoomIn')} ${L('zoomOut')}`, '지도 확대/축소'], [L('respawn'), '처음 위치']]],
+    ['걷기', [[movementLabel(), '이동'], ['마우스', '시점'], [L('run'), '달리기'], [L('jump'), '점프'], [bindingLabel('crouch'), '누르고 한쪽 무릎 꿇기'], [L('interact'), '엘리베이터/상호작용'], [L('map'), '지도(클릭해서 순간이동)'], [`${L('zoomIn')} ${L('zoomOut')}`, '지도 확대/축소'], [L('respawn'), '처음 위치']]],
     ['비행', [[L('fly'), '비행 모드 켜기/끄기'], [`${L('up')}/${L('down')}`, '위/아래'], [L('run'), '빠르게']]],
     ['차', [[L('car'), '차 옆에서 타기 · 주행 차량 빼앗기 · 다시 누르면 내리기'], [L('forward'), '가속'], [L('back'), '브레이크/후진'], [`${L('left')}/${L('right')}`, '핸들'], [L('handbrake'), '핸드브레이크'], ['마우스', '카메라']]],
     ['상점', [[L('interact'), '상점에서 상품 보기'], [L('shopPick'), '상품 선택'], [L('shopBuy'), '구매'], [L('shopClose'), '닫기']]],
@@ -143,7 +160,7 @@ export const KEY_GROUPS = [
 const editable = new Set(KEY_GROUPS.flatMap(([, ids]) => ids));
 const special = {
   ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Enter: 'Enter',
-  ControlLeft: 'Ctrl', ControlRight: 'Ctrl', ShiftLeft: 'Shift', ShiftRight: 'Shift', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=',
+  MetaLeft: '⌘', MetaRight: '⌘', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', ShiftLeft: 'Shift', ShiftRight: 'Shift', BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=',
   Backquote: '`', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/',
   NumpadAdd: 'Num +', NumpadSubtract: 'Num -', NumpadMultiply: 'Num ×', NumpadDivide: 'Num ÷', NumpadDecimal: 'Num .',
 };
@@ -155,7 +172,7 @@ function codeLabel(code) {
 }
 export function bindingLabel(id) {
   const k = need(id);
-  const extra = k.codes.slice(1).map(c => c === 'ControlLeft' ? 'Ctrl' : codeLabel(c));
+  const extra = k.codes.slice(1).map(codeLabel);
   return [...new Set([k.label, ...extra])].join(' / ');
 }
 
@@ -214,11 +231,21 @@ function save(changes, list) {
   }
 }
 
+function validBinding(id, code) {
+  if (!editable.has(id) || !codeLabel(code)) return false;
+  if (command.includes(code) || code.startsWith('Control')) return id === 'crouch' && crouchKeys.includes(code);
+  return true;
+}
+
+function defaultBinding(id, code) {
+  if (id === 'crouch') return crouchKeys.includes(code);
+  return DEFAULT_KEYS.find(k => k.id === id).codes[0] === code;
+}
+
 export function setKeyBinding(id, code) {
-  if (id === 'crouch' && code === 'ControlRight') code = 'ControlLeft';
-  if (!editable.has(id) || !codeLabel(code) || (id !== 'crouch' && code.startsWith('Control'))) return { ok: false, error: '이 키는 지정할 수 없어요. 다른 키를 눌러 주세요.' };
+  if (!validBinding(id, code)) return { ok: false, error: '이 키는 지정할 수 없어요. 다른 키를 눌러 주세요.' };
   const changes = { ...overrides, [id]: code };
-  if (DEFAULT_KEYS.find(k => k.id === id).codes[0] === code) delete changes[id];
+  if (defaultBinding(id, code)) delete changes[id];
   const list = configured(changes);
   const clash = conflict(list);
   if (clash) {
@@ -237,7 +264,10 @@ function restore() {
   const changes = {};
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE));
-    for (const id of editable) if (codeLabel(saved?.[id])) changes[id] = saved[id];
+    for (const id of editable) {
+      const code = saved?.[id];
+      if (validBinding(id, code) && !defaultBinding(id, code)) changes[id] = code;
+    }
   } catch { /* Disabled storage or invalid JSON: use the defaults. */ }
   const list = configured(changes);
   if (conflict(list)) apply({}, DEFAULT_KEYS);

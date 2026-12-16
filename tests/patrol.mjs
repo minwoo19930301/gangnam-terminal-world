@@ -204,14 +204,83 @@ advance(1);
 assert.ok(patrol.car && patrol.state==='approaching','a cleared lane now permits a visible car');
 patrol.reset();
 
-const floor = [[-25,-20],[-25,20],[25,20],[25,-20]];
-phys.addCeiling(floor,3);
-phys.addWall(-2,-20,-2,20,0,3);
+// A closed lane immediately after dispatch cannot unload a crew at the spawn.
 patrol.notify();
-assert.equal(patrol.state,'pursuing');
-assert.equal(patrol.car,null,'no vehicle inside');
-assert.ok(patrol.position.x > -2 && patrol.position.length()>6,'a clear corridor on this side of the wall');
-advance(5);
+const queued = patrol.car;
+traffic.near.push({x:queued.x+3,z:queued.z,hw:1,hl:2.5,sh:1,ch:0});
+advance(1);
+assert.equal(patrol.count,0);
+assert.equal(queued.seats.length,2);
+traffic.near.length=0;
+advance(6);
+assert.ok(patrol.officer && queued.x > -10);
+patrol.reset();
+
+// Interior-only scenes render fragments of the surrounding street. They
+// cannot use those lanes to dispatch a car onto a shop floor or basement.
+const floor = [[-80,-20],[-80,20],[80,20],[80,-20]];
+const indoor = createPhysics();
+indoor.addCeiling(floor,3);
+indoor.addSurface(floor,-5);
+const building = createPatrol({scene:new THREE.Scene(),camera,phys:indoor,relief,player,osm,isInterior:true});
+for (const y of [0,-5]) {
+  player.y = y;
+  building.notify();
+  building.update(1);
+  assert.equal(building.count,0);
+  assert.equal(building.cars.length,0);
+  assert.equal(building.state,'idle');
+  assert.equal(building.position,null);
+}
+patrol.notify();
+assert.equal(patrol.state,'idle','underground floor in the combined map');
+// Even when the driving system isn't installed, a raised street with an
+// overhead canopy must dispatch real cars, never a foot-only reinforcement.
+const raised = createPhysics();
+raised.addSurface(floor,3);
+raised.addCeiling(floor,7);
+const elevated = createPatrol({scene:new THREE.Scene(),camera,phys:raised,relief,player,osm});
+Object.assign(player,{x:0,y:3,z:0});
+elevated.notify();
+assert.equal(elevated.state,'approaching');
+assert.equal(elevated.count,0);
+assert.ok(elevated.incoming.ref.group.visible);
+assert.ok(Math.abs(elevated.incoming.ref.pos.y-3)<.05);
+const arrived = new Set(), stoppedAt = new Map();
+for (let i=0;i<23*60;i++) {
+  elevated.update(1/60);
+  for (const unit of elevated.cars) if (!unit.speed && !stoppedAt.has(unit)) stoppedAt.set(unit,i);
+  for (const p of elevated.officers) if (!arrived.has(p)) {
+    const unit = elevated.cars.find(u=>boxDist(p.x,p.z,u)<.8);
+    assert.ok(unit && !unit.speed && unit.ref.group.visible && unit.ref.group.parent.visible);
+    assert.ok(unit.lane.t-unit.lane.start>=5 && Math.abs(p.y-3)<.01);
+    assert.ok(i-stoppedAt.get(unit)>=24,'wait at the door before exiting');
+    arrived.add(p);
+  }
+}
+assert.equal(arrived.size,4);
+assert.equal(elevated.cars.length,2);
+elevated.reset();
+
+// A jump should not dispatch a car in midair, and open ground without a road
+// should stay idle even if the player is under cover.
+Object.assign(player,{x:0,y:1.35,z:0});
+phys.addCeiling(floor,4);
+patrol.notify();
+assert.ok(patrol.car && patrol.car.ref.pos.y<.05);
+assert.equal(patrol.count,0);
+patrol.reset();
+Object.assign(player,{x:0,y:0,z:100});
+patrol.notify();
+advance(10);
+assert.equal(patrol.state,'idle');
+assert.equal(patrol.officer,null);
+assert.equal(patrol.position,null);
+
+// Detours and close interactions still work after leaving a car.
+Object.assign(player,{x:0,y:0,z:0});
+patrol.notify();
+advance(8);
 assert.equal(patrol.state,'pursuing');
 assert.ok(Math.hypot(patrol.position.x,patrol.position.z)<2.25);
 phys.addWall(3,-4,3,4,0,3);
@@ -228,19 +297,15 @@ for (let i=0;i<6*60;i++) {
   }
 }
 assert.ok(detoured && gap()<1.5,'finds a route even when the first steps lead away from the target');
-patrol.reset();
-
-phys.addSurface(floor,-5);
-player.y = -5;
-patrol.notify();
-advance(2);
-assert.ok(officer().visible);
-assert.ok(Math.abs(patrol.position.y-relief(patrol.position.x,patrol.position.z)+5)<.01);
-advance(4);
 assert.equal(contacts,0);
 enabled = true;
 advance(2);
-assert.ok(contacts > 0, 'contact on same basement floor');
+assert.ok(contacts > 0, 'contact on the same floor');
+patrol.reset();
+Object.assign(player,{x:0,y:0,z:0});
+patrol.notify();
+advance(7);
+assert.equal(patrol.count,1);
 const {cast} = createActionWorld({sweep:(_from,_dir,d)=>d,relief,parked:()=>[],response:patrol});
 const person = patrol.officer;
 const origin = patrol.position.clone().add(new THREE.Vector3(0,1.15,-1));
@@ -255,7 +320,7 @@ const atFall = contacts;
 advance(.6);
 assert.equal(person.fall,1);
 assert.equal(contacts,atFall);
-advance(3);
+advance(8);
 assert.equal(patrol.state,'pursuing');
 assert.ok(patrol.count>=2,'backup after a fallen officer');
 assert.ok(!patrol.officers.includes(person));
@@ -266,4 +331,4 @@ assert.ok(patrol.officer.alive);
 assert.equal(patrol.state,'pursuing');
 patrol.reset();
 assert.equal(patrol.count,0);
-console.log('OK: approach, finite crews, reinforcements, detours, transfer, escalation, fatigue, lane retries, reset and indoor backup');
+console.log('OK: approach, finite crews, reinforcements, detours, transfer, escalation, fatigue, lane retries, reset, raised streets, canopy, no carless indoor dispatch');

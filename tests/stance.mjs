@@ -18,27 +18,30 @@ function frame(opts={}) {
   restPose(rig.list);
   leadPose(ch,s,b,{dt,g,sc,spd:speed,dirA,intent:speed});
   leadFeet(ch,s,b,g,dt,airborne?0:1);
-  const y=pos('head').y, left=pos('footL'), right=pos('footR');
+  const y=pos('head').y;
   const arm=pos('handR').sub(pos('upperarmR'));
   stance(dt,{phase:s.phase,...opts});
   for(const bone of rig.list) assert.ok(Math.abs(bone.quaternion.length()-1)<.0001,bone.name);
   if(active) assert.ok(arm.distanceTo(pos('handR').sub(pos('upperarmR')))<.0001,'preserve upper-body pose');
-  return {drop:(y-pos('head').y)*sc,left,right};
+  return {drop:(y-pos('head').y)*sc};
 }
 for(let i=0;i<90;i++) frame();
-for(const active of [false,true]) for(let i=1;i<=15;i++) {
-  const crouch=i/15;
-  const {drop,left,right}=frame({crouch,active});
-  assert.ok(left.distanceTo(pos('footL'))<.002 && right.distanceTo(pos('footR'))<.002,'both shoes planted during crouch');
-  assert.ok(Math.abs(drop-.46*crouch)<.046,'camera and head track the same stance');
-  if(i===15) {
-    assert.ok(Math.abs(drop-.46)<.001);
-    for(const side of ['L','R']){
-      const knee=pos('shin'+side), hip=pos('thigh'+side), ankle=pos('foot'+side);
-      assert.ok(knee.z>hip.z+.25 && knee.z>ankle.z+.1,'knee bends forwards');
-      const flex=knee.clone().sub(hip).angleTo(ankle.sub(knee));
-      assert.ok(flex>1.45 && flex<2.35,'natural crouch');
-    }
+for(const active of [false,true]) {
+  // Lower and rise, crossing both foot transfers and a sustained idle.
+  for(let i=0;i<=160;i++) {
+    const crouch=Math.min(i/20,1,(160-i)/20);
+    const {drop}=frame({crouch,active});
+    assert.ok(Math.abs(drop-.46*crouch)<.057,'camera and head track the same stance');
+    const front=pos('footL'), rear=pos('footR'), toe=pos('toeR');
+    assert.ok(front.y>.08 && toe.y>.025,'feet must stay above the floor');
+    assert.ok(front.y<.09 || toe.y<.035,'at least one foot stays planted');
+    if (crouch!==1) continue;
+    const left=pos('shinL'), right=pos('shinR');
+    assert.ok(right.y>.025 && right.y<.055 && left.y>.46,'right knee rests on floor, left stays raised');
+    assert.ok(Math.abs(front.y-.085)<.002 && Math.abs(front.z-left.z)<.09,'forward foot flat below knee');
+    assert.ok(rear.z<right.z-.38 && rear.y>.15 && Math.abs(toe.y-.03)<.002,'rear heel raised, toes planted');
+    assert.ok(Math.abs(drop-.46)<.024,'eye height follows kneel');
+    if (!active) assert.ok(pos('handL').y>left.y+.05,'resting hand clears front thigh');
   }
 }
 for(const dirA of [0,Math.PI,Math.PI/2]) {
@@ -66,4 +69,4 @@ for(let i=0;i<24;i++){
 assert.ok(deepest>.1 && deepest<.17 && Math.abs(drop)<.001,'compress then settle on landing');
 stance.reset();
 assert.equal(frame().drop,0);
-console.log('OK: 46 cm crouch, both heels planted, three travel directions, preserved arms, jump and landing');
+console.log('OK: one grounded knee, front heel and rear toe planted, three travel directions, preserved arms, jump and landing');
