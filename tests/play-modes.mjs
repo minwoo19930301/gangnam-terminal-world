@@ -63,13 +63,17 @@ try {
   await down.waitFor();
   assert.equal(await page.evaluate(()=>__world.character.response.health),0);
   await page.waitForFunction(()=>Math.abs(__world.character.avatar.group.rotation.z)>1.5);
+  await page.waitForFunction(()=>Number(document.getElementById('down-screen').style.getPropertyValue('--title'))>.99);
+  assert.equal(await page.locator('#down-fade').evaluate(el=>Number(el.style.opacity)),0);
   await shot('down');
+  await page.waitForFunction(()=>Number(document.getElementById('down-fade').style.opacity)>.15);
   await down.waitFor({state:'hidden'});
   assert.deepEqual(await page.evaluate(()=>{
     const {player,character:{response,arcade,avatar}}=__world;
     return [player.x,player.z,response.health,response.state,arcade.id,avatar.group.rotation.z];
   }),[checkpoint.x,checkpoint.z,100,'idle','fist',0]);
   assert.equal(await page.locator('#stamina').isVisible(),false);
+  await page.waitForFunction(()=>document.getElementById('down-fade').style.opacity==='0');
   await press('KeyV');
   await mode('1');
   await page.goto(root+'&view=explore'+route);

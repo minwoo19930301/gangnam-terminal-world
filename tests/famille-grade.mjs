@@ -9,6 +9,7 @@ import { createPhysics, createPlayer } from '../js/physics.js';
 import { installRelief, relief, surveyElevation } from '../js/banpo_relief.js';
 import * as central from '../js/places/centralcity.js';
 import * as east from '../js/places/famille.js';
+import { familleY } from '../js/places/famille_grade.js';
 
 const context = new Proxy({}, {get(target, name) {
   if (name === 'measureText') return text => ({width:String(text).length*10});
@@ -21,16 +22,28 @@ const osm = JSON.parse(fs.readFileSync(new URL('../data/osm.json',import.meta.ur
 const angle = Math.atan2(.3639,.9315), ax = Math.sin(angle), az = Math.cos(angle);
 const point = (s,t) => [-135.7+ax*s+az*t,9.9+az*s-ax*t];
 const near = (a,b,eps,msg) => assert.ok(Math.abs(a-b)<=eps,msg+' ('+a+' vs '+b+')');
+assert.equal(familleY, -8*.17, 'eight risers down from the Honam concourse');
 
 function checkWalk(phys,start,end,expected,label) {
   const [x,z]=point(...start), [bx,bz]=point(...end);
   const player=createPlayer(phys);
   player.teleport(x,expected(0),z,Math.atan2(x-bx,z-bz));
   const length=Math.hypot(bx-x,bz-z);
-  let distance=0;
+  const direction=Math.sign(expected(1)-expected(0));
+  let distance=0, lastY=player.y;
   for(let i=0;i<Math.ceil((length+1)/player.speed*60);i++) {
     distance=Math.hypot(player.x-x,player.z-z);
-    near(player.y,expected(Math.min(1,distance/length)),.08,label+' floor at '+distance.toFixed(1));
+    const y=expected(Math.min(1,distance/length)), at=label+' at '+distance.toFixed(2)+' m';
+    near(player.y,y,.025,at+' floor');
+    // Check the support chosen by an old y=0 link too. A remnant of the street
+    // floor could cover the recess without affecting a player already inside.
+    near(phys.support(player.x,player.z,.25).y,y,.025,at+' upper surface');
+    if(i)assert.ok(player.grounded,at+' left the floor');
+    if(direction){
+      assert.ok(player.y<=.001 && player.y>=familleY-.001,at+' outside the landing levels');
+      assert.ok((player.y-lastY)*direction>=-.001,at+' reversed grade');
+    }
+    lastY=player.y;
     assert.ok(Number.isFinite(player.y) && !Number.isFinite(phys.ceilingAbove(player.x,player.z,player.y+.1,player.y+1.75)),label+' headroom');
     if(distance>=length-.07 && Math.hypot(player.x-bx,player.z-bz)<.6) return;
     player.update(1/60,{f:1,s:0});
@@ -49,7 +62,7 @@ for(const exterior of [true,false]) {
   const datum=relief(...point(190,68));
   for(let t=-93;t<=68;t+=.5) {
     const [x,z]=point(190,t), surface=phys.support(x,z,.25).y+relief(x,z);
-    near(surface,datum,.09,'finished ground floor along the gallery');
+    near(surface,datum+familleY,.09,'finished gallery floor at t='+t);
   }
   // Representative shop fronts and seating areas on both sides of the arcade.
   for(const s of [169,173,184,195,198,201]) for(const t of [-81,-69,-48,-20,-5,10,22]) {
@@ -57,12 +70,19 @@ for(const exterior of [true,false]) {
   }
   const pavilion=osm.buildings.find(b=>b.id===593858530);
   for(const [x,z] of pavilion.poly) near(relief(x,z),datum,.06,'level floor at circular pavilion rim');
-  const profile=s=>s<149.4 || s>172.28 ? 0 : s<164.4 ? .015+(s-149.4)*(1.36-.015)/15 : s<169.4 ? 1.36 : (172.28-s)*1.36/2.88;
-  for(const [start,end] of [[148.5,173],[173,148.5]]) {
-    checkWalk(phys,[start,22],[end,22],t=>profile(start+(end-start)*t),'Honam half-flight');
-    checkWalk(phys,[start,24.5],[end,24.5],()=>0,'level bypass');
+  // Include the entire old lead-in: it must never lift the player above 0.
+  const profile=(s,top)=>familleY*Math.max(0,Math.min(1,(s-top)/(172.28-top)));
+  const [gateX,gateZ]=point(169.88,21.025);
+  kit._.ensureDetail(gateX,1.62,gateZ,12);
+  for(const [start,end] of [[148.5,175.5],[175.5,148.5]]) {
+    for(const [t,top,label] of [[19.25,169.88,'Honam pier'],[21.025,169.88,'Honam stairs'],[24.65,167.28,'Honam bypass']]){
+      checkWalk(phys,[start,t],[end,t],f=>profile(start+(end-start)*f,top),label);
+    }
   }
-  checkWalk(phys,[189.5,37],[189.5,-82],()=>0,'continuous Famille walk');
+  for(const [a,b] of [[37,-82],[-82,37]])
+    checkWalk(phys,[189.5,a],[189.5,b],()=>familleY,'continuous Famille walk');
+  for(const [a,b] of [[188,204],[204,188]])
+    checkWalk(phys,[a,10],[b,10],()=>familleY,'FOURB atrium approach');
   assert.equal(kit._.detailErrors.length,0);
   if(exterior) {
     // Load the ordinary 2F garage detail through the kit and record the two

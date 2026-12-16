@@ -17,8 +17,15 @@
 <link rel="preload" as="fetch" href="data/osm.json" crossorigin>
 <link rel="preload" as="fetch" href="js/places/_meta.json" crossorigin>
 <link rel="preload" as="fetch" href="assets/models/world/building-tiles/index.json" crossorigin>
+<link rel="preload" as="fetch" href="assets/models/people/people-motion.bin" crossorigin>
+<link rel="preload" as="fetch" href="assets/models/people/street-people.bin" crossorigin>
+<link rel="preload" as="fetch" href="assets/models/people/street-people.png" crossorigin>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three-r160/three.module.min.js","three/addons/":"./assets/vendor/three-r160/"}}</script>
+<script type="module" src="js/entry.js"></script>
 <!-- modulepreload: node tools/gen_preload.mjs -->
+<link rel="modulepreload" href="js/entry.js">
+<link rel="modulepreload" href="js/shopping/wallet.js">
+<link rel="modulepreload" href="js/shopping/placement.js">
 <link rel="modulepreload" href="js/shopping/pickups.js">
 <link rel="modulepreload" href="js/action/response.js">
 <link rel="modulepreload" href="js/settings.js">
@@ -39,7 +46,6 @@
 <link rel="modulepreload" href="js/fleet.js">
 <link rel="modulepreload" href="js/drive/driver.js">
 <link rel="modulepreload" href="js/parcel-cover-area.js">
-<link rel="modulepreload" href="js/places/index.js">
 <link rel="modulepreload" href="js/map.js">
 <link rel="modulepreload" href="js/textures.js">
 <link rel="modulepreload" href="js/areas.js">
@@ -58,7 +64,8 @@
 <link rel="modulepreload" href="js/banpo_relief.js">
 <link rel="modulepreload" href="js/banpo_dem.js">
 <link rel="modulepreload" href="js/ground.js">
-<link rel="modulepreload" href="js/shopping/wallet.js">
+<link rel="modulepreload" href="js/places/index.js">
+<link rel="modulepreload" href="js/shopping/wardrobe.js">
 <link rel="modulepreload" href="js/action/patrol.js">
 <link rel="modulepreload" href="js/key-editor.js">
 <link rel="modulepreload" href="js/shopping/inventory.js">
@@ -78,6 +85,7 @@
 <link rel="modulepreload" href="js/streetscape.js">
 <link rel="modulepreload" href="js/river-water.js">
 <link rel="modulepreload" href="js/cars/specs.js">
+<link rel="modulepreload" href="js/cars/bake.js">
 <link rel="modulepreload" href="js/vehicle_ground.js">
 <link rel="modulepreload" href="assets/models/world/road-edits.js">
 <link rel="modulepreload" href="js/street-materials.js">
@@ -88,7 +96,6 @@
 <link rel="modulepreload" href="js/street-layout.js">
 <link rel="modulepreload" href="assets/models/perstige/panels.js">
 <link rel="modulepreload" href="assets/models/fleet/meshes.js">
-<link rel="modulepreload" href="js/cars/bake.js">
 <link rel="modulepreload" href="js/cars/materials.js">
 <link rel="modulepreload" href="js/cars/bus-details.js">
 <link rel="modulepreload" href="js/crowd.js">
@@ -116,11 +123,11 @@
 <link rel="modulepreload" href="assets/models/onebailey/load.js">
 <link rel="modulepreload" href="assets/models/staircase/profiles.js">
 <link rel="modulepreload" href="assets/models/streetscape/meshes.js">
+<link rel="modulepreload" href="js/cars/details.js">
 <link rel="modulepreload" href="assets/models/banpo-stream-bridge/rail.js">
 <link rel="modulepreload" href="assets/models/banpo-stream-bridge/layout.js">
 <link rel="modulepreload" href="assets/models/world/street-edits.js">
 <link rel="modulepreload" href="assets/models/fleet/geometry-codec.js">
-<link rel="modulepreload" href="js/cars/details.js">
 <link rel="modulepreload" href="js/people-carry.js">
 <link rel="modulepreload" href="js/character/rig.js">
 <link rel="modulepreload" href="js/seoul-wardrobe.js">
@@ -141,17 +148,10 @@
 </head>
 <body>
 <div id="app">
-  <div id="hud">
-    <div id="zone">불러오는 중</div>
+  <div id="hud" role="status" aria-atomic="true">
+    <div id="zone"></div>
+    <span class="place-rule" aria-hidden="true"><i></i></span>
     <div id="zone-sub"></div>
-    <div id="sky-time"><select id="sky-mode" aria-label="서울 하늘 시간">
-      <option value="live">서울 실시간</option><option value="sunrise">아침 보기</option>
-      <option value="day">낮 보기</option><option value="sunset">노을 보기</option><option value="night">밤 보기</option>
-    </select> <span id="sky-clock"></span></div>
-    <div class="hud-options"><div id="weather"></div>
-      <button id="open-settings" type="button" aria-haspopup="dialog"><kbd></kbd> 설정</button>
-    </div>
-    <div id="coord"></div>
   </div>
   <div id="cross"></div>
   <!-- Scope and crosshair adapted from Patrick Sun, MIT; LICENSES/GTA-Times-Square-MIT.txt -->
@@ -162,7 +162,10 @@
     <i></i><span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 17 18 10 14 3 18Z"/></svg>
   </div>
   <div id="stamina" hidden><label for="health">체력</label><meter id="health" min="0" max="100" low="35" high="60" optimum="100" value="100"></meter></div>
-  <div id="down-screen" hidden role="status"><div><strong>쓰러졌습니다</strong><p>잠시 후 추격이 시작된 곳에서 다시 일어납니다.</p></div></div>
+  <div id="down-screen" hidden role="status" aria-label="쓰러졌습니다. 잠시 후 추격이 시작된 곳에서 다시 일어납니다.">
+    <strong lang="en">WASTED</strong>
+  </div>
+  <div id="down-fade" aria-hidden="true"></div>
   <div id="action-cross"><i></i><i></i><i></i><i></i></div>
       <div id="action-scope"><svg viewBox="-100 -100 200 200">
       <line class="fat" x1="-96" y1="0" x2="-34" y2="0"/><line class="fat" x1="34" y1="0" x2="96" y2="0"/><line class="fat" x1="0" y1="34" x2="0" y2="96"/>
@@ -277,21 +280,33 @@
   </dialog>
   <div id="help" class="hidden">
     <div id="help-keys"></div>
+    <div class="help-status"><span id="sky-clock"></span> · <span id="weather"></span></div>
+    <div id="coord"></div>
     <a href="data/research/parcel-cover.md" target="_blank" rel="noopener">지도·식생 자료 출처</a>
   </div>
   <div id="stick" aria-label="이동 패드"><div id="knob"></div></div>
   <div id="touch-btns"><button id="btn-use">E</button><button id="btn-run">달리기</button><button id="btn-car">차</button><button id="btn-fly">비행</button><button id="btn-map">지도</button><button id="btn-view">시점</button></div>
-  <div id="start"><div class="card">
-    <h1>고속터미널 멀티버스</h1>
-    <p>고투몰 · 신세계백화점 강남점 · JW 메리어트 · 꽃시장 · 경부선/호남선 · 다이소 · 노브랜드 · 파미에스테이션 · 데블스도어 · 반포쇼핑타운 · 반포지구대 · 뉴코아아울렛 · 반원상가 · 반포한강공원 · 잠원한강공원</p>
-    <p class="small">OpenStreetMap 실측 배치 위에 블로그·공식 안내를 참고해 층별 내부까지 재현했습니다.</p>
-    <p class="keys" id="start-keys"></p>
-    <p class="touch-keys">왼쪽 원을 움직여 이동하고, 화면을 드래그해 둘러보세요.</p>
-    <div class="entry-actions">
-      <button type="button">들어가기</button>
-      <a id="start-explore" href="?view=explore">맵 탐방 · 비행</a>
+  <div id="controls" role="group" aria-label="조작 안내">
+    <div id="start">
+      <button type="button" aria-describedby="start-keys">
+        <span class="desktop-hint">
+          <svg viewBox="0 0 16 22" aria-hidden="true"><rect x="1" y="1" width="14" height="20" rx="7"/><path d="M8 5v4"/></svg>
+          클릭해 둘러보기
+        </span>
+        <span class="touch-keys">왼쪽 패드로 이동 · 드래그로 둘러보기</span>
+      </button>
+      <span id="start-keys" hidden></span>
     </div>
-  </div></div>
+    <span class="move-hint"><kbd id="move-key"></kbd> 이동</span>
+    <a id="start-explore" href="?view=explore"><kbd></kbd> 비행</a>
+    <button id="open-settings" type="button" aria-haspopup="dialog" aria-label="설정">
+      <kbd></kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h6m5 0h5M4 17h3m5 0h8"/><circle cx="12.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></svg>설정
+    </button>
+  </div>
+  <select id="sky-mode" aria-label="서울 하늘 시간">
+    <option value="live">서울 실시간</option><option value="sunrise">아침 보기</option>
+    <option value="day">낮 보기</option><option value="sunset">노을 보기</option><option value="night">밤 보기</option>
+  </select>
   <div id="loading"><div id="loading-box"><div id="loading-text">불러오는 중…</div><div id="loading-bar"><i></i></div></div></div>
 </div>
 <script type="module" src="js/main.js"></script>

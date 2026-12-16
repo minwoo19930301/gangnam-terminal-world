@@ -3,7 +3,7 @@
 import { polyBBox } from './physics.js';
 import { makeCanvas } from './textures.js';
 
-export function createStreetShade(THREE, { ground, trees }, buildings, low, roads = []) {
+export function createStreetShade(THREE, { ground, trees }, buildings, low, roads = [], sun = { dx: 0, dz: 0, strength: 0 }) {
   const size = low ? 1024 : 2048, span = 512, pixels = size / span;
   const canvas = makeCanvas(size, size), g = canvas.getContext('2d', { alpha: false });
   const texture = new THREE.CanvasTexture(canvas);
@@ -66,7 +66,6 @@ export function createStreetShade(THREE, { ground, trees }, buildings, low, road
   let lastX = Infinity, lastZ = Infinity, lastCount = -1;
 
   // Share the displacement per metre of height with animated ground shadows.
-  const sun = { dx: 0, dz: 0, strength: 0 };
   function update(eye, { direction, altitude }, cloud = 0) {
     area.w = Math.max(0, Math.min(1, (altitude - 1) / 12)) * (1 - .82 * cloud);
 

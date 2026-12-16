@@ -1,5 +1,5 @@
 // Every key and mouse button of the page in one table: what it does, in which situations, and the label the help,
-// the start card, the prompts and the toasts show. js/main.js, js/map.js and js/drive/index.js read their keys from
+// the quick controls, the prompts and the toasts show. js/main.js, js/map.js and js/drive/index.js read their keys from
 // here (no key code written anywhere else); tests/keys.mjs fails when two actions share a key in one situation.
 // No three.js import (the test reads it headless).
 //
@@ -123,7 +123,7 @@ export function keyClashes(list = KEYS) {
 
 // the help panel (H): one line per group, labels from the table
 const L = keyLabel;
-function movementLabel() {
+export function movementLabel() {
   const keys = ['forward', 'left', 'back', 'right'].map(L);
   return keys.join(keys.every(k => k.length === 1) ? '' : ' ');
 }
@@ -144,7 +144,7 @@ const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', 
 export function helpHTML() {
   return '<b>조작</b><br>' + HELP.map(([title, items]) => `${esc(title)} · ` + items.map(([k, t]) => `${esc(k)} ${esc(t)}`).join(' · ')).join('<br>');
 }
-// the start card's one line
+// Screen-reader description for the quick controls
 export function startKeysText() {
   return [[movementLabel(), '이동'], ['마우스', '시점'], [L('interact'), '엘리베이터·상점'], [L('map'), '지도'], [L('car'), '차 타기'], [L('fly'), '비행'], [L('night'), '밤/낮'], [L('weather'), '날씨'], [L('view'), '3인칭/GTA'], [L('mute'), '소리'], [L('settings'), '설정']].map(([k, t]) => `${k} ${t}`).join(' · ');
 }

@@ -26,7 +26,7 @@ try {
   async function openView(addr,pitch) {
     await page.goto(base+'/index.html?fixedres=1'+addr);
     await page.waitForFunction(() => window.__world?.ready,null,{timeout:120000});
-    const enter = page.getByRole('button',{name:'들어가기'});
+    const enter = page.locator('#start button');
     if (await enter.isVisible()) await enter.click();
     await page.evaluate(pitch => { window.__world.player.pitch=pitch*Math.PI/180; },pitch);
     await page.addStyleTag({content:'#app > :not(canvas){visibility:hidden!important}'});

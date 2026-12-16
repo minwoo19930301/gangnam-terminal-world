@@ -100,16 +100,16 @@ export function portraitDisplay(K,x,y,z) {
   };
 }
 
-function courtFurnishing(K, {name,file,proxy,color,placements,radius,height}) {
+function courtFurnishing(K, {name,file,proxy,color,placements,radius,height,level}) {
   const {THREE}=K;
   const finish=new THREE.MeshLambertMaterial({color,side:THREE.DoubleSide});
   const group=new THREE.InstancedMesh(proxy,finish,placements.length);
   group.name=name;
   const pose=new THREE.Object3D();
   const centers=placements.map(([x,z,angle,scale=1],i)=>{
-    pose.position.set(x,0,z); pose.rotation.y=angle; pose.scale.setScalar(scale); pose.updateMatrix();
+    pose.position.set(x,level,z); pose.rotation.y=angle; pose.scale.setScalar(scale); pose.updateMatrix();
     group.setMatrixAt(i,pose.matrix);
-    return new THREE.Sphere(new THREE.Vector3(x,height*scale+relief(x,z),z),radius*scale);
+    return new THREE.Sphere(new THREE.Vector3(x,level+height*scale+relief(x,z),z),radius*scale);
   });
   group.computeBoundingSphere(); group.boundingSphere.radius+=radius;
   const frustum=new THREE.Frustum(), projection=new THREE.Matrix4();
@@ -130,19 +130,19 @@ function courtFurnishing(K, {name,file,proxy,color,placements,radius,height}) {
   K.addMesh(group);
 }
 
-export function courtTables(K, placements) {
+export function courtTables(K, placements, level) {
   const proxy=new K.THREE.BoxGeometry(.72,.027,.72).translate(0,.729,0);
   courtFurnishing(K,{name:'포비 앞 · 빨간 철제 테이블과 의자',file:'terrace-set.glb',
-    proxy,color:0xbc3d38,placements,radius:1.1,height:.5});
+    proxy,color:0xbc3d38,placements,level,radius:1.1,height:.5});
 }
 
-export function courtPlants(K, placements) {
+export function courtPlants(K, placements, level) {
   const proxy=new K.THREE.IcosahedronGeometry(1,0).scale(.52,.63,.48).translate(0,1.39,0);
   courtFurnishing(K,{name:'포비 앞 · 석재 화분과 관엽수',file:'court-planter.glb',
-    proxy,color:0x77836a,placements,radius:1.2,height:1.05});
+    proxy,color:0x77836a,placements,level,radius:1.2,height:1.05});
 }
 
-export function courtPaving(K,poly) {
+export function courtPaving(K,poly,level) {
   const {THREE}=K;
   const stone=new THREE.MeshLambertMaterial({color:0x676963});
   const key=K.material('familleCourtSetts',stone);
@@ -161,5 +161,5 @@ export function courtPaving(K,poly) {
       stone.color.set(0xffffff);stone.map=texture;stone.needsUpdate=true;
     }).catch(()=>{retryAt=performance.now()+10000;}).finally(()=>{pending=false;});
   };
-  K.hpoly({tex:key,scale:[.98,.98]},poly,.032,true);
+  K.hpoly({tex:key,scale:[.98,.98]},poly,level+.032,true);
 }

@@ -105,7 +105,8 @@ async function checkTrip(forward) {
     url.hash = forward ? '/centralcity/B1?destination=sweet-park' : `/jwmarriott/1F?p=${[start[0],7,start[1],0].join(',')}`;
     await page.goto(url.href);
     await page.waitForFunction(() => window.__world?.ready, null, {timeout: 120000});
-    await page.getByRole('button', {name: '들어가기'}).click();
+    // The bottom hint is optional. Movement and the map work immediately.
+    assert.equal(await page.getByRole('button',{name:'들어가기'}).count(),0);
     if (forward) {
       // A map jump across floors must not activate doors between its endpoints.
       await page.waitForFunction(() => performance.now() > 2600);

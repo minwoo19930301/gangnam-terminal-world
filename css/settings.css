@@ -1,10 +1,6 @@
-.hud-options { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; }
-#open-settings { padding:3px 0; margin-top:3px; border:0; background:none; color:#fff;
-  pointer-events:auto; cursor:pointer; font:inherit; font-size:12px; }
-#open-settings:hover { color:#ffbb80; }
-#open-settings kbd, #settings kbd { font:600 11px/1.4 system-ui,sans-serif; border:1px solid currentColor;
+#settings kbd { font:600 11px/1.4 system-ui,sans-serif; border:1px solid currentColor;
   border-radius:4px; padding:0 4px; opacity:.8; }
-@media (hover:none) and (pointer:coarse) { #open-settings kbd, #settings kbd { display:none; } }
+@media (hover:none) and (pointer:coarse) { #settings kbd { display:none; } }
 #settings {
   color-scheme:dark; --highlight:#ffaf63; color:#f8fafc; background:linear-gradient(135deg,#1e2835fa,#101720fa);
   width:min(432px,calc(100% - 28px)); max-height:calc(100dvh - 26px); overflow:auto;

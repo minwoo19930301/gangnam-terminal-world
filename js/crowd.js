@@ -34,8 +34,8 @@ async function read(name) {
 }
 const decode = new TextDecoder();
 // Placed visitors share the walkers' assets, even on photo routes with walking disabled.
-const [manifest, bin, streetFiles] = await Promise.all([
-  read('people.json'), read('people.bin'),
+const [manifest, motion, streetFiles] = await Promise.all([
+  read('people.json'), isFile ? null : read('people-motion.bin').catch(() => null),
   Promise.all([read('street-people.json'), read('street-people.bin')]).catch(() => null),
 ]);
 const MAN = JSON.parse(decode.decode(manifest));
@@ -83,7 +83,14 @@ for (const m of STREET?.models || []) for (const part of [m, m.far]) {
 const bakedShade = occlusion?.byteLength === shadeBytes;
 const hasStreet = !!STREET && (isFile || !!streetImage);
 export const streetModels = hasStreet ? STREET.models.map(withClips) : fallback.map(i => crowdModels[i]);
-const atlases = isFile || hasStreet ? [] : await Promise.all(crowdModels.map(paintedAtlas));
+// Current visitors, drivers and walkers all use street-people.bin. The old
+// meshes are only used by file-based tools and the missing-street fallback.
+// Recover from a stale or missing motion extract with the original archive.
+const useMotion = hasStreet && MAN.anim === 0 && motion?.byteLength === MAN.frames * MAN.bones * 12 * 4;
+const [bin, atlases] = await Promise.all([
+  useMotion ? motion : read('people.bin'),
+  isFile || hasStreet ? [] : Promise.all(crowdModels.map(paintedAtlas)),
+]);
 
 // Seconds since load, shared by every crowd material.
 export const crowdClock = { value: 0 };
@@ -645,6 +652,9 @@ export function lookOf(modelIndex, hash, { street = false } = {}) {
 // use the original driver slot, rather than the first visitor fallback.
 export function crowdBatch(THREE, modelIndex, count, { far = false, rigid = false, street = false, driver = false } = {}) {
   if (driver) street = hasStreet;
+  // A generic batch on the compact browser path has only the street meshes.
+  // Keep legacy model indices usable without reading beyond the pose buffer.
+  if (useMotion && !street) { street = true; modelIndex %= streetModels.length; }
   const entry = library(THREE, street)[modelIndex], { model, geometry: near, far: farGeo } = entry;
   const material = driver ? entry.driver ?? entry.rigid : rigid ? entry.rigid : entry.material;
   const tints = tintNames.map(() => new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3));

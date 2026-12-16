@@ -33,71 +33,30 @@ import {brothWells} from '../../assets/models/ssg-pantry-broth/model.js';
 import {pastryCounter} from '../../assets/models/ssg-bonmie/model.js';
 import { placeHypnos } from '../../assets/models/hypnos-showroom/model.js';
 import { registerPaulSmith } from './shinsegae-paul-smith.js';
-import { registerHerno } from './shinsegae-herno.js';
-import { registerSnowPeak } from './shinsegae-snowpeak.js';
 import { registerCdg } from './shinsegae-cdg.js';
 import { registerCollect } from './shinsegae-collect.js';
-import { registerFrisbee } from './shinsegae-frisbee.js';
-import { registerCrocs } from './shinsegae-crocs.js';
-import { registerGarmin } from './shinsegae-garmin.js';
-import { registerNewBalance } from './shinsegae-new-balance.js';
-import { registerBarrel } from './shinsegae-barrel.js';
-import { registerBrompton } from './shinsegae-brompton.js';
 import { registerHasselblad } from './shinsegae-hasselblad.js';
 import { registerLeica } from './shinsegae-leica.js';
-import { registerBossGolf } from './shinsegae-boss-golf.js';
 import { registerBerluti } from './shinsegae-berluti.js';
 import { registerRimowaGallery } from './shinsegae-rimowa-gallery.js';
-import { registerTumi } from './shinsegae-tumi.js';
-import { registerBarbour } from './shinsegae-field-jackets.js';
-import { registerOurselves } from './shinsegae-ourselves.js';
-import { registerRoughSide } from './shinsegae-roughside.js';
-import { registerFr8ight } from './shinsegae-fr8ight.js';
-import { registerAtelierChoux } from './shinsegae-atelier-choux.js';
-import { registerSalomon } from './shinsegae-trail-sports.js';
-import { registerArcteryx } from './shinsegae-outdoors.js';
-import { registerBerwick } from './shinsegae-berwick.js';
-import { registerCucinelli } from './shinsegae-cucinelli.js';
-import { registerSnoopyPlace } from './shinsegae-snoopy-place.js';
-import { registerBabyDior } from './shinsegae-baby-dior.js';
-import { registerPatagoniaKids } from './shinsegae-patagonia-kids.js';
-import { registerToebox } from './shinsegae-toebox.js';
-import { registerLightnow } from './shinsegae-lighting.js';
-import { registerTimeStyle } from './shinsegae-time-style.js';
-import { registerMolteni } from './shinsegae-molteni.js';
-import { registerUSM } from './shinsegae-usm.js';
-import { registerHermanMiller } from './shinsegae-herman-miller.js';
-import { registerKwangjuyo } from './shinsegae-ceramics.js';
 import { registerRoyalCopenhagen } from './shinsegae-royal-copenhagen.js';
-import { registerTwl } from './shinsegae-twl.js';
 import { registerLegoStore } from './shinsegae-lego-store.js';
+import { registerLightnow } from './shinsegae-lighting.js';
+import { registerGarmin } from './shinsegae-garmin.js';
 import { registerIQBox, toyShop } from './shinsegae-junior-workshop.js';
-import { registerMicroScooter } from './shinsegae-microscooter.js';
-import { registerComfPro } from './shinsegae-comfpro.js';
-import { registerStokke } from './shinsegae-stokke.js';
 import { registerHokyung } from './shinsegae-hokyung.js';
-import { registerKisara } from './shinsegae-kisara.js';
-import { registerMilhwa } from './shinsegae-milhwa.js';
-import { registerHibarin } from './shinsegae-hibarin.js';
-import { registerMyeonok } from './shinsegae-myeonok.js';
-import { registerCategorique } from './shinsegae-categorique.js';
-import { registerCollage } from './shinsegae-collage.js';
-import { registerHaoSum } from './shinsegae-haosum.js';
-import { registerMauviel } from './shinsegae-mauviel.js';
-import { registerMiele } from './shinsegae-miele.js';
 import { registerRocheBobois } from './shinsegae-roche-bobois.js';
-import { registerBaccarat } from './shinsegae-baccarat.js';
-import { registerAudio } from './shinsegae-audio.js';
-import { registerRoborock } from './shinsegae-roborock.js';
-import { registerJura } from './shinsegae-jura.js';
 import { registerPishon } from './shinsegae-pishon.js';
-import { registerKitchenTool } from './shinsegae-kitchentool.js';
-import { registerChristofle } from './shinsegae-silver-table.js';
-import { registerJajuTable } from './shinsegae-jaju-table.js';
-import { registerGatevision } from './shinsegae-gatevision.js';
-import { registerMarzocco } from './shinsegae-marzocco.js';
 import { mounts as facadeMounts } from '../../assets/models/shinsegae-facade/mounts.js';
 import { loadArchitecture, fitArchitecture, fitTerminalSeat as drawFacadeSign } from '../../assets/models/architectural-retail/place.js';
+// Streets and neighbours never display these 6F–11F K.detail groups. Their walkable
+// floors, shop collisions and all junctions still build on every page.
+let upperDisplays;
+export async function prepareArea(area) {
+  if (!area?.keepDetail || area.interiorOwners?.has('shinsegae')) {
+    upperDisplays ??= await import('./shinsegae-upper-displays.js');
+  }
+}
 // Only a handful of upper-floor shops use the Blender polygon packet.
 import {detailModule, detailResource} from '../detail-module.js';
 const displayURL = new URL('../../assets/models/shinsegae/displays.js', import.meta.url);
@@ -115,7 +74,7 @@ const cellBlade = finishResource('cell-blade');
 const coolBatten = finishResource('cool-batten');
 const facadeSigns = await loadArchitecture('../shinsegae-facade/signs.glb');
 const retailResources = [mainLiftDirectory, marketCoffee, displayResource, wallArchitecture, warmSlot, warmPinspot, cellBlade, coolBatten];
-export const prepareFullDetail = () => Promise.all(retailResources.map(resource => resource.load()));
+export const prepareFullDetail = () => Promise.all([prepareArea(), ...retailResources.map(resource => resource.load())]);
 // Blender extraction and the full-city inspector build their complete kits synchronously.
 if (displayURL.protocol === 'file:') await prepareFullDetail();
 
@@ -2744,7 +2703,20 @@ export function build(K) {
       if(c.name==='보앤미')c.kind='bakery';
       c.planPolygon=overrides[c.name]||BRECT(...c.rect);
     }
-    const marketFloor=marketOutline.map(([px,py])=>BP(px,py));
+    // The sales-floor outline in the guide includes the west escalators.
+    // Cut the public landing out of it and wrap produce around the skylit lobby.
+    // Both descents see the market about 30° to the left on stepping off.
+    const [deliEntryU,deliEntryV]=BPLAN(595.5,491);
+    const westBank=beautyBanks[0], westEntryV=57.8;
+    const westEntryU=westBank.down+(westEntryV-westBank.exit)*Math.tan(PI/6);
+    const produceEdge=westEntryU+3.2, produceEnd=62.95;
+    const marketFloor=[
+      ...marketOutline.slice(0,2).map(([px,py])=>BP(px,py)),
+      P(28.5,47.6),P(28.5,38.1),P(24,38.1),P(24,59.4),
+      P(27.9,59.4),P(27.9,westEntryV),P(produceEdge,westEntryV),P(produceEdge,produceEnd),
+      P(22.5,produceEnd),P(22.5,64.1),
+      ...marketOutline.slice(5).map(([px,py])=>BP(px,py)),
+    ];
     const worldPoly=c=>c.kind==='supermarket'?marketFloor:BPOLY(c.planPolygon);
     const uvRect=c=>BOUNDS(c.rect);
     const officialFace=f=>({N:'E',S:'W',E:'S',W:'N',SE:'S',NW:'N'}[f]||'S');
@@ -2756,13 +2728,14 @@ export function build(K) {
       [35,62,42.5,84.7], // NNW–SSE checkerboard public aisle from the south wall
       [20,59.5,26,66], // garland market portal and its approach
     ];
-    // Keep the centre line of both signed entrances open. The checkout and
-    // pop-up counters still fit inside their individual floor-guide cells.
-    const [deliEntryU,deliEntryV]=BPLAN(595.5,491);
+    // Keep the signed entrances open, including the approach from each bank.
     const marketEntries=[
       [17.6,62.65,30.4,64.15],
       [deliEntryU-5.5,deliEntryV-.75,deliEntryU+5.1,deliEntryV+.75],
+      [westEntryU-2.7,westEntryV-.5,produceEdge,produceEnd],
     ];
+    const entryCounter=c=>c.name==='기프트 컨시어지'||(c.kind==='popup'&&c.zone==='north_deli'&&
+      marketEntries.some(r=>intersects(uvRect(c),r)));
     const [prunierX,prunierZ]=prunierPoint(0,-1.9);
     const prunierArrival={x:prunierX,z:prunierZ,yaw:prunierAngle};
     K.spawn({name:'프루니에',aliases:['Caviar Prunier','Prunier','프루니에 캐비아'],floor:'B1',
@@ -2849,8 +2822,17 @@ export function build(K) {
     // light the whole B1 floor under the 1F slab at night. Nothing changes by day.
     K.coveredLightWell(basementOutline,y,0);
     for(const c of cells){
-      if(worldPoly(c).length<3)continue;
-      K.zone({name:c.name,floor:'B1',mapArrival:counterArrivals.get(c.name),sub:c.brands?c.brands.join(' · '):'신세계 강남점 지하1층',poly:c.name==='대형 캐리어 무인 물품보관함'?rect(...(()=>{const [u0,v0,u1]=uvRect(c);return[u0+.2,v0+.08,u1-.2,v0+.53];})()):worldPoly(c),y0:y,y1:-1,priority:c.kind==='service'?6:5});
+      let poly=worldPoly(c);
+      if(poly.length<3)continue;
+      if(c.name==='대형 캐리어 무인 물품보관함'){
+        const [u0,v0,u1]=uvRect(c);
+        poly=rect(u0+.2,v0+.08,u1-.2,v0+.53);
+      }else if(entryCounter(c)){
+        // The guide cells overlap the new public aisle. Only label the counter itself.
+        const {at,w,d}=fitFoodCounter(c);
+        if(at)poly=rect(at[0]-w/2-.3,at[1]-d/2-.3,at[0]+w/2+.3,at[1]+d/2+.3);
+      }
+      K.zone({name:c.name,floor:'B1',mapArrival:counterArrivals.get(c.name),sub:c.brands?c.brands.join(' · '):'신세계 강남점 지하1층',poly,y0:y,y1:-1,priority:c.kind==='service'?6:5});
     }
     // Finish the area of the B1 sales floor that extends under the neighbouring building.
     const marketCeiling=LV['1F']-thick('1F');
@@ -3761,10 +3743,12 @@ export function build(K) {
     }
     function counter(c,index){
       const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:stockedFits.get(c)??fitFoodCounter(c);
-      const sU=Math.max(u0+.35,Math.min(u1-.35,preferred[0])),sV=Math.max(v0+.35,Math.min(v1-.35,preferred[1]));
+      // Keep the lobby signs above their counters, clear of the two market lintels.
+      const atEntry=entryCounter(c);
+      const [sU,sV]=atEntry&&at?at:[Math.max(u0+.35,Math.min(u1-.35,preferred[0])),Math.max(v0+.35,Math.min(v1-.35,preferred[1]))];
       const signName=c.name==='건강식품 복합셀'?'정관장 · 건강식품':c.name==='기프트 컨시어지'?'GIFT CONCIERGE':c.name==='팝업'&&c.rect[0]>780?'POP-UP':c.name;
       if(!['보앤미','발효곳간','비첸향','교토 오니마루','구오 X 여경래','트웰브 원더바','서연'].includes(c.name)&&!(c.zone==='north_deli'&&c.kind==='deli'))
-        sign(signName,sU,sV,y+2.25,face,Math.max(.8,Math.min(horizontal?W-.2:D-.2,6.4)),.40,{bg:c.kind==='popup'?'#6f2334':'#3b382d',fg:'#f4e4bd',twoSided:true,pxPerM:120});
+        sign(signName,sU,sV,y+2.25,face,atEntry?Math.max(1.2,horizontal?w:d):Math.max(.8,Math.min(horizontal?W-.2:D-.2,6.4)),.40,{bg:c.kind==='popup'?'#6f2334':'#3b382d',fg:'#f4e4bd',twoSided:true,pxPerM:120});
       // A retained structural core may consume a tiny schematic cell. Keep its
       // plan sign at that cell, record the exception instead of moving its shop.
       if(!at){
@@ -4025,21 +4009,90 @@ export function build(K) {
       sign('엘리베이터 · 전층 안내',market?u:u-.95,market?v-1.03:v,y+2.7,market?'N':'W',3.8,.4,{bg:'#373c33',fg:'#f5deb0'});
     }
 
+    // Local +depth leads from the public floor between fruit and vegetables.
+    // Keep the two metre centre aisle open through to the cross aisle behind.
+    function produceEntry(u,v,face){
+      const east=face==='E';
+      const at=(s,d)=>east?[u-d,v+s]:[u+s,v+d];
+      function piece(s,d,w,l,bottom,h,mat,solid=false){
+        box(...at(s,d),east?l:w,east?w:l,y+bottom,h,mat,{solid});
+      }
+      const stone={tex:'marble',color:0x242522,gloss:.65};
+      const oak={tex:'wood',color:0x9f713f};
+      const strip={tex:'emit',color:0xffe0ab};
+      for(const side of [-1,1]){
+        const post=side*2.61;
+        piece(post,0,.36,.48,0,3.53,stone,true);
+        piece(post,0,.44,.54,.05,.14,BRASS);
+        for(const edge of [-.12,.12])piece(post+edge,-.25,.024,.022,.19,2.62,BRASS);
+        piece(post,0,.51,.57,2.78,.08,BRASS);
+      }
+      piece(0,0,5.78,.54,2.86,.74,stone);
+      for(const h of [2.89,3.53])piece(0,-.28,5.76,.025,h,.034,BRASS);
+      piece(0,0,4.76,.14,2.83,.035,strip);
+      sign('신세계 마켓',...at(0,-.31),y+3.23,face,4.15,.47,{bg:null,fg:'#ffe7b3',pxPerM:128});
+      if(!east){
+        // Turn the fruit frontage back along the 9GATE aisle. A glazed side
+        // keeps the skylight visible and leaves the rear cross-aisle open.
+        const length=produceEnd-v,edge=produceEdge-u-.12;
+        piece(edge,length/2,.09,length,.15,2.72,'glass',true);
+        for(const h of [.03,2.86])piece(edge,length/2,.24,length,h,.20,stone);
+        for(const d of [0,length/2,length])piece(edge,d,.14,.14,.22,2.64,BRASS);
+        piece(edge,length/2,.26,length,2.85,.04,strip);
+        piece(.22,length/2,5.72,length,.047,.01,'ssg_diamond_gloss');
+        piece(.22,length-.14,5.9,.19,2.8,.5,stone);
+        piece(-2.61,length-.14,.15,.15,0,2.8,stone,true);
+        sign('신세계 마켓  →',...at(0,length-.25),y+3.05,'N',2.8,.24,{bg:null,fg:'#ffe7b3'});
+      }
+      piece(0,-.22,5.7,.12,.047,.012,stone);
+      for(const side of [-1,1]){
+        const s=side*1.68;
+        if(side<0){
+          piece(s,1.94,1.35,2,0,.78,0x483627,true);
+          piece(s,1.94,1.37,2.02,.08,.035,BRASS);
+        }else{
+          box(...at(s,1.94),east?2:1.35,east?1.35:2,y,.78,0,{skip:['top','bottom','n','s','e','w']});
+        }
+        piece(s,2.38,.035,.035,.77,.78,BRASS);
+        piece(s,2.38,1.16,.058,1.45,.30,0x263e2a);
+        sign(side>0?'제철 과일':'신선 채소',...at(s,2.335),y+1.6,face,1.02,.21,
+          {bg:null,fg:'#fff3cd',pxPerM:160});
+      }
+      // Stepped timber bins with darker outer leaves around each cabbage.
+      const greens=[],leaves=[],peppers=[];
+      for(let i=0;i<3;i++){
+        const d=1.28+i*.65,base=.78+i*.12;
+        piece(-1.68,d,1.34,.64,.71,base-.63,oak);
+        piece(-1.68,d,1.22,.53,base+.079,.01,0x4e3823);
+        for(let j=0;j<5;j++)for(let k=0;k<2;k++){
+          const s=-2.15+j*.235,depth=d+(k-.5)*.25;
+          const [x,z]=P(...at(s,depth));
+          if(!i){
+            peppers.push([x,y+base+.18,z,[0xc64324,0xf1a61f,0x599239][j%3]]);
+            continue;
+          }
+          greens.push([x,y+base+.2,z,i===1?0xacc456:0xccde95]);
+          for(let n=0;n<5;n++){
+            const a=n*2*PI/5+j*.3;
+            leaves.push([x+.081*Math.cos(a),y+base+.17,z+.081*Math.sin(a),n%2?0x69913b:0x508334]);
+          }
+        }
+      }
+      K.stockEllipsoids('신세계 마켓 · 양배추',{rx:.09,ry:.098,rz:.09,seg:8,rings:5},greens);
+      K.stockEllipsoids('신세계 마켓 · 겉잎',{rx:.052,ry:.097,rz:.052,seg:6,rings:4},leaves);
+      K.stockEllipsoids('신세계 마켓 · 파프리카',{rx:.099,ry:.11,rz:.099,seg:8,rings:5},peppers);
+      const [x,z]=P(...at(1.68,1.94));
+      return [x,y,z,east?RA:RA+PI/2];
+    }
+
     // Round14 video finishes preserve every round12 cell and every 1F slab.
     // The market ramp is visible in p5QE9cVtWDM_90 but is unlocated: no invented level change.
     K.detail({floor:'B1',y0:y,y1:0,poly:FULL,name:'B1 보행 영상 · 대리석과 마켓 포털'},()=>{
       K.hpoly('ssg_diamond_gloss',FULL,y+.006,true,[...BASE_CORES.filter(c=>c.door!=='W').flatMap(c=>stairHoles(c,1))]);
-      const [u,v]=[deliEntryU,deliEntryV];
-      for(const dv of [-2.58,2.58]){
-        box(u,v+dv,.22,.12,y,3.12,0x191b1b,{solid:false});
-        box(u+.125,v+dv*.99,.025,.025,y+.22,2.65,BRASS,{solid:false});
-        box(u,v+dv*1.23,.035,.92,y+.12,2.72,'glass',{solid:false});
-        box(u,v+dv*1.40,.16,.06,y,3.1,0x191b1b,{solid:false});
-      }
-      box(u,v,.24,6.6,y+2.88,.38,0x191b1b,{solid:false});
-      sign('신세계 마켓',u+.15,v,y+3.07,'E',3.7,.26,{bg:null,fg:'#f4eee1',bold:false});
-      for(const dv of [-2.4,2.4])hq(u-.8,v+dv-.055,u+1.4,v+dv+.055,y+.027,0x252627);
-      hq(u+1.34,v-2.45,u+1.45,v+2.45,y+.027,0x252627);
+      marketFruitIslands(K,[
+        produceEntry(deliEntryU,deliEntryV,'E'),
+        produceEntry(westEntryU,westEntryV,'N'),
+      ]);
       // Ribbed cream columns repeat beside the long white aisle, not across it.
       for(const [px,py]of [[494,447],[494,575],[494,704]]){
         const[cu,cv]=BPLAN(px,py);if(reserved(cu,cv,.7))continue;
@@ -4321,6 +4374,7 @@ export function build(K) {
     });
     K.detail({floor:'B1',y0:y,y1:0,poly:FULL,name:'B1 공식 매장 고객 · 직원'},()=>{
       for(const [index,person] of b1People.entries()){const[x,z]=P(person.u,person.v),q={x,z};K.phys.resolve(q,.34,y,y+1.75,.5);
+        if(marketEntries.some(r=>inR(person.u,person.v,r,1.6)))continue;
         if(Math.hypot(q.x-x,q.z-z)>1||Math.abs(K.phys.support(q.x,q.z,y+.5).y-y)>.1)continue;
         const check={...q};K.phys.resolve(check,.34,y,y+1.75,.5);if(Math.hypot(check.x-q.x,check.z-q.z)>.01)continue;
         K.person(q.x,y,q.z,{shirt:person.shirt,pants:0x383935,rotY:RA+(person.staff?0:PI)});
@@ -4334,7 +4388,13 @@ export function build(K) {
     });
     // R20 photo walk #437–#453 / #547–#553. Corrected circulation stays open
     // before the deferred display builds, using the bank feet as hard controls.
-    zone('신세계 마켓 동측 로비','B1','식품관 · 1층 올라감',[22.5,54,43,67],y,-1,8);
+    const lobby={name:'식품관 로비',floor:'B1',sub:'1층 올라감 · 신세계 마켓 방면',y0:y,y1:-1};
+    K.zone({...lobby,priority:4,poly:[
+      [24,38.1],[28.5,38.1],[28.5,47.6],[39,47.6],[39,produceEnd],[43,produceEnd],
+      [43,67],[22.5,67],[22.5,produceEnd],[produceEdge,produceEnd],
+      [produceEdge,westEntryV],[27.9,westEntryV],[27.9,54],[24,54],
+    ].map(([u,v])=>P(u,v))});
+    K.zone({...lobby,priority:7,poly:rect(deliEntryU,deliEntryV-1,40.1,beautyBanks[1].exit+.7)});
     zone('신세계 마켓 남측 통로','B1','9게이트 · 스위트 파크 방면',[34.5,64,43.2,84.7],y,-1,7);
     K.texture('ssg_r20_cloud_glass',512,512,(g,w,h)=>{
       g.fillStyle='#eef0ed';g.fillRect(0,0,w,h);
@@ -9265,7 +9325,7 @@ export function build(K) {
       const room=upperBuildRect(id,guide.cells.find(c=>c.name==='에르노'));
       const u=room[2]-.52,v=(room[1]+room[3])/2;
       const [x,z]=P(u,v),[rx,rz]=P(u,v+1),yaw=Math.atan2(z-rz,rx-x);
-      registerHerno(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerHerno(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,front,w,d,h] of [[0,0,5.64,.67,3.04],[-2.91,1.63,.51,2.49,2.71],[-1.52,1.59,.83,.66,1.98],[.60,1.77,1.77,.73,1.05]]){
         K.box({x:x+side*Math.cos(yaw)+front*Math.sin(yaw),y,z:z-side*Math.sin(yaw)+front*Math.cos(yaw),
           w,d,h,rotY:yaw,mat:0x494541,skip:['top','bottom','n','s','e','w']});
@@ -9297,7 +9357,7 @@ export function build(K) {
       const room=upperBuildRect(id,guide.cells.find(c=>c.name==='버윅'));
       const u=(room[0]+room[2])/2,v=room[3]-.403;
       const [x,z]=P(u,v),[rx,rz]=P(u-1,v),yaw=Math.atan2(z-rz,rx-x);
-      registerBerwick(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerBerwick(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,front,w,d,h] of [[0,.025,4.68,.51,2.02],[-.33,1.58,1.42,.73,.84],[.46,1.12,1.04,.63,1.05],[-2.27,1.27,.42,1.95,1.97],[2.27,1.27,.42,1.95,1.97]]){
         K.box({x:x+side*Math.cos(yaw)+front*Math.sin(yaw),y,
           z:z-side*Math.sin(yaw)+front*Math.cos(yaw),w,d,h,rotY:yaw,
@@ -9320,7 +9380,7 @@ export function build(K) {
       const shop=guide.cells.find(c=>c.name==='브루넬로 쿠치넬리');
       const room=upperBuildRect(id,shop), u=room[0]+.797, v=(room[1]+room[3])/2;
       const [x,z]=P(u,v),[rx,rz]=P(u,v-1),yaw=Math.atan2(z-rz,rx-x);
-      registerCucinelli(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerCucinelli(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,back,w,d,h] of [[0,.21,3.12,.64,2.76],[3.03,.21,2.52,.64,2.76],[-2.22,-.41,.82,.76,.74]]){
         K.box({x:x+side*Math.cos(yaw)-back*Math.sin(yaw),y,
           z:z-side*Math.sin(yaw)-back*Math.cos(yaw),w,d,h,rotY:yaw,
@@ -9343,7 +9403,7 @@ export function build(K) {
       const room=upperBuildRect(id,guide.cells.find(c=>c.name==='투미'));
       const u=(room[0]+room[2])/2-.26,v=room[3]-1.264;
       const [x,z]=P(u,v),[rx,rz]=P(u-1,v),yaw=Math.atan2(z-rz,rx-x);
-      registerTumi(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerTumi(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,back,w,d,h] of [[0,0,1.73,.70,1],[-1.31,.30,.78,.65,.55]]) {
         K.box({x:x+side*Math.cos(yaw)-back*Math.sin(yaw),y,
           z:z-side*Math.sin(yaw)-back*Math.cos(yaw),w,d,h,rotY:yaw,
@@ -9354,7 +9414,7 @@ export function build(K) {
       const room=upperBuildRect(id,guide.cells.find(c=>c.name==='보스골프'));
       const u=room[2]-.58,v=(room[1]+room[3])/2;
       const [x,z]=P(u,v),[rx,rz]=P(u,v+1),yaw=Math.atan2(z-rz,rx-x);
-      registerBossGolf(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerBossGolf(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,front,w,d,h] of [[0,-.205,5.35,.12,2.79],[-.71,1.06,1.91,.49,1.59],
           [-1.99,.22,.96,.49,1.59],[1.12,1.18,.66,.61,1.84]]) {
         K.box({x:x+side*Math.cos(yaw)+front*Math.sin(yaw),y,
@@ -9366,7 +9426,7 @@ export function build(K) {
       const room=upperBuildRect(id,guide.cells.find(c=>c.name==='바버'));
       const u=(room[0]+room[2])/2,v=room[3]-1.7;
       const [x,z]=P(u,v),[rx,rz]=P(u-1,v),yaw=Math.atan2(z-rz,rx-x);
-      registerBarbour(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerBarbour(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,front,w,d,h] of [[0,-1.34,5.72,.13,2.48],[-1.88,-.71,1.7,.57,1.9],
           [-.81,.15,.61,.45,1.89],[.19,.26,.96,.96,.90],[1.08,.48,.71,.71,.62],[.91,-.69,.48,.38,2.06]]){
         K.box({x:x+side*Math.cos(yaw)+front*Math.sin(yaw),y,
@@ -9384,7 +9444,7 @@ export function build(K) {
       const room=upperBuildRect(id,guide.cells.find(c=>c.name==='아워셀브스'));
       const u=(room[0]+room[2])/2,v=room[3]-2.22;
       const [x,z]=P(u,v),[rx,rz]=P(u-1,v),yaw=Math.atan2(z-rz,rx-x);
-      registerOurselves(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerOurselves(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,front,w,d,h] of [[-.76,-.24,1.83,.56,1.99],[-.76,-.70,2.30,.09,2.55],
           [1.04,.33,1.38,.78,.84],[1.06,-.88,1.31,.52,1.67]]){
         K.box({x:x+side*Math.cos(yaw)+front*Math.sin(yaw),y,
@@ -9396,7 +9456,7 @@ export function build(K) {
       const room=upperBuildRect(id,guide.cells.find(c=>c.name==='러프사이드'));
       const u=(room[0]+room[2])/2-.89, v=(room[1]+room[3])/2-.03;
       const [x,z]=P(u,v),[rx,rz]=P(u,v-1),yaw=Math.atan2(z-rz,rx-x);
-      registerRoughSide(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerRoughSide(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,front,w,d,h] of [[.6,.31,1.72,.62,1.95],[-.91,-.32,1.35,.93,1.93],
           [-.1,-1.68,3.10,.36,2.57],[1.47,-.61,.53,.63,2.79],[-.19,-1.275,1.70,.35,.96]]){
         K.box({x:x+side*Math.cos(yaw)+front*Math.sin(yaw),y,
@@ -9408,7 +9468,7 @@ export function build(K) {
       const room=upperBuildRect(id,guide.cells.find(c=>c.name==='프레이트'));
       const u=room[0]+1.37,v=(room[1]+room[3])/2;
       const [x,z]=P(u,v),[rx,rz]=P(u,v-1),yaw=Math.atan2(z-rz,rx-x);
-      registerFr8ight(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerFr8ight(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,front,w,d,h] of [[0,0,2.43,.62,1.99],[-2.65,-.21,2.28,.62,1.99],
           [2.65,-.21,2.28,.62,1.99],[1.39,.98,1.48,.72,.63],[0,-.88,2.36,.14,2.52]]){
         K.box({x:x+side*Math.cos(yaw)+front*Math.sin(yaw),y,
@@ -9426,7 +9486,7 @@ export function build(K) {
       const nbU=(nb[0]+nb[2])/2,nbV=nb[1]+3.73875;
       const [nx,nz]=P(nbU,nbV),[nex,nez]=P(nbU+1,nbV);
       const nbYaw=Math.atan2(nz-nez,nex-nx);
-      registerNewBalance(K,{poly:rect(...nb),x:nx,y,z:nz,yaw:nbYaw});
+      upperDisplays?.registerNewBalance(K,{poly:rect(...nb),x:nx,y,z:nz,yaw:nbYaw});
       for(const [side,front,w,d,h] of [[0,-2.45,5.26,.37,2.95],[1.21,.12,2.18,1.23,.16],
           [-.48,.93,.73,.56,.90],[-1.66,-.05,1.32,.65,1.55]]){
         K.box({x:nx+side*Math.cos(nbYaw)+front*Math.sin(nbYaw),y,
@@ -9437,7 +9497,7 @@ export function build(K) {
       const snowU=(snow[0]+snow[2])/2,snowV=snow[1]+3.6215;
       const [snowX,snowZ]=P(snowU,snowV),[eastX,eastZ]=P(snowU+1,snowV);
       const snowYaw=Math.atan2(snowZ-eastZ,eastX-snowX);
-      registerSnowPeak(K,{poly:rect(...snow),x:snowX,y,z:snowZ,yaw:snowYaw});
+      upperDisplays?.registerSnowPeak(K,{poly:rect(...snow),x:snowX,y,z:snowZ,yaw:snowYaw});
       for(const [side,front,w,d,h] of [[0,-1.11,2.70,2.22,1.95],[-.86,.39,.66,.67,.96],
           [.83,.36,.66,.67,.96],[0,1.09,1.35,.56,.48],[1.21,1.34,.49,.49,.37],
           [1.65,-.42,.72,.50,.94],[-1.53,.92,.53,.40,.50],[-1.73,-.14,.67,.24,1.95],[1.47,-1.47,1.27,.09,2.06]]){
@@ -9449,7 +9509,7 @@ export function build(K) {
       const swimU=swim[2]-1.18165, swimV=(swim[1]+swim[3])/2;
       const [sx,sz]=P(swimU,swimV),[rxSwim,rzSwim]=P(swimU,swimV+1);
       const swimYaw=Math.atan2(sz-rzSwim,rxSwim-sx);
-      registerBarrel(K,{poly:rect(...swim),x:sx,y,z:sz,yaw:swimYaw});
+      upperDisplays?.registerBarrel(K,{poly:rect(...swim),x:sx,y,z:sz,yaw:swimYaw});
       for(const [side,front,w,d,h] of [[0,.27,2.14,.96,2.53],[-2.45,.12,.87,.72,2.1],
           [2.37,.12,.87,.72,1.61],[-2.50,-.55,1.39,.09,2.34],[2.49,-.55,1.39,.09,2.34],
           [-1.28,-.76,1.28,.49,1.76],[1.24,-.76,1.28,.49,1.76],[0,-1.10,6.27,.065,2.705]]){
@@ -9460,7 +9520,7 @@ export function build(K) {
       const frisbee=upperBuildRect(id,guide.cells.find(c=>c.name==='프리스비 (애플)'));
       const fu=(frisbee[0]+frisbee[2])/2,fv=13.55;
       const [fx,fz]=P(fu,fv),[frx,frz]=P(fu+1,fv),fyaw=Math.atan2(fz-frz,frx-fx);
-      registerFrisbee(K,{poly:rect(...frisbee),x:fx,y,z:fz,yaw:fyaw});
+      upperDisplays?.registerFrisbee(K,{poly:rect(...frisbee),x:fx,y,z:fz,yaw:fyaw});
       for(const [side,front,w,d,h] of [[0,0,2.16,1.13,.9],[-2.84,-1.45,2.14,1.14,.9],
           [-2.8,-4.28,2.5,.48,2.68],[2.8,-4.28,2.5,.48,2.68],[0,-4.27,2.88,.12,2.52],[0,-4.08,2.86,.55,.76]]){
         K.box({x:fx+side*Math.cos(fyaw)+front*Math.sin(fyaw),y,
@@ -9470,7 +9530,7 @@ export function build(K) {
       const crocs=upperBuildRect(id,guide.cells.find(c=>c.name==='크록스'));
       const cu=(crocs[0]+crocs[2])/2,cv=crocs[1]+.94;
       const [cx,cz]=P(cu,cv),[east,ez]=P(cu+1,cv),cyaw=Math.atan2(cz-ez,east-cx);
-      registerCrocs(K,{poly:rect(...crocs),x:cx,y,z:cz,yaw:cyaw});
+      upperDisplays?.registerCrocs(K,{poly:rect(...crocs),x:cx,y,z:cz,yaw:cyaw});
       for(const [side,front,w,d,h] of [[0,-.47,3.90,.76,2.52],[1.20,-.09,1.19,.80,.855],
           [-.81,.28,.48,.53,.34],[-.26,.28,.48,.53,.50]]){
         K.box({x:cx+side*Math.cos(cyaw)+front*Math.sin(cyaw),y,z:cz-side*Math.sin(cyaw)+front*Math.cos(cyaw),
@@ -9488,7 +9548,7 @@ export function build(K) {
       const bay=upperBuildRect(id,guide.cells.find(c=>c.name==='브롬톤'));
       const bu=(bay[0]+bay[2])/2,bv=bay[1]+1;
       const [bx,bz]=P(bu,bv),[rightX,rightZ]=P(bu+1,bv),br=Math.atan2(bz-rightZ,rightX-bx);
-      registerBrompton(K,{poly:rect(...bay),x:bx,y,z:bz,yaw:br});
+      upperDisplays?.registerBrompton(K,{poly:rect(...bay),x:bx,y,z:bz,yaw:br});
       for(const [side,front,w,d,h,angle] of [[0,-.45,3.30,.58,2.48,0],[.12,1.13,1.67,.61,1.08,-14],[2.96,-.41,2.10,.54,1.81,0]]){
         K.box({x:bx+side*Math.cos(br)+front*Math.sin(br),y,z:bz-side*Math.sin(br)+front*Math.cos(br),
           w,d,h,rotY:br+angle*Math.PI/180,mat:0xe7dbc8,skip:['top','bottom','n','s','e','w']});
@@ -9496,7 +9556,7 @@ export function build(K) {
       const salomon=upperBuildRect(id,guide.cells.find(c=>c.name==='살로몬'));
       const su=salomon[0]+.956,sv=(salomon[1]+salomon[3])/2;
       const [tx,tz]=P(su,sv),[trailRightX,trailRightZ]=P(su,sv-1),tyaw=Math.atan2(tz-trailRightZ,trailRightX-tx);
-      registerSalomon(K,{poly:rect(...salomon),x:tx,y,z:tz,yaw:tyaw});
+      upperDisplays?.registerSalomon(K,{poly:rect(...salomon),x:tx,y,z:tz,yaw:tyaw});
       for(const [side,front,w,d,h] of [[0,-.32,5.84,.52,2.7],[1.65,.32,1.66,.79,.78],[-.798,1.25,.69,1.36,.45]]){
         K.box({x:tx+side*Math.cos(tyaw)+front*Math.sin(tyaw),y,
           z:tz-side*Math.sin(tyaw)+front*Math.cos(tyaw),w,d,h,rotY:tyaw,mat:0xf7f1e5,
@@ -9505,7 +9565,7 @@ export function build(K) {
       const shop=guide.cells.find(c=>c.name==='아크테릭스');
       const room=upperBuildRect(id,shop),u=room[0]+3.12,v=(room[1]+room[3])/2;
       const [x,z]=P(u,v),[rx,rz]=P(u,v-1),yaw=Math.atan2(z-rz,rx-x);
-      registerArcteryx(K,{poly:rect(...room),x,y,z,yaw});
+      upperDisplays?.registerArcteryx(K,{poly:rect(...room),x,y,z,yaw});
       for(const [side,back,w,d,h] of [[0,2.35,4.68,.43,2.69],[-.89,-.67,1.13,1.39,.84],
           [1.466,-.61,1.16,.48,.46],[1.47,-1.12,.43,.25,.11],[-2.22,.4,.49,2.69,2.28]]){
         K.box({x:x+side*Math.cos(yaw)-back*Math.sin(yaw),y,
@@ -9517,7 +9577,7 @@ export function build(K) {
       const patagonia=upperBuildRect(id,guide.cells.find(c=>c.name==='파타고니아 키즈'));
       const pu=patagonia[0]+2.64,pv=(patagonia[1]+patagonia[3])/2;
       const [px,pz]=P(pu,pv),[prx,prz]=P(pu,pv-1),patYaw=Math.atan2(pz-prz,prx-px);
-      registerPatagoniaKids(K,{poly:rect(...patagonia),x:px,y,z:pz,yaw:patYaw});
+      upperDisplays?.registerPatagoniaKids(K,{poly:rect(...patagonia),x:px,y,z:pz,yaw:patYaw});
       for(const [side,front,w,d,h] of [[0,-1.91,3.8,.11,2.52],[0,-1.56,3.04,.52,.96],
           [-.10,.12,1.78,.75,.57],[-.70,.09,.42,.38,2.12],[.95,.38,.39,.32,1.34],[1.26,-.94,.82,.60,1.50],[-1.29,-1,.84,.50,1.41]]){
         K.box({x:px+side*Math.cos(patYaw)+front*Math.sin(patYaw),y,
@@ -9528,7 +9588,7 @@ export function build(K) {
       const microU=microRoom[2]-3.4,microV=(microRoom[1]+microRoom[3])/2;
       const [microX,microZ]=P(microU,microV),[rightXMicro,rightZMicro]=P(microU,microV-1);
       const microYaw=Math.atan2(microZ-rightZMicro,rightXMicro-microX);
-      registerMicroScooter(K,{poly:rect(...microRoom),x:microX,y,z:microZ,yaw:microYaw});
+      upperDisplays?.registerMicroScooter(K,{poly:rect(...microRoom),x:microX,y,z:microZ,yaw:microYaw});
       K.box({x:microX,y,z:microZ,w:1.16,d:1.16,h:.55,rotY:microYaw,
         mat:0xf4eee3,skip:['top','bottom','n','s','e','w']});
       K.box({x:microX-1.74*Math.sin(microYaw),y,z:microZ-1.74*Math.cos(microYaw),
@@ -9536,7 +9596,7 @@ export function build(K) {
       const snoopy=upperBuildRect(id,guide.cells.find(c=>c.name==='스누피 플레이스'));
       const [gx,gz]=P(47,78.3),[leftX,leftZ]=P(46,78.3);
       const giftYaw=Math.atan2(gz-leftZ,leftX-gx);
-      registerSnoopyPlace(K,{poly:rect(...snoopy),x:gx,y,z:gz,yaw:giftYaw});
+      upperDisplays?.registerSnoopyPlace(K,{poly:rect(...snoopy),x:gx,y,z:gz,yaw:giftYaw});
       // Keep the photo sculpture, goods case and wall shelves independently walkable around.
       for(const [side,back,w,d,h,turn] of [[-1.49,0,2.14,1.39,2.5,-.34],[1.57,-.045,2.26,1.22,1.15,0],[0,2.32,7.88,.57,2.86,0]]){
         K.box({x:gx+side*Math.cos(giftYaw)-back*Math.sin(giftYaw),y,
@@ -9566,7 +9626,7 @@ export function build(K) {
       const cu=chouxRoom[2]-3.6,cv=(chouxRoom[1]+chouxRoom[3])/2;
       const [cx,cz]=P(cu,cv),[rightX,rightZ]=P(cu,cv+1);
       const chouxYaw=Math.atan2(cz-rightZ,rightX-cx);
-      registerAtelierChoux(K,{poly:rect(...chouxRoom),x:cx,y,z:cz,yaw:chouxYaw});
+      upperDisplays?.registerAtelierChoux(K,{poly:rect(...chouxRoom),x:cx,y,z:cz,yaw:chouxYaw});
       // Solid cores track the cot, chest, open shelf and mural, leaving the entry clear.
       for(const [side,back,w,d,h] of [[-.44,-1.20,1.53,.86,1.0],[.47,.54,1.60,.74,.95],
           [0,2.19,2.68,.46,1.44],[0,2.63,3.14,.17,2.76]]){
@@ -9580,7 +9640,7 @@ export function build(K) {
       const du=diorRoom[2]-2.11,dv=diorRoom[3]-3.18;
       const [dx,dz]=P(du,dv),[dRightX,dRightZ]=P(du-1,dv);
       const diorYaw=Math.atan2(dz-dRightZ,dRightX-dx);
-      registerBabyDior(K,{poly:rect(...diorRoom),x:dx,y,z:dz,yaw:diorYaw});
+      upperDisplays?.registerBabyDior(K,{poly:rect(...diorRoom),x:dx,y,z:dz,yaw:diorYaw});
       for(const [side,back,w,d,h] of [[0,1.13,3.38,.66,2.52],[-.94,-.51,.55,.44,1.28],
           [-.39,-.77,.55,.44,1.28],[.91,-.43,.82,.82,.72]]) {
         K.box({x:dx+side*Math.cos(diorYaw)-back*Math.sin(diorYaw),y,
@@ -9591,7 +9651,7 @@ export function build(K) {
       const studyU=studyRoom[2]-1.8428, studyV=(studyRoom[1]+studyRoom[3])/2;
       const [studyX,studyZ]=P(studyU,studyV),[studyRightX,studyRightZ]=P(studyU,studyV+1);
       const studyYaw=Math.atan2(studyZ-studyRightZ,studyRightX-studyX);
-      registerComfPro(K,{poly:rect(...studyRoom),x:studyX,y,z:studyZ,yaw:studyYaw});
+      upperDisplays?.registerComfPro(K,{poly:rect(...studyRoom),x:studyX,y,z:studyZ,yaw:studyYaw});
       // Inset furniture cores keep the aisle and the space between the desks open.
       for(const [side,back,w,d,h] of [[-1.22,.13,1.36,.62,.71],[.78,-.04,1.36,.62,.71],
           [-.445,.13,.32,.38,.54],[1.555,-.04,.32,.38,.54],[-1.49,-.53,.40,.36,.48],
@@ -9605,7 +9665,7 @@ export function build(K) {
       const centerU=room[2]-2.05, centerV=(room[1]+room[3])/2;
       const [fx,fz]=P(centerU,centerV), [sx,sz]=P(centerU,centerV+1);
       const angle=Math.atan2(fz-sz,sx-fx);
-      registerToebox(K,{poly:rect(...room),x:fx,y,z:fz,yaw:angle});
+      upperDisplays?.registerToebox(K,{poly:rect(...room),x:fx,y,z:fz,yaw:angle});
       // Inset cores leave the rounded plinth ends and the aisle free.
       for(const [side,back,w,d,h] of [[0,1.42,5.13,.48,2.41],[-.58,-.45,1.47,.68,.57],
           [.57,-.36,1.09,.62,.77],[1.97,-.59,.55,.44,.77]]){
@@ -9617,7 +9677,7 @@ export function build(K) {
       const [west,north,east,south]=upperBuildRect(id,shop);
       const u=(west+east)/2,v=south-2.50,[x,z]=P(u,v);
       const [rx,rz]=P(u+1,v),yaw=Math.atan2(z-rz,rx-x);
-      registerStokke(K,{poly:rect(west,north,east,south),x,y,z,yaw});
+      upperDisplays?.registerStokke(K,{poly:rect(west,north,east,south),x,y,z,yaw});
       K.box({x,y,z,w:2.93,d:.97,h:.464,rotY:yaw,mat:0xe6d6bd,skip:['top','bottom','n','s','e','w']});
     }
     if (id==='9F') {
@@ -9625,7 +9685,7 @@ export function build(K) {
       const diningU=(diningRoom[0]+diningRoom[2])/2,diningV=(diningRoom[1]+diningRoom[3])/2;
       const [dx,dz]=P(diningU,diningV),[diningRightX,diningRightZ]=P(diningU+1,diningV);
       const diningYaw=Math.atan2(dz-diningRightZ,diningRightX-dx);
-      registerTimeStyle(K,{poly:rect(...diningRoom),x:dx,y,z:dz,yaw:diningYaw});
+      upperDisplays?.registerTimeStyle(K,{poly:rect(...diningRoom),x:dx,y,z:dz,yaw:diningYaw});
       for(const [side,back,w,d,h] of [[0,0,2.26,.87,.75],[0,2.85,3.15,.31,2.16],
           [-.40,1.55,1.82,.12,1.47],[1.35,1.30,.25,.25,.44],[1.78,1.63,.25,.25,.44],
           ...[-.62,.62].flatMap(s=>[-.69,.69].map(b=>[s,b,.40,.40,.81]))]){
@@ -9637,7 +9697,7 @@ export function build(K) {
       const loungeU=molteniRoom[0]+2.44,loungeV=(molteniRoom[1]+molteniRoom[3])/2;
       const [ax,az]=P(loungeU,loungeV),[rx,rz]=P(loungeU,loungeV-1);
       const loungeYaw=Math.atan2(az-rz,rx-ax);
-      registerMolteni(K,{poly:rect(...molteniRoom),x:ax,y,z:az,yaw:loungeYaw});
+      upperDisplays?.registerMolteni(K,{poly:rect(...molteniRoom),x:ax,y,z:az,yaw:loungeYaw});
       // Separate inset cores leave the inspection route around the rug open.
       for(const [side,back,w,d,h,angle] of [[-1.37,.31,1.38,.92,.78,.31],[.48,.55,2.22,.92,.78,0],
           [.04,-.52,1.12,.73,.386,.11],[-.78,-.92,.52,.42,.432,-.27],
@@ -9656,7 +9716,7 @@ export function build(K) {
       const mu=(mieleRoom[0]+mieleRoom[2])/2,mv=(mieleRoom[1]+mieleRoom[3])/2;
       const [mx,mz]=P(mu,mv),[mrx,mrz]=P(mu-1,mv);
       const mieleYaw=Math.atan2(mz-mrz,mrx-mx);
-      registerMiele(K,{poly:rect(...mieleRoom),x:mx,y,z:mz,yaw:mieleYaw});
+      upperDisplays?.registerMiele(K,{poly:rect(...mieleRoom),x:mx,y,z:mz,yaw:mieleYaw});
       for(const [side,back,w,d,h] of [[0,-.17,2.85,.85,.92],[1.045,-.94,.58,.65,.52],[0,1.77,4.50,.82,2.66],[2.16,.59,.20,1.47,2.48]]){
         K.box({x:mx+side*Math.cos(mieleYaw)-back*Math.sin(mieleYaw),y,
           z:mz-side*Math.sin(mieleYaw)-back*Math.cos(mieleYaw),
@@ -9666,7 +9726,7 @@ export function build(K) {
       const ku=(kitchenRoom[0]+kitchenRoom[2])/2, kv=kitchenRoom[3]-1.35;
       const [kx,kz]=P(ku,kv), [krx,krz]=P(ku-1,kv);
       const kitchenYaw=Math.atan2(kz-krz,krx-kx);
-      registerKitchenTool(K,{poly:rect(...kitchenRoom),x:kx,y,z:kz,yaw:kitchenYaw});
+      upperDisplays?.registerKitchenTool(K,{poly:rect(...kitchenRoom),x:kx,y,z:kz,yaw:kitchenYaw});
       for(const [back,w,d,h] of [[0,2.05,.91,.922],[1.03,1.27,.46,.864]]) {
         K.box({x:kx-back*Math.sin(kitchenYaw),y,z:kz-back*Math.cos(kitchenYaw),
           w,d,h,rotY:kitchenYaw,mat:0xe4d4bc,skip:['top','bottom','n','s','e','w']});
@@ -9675,14 +9735,14 @@ export function build(K) {
       const mauvielU=(mauvielRoom[0]+mauvielRoom[2])/2, mauvielV=mauvielRoom[1]+3.24216;
       const [panX,panZ]=P(mauvielU,mauvielV), [panRightX,panRightZ]=P(mauvielU-1,mauvielV);
       const panYaw=Math.atan2(panZ-panRightZ,panRightX-panX);
-      registerMauviel(K,{poly:rect(...mauvielRoom),x:panX,y,z:panZ,yaw:panYaw});
+      upperDisplays?.registerMauviel(K,{poly:rect(...mauvielRoom),x:panX,y,z:panZ,yaw:panYaw});
       K.box({x:panX,y,z:panZ,w:1.89,d:.51,h:1.39,rotY:panYaw,
         mat:0xc5a782,skip:['top','bottom','n','s','e','w']});
       const ceramicRoom=upperBuildRect(id,guide.cells.find(c=>c.name==='광주요'));
       const cu=ceramicRoom[2]-.47, cv=(ceramicRoom[1]+ceramicRoom[3])/2;
       const [cx,cz]=P(cu,cv), [crx,crz]=P(cu,cv+1);
       const ceramicYaw=Math.atan2(cz-crz,crx-cx);
-      registerKwangjuyo(K,{poly:rect(...ceramicRoom),x:cx,y,z:cz,yaw:ceramicYaw});
+      upperDisplays?.registerKwangjuyo(K,{poly:rect(...ceramicRoom),x:cx,y,z:cz,yaw:ceramicYaw});
       for(const [side,front,w,d,h] of [[-.82,-.04,1.37,.48,3],[-.60,.50,1.78,.68,.99],[1.17,.04,1.66,.70,1.77]]) {
         K.box({x:cx+side*Math.cos(ceramicYaw)+front*Math.sin(ceramicYaw),y,
           z:cz-side*Math.sin(ceramicYaw)+front*Math.cos(ceramicYaw),w,d,h,rotY:ceramicYaw,
@@ -9700,14 +9760,14 @@ export function build(K) {
       const silverU=silverRoom[0]+.72658,silverV=(silverRoom[1]+silverRoom[3])/2;
       const [sx,sz]=P(silverU,silverV),[srx,srz]=P(silverU,silverV-1);
       const silverYaw=Math.atan2(sz-srz,srx-sx);
-      registerChristofle(K,{poly:rect(...silverRoom),x:sx,y,z:sz,yaw:silverYaw});
+      upperDisplays?.registerChristofle(K,{poly:rect(...silverRoom),x:sx,y,z:sz,yaw:silverYaw});
       K.box({x:sx+.09*Math.sin(silverYaw),y,z:sz+.09*Math.cos(silverYaw),w:2.8,d:.72,h:1.05,
         rotY:silverYaw,mat:0x987350,skip:['top','bottom','n','s','e','w']});
       const baccaratRoom=upperBuildRect(id,guide.cells.find(c=>c.name==='바카라'));
       const bu=baccaratRoom[2]-.62,bv=(baccaratRoom[1]+baccaratRoom[3])/2;
       const [bx,bz]=P(bu,bv),[brx,brz]=P(bu,bv+1);
       const baccaratYaw=Math.atan2(bz-brz,brx-bx);
-      registerBaccarat(K,{poly:rect(...baccaratRoom),x:bx,y,z:bz,yaw:baccaratYaw});
+      upperDisplays?.registerBaccarat(K,{poly:rect(...baccaratRoom),x:bx,y,z:bz,yaw:baccaratYaw});
       for(const [front,width,depth,height] of [[-.12,3.18,.52,2.55],[1.78,1.88,.88,.88]]) {
         K.box({x:bx+front*Math.sin(baccaratYaw),y,z:bz+front*Math.cos(baccaratYaw),
           w:width,d:depth,h:height,rotY:baccaratYaw,mat:0x332b2a,skip:['top','bottom','n','s','e','w']});
@@ -9716,7 +9776,7 @@ export function build(K) {
       const usmU=(usmRoom[0]+usmRoom[2])/2,usmV=usmRoom[1]+1.62;
       const [ux,uz]=P(usmU,usmV),[urx,urz]=P(usmU+1,usmV);
       const usmYaw=Math.atan2(uz-urz,urx-ux);
-      registerUSM(K,{poly:rect(...usmRoom),x:ux,y,z:uz,yaw:usmYaw});
+      upperDisplays?.registerUSM(K,{poly:rect(...usmRoom),x:ux,y,z:uz,yaw:usmYaw});
       for(const [side,front,w,d,h] of [[-.315,-.07,1.27,.70,1.64],[-2.20,-.24,1.50,.35,.76],[-1.29,.16,.24,.24,1.49],[.84,.13,.50,.35,1.22]]) {
         K.box({x:ux+side*Math.cos(usmYaw)+front*Math.sin(usmYaw),y,
           z:uz-side*Math.sin(usmYaw)+front*Math.cos(usmYaw),rotY:usmYaw,w,d,h,
@@ -9727,7 +9787,7 @@ export function build(K) {
       const hu=(hmRoom[0]+hmRoom[2])/2,hv=hmRoom[3]-1.75;
       const [hx,hz]=P(hu,hv),[hrx,hrz]=P(hu-1,hv);
       const hmYaw=Math.atan2(hz-hrz,hrx-hx);
-      registerHermanMiller(K,{poly:rect(...hmRoom),x:hx,y,z:hz,yaw:hmYaw});
+      upperDisplays?.registerHermanMiller(K,{poly:rect(...hmRoom),x:hx,y,z:hz,yaw:hmYaw});
       for(const [side,back,width,depth,height] of [[.68,.12,4.22,1.24,.195],[.68,1.32,4.28,.32,2.18]]) {
         K.box({x:hx+side*Math.cos(hmYaw)-back*Math.sin(hmYaw),y,
           z:hz-side*Math.sin(hmYaw)-back*Math.cos(hmYaw),w:width,d:depth,h:height,rotY:hmYaw,
@@ -9754,7 +9814,7 @@ export function build(K) {
       const tu=(u0+u1)/2,tv=(v0+v1)/2,[tx,tz]=P(tu,tv);
       const [twlRightX,twlRightZ]=P(tu-1,tv);
       const angle=Math.atan2(tz-twlRightZ,twlRightX-tx);
-      registerTwl(K,{poly:rect(u0,v0,u1,v1),x:tx,y,z:tz,yaw:angle});
+      upperDisplays?.registerTwl(K,{poly:rect(u0,v0,u1,v1),x:tx,y,z:tz,yaw:angle});
       for(const [back,width,depth,height] of [[0,3.07,1.02,.951],[2.58,4.96,.63,2.44]]) {
         K.box({x:tx-back*Math.sin(angle),y,z:tz-back*Math.cos(angle),w:width,d:depth,h:height,
           rotY:angle,mat:0xb57a4b,skip:['top','bottom','n','s','e','w']});
@@ -9764,14 +9824,14 @@ export function build(K) {
       const audioU=audioRoom[0]+1.991, audioV=(audioRoom[1]+audioRoom[3])/2;
       const [audioX,audioZ]=P(audioU,audioV), [audioRX,audioRZ]=P(audioU,audioV-1);
       const audioYaw=Math.atan2(audioZ-audioRZ,audioRX-audioX);
-      registerAudio(K,{poly:rect(...audioRoom),x:audioX,y,z:audioZ,yaw:audioYaw});
+      upperDisplays?.registerAudio(K,{poly:rect(...audioRoom),x:audioX,y,z:audioZ,yaw:audioYaw});
       K.box({x:audioX,y,z:audioZ,w:2.34,h:.95,d:.83,rotY:audioYaw,mat:0x795235,
         skip:['top','bottom','n','s','e','w']});
       const gateRoom=upperBuildRect(id,guide.cells.find(c=>c.name==='로라스타/리터로봇'));
       const gu=gateRoom[0]+1.41261, gv=(gateRoom[1]+gateRoom[3])/2;
       const [gx,gz]=P(gu,gv), [grx,grz]=P(gu,gv-1);
       const gateYaw=Math.atan2(gz-grz,grx-gx);
-      registerGatevision(K,{poly:rect(...gateRoom),x:gx,y,z:gz,yaw:gateYaw});
+      upperDisplays?.registerGatevision(K,{poly:rect(...gateRoom),x:gx,y,z:gz,yaw:gateYaw});
       for(const [back,w,d,h] of [[0,1.94,.87,.51],[.81,2.17,.075,1.48]]) {
         K.box({x:gx-back*Math.sin(gateYaw),y,z:gz-back*Math.cos(gateYaw),w,d,h,
           rotY:gateYaw,mat:0xe4e0d8,skip:['top','bottom','n','s','e','w']});
@@ -9780,14 +9840,14 @@ export function build(K) {
       const robotRU=robotRoom[0]+1.66261, robotRV=(robotRoom[1]+robotRoom[3])/2;
       const [robotRX,robotRZ]=P(robotRU,robotRV), [robotRRX,robotRRZ]=P(robotRU,robotRV-1);
       const robotYaw=Math.atan2(robotRZ-robotRRZ,robotRRX-robotRX);
-      registerRoborock(K,{poly:rect(...robotRoom),x:robotRX,y,z:robotRZ,yaw:robotYaw});
+      upperDisplays?.registerRoborock(K,{poly:rect(...robotRoom),x:robotRX,y,z:robotRZ,yaw:robotYaw});
       K.box({x:robotRX,y,z:robotRZ,w:2.43,h:.77,d:.95,rotY:robotYaw,mat:0xe9e8e0,
         skip:['top','bottom','n','s','e','w']});
       const juraRoom=upperBuildRect(id,guide.cells.find(c=>c.name==='유라'));
       const ju=juraRoom[0]+.76,jv=(juraRoom[1]+juraRoom[3])/2;
       const [jx,jz]=P(ju,jv),[jrx,jrz]=P(ju,jv-1);
       const juraYaw=Math.atan2(jz-jrz,jrx-jx);
-      registerJura(K,{poly:rect(...juraRoom),x:jx,y,z:jz,yaw:juraYaw});
+      upperDisplays?.registerJura(K,{poly:rect(...juraRoom),x:jx,y,z:jz,yaw:juraYaw});
       for(const [side,back,w,d,h] of [[0,.11,4.49,1.02,1.01],[-2.65,-.01,.37,.37,.91]]) {
         K.box({x:jx+side*Math.cos(juraYaw)-back*Math.sin(juraYaw),y,
           z:jz-side*Math.sin(juraYaw)-back*Math.cos(juraYaw),w,d,h,rotY:juraYaw,
@@ -9797,7 +9857,7 @@ export function build(K) {
       const jajuU=jajuRoom[0]+3.60,jajuV=jajuRoom[1]+6;
       const [tableX,tableZ]=P(jajuU,jajuV),[rightTableX,rightTableZ]=P(jajuU,jajuV+1);
       const tableYaw=Math.atan2(tableZ-rightTableZ,rightTableX-tableX);
-      registerJajuTable(K,{poly:rect(jajuU-.55,jajuV-1.85,jajuU+3.35,jajuV+2.1),
+      upperDisplays?.registerJajuTable(K,{poly:rect(jajuU-.55,jajuV-1.85,jajuU+3.35,jajuV+2.1),
         x:tableX,y,z:tableZ,yaw:tableYaw});
       for(const [side,back,w,d,h] of [[0,0,1.76,.91,.83],[0,2.02,3.49,.77,1.13],[.44,3.27,3.2,.09,2.84]]){
         K.box({x:tableX+side*Math.cos(tableYaw)-back*Math.sin(tableYaw),y,
@@ -9809,7 +9869,7 @@ export function build(K) {
       const u=west+.80, v=(north+south)/2, [x,z]=P(u,v);
       const [rightX,rightZ]=P(u,v-1);
       const yaw=Math.atan2(z-rightZ,rightX-x);
-      registerMarzocco(K,{poly:rect(west,north,east,south),x,y,z,yaw});
+      upperDisplays?.registerMarzocco(K,{poly:rect(west,north,east,south),x,y,z,yaw});
       // A collision core beneath the two stepped plinths leaves the sales aisle open.
       K.box({x,y,z,w:3.74,h:.875,d:.61,rotY:yaw,mat:0x454747,skip:['top','bottom','n','s','e','w']});
     }
@@ -9819,7 +9879,7 @@ export function build(K) {
       const uBar=cr[0]+1.256,vBar=(cr[1]+cr[3])/2;
       const [bx,bz]=P(uBar,vBar),[fx,fz]=P(uBar+1,vBar);
       const barYaw=Math.atan2(fx-bx,fz-bz);
-      registerCategorique(K,{poly:rect(...cr),x:bx,y,z:bz,yaw:barYaw});
+      upperDisplays?.registerCategorique(K,{poly:rect(...cr),x:bx,y,z:bz,yaw:barYaw});
       for(const [a,b,w,d,h] of [[0,0,4.1,1.22,1.057],[0,-.9,4.43,.065,2.93],
         [-1.8,.89,.47,.43,.97],[1.8,.89,.47,.43,.97]]){
         K.box({x:bx+a*Math.cos(barYaw)+b*Math.sin(barYaw),y,z:bz-a*Math.sin(barYaw)+b*Math.cos(barYaw),
@@ -9830,7 +9890,7 @@ export function build(K) {
       const cu=room[2]-3.6, cv=room[3]-(room[3]-room[1])*.23;
       const [cx,cz]=P(cu,cv), [ex,ez]=P(cu+1,cv);
       const angle=Math.atan2(cz-ez,ex-cx)+Math.PI;
-      registerCollage(K,{poly:rect(...room),x:cx,y,z:cz,yaw:angle});
+      upperDisplays?.registerCollage(K,{poly:rect(...room),x:cx,y,z:cz,yaw:angle});
       for(const [a,b,w,d,h] of [[0,0,1.19,.84,.79],[0,.75,1.62,.59,1.2],[-.28,-.68,.41,.43,.5],[0,1.91,2.94,.05,2.8]]){
         K.box({x:cx+a*Math.cos(angle)-b*Math.sin(angle),y,z:cz-a*Math.sin(angle)-b*Math.cos(angle),
           rotY:angle,w,d,h,mat:0x513426,skip:['top','bottom','n','s','e','w']});
@@ -9844,7 +9904,7 @@ export function build(K) {
       const ku=kr[2]-1.5, kv=kr[3]-(kr[3]-kr[1])*.23;
       const [kx,kz]=P(ku,kv), [krx,krz]=P(ku+1,kv);
       const kyaw=Math.atan2(kz-krz,krx-kx);
-      registerKisara(K,{poly:rect(...kr),x:kx,y,z:kz,yaw:kyaw});
+      upperDisplays?.registerKisara(K,{poly:rect(...kr),x:kx,y,z:kz,yaw:kyaw});
       for (const [offset,w,d,h] of [[0,1.02,1.28,.758],[-.715,.43,.45,.48],[.715,.43,.45,.48]]) {
         K.box({x:kx+offset*Math.cos(kyaw),y,z:kz-offset*Math.sin(kyaw),w,d,h,
           rotY:kyaw,mat:0x613721,skip:['top','bottom','n','s','e','w']});
@@ -9855,7 +9915,7 @@ export function build(K) {
       const hu=hibarinBay[2]-1.5, hv=hibarinBay[3]-(hibarinBay[3]-hibarinBay[1])*.23;
       const [hx,hz]=P(hu,hv),[hrx,hrz]=P(hu+1,hv);
       const hyaw=Math.atan2(hz-hrz,hrx-hx);
-      registerHibarin(K,{poly:rect(...hibarinBay),x:hx,y,z:hz,yaw:hyaw});
+      upperDisplays?.registerHibarin(K,{poly:rect(...hibarinBay),x:hx,y,z:hz,yaw:hyaw});
       for(const [dx,w,d,h] of [[0,.95,1.16,.77],[-.69,.43,.44,.467],[.69,.43,.44,.467]]){
         K.box({x:hx+dx*Math.cos(hyaw),y,z:hz-dx*Math.sin(hyaw),w,d,h,
           rotY:hyaw,mat:0xab794d,skip:['top','bottom','n','s','e','w']});
@@ -9865,7 +9925,7 @@ export function build(K) {
       const mu=mr[0]+1.5, mv=mr[1]+(mr[3]-mr[1])*.23;
       const [mx,mz]=P(mu,mv), [max,maz]=P(mu+1,mv);
       const myaw=Math.atan2(mz-maz,max-mx);
-      registerMilhwa(K,{poly:rect(...mr),x:mx,y,z:mz,yaw:myaw});
+      upperDisplays?.registerMilhwa(K,{poly:rect(...mr),x:mx,y,z:mz,yaw:myaw});
       for(const [offset,w,d,h] of [[0,1.08,1.35,.772],[-.78,.45,.46,.47],[.78,.45,.46,.47]]){
         K.box({x:mx+offset*Math.cos(myaw),y,z:mz-offset*Math.sin(myaw),w,d,h,
           rotY:myaw,mat:0x614231,skip:['top','bottom','n','s','e','w']});
@@ -9876,7 +9936,7 @@ export function build(K) {
       const tableU=bay[0]+1.5, tableV=bay[1]+(bay[3]-bay[1])*.23;
       const [tx,tz]=P(tableU,tableV), [rx,rz]=P(tableU+1,tableV);
       const rotation=Math.atan2(tz-rz,rx-tx);
-      registerMyeonok(K,{poly:rect(...bay),x:tx,y,z:tz,yaw:rotation});
+      upperDisplays?.registerMyeonok(K,{poly:rect(...bay),x:tx,y,z:tz,yaw:rotation});
       for(const [dx,w,d,h] of [[0,.93,1.24,.776],[-.67,.42,.43,.45],[.67,.42,.43,.45]]){
         K.box({x:tx+dx*Math.cos(rotation),y,z:tz-dx*Math.sin(rotation),w,d,h,
           rotY:rotation,mat:0xbf905c,skip:['top','bottom','n','s','e','w']});
@@ -9886,7 +9946,7 @@ export function build(K) {
       const u=(bounds[0]+bounds[2])/2, v=bounds[3]-8.15;
       const [x,z]=P(u,v), [rightX,rightZ]=P(u+1,v);
       const yaw=Math.atan2(z-rightZ,rightX-x);
-      registerHaoSum(K,{poly:rect(...bounds),x,y,z,yaw});
+      upperDisplays?.registerHaoSum(K,{poly:rect(...bounds),x,y,z,yaw});
       for(const [side,back,w,d,h] of [[0,0,1.29,.90,.80],[-1.19,.18,.63,.40,.82]]){
         K.box({x:x+side*Math.cos(yaw)-back*Math.sin(yaw),y,
           z:z-side*Math.sin(yaw)-back*Math.cos(yaw),rotY:yaw,w,d,h,mat:0x573c31,

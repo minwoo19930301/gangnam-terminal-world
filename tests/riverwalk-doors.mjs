@@ -21,7 +21,7 @@ try {
     const position = [x-1.65*nx,y,z-1.65*nz,yaw].join(',');
     await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?q=low&traffic=0#/'+address+'?p='+position);
     await ready(source);
-    const enter = page.getByRole('button',{name:'들어가기'});
+    const enter = page.locator('#start button');
     if (await enter.isVisible()) await enter.click();
     await page.evaluate(() => window.__world.setTimeMode('sunset'));
     // After a new scene's initial guard interval, only the W key crosses the door.

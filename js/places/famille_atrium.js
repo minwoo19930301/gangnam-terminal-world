@@ -1,3 +1,4 @@
+import { familleY } from './famille_grade.js';
 import { courtPaving, courtPlants, courtTables } from '../../assets/models/famille-atrium/model.js';
 import { buildAtriumArt } from './famille_atrium_art.js';
 import { diningRoom } from './famille_dining.js';
@@ -45,7 +46,10 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
   const [east,middle,landing,north,shoulder,west]=round.slice(6,12);
   const join=[mouthWest,gardenCorner,east,middle,landing,north,shoulder,west];
   const tile={tex:'tile',color:0xe6d9c2,gloss:.4};
-  K.slab(join,0,{mat:tile,under:false,ceil:false,thick:.10});
+  // Cut out the whole court and the connecting aisle, including the lift
+  // and the B1 well. No residual street surface can span the shared rim.
+  K.groundHole([...round.slice(0,7),gardenCorner,mouthWest,...round.slice(11)]);
+  K.slab(join,familleY,{mat:tile,under:false,ceil:false,thick:.10});
   // The occupied exterior 2F terrace forms the middle of this ceiling. Its
   // flanks rise as clerestories, opening the lower plaza to the pavilion.
   const apronEdge=P(202.6,19), stairEdge=P(210.25,22.69);
@@ -92,13 +96,13 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
   clerestory(mouthWest,apronEdge,[at(west,8.7),at(shoulder,9),at(north,8.9),at(landing,8.3)]);
   clerestory(stairEdge,stairEnd,[at(middle,8.3),at(east,8.9)]);
   for(const [a,b] of [[mouthWest,west],[gardenCorner,east]]){
-    K.wall(...a,...b,0,4.66,{mat:'ccFamBuffBrick',thick:.20});
-    K.wall(...a,...b,.08,.26,{mat:0xc4b59a,thick:.23,solid:false});
+    K.wall(...a,...b,familleY,4.66,{mat:'ccFamBuffBrick',thick:.20});
+    K.wall(...a,...b,familleY+.08,familleY+.26,{mat:0xc4b59a,thick:.23,solid:false});
     K.wall(...a,...b,3.92,4.06,{mat:0xece2cd,thick:.27,solid:false});
     const q=a.map((v,i)=>(v+b[i])/2);
     K.cyl({x:q[0],z:q[1],y:3.89,r:.22,h:.06,mat:{tex:'emit',color:0xffe7bc},solid:false});
   }
-  K.zone({place:'famille',name:'파미에스테이션',floor:'1F',sub:'포비 · 중앙광장',poly:join,y0:-.1,y1:4.7,priority:10});
+  K.zone({place:'famille',name:'파미에스테이션',floor:'1F',sub:'포비 · 중앙광장',poly:join,y0:familleY-.1,y1:4.7,priority:10});
 
   // The slanted north rim leaves a continuous balcony behind the garden
   // bridge. It clears a standing passenger before the lower flight reaches it.
@@ -114,20 +118,21 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
   const lift={x:-60.0,z:216.4}, shaft=rectangle(lift.x-1,lift.z-1,lift.x+1,lift.z+1); // = the 2 m car, no sill gap
   const stairWell=rectangle(-55.05,223.12,-44,226.48);
   // The B1 pair follows the southern crescent, clear of FOURB and both public flights.
-  K.groundHole(stairWell);
-  for(const [z,dir] of [[224,'up'],[225.6,'down']]) K.escalator(-54.4,z,-44,z,{ya:basement,yb:0,dir,openTruss:true});
+  for(const [z,dir] of [[224,'up'],[225.6,'down']]) K.escalator(-54.4,z,-44,z,{ya:basement,yb:familleY,dir,openTruss:true});
   // Below standing height the wedge under the pair is boxed in with the casing
   // finish; east of that panel the floor under the flights is open, as it reads.
   {
-    const panel=0xc7ccd1, floorX=-52.84, endX=-48.73, endY=basement+2.37;
+    // The casing runs 90 cm beneath the moving treads.
+    const runPerRise=10.4/(familleY-basement);
+    const panel=0xc7ccd1, floorX=-54.4+.9*runPerRise, endX=floorX+2.37*runPerRise, endY=basement+2.37;
     for(const [z,n] of [[223.45,-1],[224.55,1],[225.05,-1],[226.15,1]])
       K.quad(panel,[[floorX,basement,z],[endX,basement,z],[endX,endY,z],[endX,endY,z]],[0,0,n]);
     K.quad(panel,[[floorX,basement,224.55],[endX,endY,224.55],[endX,endY,225.05],[floorX,basement,225.05]],[0,1,0]);
     K.wall(endX,223.45,endX,226.15,basement,endY,{mat:panel,thick:.06});
   }
-  for(const [a,b] of [[0,1],[2,3],[3,0]]) K.wall(...stairWell[a],...stairWell[b],0,1.03,{mat:'glass',thick:.04});
+  for(const [a,b] of [[0,1],[2,3],[3,0]]) K.wall(...stairWell[a],...stairWell[b],familleY,familleY+1.03,{mat:'glass',thick:.04});
   K.slab(round,basement,{mat:{tex:'tile',color:0xc4b39c},under:false,ceil:false,holes:[shaft],edge:false});
-  K.slab(round,0,{mat:tile,under:ceiling,holes:[shaft,stairWell]});
+  K.slab(round,familleY,{mat:tile,under:ceiling,holes:[shaft,stairWell]});
   const cafeDeck = round;
   const upperWell = rectangle(left,onwardZ,right,reserveZ);
   const lowerHoles=[lowerWell,upperWell,shaft], upperHoles=[voidPoly,shaft];
@@ -215,12 +220,12 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
   railAcross(onwardZ,y2,true);
   for(const side of [-1,1]){
     const x = courtX+side*laneOffset, dir = side>0?'up':'down';
-    suspendedFlight(K,x,boardingZ,landingZ,0,y2,dir,entryTubeWorld);
+    suspendedFlight(K,x,boardingZ,landingZ,familleY,y2,dir,entryTubeWorld);
     suspendedFlight(K,x,onwardZ,reserveZ,y2,y3,dir,entryTubeWorld);
   }
   K.elevator({name:'파미에스테이션 원형관 엘리베이터',...lift,rotY:Math.PI/2,w:2,d:2,topH:2.65,
     floors:[
-      {label:'B1',y:basement,name:'7호선 연결통로'},{label:'1F',y:0,name:'포비 · 중앙광장'},
+      {label:'B1',y:basement,name:'7호선 연결통로'},{label:'1F',y:familleY,name:'포비 · 중앙광장'},
       {label:'2F',y:y2,name:'파미에 식당가'},{label:'3F',y:y3,name:'스타벅스 파미에파크R'}
     ]});
 
@@ -229,7 +234,7 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
   for(let i=0;i<round.length;i++){
     const a=round[i],b=round[(i+1)%round.length],mz=(a[1]+b[1])/2;
     const ix=-ns[i][0]*.15,iz=-ns[i][1]*.15;
-    K.wall(a[0]+ix,a[1]+iz,b[0]+ix,b[1]+iz,mz<202.5?basement+3.4:basement,-.3,{mat:wallB1,thick:.3});
+    K.wall(a[0]+ix,a[1]+iz,b[0]+ix,b[1]+iz,mz<202.5?basement+3.4:basement,familleY-.3,{mat:wallB1,thick:.3});
     if(mz<202.5){
       // Only the station passage (x -49..-41) has a floor beyond the rim: close the rest below the lintel.
       const cut=x=>{const t=Math.min(1,Math.max(0,(x-a[0])/(b[0]-a[0])));return [a[0]+(b[0]-a[0])*t+ix,a[1]+(b[1]-a[1])*t+iz];};
@@ -240,8 +245,8 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
     const upperBridge=i===7, arcade=i>=6&&i<=10, street=i===0;
     const glass={tex:'glass',color:0xc4d8d2};
     if(!arcade){
-      const openings=street?[{at:Math.hypot(b[0]-a[0],b[1]-a[1])/2,w:3.2,y0:0,y1:2.9}]:[];
-      wall(0,.35,'ccStone',{openings});
+      const openings=street&&!exteriorEntry?[{at:Math.hypot(b[0]-a[0],b[1]-a[1])/2,w:3.2,y0:0,y1:2.9}]:[];
+      wall(familleY,.35,'ccStone',{openings});
       wall(.35,y2,glass,{openings});
     }
     if(!upperBridge) {
@@ -265,37 +270,55 @@ export function buildFamilleAtrium(K,{round,exteriorEntry,P,mouthWest,gardenCorn
       wall(y2+3.3,y3,0xb9b7aa);
     }
     const post=(lo,hi)=>K.box({x:a[0],z:a[1],w:.14,d:.14,y:lo,h:hi-lo,mat:0x40594e,solid:false});
-    post(arcade?y2:0,eave);
-    for(const [lo,hi] of [[0,y2],[y2,y3],[y3,eave]]){
-      if((lo===0&&arcade)||(lo>0&&upperBridge)||((lo===0||(lo===y3&&exteriorEntry))&&street)) continue;
+    post(arcade?y2:familleY,eave);
+    for(const [lo,hi] of [[familleY,y2],[y2,y3],[y3,eave]]){
+      if((lo===familleY&&arcade)||(lo>=y2&&upperBridge)||(street&&lo===(exteriorEntry?y3:familleY))) continue;
       const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
       K.box({x,z,w:.075,d:.075,y:lo,h:hi-lo,mat:0x496053,solid:false});
     }
   }
 
+  // On the interior map the rear door opens onto the level parking walk.
+  // With terrain this bay is buried below the 3F entrance, so omit the stairs.
+  if(!exteriorEntry){
+    const [a,b]=round, [nx,nz]=ns[0];
+    const point=(along,across=0)=>[(a[0]+b[0])/2-nx*along+nz*across,
+      (a[1]+b[1])/2-nz*along-nx*across];
+    // Turn away from the B1 escalator landing.
+    const top=point(1.7), foot=[-41.6,226.95], half=1.3;
+    const dx=top[0]-foot[0], dz=top[1]-foot[1], len=Math.hypot(dx,dz);
+    const edge=side=>[top[0]+dz/len*side*half,top[1]-dx/len*side*half];
+    K.stairs(...foot,...top,{ya:familleY,yb:0,w:half*2,
+      mat:'ccStone',nosing:0x82766a,railMat:0x40594e});
+    const landing=[point(0,-1.6),point(0,1.6),edge(1),edge(-1)];
+    K.slab(landing,0,{mat:tile,thick:-familleY,under:false,ceil:false,edgeMat:'ccStone'});
+    for(const side of [-1,1])K.wall(...point(0,side*1.6),...edge(side),
+      familleY,.95,{mat:'ccStone',thick:.095});
+  }
+
   // No. 12 is behind the Hoho / See’s row. Its counter faces diagonally
   // towards the right-hand aisle and its tables share the open stair court.
-  const room=diningRoom(K,[-55.37,205.7],2.55,7.4,7.5,0,12);
-  const cafeArrival = registerFourbCounter(K,room,2.55,cafeDatum);
-  K.detail({name:'포비 강남',floor:'1F',poly:room.poly,y0:0,y1:roofY},()=>{
+  const room=diningRoom(K,[-55.37,205.7],2.55,7.4,7.5,familleY,12);
+  const cafeArrival = registerFourbCounter(K,room,2.55,cafeDatum,familleY);
+  K.detail({name:'포비 강남',floor:'1F',poly:room.poly,y0:familleY,y1:roofY},()=>{
     buildFourb(room);
   });
   courtPaving(K,[[courtX-4.35,198.2],[courtX+4.35,198.2],[courtX+4.35,208.6],
-                [courtX+3.9,210],[courtX-3.9,210],[courtX-4.35,208.6]]);
+                [courtX+3.9,210],[courtX-3.9,210],[courtX-4.35,208.6]],familleY);
   const terrace = [[courtX-2.2,204.6,-.07], [courtX+2.2,204.6,.04], [courtX-2.2,200.8,.12]];
-  K.detail({name:'포비 앞 · 광장 야외형 좌석',floor:'1F',rect:[courtX-4.6,198.7,courtX+4.5,207.4],y0:0,y1:4.5},
+  K.detail({name:'포비 앞 · 광장 야외형 좌석',floor:'1F',rect:[courtX-4.6,198.7,courtX+4.5,207.4],y0:familleY,y1:4.5},
     ()=>{
-      courtTables(K,terrace);
+      courtTables(K,terrace,familleY);
       courtPlants(K,[[courtX-3.7,206.6,-.4,1.06],[courtX+3.55,206.6,.3,1.04],
-                    [courtX+3.1,201.8,1.9,.86],[courtX+2.1,199.35,-.7,.88]]);
+                    [courtX+3.1,201.8,1.9,.86],[courtX+2.1,199.35,-.7,.88]],familleY);
     });
   K.zone({place:'famille',name:'포비 · 파미에 중앙광장',floor:'1F',sub:'FOURB',
-    poly:room.poly,y0:-.1,y1:4.7,priority:12,mapArrival:cafeArrival});
+    poly:room.poly,y0:familleY-.1,y1:4.7,priority:12,mapArrival:cafeArrival});
   const memorial={x:courtX,wallZ:landingZ,birdsZ:205.2,galleryWidth:7.65};
-  buildAtriumArt(K,{cx,cz,y2,y3,roofY,round,cafeDeck,voidPoly,memorial,entryTubeWorld});
+  buildAtriumArt(K,{cx,cz,y1:familleY,y2,y3,roofY,round,cafeDeck,voidPoly,memorial,entryTubeWorld});
   for(const [name,floor,sub,y0,y1,priority] of [
-    ['파미에스테이션 원형관','B1','7호선 연결통로',basement-.4,-.3,8],
-    ['포비 · 파미에 중앙광장','1F','FOURB',-.1,y2-.3,11],
+    ['파미에스테이션 원형관','B1','7호선 연결통로',basement-.4,familleY-.3,8],
+    ['포비 · 파미에 중앙광장','1F','FOURB',familleY-.1,y2-.3,11],
     ['파미에스테이션 중앙광장','2F','식당가 · 외부 테라스',y2-.3,y3-.3,11],
     ['스타벅스 파미에파크R','3F','파미에스테이션',y3-.3,roofY,12]
   ]) {

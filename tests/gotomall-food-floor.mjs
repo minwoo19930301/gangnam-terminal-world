@@ -65,7 +65,7 @@ async function followAisle(points) {
 try {
   await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?q=low&traffic=0#/gotomall/B1?p=-96,-6,-96,265');
   await page.waitForFunction(() => window.__world?.ready,null,{timeout:120000});
-  await page.getByRole('button',{name:'들어가기'}).click();
+  await page.locator('#start button').click();
   const stationAisle = [[-96,-96],[-84.75,-90.5],[-84.25,-90],[-81.25,-89.5],[-70,-89]];
   await followAisle(stationAisle.slice(1));
   const food = await walk('w',-28,1);

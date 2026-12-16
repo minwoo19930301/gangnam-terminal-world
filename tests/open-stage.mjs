@@ -61,7 +61,7 @@ async function checkAisle(s) {
     url.hash = '/centralcity/1F?p=' + [start.x, 0, start.z, yaw].join(',');
     await page.goto(url.href);
     await page.waitForFunction(() => window.__world?.ready, null, {timeout: 90000});
-    await page.getByRole('button', {name: '들어가기'}).click();
+    await page.locator('#start button').click();
     await checkView(page, 1);
     await walk(page, 'w', hall, '호남선 대합실 · 1F');
     await checkView(page, -1);

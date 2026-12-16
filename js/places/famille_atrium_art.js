@@ -236,7 +236,7 @@ function coffeeForest(K) {
   },[1,1]);
 }
 
-function memorialGallery(K, {memorial, y2, y3, entryTubeWorld: beam}) {
+function memorialGallery(K, {memorial, y1, y2, y3, entryTubeWorld: beam}) {
   const {x: cx, wallZ, galleryWidth} = memorial;
   const box = (x,y,z,w,h,d,mat) => K.box({x:cx+x,y,z:wallZ+z,w,h,d,mat,solid:false});
   const post = (x,y,z,r,h,mat) => K.cyl({x:cx+x,y,z:wallZ+z,r,h,mat,solid:false});
@@ -271,6 +271,8 @@ function memorialGallery(K, {memorial, y2, y3, entryTubeWorld: beam}) {
     box(sign*1.36,bottom-.10,0,.36,spring-bottom+.12,.32,cream);
     box(sign*1.36,.36,0,.50,.38,.49,0xc2b196);
   }
+  // Retain the clock and screen at balcony height on a stone plinth.
+  box(0,y1,0,3.17,.35-y1,.55,'ccStone');
   box(0,.35,0,3.17,.21,.55,cream);
 
   // Two brick bays rise on the solid portion of the middle landing. The
@@ -297,7 +299,7 @@ function memorialGallery(K, {memorial, y2, y3, entryTubeWorld: beam}) {
   const lights=[];
   for(const side of [-1,1]) {
     lights.push([cx+side*2.65,y2,wallZ+2.25,0], [cx+side*3.5,y2,wallZ+2.20,.26*side]);
-    lights.push([cx+side*3.45,0,wallZ-3.2,-.2*side]);
+    lights.push([cx+side*3.45,y1,wallZ-3.2,-.2*side]);
   }
   galleryLights(K,lights);
   const panels=6;
@@ -380,9 +382,9 @@ export function buildAtriumArt(K, layout) {
   glazedRoof(K, layout);
   placeDomeLining(K,layout.cx,layout.cz);
   const {x,wallZ} = layout.memorial;
-  K.phys.addWall(x-1.58,wallZ,x+1.58,wallZ,0,layout.y2-.12,.18,'centralcity');
+  K.phys.addWall(x-1.58,wallZ,x+1.58,wallZ,layout.y1,layout.y2-.12,.275,'centralcity');
   K.detail({name:'메모리얼 광장 시계와 전광판',floor:'1F',
-    rect:[x-4.1,wallZ-3.7,x+4.1,wallZ+3.5],y0:0,y1:layout.y3},()=>memorialGallery(K,layout));
+    rect:[x-4.1,wallZ-3.7,x+4.1,wallZ+3.5],y0:layout.y1,y1:layout.y3},()=>memorialGallery(K,layout));
   K.detail({name:'메모리얼 광장 새 조형물',floor:'2F',
     rect:[x-4.3,layout.memorial.birdsZ-3,x+4.3,layout.memorial.birdsZ+3],
     y0:4.2,y1:layout.roofY},()=>hangingBirds(K,layout));
