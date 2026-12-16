@@ -242,12 +242,15 @@
         </div>
         <div id="inv-actions">
           <button type="button" id="inv-wear" hidden></button>
-          <button type="button" id="inv-place" hidden>앞에 놓기</button>
+          <button type="button" id="inv-place" hidden>꺼내 놓기</button>
         </div>
         <p id="inv-feedback" role="status"></p>
+        <section id="inv-placed" hidden aria-labelledby="inv-placed-title">
+          <strong id="inv-placed-title"></strong>
+          <div></div>
+        </section>
       </div>
       <div id="inv-look" aria-label="현재 착용"></div>
-      <details id="inv-placed" hidden><summary></summary><div></div></details>
       <p id="inv-tip"></p>
     </section>
     <button type="button" data-resume class="resume" autofocus>계속하기 <kbd></kbd></button>

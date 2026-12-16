@@ -905,7 +905,8 @@ async function boot() {
   // from wherever the player was put and end at the door, in the car)
   const cancelBoarding = () => { boarding = null; avatarPin = null; };
   const placements = createPlacements({ THREE, scene, phys, player, relief, notice: toast,
-    isOutside: () => AREA.id.startsWith('out:') && !drive?.active && !boarding });
+    area: AREA.id.startsWith('in:') ? AREA.id : 'out', areaName: AREA_NAME,
+    onFoot: () => !drive?.active && !boarding });
   const canAct = () => view === 'gta' && !player.fly && !boarding && !drive?.active &&
     !menuIsOpen() && !map.isOpen() && $('start').classList.contains('hidden') && $('help').classList.contains('hidden');
   const response = createResponse({scene, driveSys: drive?.sys, player, camera, sound, phys, relief, osm, traffic, parked: pedCars,
@@ -1269,7 +1270,8 @@ async function boot() {
     }
     if (!driving && !boarding && !nearIt) nearIt = shopAt(currentZone);
     const carPrompt = drive?.prompt() || '';
-    updateText(hudPrompt, carPrompt || (nearIt ? `${keyLabel('interact')} · ${nearIt.label}` : ''));
+    const actionPrompt = nearIt ? `${keyLabel('interact')} · ${nearIt.label}` : '';
+    updateText(hudPrompt, nearIt?.placedItem ? actionPrompt : carPrompt || actionPrompt);
     hudPrompt.classList.toggle('show', !!(carPrompt || nearIt));
     $('btn-use').classList.toggle('show', !!nearIt);
     $('btn-car').classList.toggle('show', !!(carPrompt || drive?.active));

@@ -1,6 +1,6 @@
 import { readBag, slotOf, itemKey, setFemale, wearItem, takeItem, WALK_COINS, WALK_METRES,
   slotLabels, wearLabel, previewLook, getLook } from './wallet.js';
-import { placeOutside } from './placement.js';
+import { placeFromBag, placementLabel } from './placement.js';
 import { keyLabel } from '../keys.js';
 
 // Older bags stored only the shop, floor, unit and product name.
@@ -13,7 +13,7 @@ async function product(line) {
   return found ? {...line, shape:found.shape, model:found.model} : line;
 }
 
-const categories = { all:'전체', clothes:'의류·신발', jewels:'장신구', beauty:'화장품', other:'기타' };
+const categories = { all:'전체', clothes:'의류·신발', jewels:'장신구', beauty:'화장품', other:'물건' };
 function category(item) {
   switch (slotOf(item)) {
     case 'jacket': case 'bottom': case 'shoes': return 'clothes';
@@ -69,13 +69,18 @@ export function createInventory(panel) {
   }
   function displayPlaced() {
     placed.hidden = !bag.placed.length;
-    placed.querySelector('summary').textContent = '밖에 놓은 물건 · '+bag.placed.length;
+    el('placed-title').textContent = '꺼내 놓은 물건 · '+bag.placed.length;
     const list = placed.querySelector('div');
     list.replaceChildren();
-    for (const entry of bag.placed) {
+    for (const entry of [...bag.placed].reverse()) {
       const row = document.createElement('div'), name = document.createElement('span');
-      name.textContent = entry.item.name+' · x '+Math.round(entry.x)+'  z '+Math.round(entry.z);
-      const recover = button('회수', () => change(() => takeItem(entry.id),'쇼핑백에 다시 담았어요.', 'recover'));
+      name.textContent = entry.item.name;
+      const location = document.createElement('small');
+      location.textContent = placementLabel(entry);
+      name.append(location);
+      const recover = button('인벤토리에 넣기', () => change(() => takeItem(entry.id),
+        entry.item.name+' · 인벤토리에 담았어요.', 'recover'));
+      recover.setAttribute('aria-label',entry.item.name+' · '+location.textContent+' · 인벤토리에 넣기');
       row.append(name,recover);
       list.append(row);
     }
@@ -155,7 +160,7 @@ export function createInventory(panel) {
         camera.hidden = el('turn').hidden = false;
       }
       if (ticket !== revision) return;
-      status.textContent = item ? '' : bag.placed.length ? '모든 물건을 밖에 놓았어요.' : '아직 구매한 물건이 없어요.';
+      status.textContent = item ? '' : bag.placed.length ? '모두 꺼내 놓았어요.' : '아직 구매한 물건이 없어요.';
     } catch {
       if (ticket === revision) status.textContent = '모형을 불러오지 못했습니다.';
     }
@@ -189,9 +194,9 @@ export function createInventory(panel) {
       wear.onclick = () => change(() => wearItem(item,!equipped),
         equipped ? '적용을 해제했어요.' : '적용했어요. 게임으로 돌아가도 유지돼요.', 'wear');
     }
-    place.textContent = equipped && item.count === 1 ? '해제하고 놓기' : '앞에 놓기';
-    place.onclick = () => change(() => placeOutside(item),
-      '앞에 놓았어요. 가까이서 '+keyLabel('interact')+' 키로 다시 주울 수 있어요.');
+    place.textContent = equipped && item.count === 1 ? '해제하고 놓기' : '꺼내 놓기';
+    place.onclick = () => change(() => placeFromBag(item),
+      '가까이에서 '+keyLabel('interact')+' 키로 줍거나 아래에서 다시 담을 수 있어요.');
     // Reopening the bag always shows saved clothes. While fitting an item,
     // changing characters keeps the same close-up and does not commit it.
     if (action === 'switch') return preview(slot && !equipped && mode === 'try' ? 'try' : 'current');
@@ -230,9 +235,9 @@ export function createInventory(panel) {
     next.hidden = prev.hidden = rows.length < 2;
     strip.replaceChildren();
     rows.forEach((row, i) => {
-      const b = button(row.name, () => select(i));
+      const b = button(row.name + (row.count > 1 ? ' × '+row.count : ''), () => select(i));
       const tag = document.createElement('small');
-      tag.textContent = wearing(row) ? '착용 중' : slotLabels[slotOf(row)] ?? '상품';
+      tag.textContent = wearing(row) ? '착용 중' : slotLabels[slotOf(row)] ?? '물건';
       if (wearing(row)) tag.className = 'equipped';
       b.append(tag);
       strip.append(b);
@@ -244,11 +249,11 @@ export function createInventory(panel) {
     if (ticket !== revision) return;
     bag = {...saved, items};
     el('balance').textContent = bag.coins.toLocaleString('ko-KR') + ' 코인';
-    el('count').textContent = items.length;
+    el('count').textContent = items.reduce((count,item) => count + item.count, 0);
     displayLook();
     displayPlaced();
     panel.classList.toggle('inv-empty', !items.length);
-    tip.textContent = (items.length ? '' : '매장에서 ‘상품 보기’를 누르면 쇼핑할 수 있어요. ') + WALK_METRES+'m 걸을 때마다 '+WALK_COINS+' 코인을 받아요.';
+    tip.textContent = (items.length || bag.placed.length ? '' : '매장에서 ‘상품 보기’를 누르면 쇼핑할 수 있어요. ') + WALK_METRES+'m 걸을 때마다 '+WALK_COINS+' 코인을 받아요.';
     const groups = new Set(items.map(category));
     filters.hidden = groups.size < 2;
     filters.replaceChildren();

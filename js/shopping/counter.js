@@ -92,7 +92,7 @@ export function createShopCounter() {
         display(!remove);
       } else {
         message.textContent = selected.name + ' 1개를 쇼핑백에 담았습니다. 설정 → 인벤토리에서 ' +
-          (slotOf(selected) ? '착용할 수 있어요.' : '실외에 놓을 수 있어요.');
+          (slotOf(selected) ? '착용할 수 있어요.' : '꺼내 놓을 수 있어요.');
       }
     } catch (error) {
       if (visit === generation) message.textContent = reuse ? error.message : '구매를 저장하지 못했습니다. 다시 시도해 주세요.';
