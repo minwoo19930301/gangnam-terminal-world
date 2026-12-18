@@ -27,7 +27,7 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
   { const v = typeof prefs.volume === 'number' ? prefs.volume : typeof prefs.volume === 'string' && prefs.volume.trim() ? Number(prefs.volume) : NaN;
     prefs.volume = Number.isFinite(v) ? clamp(v, 0, 1) : 0.7; }
   prefs.muted = prefs.muted === true;
-  let ctx = null, master = null, sfx = null, analyser = null, amb = null, rain = null, ambOut, ambLP, rainOut;
+  let ctx = null, master = null, sfx = null, analyser = null, amb = null, rain = null, ambience, ambOut, ambLP, rainOut;
   const cache = new Map(), jobs = [], skids = [];
   let nextSkid = 0;
   const rms = new Float32Array(1024);
@@ -137,8 +137,9 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
       master.connect(comp); comp.connect(ctx.destination);
       analyser = ctx.createAnalyser(); analyser.fftSize = 1024; comp.connect(analyser);
       sfx = mk.gain(1); sfx.connect(master);
-      ambLP = mk.biq('lowpass', 14000, 0.5); ambOut = mk.gain(0); ambOut.connect(ambLP); ambLP.connect(master);
-      rainOut = mk.gain(0); rainOut.connect(master);
+      ambience = mk.gain(1); ambience.connect(master);
+      ambLP = mk.biq('lowpass', 14000, 0.5); ambOut = mk.gain(0); ambOut.connect(ambLP); ambLP.connect(ambience);
+      rainOut = mk.gain(0); rainOut.connect(ambience);
       amb = buildAmbience(); amb.out.connect(ambOut);
       for (const name of ['impact', 'skid', 'pass']) loadVehicleRecording(ctx, name);
       // the rest is rendered a piece at a time after the first frame, so the first press does not hitch
@@ -218,6 +219,8 @@ export function createCitySound({ storage = globalThis.localStorage } = {}) {
   function applyMaster() { if (master) target(master.gain, prefs.muted ? 0 : prefs.volume, 0.05); save(); }
   return {
     unlock, update, hit, car, horn,
+    // Duck rain and city noise together, independently of user volume and the effects bus.
+    setAmbience(level) { if (ambience) target(ambience.gain, level, .1); },
     get ctx() { return ctx; },
     get sfx() { return sfx; },
     get muted() { return prefs.muted; },

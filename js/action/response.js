@@ -44,6 +44,36 @@ function startSiren(mixer) {
   };
 }
 
+// Original two-beat cue. A short impact, then a falling bass note and two
+// detuned overtones when the lettering lands. No files or independent context.
+function downCue(sound, title) {
+  if (!sound?.sfx || sound.muted || sound.ctx.state !== 'running' || document.hidden) return;
+  const ctx = sound.ctx, now = ctx.currentTime;
+  const out = ctx.createGain();
+  out.connect(sound.sfx);
+  function tone(hz, end, duration, peak, attack = .005) {
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.frequency.setValueAtTime(hz, now);
+    osc.frequency.exponentialRampToValueAtTime(end, now + duration*.42);
+    gain.gain.setValueAtTime(0,now);
+    gain.gain.linearRampToValueAtTime(peak, now+attack);
+    gain.gain.exponentialRampToValueAtTime(.0001, now+duration);
+    osc.connect(gain).connect(out);
+    osc.start(now);
+    osc.stop(now+duration);
+  }
+  if (title) {
+    tone(112,40,2.6,.44);
+    tone(218,82,1.25,.16);
+    tone(327,294,2.9,.055,.09);
+    tone(330,297,2.8,.045,.13);
+  } else {
+    tone(165,56,.84,.42);
+    tone(990,700,.23,.06);
+  }
+  return () => out.gain.setTargetAtTime(0, ctx.currentTime, .01);
+}
+
 // Give a direction even when the arrival is just behind the camera.
 export function createResponse(options) {
   const { player, camera, sound } = options;
@@ -56,11 +86,15 @@ export function createResponse(options) {
   const down = document.getElementById('down-screen');
   const fade = document.getElementById('down-fade');
   const noCars = [];
-  let patrol, siren, checkpoint, elapsed = 0, returning = 0;
+  let patrol, siren, checkpoint, shot, stopCue, elapsed = 0, returning = 0;
   function present(t) {
-    down.style.setProperty('--drain', .26*ease(t/.15) + .74*ease((t-.35)/1.15));
+    const drain = .26*ease(t/.15) + .74*ease((t-.35)/1.15);
+    sound?.setAmbience(1-.85*drain);
+    down.style.setProperty('--drain', drain);
     down.style.setProperty('--warm', 1-ease((t-.08)/1.9));
-    down.style.setProperty('--title', ease((t-WORD)/.22));
+    down.style.setProperty('--title', ease((t-WORD)/.26));
+    down.style.setProperty('--rule', ease((t-WORD+.48)/.6));
+    down.style.setProperty('--meta', ease((t-WORD-.34)/.5));
     fade.style.opacity = ease((t-HOLD)/FADE);
   }
   function onContact() {
@@ -72,10 +106,17 @@ export function createResponse(options) {
       down.hidden = false;
       document.body.classList.add('player-down');
       stopSiren();
-      options.onDown();
+      shot = options.onDown();
+      down.querySelector('small').textContent = options.location();
+      stopCue = downCue(sound,false);
     }
   }
   function recover() {
+    if (!down.hidden) {
+      stopCue?.();
+      sound?.setAmbience(1);
+      shot = stopCue = null;
+    }
     stamina.hidden = down.hidden = true;
     document.body.classList.remove('player-down');
     health.value = 100;
@@ -101,6 +142,7 @@ export function createResponse(options) {
       patrol.notify();
     },
     reset, stopSiren,
+    silence() { stopSiren(); stopCue?.(); },
     react(amount,actor) { patrol?.react(amount,actor); },
     get down() { return !down.hidden; },
     get health() { return health.value; },
@@ -111,7 +153,17 @@ export function createResponse(options) {
         fade.style.opacity = ease(returning/BACK);
       }
       if (down.hidden) return;
+      const before = elapsed;
       elapsed += dt;
+      const slowDt = dt * (.2 - .125*ease((elapsed-WORD+.1)/.1));
+      shot?.(elapsed,slowDt);
+      if (before < WORD && elapsed >= WORD) stopCue = downCue(sound,true);
+      // Finish the current swing. No new attacks or dispatches during recovery.
+      for (const officer of patrol.officers) if (officer.alive && officer.swing) {
+        officer.swing += slowDt/.82;
+        if (officer.swing >= 1) officer.swing = 0;
+        officer.model.draw(officer,options.relief(officer.x,officer.z));
+      }
       present(elapsed);
       if (elapsed >= HOLD+FADE) {
         const {x,y,z,yaw} = checkpoint;
@@ -122,7 +174,7 @@ export function createResponse(options) {
         returning = BLACK+BACK-overshoot;
         fade.style.opacity = 1;
       }
-      return Math.min(1,elapsed/.68);
+      return slowDt;
     },
     get cars() { return patrol?.cars ?? noCars; },
     get car() { return patrol?.car; },

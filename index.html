@@ -163,7 +163,26 @@
   </div>
   <div id="stamina" hidden><label for="health">체력</label><meter id="health" min="0" max="100" low="35" high="60" optimum="100" value="100"></meter></div>
   <div id="down-screen" hidden role="status" aria-label="쓰러졌습니다. 잠시 후 추격이 시작된 곳에서 다시 일어납니다.">
-    <strong lang="en">WASTED</strong>
+    <div class="down-card">
+      <strong lang="en" aria-label="WASTED">
+        <!-- Drawn for this title. Stays crisp and aligned without a font request. -->
+        <svg viewBox="0 0 416 96" aria-hidden="true" fill-rule="evenodd">
+          <title>WASTED</title>
+          <defs><linearGradient id="down-ink" x2="0" y2="1">
+            <stop stop-color="#ff7662"/><stop offset="1" stop-color="#eb3028"/>
+          </linearGradient></defs>
+          <g fill="url(#down-ink)">
+            <path d="M0 0H23L27 54 35 0H55L63 54 67 0H90L76 96H52L45 51 38 96H14Z"/>
+            <path d="M82 96 100 0H135L153 96H129L127 80H108L106 96ZM111 61H124L117 19Z"/>
+            <path d="M157 12 169 0H207L219 12V32H196V20H180V36L219 51V84L207 96H169L157 84V64H180V76H196V62L157 47Z"/>
+            <path d="M225 0H286V21H267V96H244V21H225Z"/>
+            <path d="M292 0H348V20H315V37H341V57H315V76H348V96H292Z"/>
+            <path d="M355 0H400L416 16V80L400 96H355ZM378 20V76H389L393 72V24L389 20Z"/>
+          </g>
+        </svg>
+      </strong>
+      <small></small>
+    </div>
   </div>
   <div id="down-fade" aria-hidden="true"></div>
   <div id="action-cross"><i></i><i></i><i></i><i></i></div>

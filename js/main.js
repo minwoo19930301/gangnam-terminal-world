@@ -3,6 +3,7 @@ import { getLook, readBag } from './shopping/wallet.js';
 import { createPlacements } from './shopping/placement.js';
 import { createPickups } from './shopping/pickups.js';
 import { createResponse } from './action/response.js';
+import { collapseShot } from './action/collapse.js';
 import { createSettings } from './settings.js';
 import { gamePointer } from './game-pointer.js';
 import { createArcade } from './arcade.js';
@@ -336,6 +337,7 @@ async function boot() {
   // Walking through one reloads straight into the page behind it (no waiting). Outdoors: a door at every building entrance
   // ("<building> 들어가기"); inside a building: doors out ("밖으로 · <district>") and into the buildings its corridors lead to.
   const portals = [];
+  const walkDoors=K._.interactables.filter(it=>it.crossed && it.to);
   if (META && AREA.id !== 'all') {
     const OWNP = AREA.id.startsWith('in:') ? new Set(AREA.id.slice(3).split('+')) : null;
     const add = (x, z, y, w, nx, nz, target, label, key, authoredDoor=false) => portals.push({ x, z, y, w, nx, nz, tx: -nz, tz: nx, target, label, key, authoredDoor });
@@ -421,7 +423,7 @@ async function boot() {
     const indoor = player.y < -2 || (currentZone && currentZone.place && !OUTDOOR.has(currentZone.place) && phys.ceilingAbove(player.x, player.z, player.y + 0.5, player.y + 12) < Infinity);
     for (const { L, sp } of pins) {
       const d = Math.hypot(L.x - player.x, L.z - player.z);
-      sp.visible = !indoor && d > 30 && d < 1600;
+      sp.visible = !response.down && !indoor && d > 30 && d < 1600;
       const s = Math.max(10, Math.min(170, d * 0.11)); sp.scale.set(s, s * 160 / 512, 1); // ~6° wide: readable at any distance
     }
   }
@@ -578,7 +580,7 @@ async function boot() {
     daylight, weather, sound, setTimeMode, setWeather, map, refreshKeys,
     getMode: () => pendingMode ?? (player.fly ? 'explore' : String(view)), setMode: setView,
     pause() {
-      pointer.stop(); response.stopSiren();
+      pointer.stop(); response.silence();
       resetTouch(); releaseKeys();
       $('help').classList.add('hidden');
       $('toast').classList.remove('show');
@@ -928,9 +930,14 @@ async function boot() {
       resetTouch(); releaseKeys(); cancelBoarding();
       arcade.reset(); arcade.step(0, avatar, false);
       avatar?.setAction(null);
+      if (avatar?.loaded) {
+        avatar.still();
+        return collapseShot({ avatar, camera, player, relief, phys, boom: tpCC });
+      }
     },
+    location: () => [hudZone.textContent, daylight.state.clock].filter(Boolean).join(' · '),
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) response.stopSiren(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) response.silence(); });
   { const tp = player.teleport; player.teleport = (...a) => {
     cancelBoarding(); arcade.release(); response.reset();
     const result = tp(...a);
@@ -1179,13 +1186,15 @@ async function boot() {
       requestAnimationFrame(frame);
       return;
     }
-    const fall = response.recovery(Math.min(elapsed, .25));
+    const slowDt = response.recovery(Math.min(elapsed, .25));
     if (response.down) {
-      if (fall && avatar?.loaded) {
-        const ease = fall * fall * (3 - 2 * fall);
-        avatar.group.rotation.set(0, avatar.group.rotation.y, -ease*1.54, 'YXZ');
-        avatar.group.position.y = player.y + relief(player.x,player.z) + .19 * ease;
-      }
+      // Keep the street moving on the slower clock, without accepting gameplay input.
+      t += slowDt;
+      if (traffic) traffic.update(slowDt, camera, trafficNear());
+      if (crowdMotion) visitorClock.value = t;
+      pedestrians?.update(slowDt, player, camera, carBoxes.length || response.car ? pedCars() : null);
+      weather.update(slowDt, { shelter, camera, height: renderer.domElement.height, reach: coverRing });
+      K._.cull(player.x, player.y + player.eye, player.z, false, camera);
       renderer.render(scene,camera);
       requestAnimationFrame(frame);
       return;
@@ -1215,10 +1224,17 @@ async function boot() {
     if (boarding) { input.f = input.s = 0; input.jump = input.up = false; }
     const driving = drive ? drive.update(movementTime, { f: input.f, s: input.s, hb: keyHeld('handbrake', keys) }) : false;
     const shoulder = arcade.step(dt, avatar, driving);
+    let walkedThrough=false;
     if (!driving) {
       if (boarding) boardStep(dt);
       else for (let i = 0; i < movementSteps; i++) player.update(movementTime / movementSteps, input);
       drive?.keepOut();
+      if(!boarding && !player.fly) for(const door of walkDoors){
+        if(!door.crossed(startX,startZ,player)) continue;
+        door.onUse(player,K);
+        walkedThrough=true;
+        break;
+      }
       if (view !== 1 && avatar?.loaded && !arcade.scoped) thirdPersonCamera(dt, shoulder);
       else {
         camera.position.set(player.x, player.y + player.eye + relief(player.x, player.z), player.z);
@@ -1241,7 +1257,7 @@ async function boot() {
     currentZone = phys.zoneAt(player.x, player.y + 0.1, player.z);
     // Keep the destination hash until the scheduled area reload reads it.
     if (!leaving) route.update(currentZone);
-    if (!driving) { areaWatch(currentZone); portalCheck(startX, startZ); }
+    if (!driving) { areaWatch(currentZone); if(!walkedThrough) portalCheck(startX, startZ); }
     else driveAreaWatch();
     if (drive && drive.active !== carWasActive) { carWasActive = drive.active; saveCar(); }
     pinUpdate();

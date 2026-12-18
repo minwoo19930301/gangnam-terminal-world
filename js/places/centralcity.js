@@ -1,3 +1,5 @@
+import {counterDetails,tableDetails,stockShelves} from './terminal_goods.js';
+import {honamPassages} from './honam_passages.js';
 import {placeTerminalLanding} from '../../assets/models/central-terminal-landing/model.js';
 import {liftPassage,walnutWalls} from '../../assets/models/house-lift-passage/layout.js';
 import {detailModule} from '../detail-module.js';
@@ -83,6 +85,8 @@ export const meta = {
     '.codex-jobs/evidence/up20_cc1f.json',
     'refs/official/shinsegae/floor_B1.png',
     'refs/official/shinsegae/sweetpark_B1.png',
+    'refs/user_walk/20261107/IMG_0454.jpg', // CHICOR entrance and subway signs
+    'refs/user_walk/20261107/IMG_0455.jpg', // recessed oak trim
     'refs/official/shinsegae/hos_B1.png',
     'refs/official/centralcity/terminal_floor_1_ko.png',
     'refs/official/centralcity/terminal_floor_2.png',
@@ -521,8 +525,7 @@ function buildPlace(K,facadeGround=relief) {
       const brandHex = parseInt(col[0].slice(1), 16), darkBrand = (col[0] === '#ffffff' || col[0] === '#f4efe6' || col[0] === '#f2ece0') ? 0x3a3330 : brandHex;
       // counter: brand-coloured front, light top, register + (cafe) pastry case / (food) pickup shelf
       boxAt(um, vAt(0.05), len - 1.6, 0.7, y, 1.05, darkBrand, { top: kind === 'cafe' ? 0x2a2522 : 0xe9e4da });
-      { const p = ip(u0 + 1.3, vAt(0.05)); lbox(p[0], p[1], 0.36, 0.36, y + 1.05, 0.3, 0x1b1b1b, { solid: false }); }
-      if (kind === 'cafe' && len > 4) { boxAt(um + len * 0.15, vAt(0.05), Math.min(2.4, len * 0.3), 0.6, y + 1.05, 0.5, 'glass', { solid: false }); for (let q = 0; q < 4; q++) boxAt(um + len * 0.15 - 0.75 + q * 0.5, vAt(0.05), 0.3, 0.3, y + 1.1, 0.12, [0xd9a35b, 0xf2e3c6, 0x8a4b2a, 0xe7a0b0][q], { solid: false }); }
+      counterDetails(boxAt,ip,lcyl,y,um,len,vAt(.05),dv,kind);
       // back kitchen line (stainless) with hood for food, espresso machines for cafes
       if (dep > 3.5) {
         boxAt(um, b + dv * 0.45, len - 0.8, 0.6, y, 0.95, 0xb8bcc0, { top: 0xd0d4d8 });
@@ -546,17 +549,14 @@ function buildPlace(K,facadeGround=relief) {
         if (o.receptionWidth && Math.abs(u-um)<o.receptionWidth/2 && Math.abs(v-f)<5.2) continue;
         boxAt(u,v,.8,.8,y+.70,.055,pal.top);
         for(const du of [-.29,.29])for(const dv3 of [-.29,.29])boxAt(u+du,v+dv3,.045,.045,y,.70,pal.leg,{solid:false});
-        for(const du of [-.21,.21]){
-          const pp=ip(u+du,v);lcyl(pp[0],pp[1],y+.758,.13,.018,0xece8df,{solid:false,seg:12});
-          const cp=ip(u+du,v+.22);lcyl(cp[0],cp[1],y+.758,.045,.10,0xd6d3c9,{solid:false,seg:8});
-          boxAt(u+du+.14,v,.018,.26,y+.763,.009,0xc6b79b,{solid:false});
-        }
+        tableDetails(boxAt,ip,lcyl,y,u,v,kind,name,i+2*j);
         for (const du of [-0.62, 0.62]) { boxAt(u + du, v, 0.42, 0.42, y, 0.45, pal.chair, { solid: false }); boxAt(u + du * 1.3, v, 0.08, 0.42, y + 0.45, 0.42, pal.chair, { solid: false }); }
         if (dep > 4 && R2() < 0.6) { const pp = ip(u, v); lbox(pp[0], pp[1], 0.3, 0.3, y + 2.15, 0.18, 'emit', { color: 0xffd9a0, solid: false }); }
         if (R2() < 0.45) { const p = ip(u + 0.62, v); K.person(p[0], y, p[1], { sit: true, rotY: R + (axis === 's' ? 0 : PI / 2) }); }
       }
     } else if (kind === 'store' || kind === 'flower' || kind === 'beauty') {
       boxAt(um, vAt(0), len - 1.2, 0.5, y, 1.9, kind === 'beauty' ? 0xf0e6e0 : 0xd9d2c4);
+      if(kind!=='flower')stockShelves(boxAt,y,um,len-1.2,vAt(0),dv,kind==='beauty');
       if (kind === 'flower') for (let i = 0; i < Math.floor(len / 0.7); i++) {
         const p = ip(u0 + 0.5 + i * 0.7, f - dv * 0.6),q=P(...p);
         lcyl(p[0],p[1],y,.18,.35,0x7d7a73,{solid:false});
@@ -2044,7 +2044,150 @@ function buildPlace(K,facadeGround=relief) {
   };
   const [chocolateX,chocolateZ]=P(chocS1-.13,(chocT0+chocT1)/2);
   const drawChocolatier=marcoliniShop(K,chocolateX,YB1,chocolateZ,R);
+  // IMG_0454 and the adjoining arcade in IMG_0455: recessed oak panels,
+  // glazed arches, a wide central entrance and cool-lit shelves. These bays
+  // use the existing guide footprints. Stock arrangement is illustrative.
+  function arcadeRetail(cell) {
+    const beauty=cell.name==='시코르',face=beauty?'W':'S';
+    const [s0,t0,s1,t1]=spBounds(cell.rect_display);
+    const width=beauty?s1-s0:t1-t0,depth=beauty?t1-t0:s1-s0;
+    const axis=(u,v)=>beauty?[(s0+s1)/2+u,t0+v]:[s1-v,(t0+t1)/2+u];
+    const at=(u,v)=>P(...axis(u,v));
+    const box=(u,v,y,w,d,h,mat,solid=false)=>lbox(...axis(u,v),beauty?w:d,beauty?d:w,YB1+y,h,mat,{solid});
+    const label=(str,u,v,y,w,h,fg='#fffdf8')=>lsign(str,...axis(u,v),YB1+y,w,h,face,{fg,bg:null,pxPerM:175});
+    const oak={tex:'wood',color:0x966849},ink=0x37231c,rim=0xc99965;
+    const white={tex:'emit',color:0xfff6e6},light={tex:'emit',color:0xddedff};
+    const n=beauty?3:1,opening=beauty?5.08:2.84,span=(width-opening)/2/n;
+    const brass={color:0xb9925d,gloss:.7},stone={tex:'marble',color:0xf5f1eb,gloss:.5};
+    const tones=beauty?[0xeec4ca,0xeb997b,0xb5727f,0xe8e1cf,0x8baeb3,0x986565,0xdfb9a2,0xbf7f98]:
+      [0xeda582,0x9dbec7,0x78719e,0x5c877f,0xe4bd8c,0xe7868e,0x8bceb3,0x444250];
+    const stock=[];
+    function cylinder(u,v,y,r,h,color){
+      const [x,z]=at(u,v);
+      stock.push([x,YB1+y,z,r,h,color]);
+    }
+    function goods(u,v,y,i){
+      const color=tones[i%tones.length];
+      if(beauty){
+        const height=[.16,.105,.21,.134][Math.floor(i/3)%4];
+        cylinder(u,v,y,.039,height,color);
+        cylinder(u,v,y+height*.20,.040,height*.38,0xfff7ef);
+        cylinder(u,v,y+height,i%3===0?.024:.037,.035,i%3?0xb49767:0x2b2531);
+        if(i%3===0)cylinder(u,v,y+height+.035,.012,.024,0xe4d2bc);
+      }else{
+        box(u,v,y,.124,.04,.234,0x322f33);
+        box(u,v-.018,y+.005,.113,.014,.22,color);
+        box(u-.03,v-.029,y+.17,.047,.009,.05,0x2a2930);
+        if(i%2)box(u,v-.027,y+.05,.082,.008,.018,0xfff8ef);
+      }
+    }
+    // Panelled lintel, fluted trim and stone surrounds. Keep the entry
+    // clear at its entire width down to the continuous B1 paving.
+    box(0,.16,2.64,width,.28,.91,oak);
+    for(const [y,h,c,d] of [[2.63,.05,ink,.34],[3.54,.11,ink,.38],[3.66,.07,rim,.44],[3.73,.45,0x494039,.29],[4.18,.08,white,.36]])
+      box(0,.15,y,width,d,h,c);
+    box(0,.105,4.26,width,.16,1.43,'ccSweetBrick');
+    box(0,.03,4.29,width,.16,.038,0x7c6246);
+    box(0,depth/2,3.84,width,depth,.09,0xf0e9dc);
+    for(const pos of [1.2,3.7,depth-.52])box(0,pos,3.8,width-.45,.09,.043,light);
+    box(0,.006,2.77,opening-.15,.07,.65,ink);
+    box(0,-.04,2.81,opening-.24,.048,.56,oak);
+    label(beauty?'CHICOR':'CASETiFY',0,-.072,3.09,opening-.38,beauty?.456:.38);
+    // Wrap the storefronts back to the party walls, including the sides
+    // visible from the main arcade as it turns toward CASETiFY.
+    for(const dir of [-1,1]){
+      const edge=dir*(width/2-.08);
+      box(edge,depth/2,0,.16,depth,3.85,oak,true);
+      box(edge,depth/2,3.85,.16,depth,1.84,'ccSweetBrick');
+      box(edge,depth/2,3.62,.22,depth,.06,rim);
+      box(edge,depth/2,.042,.22,depth,.16,ink);
+      box(edge-dir*.086,depth/2,1.01,.016,depth-1.5,1.53,beauty?0xdceaf6:0xf3ede3);
+      box(edge-dir*.12,depth/2,.95,.09,depth-1.4,.06,rim);
+    }
+    // The return faces the subway exit itself.
+    if(beauty){
+      for(let i=0;i<6;i++)box(-width/2-.02,.63+i*1.14,.22,.044,.995,2.35,ink);
+      for(let i=0;i<6;i++)box(-width/2-.06,.63+i*1.14,.265,.045,.925,2.26,oak);
+      for(const v of [1.74,5.16])box(-width/2-.13,v,1.4,.095,.25,.64,white);
+      lsign('CHICOR',s0-.1,(t0+t1)/2,YB1+3.12,3.4,.46,'N',{bg:null,fg:'#ffffff',pxPerM:150});
+    }
+    for(const dir of [-1,1])for(let i=0;i<n;i++){
+      const u=dir*(opening/2+(i+.5)*span);
+      box(u,.013,2.77,span-.095,.046,.65,ink);
+      box(u,-.014,2.814,span-.19,.026,.562,oak);
+      box(u,.255,.02,span,.51,.69,oak,true);
+      box(u,-.004,.09,span-.13,.045,.49,ink);
+      box(u,-.03,.134,span-.224,.026,.402,oak);
+      box(u,.23,.67,span,.63,.055,rim);
+      for(const side of [-1,1])box(u+side*(span/2-.092),.155,.71,.178,.31,1.95,oak);
+      const arch=angle=>[u+(span/2-.175)*Math.cos(angle),2.015+.598*Math.sin(angle)];
+      for(let k=0;k<12;k++){
+        const [a,y]=arch(k*PI/12),[b,h]=arch((k+1)*PI/12);
+        const point=(x,h)=>{const [X,Z]=at(x,-.007);return[X,YB1+h,Z];};
+        K.quad(0x80563c,[point(a,y),point(b,h),point(b,2.65),point(a,2.65)],[Math.sin(F[face]),0,Math.cos(F[face])]);
+        entryTubeWorld(point(a,y),point(b,h),.054,ink);
+      }
+      box(u,.09,.72,span-.35,.01,1.89,displayGlass);
+      box(u,.686,.72,span-.2,.06,1.95,light);
+      const count=beauty?9:8;
+      for(let row=0;row<4;row++){
+        const y=.74+row*.355;
+        box(u,.43,y-.035,span-.29,.44,.034,0xfffbef);
+        box(u,.212,y-.035,span-.3,.024,.02,brass);
+        for(let j=0;j<count;j++)goods(u+((j+.5)/count-.5)*(span-.45),.33,y,100+i*7+dir*3+row*3+j);
+      }
+    }
+    // Backlit wall cabinets and accessible sample benches, separate from
+    // the window displays. Centre line and walkways around both ends stay free.
+    const bays=beauty?8:4,step=(width-.48)/bays;
+    for(let k=0;k<bays;k++){
+      const u=(k-(bays-1)/2)*step;
+      box(u,depth-.31,.02,step-.058,.43,3.66,beauty?0x342c31:0x72513b,true);
+      box(u,depth-.55,.47,step-.14,.066,2.05,light);
+      label(beauty?['향수','스킨케어','메이크업','립 컬러'][k%4]:'CASETiFY',u,depth-.55,2.83,step-.25,.245);
+      for(let row=0;row<5;row++){
+        const y=.51+row*.396;
+        box(u,depth-.67,y-.03,step-.11,.41,.03,0xfff5ea);
+        for(let j=0;j<8;j++)goods(u+(j-3.5)*(step-.25)/8,depth-.715,y,12*k+row*5+j);
+      }
+    }
+    if(beauty){
+      box(0,depth-.85,.36,3.68,.15,2.92,0x32292e);
+      box(0,depth-.96,.44,3.54,.08,2.76,{tex:'emit',color:0xe998a5});
+      for(let i=0;i<7;i++){
+        const u=(i-3)*.4;
+        box(u,depth-1.014,1.12,.39,.04,.74+(i%3)*.18,tones[i]);
+        box(u,depth-1.016,1.86+(i%3)*.18,.387,.04,.038,brass);
+      }
+      label('CHICOR',0,depth-1.04,2.67,3.17,.55);
+    }
+    for(const dir of [-1,1]) {
+      const u=dir*width*.285,v=depth*.45,w=beauty?3.62:1.54;
+      box(u,v,0,w,.97,.86,beauty?0x403238:oak,true);
+      box(u,v,.86,w+.12,1.08,.09,stone);
+      box(u,v-.498,.08,w,.02,.045,white);
+      for(let j=0;j<3;j++){
+        const y=.95+j*.109;
+        box(u,v-.084+j*.19,y,w-.08,.18,.106,j%2?0xf9eee3:0xada7b6);
+        for(let k=0;k<(beauty?20:7);k++){
+          const count=beauty?20:7;
+          goods(u+((k+.5)/count-.5)*(w-.17),v-.084+j*.19,y+.106,30+k+dir*3+j*2);
+        }
+      }
+      const positions=Array.from({length:beauty?13:7},(_,i)=>{
+        const [x,z]=at(u+(i-(beauty?6:3))*(beauty?.22:.17),v-.358);
+        return[x,YB1+.95,z];
+      });
+      const shape=beauty?(dir<0?'lipstick':'perfume'):'phonecase';
+      displayGoods(K,{name:cell.name+' · 시연대',shape,angle:F[face],floor:'B1',floorY:YB1,
+        positions,ground:facadeGround(positions[0][0],positions[0][2])});
+    }
+    if(stock.length)K.stockCylinders('시코르 · 스킨케어와 향수',stock);
+    const [x,z]=at(width*.28,depth*.45+1);
+    K.person(x,YB1,z,{rotY:F[face],shirt:0x292731,pants:0x19191b});
+  }
   const spCell=(cell,index)=>{
+    if(cell.name==='시코르'||cell.name==='케이스티파이')return arcadeRetail(cell);
     if(cell.name==='비스퀴테리 M.O'){
       const [,t0,s1,t1]=spBounds(cell.rect_display),s=s1-.13;
       for(const t of [t0+.18,t1-.18])spPillar(s-.05,t);
@@ -2208,7 +2351,8 @@ function buildPlace(K,facadeGround=relief) {
     // vaults by their own bounds. One distant glimpse must not build the hall.
     for(const [index,cell] of B1_CELLS.entries()) {
       if(cell.zone!==key)continue;
-      K.detail({floor:'B1',y0:YB1,y1:0,poly:BRect(...cell.rect_display),name:cell.name},()=>{
+      K.detail({floor:'B1',y0:YB1,y1:0,poly:BRect(...cell.rect_display),name:cell.name,
+        sharedWith:cell.name==='시코르'||cell.name==='케이스티파이'?'station':undefined},()=>{
         if(cell.name==='배스 앤 바디 웍스') {
           bodyKiosk();
           placeKioskStaff(cell.rect_display);
@@ -2250,6 +2394,9 @@ function buildPlace(K,facadeGround=relief) {
       for(let i=0;i<ns;i++)for(let j=0;j<nt;j++){
         const a=s0+i*ds,b=t0+j*dt;
         const holes=fiveBays.filter(([l,d,r,u])=>a<r&&b<u&&a+ds>l&&b+dt>d).map(rect=>RECT(...rect));
+        // The Honam well crosses two tile seams. Clip the decorative vaults
+        // too or a full model and its chandelier hang through the handrails.
+        if(polygonsOverlap(RECT(a,b,a+ds,b+dt),honamWellR20))holes.push(honamWellR20);
         if([P(a+ds/2,b+dt/2),P(a+.3,b+.3),P(a+ds-.3,b+dt-.3)].some(q=>b1Reserved(...q,.65)))continue;
         K.detail({floor:'B1',y0:YB1,y1:0,poly:RECT(a,b,a+ds,b+dt),name:name+' · 볼트 '+i+'-'+j},
           ()=>holes.length?clippedVault(a,b,holes):spVault(a+ds/2,b+dt/2,drawVault));
@@ -2323,11 +2470,36 @@ function buildPlace(K,facadeGround=relief) {
   K.withSharedShell('shinsegae',()=>{
     for(const [a,b] of [
       [[1032,457],[1032,345]],[[1032,345],[1078,345]],[[1078,345],[1078,266]],
-      [[1078,266],[1400,266]],
+      [[1116,266],[1400,266]],
       [[1032,480],[1032,775]],[[1032,810],[1032,894]],[[1032,894],[1343,894]],
-      [[1343,894],[1343,755]],[[1343,755],[1400,755]],[[1400,755],[1400,488]],
+      [[1343,755],[1400,755]],[[1400,755],[1400,488]],
     ])BWall(a,b,a[0]===1400&&b[0]===1400?restaurantReturn:0xd8cdb9,BP,-.31);
   });
+  // The B1 edge used to cross both escalators 4 m into their incline.
+  // Return the two reveals along the existing 1F slot up to the landing.
+  const wellEdgeS=BPst(1343,755)[0];
+  const jambs=[0,3].map((i,side)=>{
+    const foot=honamWellR20[i],head=honamWellR20[side?2:1];
+    const fraction=(wellEdgeS-localS(foot))/(localS(head)-localS(foot));
+    const t=localT(foot)+fraction*(localT(head)-localT(foot));
+    lwall(wellEdgeS,BPst(1343,side?755:894)[1],wellEdgeS,t,YB1,-.31,{mat:0xd8cdb9,thick:.12});
+    const jamb=P(wellEdgeS,t);
+    K.wall(...jamb,...head,YB1,-.31,{mat:0xeae1d2,thick:.12});
+    K.wall(...jamb,...head,-.58,-.52,{mat:{tex:'emit',color:0xffefcd},thick:.15,solid:false});
+    const edgeT=BPst(1343,side?755:894)[1],run=Math.abs(t-edgeT);
+    const bays=Math.ceil(run/1.88);
+    for(let b=0;b<bays;b++){
+      const m=t+(edgeT-t)*(b+.5)/bays;
+      lbox(wellEdgeS-.072,m,.046,run/bays-.02,YB1+.045,4.45,'ccSweetBrick',{solid:false});
+      lbox(wellEdgeS-.12,m,.055,run/bays,YB1+.045,.16,0x544639,{solid:false});
+      if(b%2===0){
+        lbox(wellEdgeS-.148,m,.09,.28,YB1+1.81,.66,0x866941,{solid:false});
+        lbox(wellEdgeS-.205,m,.08,.19,YB1+1.87,.54,{tex:'emit',color:0xffeabd},{solid:false});
+      }
+    }
+    return jamb;
+  });
+  K.wall(...honamWellR20[1],...honamWellR20[2],YB1,-.31,{mat:0xeae1d2,thick:.12});
   // The public plan ends at the south restaurant row. The north approach is
   // also continuous with Sweet Park at the white passage, between the flanking cells.
   const hosB1Poly=HRect(1400,266,1786,589);
@@ -2359,11 +2531,9 @@ function buildPlace(K,facadeGround=relief) {
     [[1786,380],[1786,589],familleY-.12],[[1786,589],[1725,589],familleY-.12],
     [[1725,589],[1400,589]]
   ])BWall(a,b,'ccHosHoney',HP,top);
-  // Plan services: toilet cores, elevator faces and the Sweet Garden waiting island.
-  const b1Service=(name,r,front)=>{BSign(name,r,front,2.55);const[x0,y0,x1,y1]=r;for(const[f,a,b]of [['N',[x0,y0],[x1,y0]],['E',[x1,y0],[x1,y1]],['S',[x0,y1],[x1,y1]],['W',[x0,y0],[x0,y1]]])if(f!==front)BWall(a,b);};
+  // Keep the café-to-escalator approach open. Only the House-side toilet remains.
   for(const[a,b]of [[[1389,378],[1424,378]],[[1389,378],[1389,437]],[[1424,378],[1424,437]]])BWall(a,b,'ccHosHoney',HP);
   {const q=HPst(1406.5,437);lsign('화장실',...q,YB1+2.55,1,.28,'S',{bg:'#493723',fg:'#fff0d4'});}
-  b1Service('화장실',[1254,809,1303,850],'N');
   BSign('스위트 가든',[1174,420,1301,498],'N',2.9);
   K.detail({floor:'B1',y0:YB1,y1:0,poly:BRect(1174,420,1301,498),name:'스위트 가든 · 곡선 벤치와 화분'},()=>{
     for(const[px,py]of [[1210,430],[1284,431]]){
@@ -2394,7 +2564,88 @@ function buildPlace(K,facadeGround=relief) {
       bg:'#43382f',fg:'#fff5dd',bold:true,pxPerM:120,
     });
   }
-  BSign('지하철 · 신세계 팩토리 스토어 ↑',[1078,266,1116,343],'W',3.05);
+  // A customer can leave via the revolving door or the level side aisle.
+  // The subway module continues the walking surface beyond this threshold.
+  K.withSharedShell('station',()=>{
+    const [s,t]=BPst(1097,266);
+    lbox(s,t,4.94,.24,YB1+2.96,2.73,0xdbcdb9,{solid:false});
+    lbox(s,t-.14,4.94,.12,YB1+2.96,.04,0x967a50,{solid:false});
+  });
+  // Keep the drum on the shopping side of the loading boundary. Its fixed
+  // glass shell and hub have collision; the three powered leaves are animated
+  // only when approached. The parallel travellable aisle stays 1.65 m wide.
+  {
+    const [mid,t]=BPst(1097,286),s=mid-.72;
+    const glass={tex:'glass',color:0x8acacc},steel={color:0xbcb8aa,gloss:.7};
+    const deco={solid:false};
+    K.withSharedShell('station',()=>{
+      lcyl(s,t,YB1,.07,2.61,steel);
+      for(const [y,r,h,mat] of [[.025,1.49,.01,0x575655],[2.53,1.46,.05,0x2d3030],
+          [2.58,1.5,.19,steel],[2.77,1.45,.07,0x6b675b],[2.84,1.4,.13,0x393737]])
+        lcyl(s,t,YB1+y,r,h,mat,{solid:false,seg:40});
+      for(const side of [-1,1]){
+        const edge=a=>[s+side*1.44*Math.cos(a),t+1.44*Math.sin(a)];
+        for(let i=0;i<8;i++){
+          const a=edge((i-4)*.144),b=edge((i-3)*.144);
+          lwall(...a,...b,YB1+.06,YB1+2.53,{thick:.018,mat:glass});
+          for(const h of [.03,.99,2.46])lwall(...a,...b,YB1+h,YB1+h+.06,{thick:.046,mat:steel,solid:false});
+        }
+        for(const pos of [-.576,0,.576])lcyl(...edge(pos),YB1+.05,.038,2.49,steel,deco);
+      }
+      lbox(mid-2.31,t,.29,.14,YB1,2.6,steel);
+      lbox(mid+2.32,t,.16,.14,YB1,2.6,steel);
+      lbox(mid+1.52,t,1.72,.17,YB1+2.48,.15,steel,deco);
+      lbox(mid,t,4.94,.32,YB1+2.97,1.18,0xd8c6ac,deco);
+      // The tiled return beside CASETiFY formerly showed an unfinished plane.
+      const [left,far]=BPst(1078,345);
+      for(let bay=0;bay<5;bay++){
+        const center=far+(bay+.5)*1.54;
+        lbox(left+.083,center,.036,1.515,YB1+.11,3.82,'ccSweetBrick',deco);
+        lbox(left+.119,center,.04,1.525,YB1+.04,.13,0x493a31,deco);
+        lbox(left+.145,center,.05,1.532,YB1+3.42,.076,0x96764e,deco);
+        if(bay===1||bay===3){
+          lbox(left+.18,center,.1,.28,YB1+1.32,.91,0x796549,deco);
+          lbox(left+.24,center,.11,.19,YB1+1.4,.75,{tex:'emit',color:0xffe7bc},deco);
+        }
+      }
+      const lamp={tex:'emit',color:0xfff8ec};
+      for(let row=0;row<4;row++)for(const offset of [-1.77,1.77])
+        lcyl(mid+offset,far+.95+row*1.92,YB1+4.094,.085,.044,lamp,deco);
+      lbox(mid,(far+t)/2,4.94,t-far,YB1+4.14,.08,0xf4ebdb,deco);
+      lbox(mid,far,4.94,.13,YB1+4.12,1.57,'ccSweetBrick',deco);
+      lbox(mid,far-.08,4.94,.065,YB1+4.12,.06,0x8e7254,deco);
+      lbox(mid,t+1.3,4.94,2.6,YB1+4.14,.08,0xe9dfcc,deco);
+      lbox(mid,t-.19,4.94,.07,YB1+3.01,.055,0x9d8352,deco);
+      lsign('↑   지하철  3·7·9호선   │   엔터식스',mid,t-.22,YB1+3.45,4.76,.57,'W',
+        {bg:null,fg:'#242321',pxPerM:146});
+      lsign('스위트 파크',mid,t+.22,YB1+3.45,4.62,.46,'E',{bg:null,fg:'#322921',pxPerM:136});
+      lsign('↑',mid+1.54,t-.11,YB1+2.55,.19,.17,'W',{bg:'#184c40',fg:'#fff',pxPerM:178});
+    });
+    K.detail({floor:'B1',name:'시코르 옆 회전문',sharedWith:'station',poly:RECT(s-1.55,t-1.55,s+1.55,t+1.55),y0:YB1,y1:YB1+3},()=>{
+      const T=K.THREE,[x,z]=P(s,t),geometry=new T.BoxGeometry();
+      // Two instanced draws for all moving hardware and glass panels.
+      const rotor=new T.Group(),matrix=new T.Matrix4(),local=new T.Matrix4();
+      rotor.position.set(x,YB1,z);
+      rotor.rotation.y=R;
+      function blades(parts,material){
+        const mesh=new T.InstancedMesh(geometry,material,3*parts.length);
+        mesh.userData.dynamic=true;
+        let slot=0;
+        for(let i=0;i<3;i++)for(const [w,h,d,x,y] of parts){
+          local.makeScale(w,h,d).setPosition(x,y,0);
+          mesh.setMatrixAt(slot++,matrix.makeRotationY(i*2*PI/3).multiply(local));
+        }
+        rotor.add(mesh);
+      }
+      blades([[1.31,2.4,.018,.715,1.28]],new T.MeshPhongMaterial({color:0x97d7da,transparent:true,opacity:.23,depthWrite:false}));
+      blades([[1.32,.075,.035,.72,.11],[1.32,.05,.035,.72,2.47],[1.24,.04,.09,.72,1.02],[.038,2.41,.037,1.37,1.28]],
+        new T.MeshPhongMaterial({color:0xab9b7e,shininess:44}));
+      K.addMesh(rotor);
+      K.onFrame((dt,_,p)=>{
+        if(Math.abs(p.y-YB1)<2&&(p.x-x)**2+(p.z-z)**2<30)rotor.rotation.y+=dt*.82;
+      });
+    });
+  }
   // Sweet Park cars connect B1 with the existing department-store 1F landing.
   // Upper-floor destinations are not fabricated across the retained shared wall.
   const remoteP=(u,v)=>[-107.07+62.61*u/67+30.43*v/84.7-.32*u*v/(67*84.7),-24.31-23.77*u/67+79.03*v/84.7+.13*u*v/(67*84.7)];
@@ -2427,6 +2678,7 @@ function buildPlace(K,facadeGround=relief) {
     const r=K.rand(12120),shoppers=[];let placed=0;
     for(let tries=0;tries<16000&&placed<175;tries++){
       const px=1040+r()*735,py=275+r()*610;
+      if(px>=1078&&px<=1116&&py<327)continue; // moving drum and level bypass
       if(B1_CELLS.some(c=>px>c.rect_display[0]-4&&px<c.rect_display[2]+4&&py>c.rect_display[1]-6&&py<c.rect_display[3]+6))continue;
       const [s,t]=BPst(px,py);
       if(fiveBays.some(([s0,t0,,t1])=>s>s0-1.6&&s<s0+.25&&t>t0-.35&&t<t1+.35))continue;
@@ -3415,11 +3667,6 @@ function buildPlace(K,facadeGround=relief) {
   });
   officialShop('디지털기프트샵',104,8.7,109,11.7,'E','store');
   // Unit28 retains the detailed photographed 팥붕슈붕 kiosk, repositioned above to s113,t16.
-  // Unmapped east-side plan cells remain plain. Official HTML supplies no36–42 name mapping.
-  for(const [id,ss]of [[36,143],[37,149]]){
-    lbox(ss,28,4,6,0,.9,0xcfc8ba,{top:0xece5da});
-    lsign(id+'번 매장',ss,24.9,2.6,3.2,.45,'W',{bg:'#403c35',fg:'#f5f0e5'});
-  }
   planGate('센트럴시티 출입구',-18.2,19.5,'N',4);
   //3/4arewayfindingpassagesbracketingofficial20/21; externaldoorworldpositionsremainunverified.
   planGate('센트럴시티 3게이트 방면',-17.8,25,'N',3);
@@ -3689,7 +3936,7 @@ function buildPlace(K,facadeGround=relief) {
       }
     }
   });
-  const crossings=[[22.1,26.5]];
+  const crossings=[[-15.87,-13.14],[22.1,26.5]];
   for(let i=0;i<famVoidST.length;i++){
     const a=famVoidST[i],b=famVoidST[(i+1)%famVoidST.length];
     if(a[0]!==b[0]){rail(...a,...b,Y2);continue;}
@@ -3728,17 +3975,14 @@ function buildPlace(K,facadeGround=relief) {
     }
   }
   buildHonamGateCoffee(K,P,R);
-  // Facing Gate 1, the left pier is coursed stone with a House arrow. The
-  // right brick pier retains the gate number (https://bigbread.tistory.com/90).
-  // The cellar entrance faces Starbucks (https://creator61389.tistory.com/50).
-  // Fit it on the existing return before shop 42, leaving that frontage clear.
-  const gateWine=wineDoor(lbox,lsign,P,168.6,28,0,R+PI/2+.28,'HOUSE OF SHINSEGAE');
+  const gateWine=honamPassages(K,{P,R,RECT,lbox,lwall,lcyl,lsign,lzone,entryTube,rail,hole,
+    wineDoor,houseLevel:HOS_Y1,upper:Y2,lower:familleY,ceiling:C1,top:C2,lightBay});
   for(let i=0;i<6;i++){
     lbox(170.2,26.65,.14,1.58,.01+i*.56,.553,0xd2c3b3,{solid:false});
     lbox(170.82,25.85,1.36,.045,.01+i*.56,.553,0xd2c3b3,{solid:false});
   }
-  lsign('←',170.12,26.16,2.06,.27,.18,'N',{bg:null,fg:'#362f2a',pxPerM:180});
-  lsign(['HOUSE OF SHINSEGAE','하우스 오브 신세계'],170.12,26.65,1.88,1.29,.19,'N',{bg:null,fg:'#362f2a',pxPerM:240});
+  lsign(['1 GATE','파미에스테이션'],170.12,26.65,1.88,1.2,.36,'N',{bg:null,fg:'#362f2a',pxPerM:190});
+
   // The boarding concourse stays level all the way to Gate 1. Recess the
   // retail floor, keeping the roof and upper walkways at their old levels.
   const landingFinish={tex:'tile',color:0xd6c9b4,gloss:.3};
@@ -3787,7 +4031,7 @@ function buildPlace(K,facadeGround=relief) {
   for(const [lo,hi] of [...slots,[38.2,38.2]]){
     if(lo>lastT){
       lwall(landingS,lastT,landingS,lo,familleY,0,{mat:landingFinish,thick:.06});
-      if(lo<=rightT){
+      if(lo<rightT){
         for(let t=lastT+.1;t<lo;t+=1.35)lbox(landingS,t,.05,.05,0,1,0x45372f,{solid:false});
         for(const h of [.12,.98])entryTube([landingS,lastT,h],[landingS,lo,h],.055,0x493b33);
       }
@@ -3813,8 +4057,7 @@ function buildPlace(K,facadeGround=relief) {
     sub:'갓덴스시 · 와필레 · 하우스 오브 신세계 방면',y0:familleY,y1:4.6,priority:9});
   for(const [s,t,ds,dt] of [[175,28.625,.16,13.41],[182.25,35.25,14.5,.16],[189.5,37.2,.16,4.06]])
     lbox(s,t,ds,dt,familleY+.033,.006,0x9b8257,{solid:false});
-  // The return screens the drop-off shops from the lower gallery. Keep
-  // the cellar door at the other end of the screen accessible from the hall.
+  // Continue the wine passage wall along the lower gallery.
   lwall(171.35,27.3,172.38,27.3,0,4.3,{mat:'ccFamBuffBrick',thick:.16});
   lwall(172.38,27.3,172.38,37.81,familleY,C1,{mat:'ccFamBuffBrick',thick:.16});
   lbox(175,37.79,5.24,.11,familleY,3.81-familleY,'ccFamBuffBrick',{solid:false});
@@ -3852,8 +4095,6 @@ function buildPlace(K,facadeGround=relief) {
     });
     galleryLights(K,lights);
   });
-  // Officialterminaldrop-offside36..42:unknownnamesstaynumbered, no guessedbrandbinding.
-  for(const [id,a,b]of [[38,153,156],[39,156,159],[40,159,161.5],[41,161.5,164],[42,164,167.5]])officialShop(id+'번 매장',a,29,b,38,'W','store');
   planGate('7호선 3번 출구 방면',203,-54,'S',4);
   lzone(197,-56.5,204,-51.5,{name:'파미에스테이션 출구 연결',floor:'1F',sub:'7호선 3번 출구 방면',y0:familleY,y1:4.7,priority:8});
   lzone(149,13,172,24,{name:'센트럴시티 ↔ 파미에스테이션',floor:'1F',sub:'파미에 1·2게이트 · 호남선',y0:familleY,y1:4.7,priority:6});
@@ -3957,11 +4198,11 @@ function buildPlace(K,facadeGround=relief) {
         if(ss>190&&Math.abs(tt+68.4)<1.1)continue; // keep the doorway clear of the decorative pier
         lbox(ss,tt,.42,.5,familleY,4.3-familleY,'ccFamBuffBrick');lbox(ss,tt,.65,.7,4.3,.22,0xe6dcc8,{solid:false});
         // The ribs rise above the 2F floor, so they stay inside the 2F void (s 187.8..191.1): at the pier
-        // lines they arched over the 2F walkways. None over the 2F crossing (t 22.1..26.5) or past the
+        // lines they arched over the 2F walkways. None over either 2F crossing or past the
         // void end (t 34), which the last two bays would reach.
         // Planes 0.6 m inside the void edge, so the feet clear the 2F glass railing on that edge.
         const rs=ss<190?188.4:190.5;
-        if(tt>24)continue;
+        if(tt>24||crossings.some(([a,b])=>tt+3.3>a && tt-3.3<b))continue;
         for(let j=0;j<12;j++){const a=j*PI/12,b=(j+1)*PI/12;beam([rs,tt+3.2*Math.cos(a),5.4+1.6*Math.sin(a)],[rs,tt+3.2*Math.cos(b),5.4+1.6*Math.sin(b)],.15,0xe9dec8);}
       }
       lightBay(189.45,tt,4.12,6.63,C2,3,4);
@@ -3974,12 +4215,24 @@ function buildPlace(K,facadeGround=relief) {
       groundDetail(name+' 집기',RECT(s0,t0,s1,t1),()=>{
         const ss=(s0+s1)/2,tt=(t0+t1)/2;
         // Every known unit gets stock/menus/tableware in its own cell, never an inferred neighboring tenant.
-        if(name.includes('이마트')||name==='JAJU'){
+        if(name.includes('이마트')){
           // Backboards, upright standards, plinth and actual shelf boards anchor the stock.
           lbox(s0+.65,tt,.42,Math.max(1,t1-t0-1),0,2.25,0xbba98c);
           for(const yy of [.38,.98,1.58]){
             lbox(s0+.98,tt,.62,Math.max(1,t1-t0-1),yy,.055,0xe3d6bb,{solid:false});
-            for(let n=0;n<6;n++)lbox(s0+1.0,t0+.6+n*(t1-t0-1.2)/6,.22,.22,yy+.055,.20,[0xcda66b,0x8ca99d,0xd3c4b1,0x9f7776][n%4],{solid:false});
+            const n=Math.floor((t1-t0-1.34)/.18);
+            for(let i=0;i<n;i++){
+              const t=tt+(i-(n-1)/2)*.18,paint=[0xb14735,0x729475,0xdd903b,0x428592][Math.floor(i/4)%4];
+              const can=(h,r,d,m)=>lcyl(s0+1.14,t,yy+h,r,d,m,{seg:8,solid:false});
+              if(yy<1){
+                can(.055,.063,.22,paint);can(.274,.06,.013,0xbac0c5);
+                can(.103,.065,.069,0xebe9d8);
+              }else{
+                lbox(s0+1.08,t,.22,.144,yy+.055,.304,paint,{solid:false});
+                lbox(s0+1.192,t,.009,.12,yy+.157,.08,0xeee5cf,{solid:false});
+              }
+              if(i%4===1)lbox(s0+1.296,t,.016,.132,yy,.05,0xffdb87,{solid:false});
+            }
           }
           for(const t of [t0+.55,t1-.55])lbox(s0+1,t,.64,.055,0,2.25,0x9b8868,{solid:false});
           lbox(ss,tt,1.8,Math.max(.8,t1-t0-2),0,.84,0xd4c3a4,{top:0xe9dfcb});
@@ -4378,7 +4631,8 @@ function buildPlace(K,facadeGround=relief) {
     lsign(['SHINSEGAE | 스위트 파크','신세계 마켓 (식품관)'],108.34,28.70,-.66,3.2,.55,'S',{bg:null,fg:'#3a3c3c',bold:false,pxPerM:130});
     lsign('✿',108.35,26.95,-.64,.32,.38,'S',{bg:null,fg:'#9d3542',pxPerM:140});
     lfloorText('B1',108.8,28.2,YB1+.025,.8,.6,'N',{fg:'#42413d'});
-    lsign(['호남선 터미널 (신세계센트럴시티) ↗','파미에스테이션 FAMILLE STATION'],108.1,30.15,YB1+2.15,3.5,.62,'W',{bg:'#eee9dc',fg:'#3d3e39',bold:false});
+    lsign('↑  호남선 터미널   ·   파미에스테이션',108.06,28.52,-.86,3.38,.37,'N',
+      {bg:null,fg:'#3d3e39',pxPerM:140});
 
     // Photographed tenant islands: all dimensions are perspective fits; the
     // anchors, orientation and walking gaps follow the approved user poses.
@@ -4473,9 +4727,12 @@ function buildPlace(K,facadeGround=relief) {
   // The west strip under the bus noses has no 1F slab; close its B1 soffit too.
   K.hpoly(0xeee6d6,[T(3),T(4),T(5),T(6),T(7),P(149.6,.6),P(149,6),P(-10,6),P(-10,.3)],-.3,false);
   // Both B1 regions have enclosed soffits; the House retains its stacked void.
-  const planCeilingHoles=H.f1.filter(h=>h.some(q=>K.pointInPoly(...q,b1PlanOutline)));
-  K.withSharedShell('shinsegae',()=>K.hpoly(0xf0e5d3,b1PlanOutline,-.31,false,planCeilingHoles));
-  K.phys.addCeiling(b1PlanOutline,-.31,{holes:planCeilingHoles});
+  // The well ends past the outline, so trace a notch instead of giving
+  // Earcut a hole outside its polygon. This also uncaps the descending view.
+  const planCeiling=[...b1PlanOutline.slice(0,6),jambs[1],honamWellR20[3],honamWellR20[0],jambs[0],...b1PlanOutline.slice(6)];
+  const planCeilingHoles=H.f1.filter(h=>h!==honamWellR20&&h.some(q=>K.pointInPoly(...q,planCeiling)));
+  K.withSharedShell('shinsegae',()=>K.hpoly(0xf0e5d3,planCeiling,-.31,false,planCeilingHoles));
+  K.phys.addCeiling(planCeiling,-.31,{holes:planCeilingHoles});
   // The escalator well crosses the edge of the guide's footprint. An
   // interior-only triangulation hole leaves a diagonal across the landing.
   // Split at the plan seam and clip each convex half in the court's axes.
@@ -5798,8 +6055,7 @@ function hallR20(K) {
       const brandHex = parseInt(col[0].slice(1), 16), darkBrand = (col[0] === '#ffffff' || col[0] === '#f4efe6' || col[0] === '#f2ece0') ? 0x3a3330 : brandHex;
       // counter: brand-coloured front, light top, register + (cafe) pastry case / (food) pickup shelf
       boxAt(um, vAt(0.05), len - 1.6, 0.7, y, 1.05, darkBrand, { top: kind === 'cafe' ? 0x2a2522 : 0xe9e4da });
-      { const p = ip(u0 + 1.3, vAt(0.05)); lbox(p[0], p[1], 0.36, 0.36, y + 1.05, 0.3, 0x1b1b1b, { solid: false }); }
-      if (kind === 'cafe' && len > 4) { boxAt(um + len * 0.15, vAt(0.05), Math.min(2.4, len * 0.3), 0.6, y + 1.05, 0.5, 'glass', { solid: false }); for (let q = 0; q < 4; q++) boxAt(um + len * 0.15 - 0.75 + q * 0.5, vAt(0.05), 0.3, 0.3, y + 1.1, 0.12, [0xd9a35b, 0xf2e3c6, 0x8a4b2a, 0xe7a0b0][q], { solid: false }); }
+      counterDetails(boxAt,ip,lcyl,y,um,len,vAt(.05),dv,kind);
       // back kitchen line (stainless) with hood for food, espresso machines for cafes
       if (dep > 3.5) {
         boxAt(um, b + dv * 0.45, len - 0.8, 0.6, y, 0.95, 0xb8bcc0, { top: 0xd0d4d8 });
@@ -5839,17 +6095,14 @@ function hallR20(K) {
         if (Math.abs(v - f) < 1.1) continue;
         boxAt(u,v,.8,.8,y+.70,.055,pal.top);
         for(const du of [-.29,.29])for(const dv3 of [-.29,.29])boxAt(u+du,v+dv3,.045,.045,y,.70,pal.leg,{solid:false});
-        for(const du of [-.21,.21]){
-          const pp=ip(u+du,v);lcyl(pp[0],pp[1],y+.758,.13,.018,0xece8df,{solid:false,seg:12});
-          const cp=ip(u+du,v+.22);lcyl(cp[0],cp[1],y+.758,.045,.10,0xd6d3c9,{solid:false,seg:8});
-          boxAt(u+du+.14,v,.018,.26,y+.763,.009,0xc6b79b,{solid:false});
-        }
+        tableDetails(boxAt,ip,lcyl,y,u,v,kind,name,i+2*j);
         for (const du of [-0.62, 0.62]) { boxAt(u + du, v, 0.42, 0.42, y, 0.45, pal.chair, { solid: false }); boxAt(u + du * 1.3, v, 0.08, 0.42, y + 0.45, 0.42, pal.chair, { solid: false }); }
         if (dep > 4 && R2() < 0.6) { const pp = ip(u, v); lbox(pp[0], pp[1], 0.3, 0.3, y + 2.15, 0.18, 'emit', { color: 0xffd9a0, solid: false }); }
         if (R2() < 0.45) { const p = ip(u + 0.62, v); lperson(p[0], p[1], y, { sit: true, rotY: R + (axis === 's' ? 0 : PI / 2) }); }
       }
     } else if (kind === 'store' || kind === 'flower' || kind === 'beauty') {
       boxAt(um, vAt(0), len - 1.2, 0.5, y, 1.9, kind === 'beauty' ? 0xf0e6e0 : 0xd9d2c4);
+      if(kind!=='flower')stockShelves(boxAt,y,um,len-1.2,vAt(0),dv,kind==='beauty');
       if (kind === 'flower') for (let i = 0; i < Math.floor(len / 0.7); i++) {
         const p = ip(u0 + 0.5 + i * 0.7, f - dv * 0.6),q=P(...p);
         lcyl(p[0],p[1],y,.18,.35,0x7d7a73,{solid:false});
@@ -6380,7 +6633,16 @@ function wineDoor(box,sign,point,s,t,y,yaw,title) {
   sign(title,s-.134,t,y+2.72,1.53,.2,'N',{bg:null,fg:'#ffebc9',pxPerM:200});
   // Centre the arrival in the aisle between the wine island and return wall.
   const [x,z]=point(s-1.22,t);
-  return {x,y,z,yaw};
+  const [ax,az]=point(s-.65,t),nx=(ax-x)/.57,nz=(az-z)/.57;
+  function crossed(x0,z0,player){
+    if(Math.abs(player.y-y)>.22) return false;
+    const before=(x0-ax)*nx+(z0-az)*nz;
+    const after=(player.x-ax)*nx+(player.z-az)*nz;
+    if(before>=0 || after<0) return false;
+    const f=before/(before-after);
+    return Math.abs((x0-ax+(player.x-x0)*f)*nz-(z0-az+(player.z-z0)*f)*nx)<.72;
+  }
+  return {x,y,z,yaw,crossed};
 }
 
 const hosLobbyBounds=[6.1,6.7,17,17.2];
