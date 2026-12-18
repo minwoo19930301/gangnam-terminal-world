@@ -23,13 +23,22 @@ async function state() {
 async function walk(key, reached) {
   await page.keyboard.down(key);
   try {
-    for (let start=Date.now(); Date.now()-start<10000;) {
+    // SwiftShader can take more than ten seconds to render the second
+    // aisle. Test for a blocked player independently of render throughput.
+    // shinsegae-market-walk-perf.mjs measures real-time walking speed.
+    let last=await state(), moved=Date.now();
+    for (let start=moved; Date.now()-start<30000;) {
       await page.waitForTimeout(85);
       const position=await state();
       assert.equal(position.area,'in:shinsegae');
       assert.equal(position.shop,'신세계 마켓');
       assert.ok(Math.abs(position.y+6)<.05,'sales floor must remain level');
       if (reached(position)) return position;
+      if(Math.hypot(position.x-last.x,position.z-last.z)>.04){
+        last=position;
+        moved=Date.now();
+      }
+      assert.ok(Date.now()-moved<5000,'stalled in market at '+[position.x,position.z]);
     }
     throw Error('could not walk across the market floor');
   } finally {

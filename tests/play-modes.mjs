@@ -7,9 +7,9 @@ const server = await serve(0);
 let browser;
 try {
   browser = await chromium.launch({channel:'chromium',args:['--use-angle=metal','--ignore-gpu-blocklist','--enable-gpu']});
-  const page = await browser.newPage({viewport:{width:1100,height:690}});
+  const page = await browser.newPage({viewport:{width:1100,height:690},reducedMotion:'no-preference'});
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => { errors.push(e.message); console.error(e); });
   const root = 'http://127.0.0.1:' + server.address().port + '/?fixedres&peds=1&traffic=0';
   const route = '#/street?p=-22.6,0.1,-97.4,108';
   const menu = page.locator('#settings');
@@ -62,11 +62,42 @@ try {
   await shot('pursuit');
   await down.waitFor();
   assert.equal(await page.evaluate(()=>__world.character.response.health),0);
+  await page.waitForFunction(()=>Math.abs(__world.character.avatar.group.rotation.z)>.55);
+  await shot('fall');
   await page.waitForFunction(()=>Math.abs(__world.character.avatar.group.rotation.z)>1.5);
   await page.waitForFunction(()=>Number(document.getElementById('down-screen').style.getPropertyValue('--title'))>.99);
   assert.equal(await page.locator('#down-fade').evaluate(el=>Number(el.style.opacity)),0);
+  await page.waitForFunction(()=>Number(document.getElementById('down-screen').style.getPropertyValue('--meta'))>.99);
+  assert.match(await down.locator('small').textContent(),/.+ · \d\d:\d\d/);
+  const pose = () => page.evaluate(()=>{
+    const {camera,character:{avatar}}=__world;
+    const b=avatar.rig.bones;
+    const hip=camera.position.clone().setFromMatrixPosition(b.hips.matrixWorld).project(camera);
+    const {player,relief}=__world;
+    const hipFloor=player.y+relief(player.x,player.z);
+    const hands = [b.handL,b.handR].map(h=>h.matrixWorld.elements[13]-hipFloor);
+    return {hands,knee:b.shinR.rotation.x,hip:hip.toArray(),camera:camera.position.toArray()};
+  });
+  const resting = await pose();
+  assert.ok(resting.knee>.45);
+  assert.ok(resting.hands.every(y=>y>-.03 && y<.27),'hands rest near the pavement');
+  assert.ok(resting.hip.every(n=>Math.abs(n)<1),'fallen player remains in frame');
   await shot('down');
+  await press('Escape');
+  await menu.waitFor();
+  const paused = await pose();
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.deepEqual(await pose(),paused);
+  await menu.locator('.resume').click();
+  await menu.waitFor({state:'hidden'});
+  await page.waitForFunction(y=>__world.camera.position.y>y,paused.camera[1]);
+  if (process.argv.includes('--shots')) {
+    await page.setViewportSize({width:390,height:844});
+    await shot('wasted-mobile');
+    await page.setViewportSize({width:1100,height:690});
+  }
   await page.waitForFunction(()=>Number(document.getElementById('down-fade').style.opacity)>.15);
+  await shot('wasted-fade');
   await down.waitFor({state:'hidden'});
   assert.deepEqual(await page.evaluate(()=>{
     const {player,character:{response,arcade,avatar}}=__world;

@@ -975,6 +975,121 @@ function buildHall(K,upperKit) {
       });
     }
   });
+  // Register the stock before the hall trim. retailKit supplies the floor drop.
+  // All copies of one model share a batch, visible from the open shop side only.
+  const agraTables=[[.32,12.2],[.7,15.7],[2.6,15.7]];
+  const tabletop=(name,shape,places)=>displayGoods(K,{
+    name,shape,angle:R-PI/2,ground:relief(...P(15,4)),positions:places.map(xyz)
+  });
+  const mugs=[],glasses=[];
+  for(const side of [-1,1])for(const v of [-.28,-.09,.1,.29]){
+    mugs.push([1.5+side*.48,7.2+v,.85]);
+    glasses.push([1.5+side*.14,7.2+v,1]);
+  }
+  tabletop('자주 · 도자기 머그','mug',mugs);
+  tabletop('자주 · 내열 유리잔','milkglass',glasses);
+  tabletop('아그라 · 버터 치킨 커리','curry',agraTables.map(([u,v])=>[u+.15,v+.015,.79]));
+  tabletop('아그라 · 갈릭 난','naan',agraTables.map(([u,v])=>[u-.125,v,.79]));
+
+  const shopTrim=(name,v0,v1,draw)=>K.detail({
+    name,floor:'1F',poly:rect(-1,v0,4,v1),y0:0,y1:3.5,visualOnly:true,
+    visibleFrom:(x,y,z)=>y>-.45 && y<3.55
+  },draw);
+  shopTrim('자주 · 생활용품 진열대',3.8,10.7,()=>{
+    const linen=[0x98a998,0xeee3cc,0xd69a79,0xb4c3c6], oak=0xb88c62;
+    const towels=(u,v,y,n)=>{
+      for(let i=0;i<3;i++){
+        const cloth=linen[(i+n)%4],x=u+(i%2)*.012,top=y+i*.064;
+        B(x,v,top,.33,.28,.061,cloth);
+        B(x+.163,v,top+.014,.012,.28,.008,cream);
+        B(x,v,top,.337,.053,.063,0xfaf4e8);
+      }
+    };
+    for(const v of [5,9.4]){
+      for(const u of [3.68,3.92])B(u,v,0,.04,.07,1.4,0xa9aaa4);
+      B(3.8,v,.12,.2,.033,1.24,'glass');
+      B(3.8,v,1.36,.28,.07,.04,0x77766e);
+    }
+    for(const[u,v,r]of [[1.5,7.2,.9],[.54,5.3,.56],[.54,9.7,.56]]){
+      cyl(u,v,0,r*.76,.08,oak);cyl(u,v,.08,r*.41,.67,0xd8ccb1);
+      cyl(u,v,.75,r,.08,oak);cyl(u,v,.83,r,.02,0xf7f0df);
+      if(u===1.5){
+        // A pair of boxed gift sets on either side of the sample cups.
+        for(const d of [-.64,.64]){
+          B(u,v+d,.85,.39,.21,.134,linen[d>0?0:2]);
+          B(u,v+d,.984,.4,.217,.022,cream);
+          B(u,v+d,.85,.406,.054,.16,oak);
+        }
+        B(u,v,.85,.52,.88,.15,oak);
+        B(u+.69,v,.85,.065,.28,.12,cream);
+        sign('JAJU',u+.727,v,.91,.22,.062,'u',{fg:'#322d26',pxPerM:260});
+      }else for(const d of [-.18,.18])towels(u,v+d,.85,d>0?0:2);
+    }
+    // A continuous timber display wall with individually banded linens and boxed stock.
+    B(-.8,7.2,0,.2,6.3,2.47,oak);
+    for(let k=0;k<=6;k++)B(-.47,4.08+1.04*k,0,.53,.043,2.48,oak);
+    for(const y of [.14,.7,1.26,1.82,2.42]){
+      B(-.47,7.2,y,.57,6.3,.045,cream);
+      if(y>.14)B(-.22,7.2,y-.012,.035,6.22,.012,{tex:'emit',color:0xffefc9});
+    }
+    for(let k=0;k<6;k++){
+      const v=4.6+1.04*k;
+      for(const y of [.185,.745,1.305,1.865]){
+        if((k%2===0)===(y<1)){
+          for(const d of [-.205,.205])towels(-.4,v+d,y,k);
+        }else for(let i=0;i<3;i++){
+          const h=.22+(i%2)*.085, z=v+(i-1)*.285;
+          B(-.4,z,y,.33,.25,h,linen[(i+k)%4]);
+          B(-.4,z,y+h,.34,.257,.032,cream);
+          B(-.231,z,y+.08,.012,.116,.078,0xf8f5ec);
+          B(-.223,z,y+.113,.005,.069,.012,iron);
+        }
+      }
+    }
+  });
+  shopTrim('아그라 · 다이닝 룸',10.7,17.6,()=>{
+    const walnut=0x543629,velvet=0x804437;
+    B(-.815,14.2,0,.1,6.3,1.1,walnut);
+    B(-.745,14.2,1.06,.09,6.3,.042,brass);
+    for(let v=11.1;v<17.36;v+=.155)B(-.753,v,.05,.043,.052,.98,0x704735);
+    for(const v of [12.2,14.2,16.2]){
+      B(-.81,v,1.28,.11,1.34,1.52,walnut);
+      B(-.743,v,1.36,.03,1.19,1.36,0x244341);
+      for(const d of [-.32,0,.32]){
+        B(-.71,v+d,1.48,.032,.021,.79,brass);
+        for(const side of [-1,1])for(let k=0;k<4;k++)
+          beam([-.71,v+d,1.65+.16*k],[-.71,v+d+.145*side,1.85+.16*k],.03,brass);
+      }
+    }
+    for(const [u,v] of agraTables){
+      cyl(u,v,0,.25,.055,iron);cyl(u,v,.055,.075,.645,iron);
+      B(u,v,.70,.78,.78,.073,walnut);
+      B(u,v,.773,.78,.78,.007,brass);
+      B(u,v,.78,.78,.78,.01,0x48291e);
+      for(const side of [-1,1]){
+        const z=v+side*.62;
+        B(u,z,.43,.43,.44,.087,velvet);
+        B(u,z+side*.19,.50,.43,.06,.49,velvet);
+        B(u,z+side*.19,.99,.43,.063,.018,walnut);
+        B(u,z+side*.19,.95,.433,.063,.01,brass);
+        B(u,z,.517,.425,.30,.018,0x9c523e);
+        for(const edge of [-.206,.206])B(u+edge,z+side*.19,.51,.025,.07,.47,walnut);
+        for(const a of [-.16,.16])for(const d of [-.16,.16])B(u+a,z+d,0,.035,.035,.43,walnut);
+        B(u,v+side*.262,.79,.51,.224,.006,0xcdab80);
+        cyl(u,v+side*.262,.796,.094,.015,cream);
+        cyl(u,v+side*.262,.811,.078,.002,0xe4d1b4);
+        cyl(u+.19,v+side*.295,.796,.035,.10,brass);
+        cyl(u+.19,v+side*.295,.896,.03,.002,0x584630);
+        B(u-.17,v+side*.262,.796,.071,.169,.013,0xf7edda);
+        B(u-.17,v+side*.278,.809,.011,.116,.006,0xc8b89f);
+        dome(u-.17,v+side*.211,.813,.018,.005,.026,0xc8b89f);
+      }
+      cyl(u,v,2.39,.009,high(5)-2.39,iron);
+      cyl(u,v,2.34,.062,.05,brass);
+      dome(u,v,2.22,.14,.17,.14,{tex:'emit',color:0xffc979});
+      cyl(u,v,2.05,.069,.044,brass);
+    }
+  });
   K.detail({name:'파미에 벽돌 홀 · 유리 천창 갤러리',floor:'1F',y0:0,y1:11,poly:[P(4,0),P(70.56,0),P(70.56,11.5),P(22,11.5),P(22,20),P(4,20)]},()=>{
     upper(()=>{fan(4.2,7.2,5.5,'u');fan(4.2,14.2,5.5,'u');});
     // Lower fascia and transom follow the brick bays; unnamed units receive no invented brand.
@@ -1011,13 +1126,6 @@ function buildHall(K,upperKit) {
       for(const y of [.05,.35,2.3])B(3.8,v,y,1.05,.10,.055,0xf2eee5);
     }
     B(5.0,av-2.4,0,.38,.38,.16,iron);B(5.0,av-2.4,.15,.16,.16,1.0,iron);sign('메뉴 · 대기 등록',5.05,av-2.4,1.3,.5,.38,'u',{bg:'#293e63',fg:'#d7eaff'});
-    // JAJU entrance security gates and round homeware display tables.
-    for(const v of [5.0,9.4]){B(3.8,v,0,.30,.15,1.4,0xa9aaa4);B(3.8,v,.15,.16,.07,1.1,'glass');}
-    for(const[u,v,r]of [[1.5,7.2,.9],[0,5.5,.65],[0,8.8,.65]]){
-      cyl(u,v,0,r,.12,0xe4dfcf);cyl(u,v,.12,.12,.65,0x8f8a7c);cyl(u,v,.77,r,.08,0xece6d7);
-      for(let n=0;n<8;n++){const a=n*PI/4;cyl(u+Math.cos(a)*r*.6,v+Math.sin(a)*r*.6,.86,.10,.18,[0xebdfc8,0xa7ac9d,0xddd5c6][n%3]);}
-    }
-    for(let v=4.4;v<10;v+=1){B(-.65,v,.15,.4,.75,2.3,0xdfd7c8);for(const y of [.6,1.2,1.8]){B(-.4,v,y,.55,.8,.055,0xf0e9d9);for(let j=0;j<4;j++)B(-.35,v-.27+j*.18,y+.06,.18,.12,.22,[0xb5a68c,0xc4d0c3,0xd8cfbf][j%3]);}}
     // Dining set ported from r19: table, four legs, seats, crockery and a menu card.
     const dining=(u,v)=>{
       B(u,v,.72,.78,.78,.06,{color:0xe4d3b3,gloss:.3});
@@ -1025,7 +1133,6 @@ function buildHall(K,upperKit) {
       for(const d of [-.64,.64]){B(u,v+d,.43,.44,.44,.08,0x6b5845);B(u,v+d+Math.sign(d)*.2,.5,.44,.06,.42,0x6b5845);for(const a of [-.16,.16])for(const b of [-.16,.16])B(u+a,v+d+b,0,.035,.035,.43,iron);cyl(u,v+Math.sign(d)*.22,.79,.13,.018,0xf2e8d7);cyl(u+.2,v+Math.sign(d)*.22,.79,.045,.12,0xe8dfc9);}
       B(u,v,.79,.04,.22,.22,0x2b3338);
     };
-    dining(.7,12.2);dining(.7,15.7);dining(2.6,15.7);
     // Restaurant bays face the walk from JAJU to the Honam turn.
     for (const u of [38.2,44.7,57.7]) {
       dining(u-1.15,9.15);

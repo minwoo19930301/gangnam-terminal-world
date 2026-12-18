@@ -19,6 +19,9 @@ export const JUNCTIONS = [
     note: 'GOTO south wall opening near x=120 → corridor south → 경부선 터미널 B1 (다이소 강남고속터미널점 B1 is here).' },
   { id: 'J_GB_ST_WEST', a: 'gyeongbu', b: 'station', y: LEVELS.B1, pa: [34.96, 22.49], pb: [31.22, 23.91], width: 8, owner: 'none',
     note: '경부선 B1 서문(경부 W(0,88), v 84..92) ↔ 3호선 ENTER6 대합실 전실. 양쪽 바닥 -6, 평탄. pa = 경부 W(1.5,88), pb = W(-2.5,88): 문은 문턱 0.5 m 안쪽, 대합실 서쪽 끝벽까지 28 m 미만.' },
+  { id:'J_CHICOR_ENTER6', a:'centralcity', b:'station', y:LEVELS.B1, owner:'station',
+    pa:sweetParkPoint(1097,282), pb:sweetParkPoint(1097,250), handoff:sweetParkPoint(1097,266), width:4.94, authoredDoor:true,
+    note:'스위트 파크 시코르·케이스티파이 사이 회전문을 지나 엔터식스 대합실 서편으로 이어지는 B1 보행로. 방문자 관찰 기반, 폭과 길이는 모형에 맞춰 추정.' },
   { id: 'J3', a: 'gotomall', b: 'centralcity', y: LEVELS.B1, pa: [-150, -57.5], pb: [-128, -5], handoff: [-149.0, -55.0], width: 8, owner: 'centralcity',
     note: 'GOTO south wall opening near x=-150 → corridor → 센트럴시티 B1 (north tip of the complex).' },
   // ---- shared walls between adjacent buildings (openings both sides, no corridor) ----

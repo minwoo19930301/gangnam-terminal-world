@@ -2,6 +2,7 @@ import {placeExitFourPavilion} from '../../assets/models/exit4-pavilion/model.js
 import { loadFixtureScene, mountFixture } from '../../assets/models/onebailey/load.js';
 const stationSeats = await loadFixtureScene(new URL('../../assets/models/concourse-jewelry/station-seat.glb',import.meta.url));
 import { JUNCTIONS, WELLS } from './_junctions.js';
+import {sweetParkPoint} from './sweet-park-plan.js';
 import { familleSubwayWell } from './_familleSubway.js';
 
 // The hospital-side mouth faces the Famille car park. Automatic street-door
@@ -1965,7 +1966,7 @@ export function build(K) {
   // the marble starts. The hall is 22.5 m wide (v 78..100.5): ENTER6 along the
   // north side, the hexagonal pillars on its centre line v≈90.3, Case holic and
   // ARTBOX facing north at v 95.5, and two crossing tactile lines. #74/#75 see
-  // well past u=-22, so the room runs to u=-28; the onward link stays closed.
+  // well past u=-22. The west edge now joins the walk from CHICOR.
   const HW=-28,VE=-3.3,VS=100.5;
   const hallPoly=gbPoly(HW,78,VE,VS),vestPoly=gbPoly(VE,82,0,90);
   const entryPoly=[[HW,78],[VE,78],[VE,82],[0,82],[0,90],[VE,90],[VE,VS],[HW,VS]].map(([u,v])=>{const p=gbP(u,v);return[p.x,p.z];});
@@ -1978,7 +1979,39 @@ export function build(K) {
   K.slab(hallPoly,B1+3.04,{under:0xeeeDE7,mat:'concrete',holes:[cofferPoly],thick:.08,walk:false});
   K.slab(cofferPoly,B1+3.37,{under:paint(0xf1ecd5),mat:'concrete',thick:.08,walk:false});
   K.slab(vestPoly,B1+3.04,{under:0xeeeDE7,mat:'concrete',thick:.08,walk:false});
-  for(const e of [[HW,78,VE,78],[HW,VS,VE,VS],[HW,78,HW,VS],[VE,78,VE,82],[VE,90,VE,VS]])gbWall(...e,B1,B1+2.96,{mat:0xe8e5de,thick:.16});
+  for(const e of [[HW,78,VE,78],[HW,VS,VE,VS],[HW,78,HW,90],[HW,95,HW,VS],[VE,78,VE,82],[VE,90,VE,VS]])gbWall(...e,B1,B1+2.96,{mat:0xe8e5de,thick:.16});
+  // User walk: the CHICOR exit opens into the subway / ENTER6 concourse.
+  // Join the two plan contours exactly. The relief-free 22 m fit is inferred.
+  {
+    const [a,b]=[1078,1116].map(u=>sweetParkPoint(u,266));
+    const [c,d]=[90,95].map(v=>{const {x,z}=gbP(HW,v);return [x,z];});
+    const poly=[a,b,d,c];
+    const interp=(p,q,u)=>[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u];
+    const point=(u,v)=>interp(interp(a,c,u),interp(b,d,u),v);
+    const heading=(p,q)=>Math.atan2(q[0]-p[0],q[1]-p[1]);
+    K.withSharedShell('centralcity',()=>{
+      K.slab(poly,B1,{mat:hallFloor,under:false,ceil:false,edge:false});
+      K.slab(poly,B1+3.04,{under:0xeeeDE7,thick:.08,walk:false});
+      for(const [p,q] of [[a,c],[b,d]])gbPassageWall(p,q);
+      function gbPassageWall(p,q){
+        K.wall(...p,...q,B1,B1+2.96,{thick:.14,mat:'station-panels'});
+        for(const [y,h,mat] of [[0,.15,0x393736],[2.71,.075,0x73685d],[2.805,.055,paint(0xffefce)]]){
+          K.wall(...p,...q,B1+y,B1+y+h,{thick:.19,mat,solid:false});
+        }
+      }
+      const track=[point(0,.79),point(0,.85),point(1,.93),point(1,.87)];
+      K.quad('station-enter6-tactile',track.map(([x,z])=>[x,B1+.026,z]),[0,1,0],[[0,0],[1,0],[1,74],[0,74]]);
+      for(let i=0;i<8;i++){
+        const l=point((i+.5)/8,.18),r=point((i+.5)/8,.82);
+        K.wall(...l,...r,B1+2.90,B1+2.96,{mat:paint(0xfff9ef),thick:.24,solid:false});
+      }
+      for(const [u,dir,text] of [[.17,1,'스위트 파크   ·   신세계백화점  ↑'],[.85,-1,'↑  엔터식스   ·   경부선  /  영동선'],[.85,1,'↑  시코르   ·   스위트 파크']]){
+        const [x,z]=point(u+dir*.002,.5);
+        K.sign(text,{x,z,y:B1+2.65,w:3.55,h:.42,rotY:heading(a,c)+(dir<0?Math.PI:0),bg:'#21292b',fg:'#fff9ec',pxPerM:134,box:.05});
+      }
+    });
+    K.zone({name:'엔터식스 연결통로',floor:'B1',sub:'고속터미널역 · 시코르 · 스위트 파크',poly,y0:B1,y1:B1+2.96,priority:8});
+  }
   // #78: white plaster reveals with a black skirting either side of the vestibule.
   for(const v of [82,90]){
     gbWall(VE,v,0,v,B1,B1+2.96,{mat:0xeceae4,thick:.16});
@@ -2264,9 +2297,7 @@ export function build(K) {
       gbSign(n,-6.83,s-.55,B1+2.51,.26,.26,Math.PI/2,color);
     });
     for(const v of [84.7,87.2])gbBox(-6.9,v,B1+2.72,.025,.32,.025,0x252a26);
-    // The unphotographed western edge stays enclosed; no invented gates or
-    // connection to the former 140 m-distant hall are implied by this return.
-    for(const v of [85.5,90.5])gbSign(['고속터미널역','3 · 7 · 9호선'],HW+.12,v,B1+1.62,2.2,1.8,Math.PI/2,'#d8e6e2','#344d57');
+    gbSign(['고속터미널역','3 · 7 · 9호선'],HW+.12,85.5,B1+1.62,2.2,1.8,Math.PI/2,'#d8e6e2','#344d57');
     for(const [i,u,v] of [[0,-5,91.5],[1,-9.5,86.3],[2,-14.5,88.4],[3,-18,85.5],[4,-16,92.7],[5,-12,93.6],[6,-6,83.2],[7,-18,93.8],[8,-4.4,92],[9,-20,87],[10,-21.5,92.5],[11,-15,93.2],[12,-11.6,86.9],[13,-24,92],[14,-26.2,84.8],[15,-23,86.2]]){const p=gbP(u,v);traveler(p.x,B1,p.z,310+i,{rotY:gbRot+(i%2?Math.PI/2:0)});}
   });
   // The old fare-gate room keeps its independent wayfinding and circulation.

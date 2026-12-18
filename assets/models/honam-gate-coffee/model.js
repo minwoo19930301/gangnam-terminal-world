@@ -1,8 +1,11 @@
 import { boxSilhouette } from '../interior-architecture/box-silhouette.js';
 import { placeSingleDetail } from '../interior-architecture/single-detail.js';
+import {displayGoods} from '../shopping-goods/counter.js';
+import {relief} from '../../../js/banpo_relief.js';
 
 const name='스타벅스 센트럴시티점';
-const frontS=170.95, frontT=13.5, landing=.96;
+export const frontS=158.95;
+const frontT=13.5, landing=.96;
 
 // +x is the visitor's right and +d goes into the coffee shop.
 export function buildHonamGateCoffee(K, P, rotation) {
@@ -32,14 +35,21 @@ export function buildHonamGateCoffee(K, P, rotation) {
 
   // From the hall the full fascia fits a portrait screen. Aim through the
   // left-hand door at a near-integer bearing preserved by map transfer URLs.
-  const [x,z]=W(0,0),[approachX,approachZ]=W(-5.23,-18.95),[shopX,shopZ]=W(-1.96,.95);
+  const [x,z]=W(0,0),[approachX,approachZ]=W(0,-19),[shopX,shopZ]=W(-1.74,.13);
   const yaw=Math.atan2(approachX-shopX,approachZ-shopZ);
-  K.zone({name,floor:'1F',sub:'파미에스테이션 1게이트 옆 · 호남선 승차장',
+  K.zone({name,floor:'1F',sub:'파미에스테이션 1게이트 연결통로 · 호남선 승차장',
     poly:rect(-3.23,-2.33,3.23,3.59),y0:-.15,y1:4.18,priority:22,
     mapArrival:{x:approachX,y:0,z:approachZ,yaw}});
   K.spawn({name:name+' 입구',place:'centralcity',floor:'1F',group:'호남선 승차장 · 파미에 1게이트',
     x:approachX,y:0,z:approachZ,yaw,mapDestination:true,aliases:['스타벅스 센트럴시티','STARBUCKS Central City','스벅 호남선']});
 
+  for(const [shape,spots] of [
+    ['americano',[[-1.17,2.15,1.945],[2.43,.82,1.695]]],
+    ['icedcoffee',[[-.94,2.16,1.945],[-2.45,.76,1.695]]],
+  ]){
+    const positions=spots.map(([u,d,y])=>{const [a,b]=W(u,d);return [a,y,b];});
+    displayGoods(K,{name:name+' · '+shape,shape,positions,angle:rotation+Math.PI,ground:relief(x,z),floorY:landing});
+  }
   const nearby=rect(-3.5,-2.5,3.5,3.75);
   K.detail({name,floor:'1F',poly:nearby,y0:0,y1:4.21},()=>{
     const boxes=[[0,0,-1.42,6.46,landing,4.34,0x435149],[-.23,3.10,.47,5.87,.79,.33,0x29292a],

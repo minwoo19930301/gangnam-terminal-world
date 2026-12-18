@@ -2709,10 +2709,11 @@ export function build(K) {
     const [deliEntryU,deliEntryV]=BPLAN(595.5,491);
     const westBank=beautyBanks[0], westEntryV=57.8;
     const westEntryU=westBank.down+(westEntryV-westBank.exit)*Math.tan(PI/6);
-    const produceEdge=westEntryU+3.2, produceEnd=62.95;
+    const produceEdge=westEntryU+3.2, produceEnd=62.85;
+    const [,marketNorth]=BPLAN(...marketOutline[0]),[,caseEnd]=BPLAN(...marketOutline[1]);
     const marketFloor=[
       ...marketOutline.slice(0,2).map(([px,py])=>BP(px,py)),
-      P(28.5,47.6),P(28.5,38.1),P(24,38.1),P(24,59.4),
+      P(28.5,caseEnd),P(28.5,38.1),P(24,38.1),P(24,59.4),
       P(27.9,59.4),P(27.9,westEntryV),P(produceEdge,westEntryV),P(produceEdge,produceEnd),
       P(22.5,produceEnd),P(22.5,64.1),
       ...marketOutline.slice(5).map(([px,py])=>BP(px,py)),
@@ -2855,18 +2856,45 @@ export function build(K) {
       wall(...BPLAN(...a),...BPLAN(...b),y,y+3.4,{mat:0xe7dfcf,thick:.13,openings:opening?[{at:L/2,w:Math.min(opening,L-.2),y0:y,y1:y+2.7}]:[]});
     }
     for(const[a,b,op]of [
-      [[498,491],[693,491],5],[[498,491],[498,752],4],
       [[841,540],[920,540],0],[[841,540],[841,655],4],
       [[841,655],[920,655],0],[[841,655],[841,687],3],[[920,540],[920,595],0],
       [[889,595],[975,595],0],[[975,526],[975,717],4],[[975,717],[1019,717],0],
       [[841,841],[1032,841],4],[[904,894],[904,1155],0],[[623,1155],[904,1155],0],
       [[372,1155],[623,1155],0],[[678,846],[678,950],0],[[622,846],[622,950],0],
     ])bw(a,b,op);
-    // #550: preserve the market partition, with the opening aligned to the
-    // photographed 8 m portal, rather than centered on the clipped plan wall.
-    const [marketEastU,marketFrontV]=BPLAN(819,610),[marketWestU]=BPLAN(819,776);
-    for(const[a,b]of[[marketEastU,12.7],[4.2,marketWestU]])
-      wall(a,marketFrontV,b,marketFrontV,y,y+3.4,{mat:0xe7dfcf,thick:.13});
+    // Keep the sales perimeter in the base build. The guide's
+    // east edge overlaps the open escalator well; return along the same
+    // notches as the produce floor rather than walling across a landing.
+    // Black strokes on the guide and the two observed approaches set the
+    // doors; panel spacing and the return behind the gift counter are fitted.
+    const [,marketFrontV]=BPLAN(...marketOutline[5]);
+    const [northDoor]=BPLAN(498,621.5);
+    const walnut={tex:'wood',color:0x97897e};
+    const trim={tex:'darkstone',color:0x817b74};
+    const marketRuns=[];
+    function partition(u,v,a,b,door,width,head=2.86){
+      const A=P(u,v),B=P(a,b);
+      const vertical=u===a,start=vertical?v:u,end=vertical?b:a;
+      const span=Math.hypot(B[0]-A[0],B[1]-A[1])/(end-start);
+      K.wall(...A,...B,y,marketCeiling,{thick:.16,mat:0xefe2cc,
+        openings:width?[{at:(door-start)*span,w:width*span,y1:y+head}]:[]});
+      marketRuns.push({u,v,a,b,door,width,vertical});
+    }
+    partition(0,marketNorth,deliEntryU,marketNorth,northDoor,4);
+    partition(deliEntryU,marketNorth,deliEntryU,caseEnd,deliEntryV,5);
+    partition(28.5,caseEnd,deliEntryU,caseEnd);
+    partition(28.5,38.1,28.5,caseEnd);
+    partition(24,38.1,28.5,38.1);
+    partition(24,38.1,24,59.4);
+    partition(24,59.4,27.9,59.4);
+    partition(27.9,westEntryV,27.9,59.4);
+    partition(27.9,westEntryV,produceEdge,westEntryV,westEntryU,5);
+    partition(produceEdge,westEntryV,produceEdge,produceEnd);
+    // The passage to the garland entrance runs behind this wall. Turn
+    // right after produce to continue to the main hall.
+    partition(27.9,produceEnd,produceEdge,produceEnd);
+    // Keep #550 open in front of tills 3–5, beside the mosaic aisle.
+    partition(0,marketFrontV,17.05,marketFrontV,8.44,7.6,3.43);
     // Curved cinema/shop boundaries follow the traced white plaza, not its bbox.
     const cinemaArc=curve(650,1014,63,61,-.8,.23,20);
     for(let i=0;i<cinemaArc.length-1;i++)bw(cinemaArc[i],cinemaArc[i+1]);
@@ -2963,8 +2991,9 @@ export function build(K) {
       }
       part(yy,.055*scale,.22*scale,col);
       part(yy+.22*scale,.024*scale,.10*scale,col);
-      part(yy+.315*scale,.027*scale,.028*scale,0x3b3226);
-      part(yy+.065*scale,.056*scale,.085*scale,0xe9debd);
+      const redCap=stock&&(col===0x671f15||col===0x764831);
+      part(yy+.315*scale,.027*scale,.028*scale,stock?(redCap?0xb2342a:0xb9974b):0x3b3226);
+      part(yy+.065*scale,.056*scale,.085*scale,redCap?0xfcc9a4:0xe9debd);
     }
     function deliCoffer(u,v,w,d){
       if (beautySlots.some(slot => intersects(slot,[u-w/2-.1,v-d/2-.1,u+w/2+.1,v+d/2+.1]))) return;
@@ -4009,6 +4038,54 @@ export function build(K) {
       sign('엘리베이터 · 전층 안내',market?u:u-.95,market?v-1.03:v,y+2.7,market?'N':'W',3.8,.4,{bg:'#373c33',fg:'#f5deb0'});
     }
 
+    // M27U_15/200: light soffits step down to dark wood-and-brass cases.
+    // The trim follows the same door cuts as the structural wall above.
+    function marketJoinery(){
+      for(const {u,v,a,b,door,width,vertical} of marketRuns){
+        const start=vertical?v:u,end=vertical?b:a;
+        const strip=(s,t,base,h,d,mat)=>{
+          if(t<=s)return;
+          const mid=(s+t)/2;
+          placedBox(vertical?u:mid,vertical?mid:v,vertical?d:t-s,vertical?t-s:d,y+base,h,mat,{solid:false});
+        };
+        for(const [s,t] of width?[[start,door-width/2],[door+width/2,end]]:[[start,end]]){
+          strip(s,t,.01,3.52,.19,walnut);
+          strip(s,t,.04,.18,.24,trim);
+          for(const h of [.23,2.76,3.47])strip(s,t,h,.036,.22,BRASS);
+          const bays=Math.ceil((t-s)/1.7);
+          for(let i=0;i<bays;i++){
+            const axis=s+(t-s)*(i+.5)/bays;
+            strip(axis-.055,axis+.055,.21,3.3,.26,walnut);
+            strip(axis-.012,axis+.012,.21,3.3,.28,BRASS);
+          }
+        }
+        strip(start,end,3.57,.14,.42,CREAM);
+        strip(start,end,3.71,.12,.54,0xf8edd7);
+        strip(start,end,3.83,.055,.55,glow);
+        strip(start,end,3.89,.42,.41,0xefe7d8);
+        strip(start,end,4.31,.11,.64,CREAM);
+      }
+      // Continue the soffit across the deep apron, respecting the
+      // stepped basement return and the opening to the terminal lift.
+      K.hpoly(CREAM,marketWestReturn,y+4.85,false);
+      for(const i of [5,7]){
+        const [edge,start]=BPLAN(...marketOutline[i]),[,end]=BPLAN(...marketOutline[i+1]);
+        const length=start-end,mid=(start+end)/2;
+        for(const [base,depth,height,mat] of [[2.94,.46,.33,walnut],[3.27,.55,.05,BRASS],
+          [3.32,.66,.11,glow],[3.43,.48,.83,CREAM],[4.26,.75,.18,CREAM]]){
+          placedBox(edge+depth/2,mid,depth,length,y+base,height,mat,{solid:false});
+        }
+        for(let v=end+1.25;v<start;v+=3){
+          placedBox(edge/2,v,-edge-.6,.54,y+4.64,.16,CREAM,{solid:false});
+          placedBox(edge/2,v,-edge-.8,.25,y+4.62,.03,glow,{solid:false});
+        }
+      }
+      // Frame the existing four-metre opening into the produce aisle.
+      box(northDoor,marketNorth,4.38,.44,y+2.86,.70,trim,{solid:false});
+      sign('신세계 마켓',northDoor,marketNorth-.24,y+3.2,'N',3.22,.37,{bg:null,fg:'#ffe7b3',pxPerM:128});
+      for(const side of [-1,1])box(northDoor+side*2.10,marketNorth,.20,.46,y,2.88,trim,{solid:false});
+    }
+
     // Local +depth leads from the public floor between fruit and vegetables.
     // Keep the two metre centre aisle open through to the cross aisle behind.
     function produceEntry(u,v,face){
@@ -4017,7 +4094,7 @@ export function build(K) {
       function piece(s,d,w,l,bottom,h,mat,solid=false){
         box(...at(s,d),east?l:w,east?w:l,y+bottom,h,mat,{solid});
       }
-      const stone={tex:'marble',color:0x242522,gloss:.65};
+      const stone=trim;
       const oak={tex:'wood',color:0x9f713f};
       const strip={tex:'emit',color:0xffe0ab};
       for(const side of [-1,1]){
@@ -4032,16 +4109,9 @@ export function build(K) {
       piece(0,0,4.76,.14,2.83,.035,strip);
       sign('신세계 마켓',...at(0,-.31),y+3.23,face,4.15,.47,{bg:null,fg:'#ffe7b3',pxPerM:128});
       if(!east){
-        // Turn the fruit frontage back along the 9GATE aisle. A glazed side
-        // keeps the skylight visible and leaves the rear cross-aisle open.
-        const length=produceEnd-v,edge=produceEdge-u-.12;
-        piece(edge,length/2,.09,length,.15,2.72,'glass',true);
-        for(const h of [.03,2.86])piece(edge,length/2,.24,length,h,.20,stone);
-        for(const d of [0,length/2,length])piece(edge,d,.14,.14,.22,2.64,BRASS);
-        piece(edge,length/2,.26,length,2.85,.04,strip);
+        const length=produceEnd-v;
         piece(.22,length/2,5.72,length,.047,.01,'ssg_diamond_gloss');
         piece(.22,length-.14,5.9,.19,2.8,.5,stone);
-        piece(-2.61,length-.14,.15,.15,0,2.8,stone,true);
         sign('신세계 마켓  →',...at(0,length-.25),y+3.05,'N',2.8,.24,{bg:null,fg:'#ffe7b3'});
       }
       piece(0,-.22,5.7,.12,.047,.012,stone);
@@ -4085,10 +4155,115 @@ export function build(K) {
       return [x,y,z,east?RA:RA+PI/2];
     }
 
+    // One shelf atlas for the recessed stock behind the 3D front row.
+    // Keep each facing in the same static render cell as its rack. No meshes,
+    // separate images or additional sign textures per product.
+    function marketShelves(){
+      const stock=K.texture('ssg_market_shelf',1024,1024,(g,w,h)=>{
+        const rng=K.rand(57261);
+        const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
+        const oval=(x,y,a,b,fill)=>{
+          g.fillStyle=fill;g.beginPath();g.ellipse(x,y,a,b,0,0,PI*2);g.fill();
+        };
+        const gold='#cfad6b',ivory='#fff5d8',ink='#302922';
+        const colors=['#da642d','#4f8146','#80435d','#e4b336','#982926','#3d7974'];
+        const packs=[['올리브','발사믹','식초'],['우유','요거트','두유'],['사과','오렌지','포도'],['오트','현미','보리']];
+        for(let row=0;row<8;row++){
+          const top=row*128;
+          const shade=g.createLinearGradient(0,top,0,top+128);
+          shade.addColorStop(0,'#87674a');shade.addColorStop(.24,'#332b1f');shade.addColorStop(1,'#151413');
+          rect(0,top,w,128,shade);
+          if(row<4){
+            const palette=[['#c55427','#942521','#d1852e'],['#f5b534','#ec8e28','#e2cc59'],
+              ['#8eae42','#4e882e','#cdcf44'],['#753857','#a73139','#634269']][row];
+            for(let j=0;j<3;j++)for(let k=0;k<20;k++){
+              const x=25+(k+.28*(j%2))*50,y=top+40+j*28+rng()*7;
+              const fill=g.createRadialGradient(x-7,y-10,2,x,y,26);
+              fill.addColorStop(0,'#fae1b9');fill.addColorStop(.27,palette[k%3]);
+              fill.addColorStop(.6,palette[k%3]);fill.addColorStop(1,'#442919');
+              oval(x,y,25,23,fill);
+              if(rng()>.42)oval(x+4,y-20,9,4,'#5a752e');
+            }
+            for(let k=0;k<4;k++)rect(k*256,top+16,6,100,'#c5905a');
+          }else for(let i=0;i<16;i++){
+            const group=i>>2,kind=(group+row)%3,x=i*64+4;
+            const fill=colors[(group+row)%6],body=row===4?['#372a16','#363514','#743321'][kind]:ivory;
+            const y=top+16+kind*8;
+            if(row===4||row===6){
+              rect(x+15,y,26,24,body);
+              rect(x+13,y-2,30,9,row===4?'#ad3421':fill);
+              oval(x+28,y+25,26,12,body);
+              rect(x+2,y+25,52,top+115-y-25,body);
+            }else{
+              rect(x,y,56,top+115-y,body);
+              rect(x,y,56,9,fill);rect(x,top+101,56,10,fill);
+            }
+            rect(x+5,top+56,46,43,ivory);
+            g.strokeStyle=gold;g.lineWidth=2;g.strokeRect(x+5,top+56,46,43);
+            oval(x+28,top+52,12,12,fill);
+            oval(x+25,top+49,5,2,'#fff8df');
+            g.fillStyle=ink;g.textAlign='center';g.font='bold 12px sans-serif';
+            g.fillText(packs[row-4][kind],x+28,top+80);
+            rect(x+14,top+88,28,2,fill);
+            const tint=g.createLinearGradient(x,0,x+56,0);
+            tint.addColorStop(0,'#281d1355');tint.addColorStop(.25,'#ffffff33');
+            tint.addColorStop(.55,'#ffffff00');tint.addColorStop(1,'#27180788');
+            rect(x,y+24,56,top+115-y-24,tint);
+          }
+          rect(0,top+114,w,14,'#584331');rect(0,top+114,w,3,gold);
+          for(let x=90;x<w;x+=256){rect(x,top+115,66,12,ivory);rect(x+6,top+118,23,5,ink);rect(x+36,top+118,21,4,'#805038');}
+        }
+      },[1,1],{lazy:true});
+      // Local +s follows the shelf to the viewer's right, +t points out.
+      function rack(u,v,face){
+        const a=FACE[face],si=Math.sin(a),co=Math.cos(a),[x,z]=P(u,v);
+        const pos=(s,t)=>[x+co*s+si*t,z-si*s+co*t];
+        function part(s,t,bottom,w,d,h,mat,solid=false){
+          const [x,z]=pos(s,t);K.box({x,y:y+bottom,z,w,d,h,mat,solid,rotY:a});
+        }
+        function goods(row,w,t,bottom,h){
+          const [x0,z0]=pos(-w/2,t),[x1,z1]=pos(w/2,t),b=y+bottom;
+          const v0=1-(row+1)/8+.001,v1=1-row/8-.001,r=w/2.32;
+          K.quad(stock,[[x0,b,z0],[x1,b,z1],[x1,b+h,z1],[x0,b+h,z0]],[si,0,co],[[0,v0],[r,v0],[r,v1],[0,v1]]);
+        }
+        return {part,goods,pos};
+      }
+      // Wall cases sit behind the trim line or on the former empty west
+      // apron. Stop short of both the lift and the public cross aisle.
+      function casework(u,v,face,width,count,fresh=false,depth=.33){
+        const {part,goods,pos}=rack(u,v,face);
+        const fruit=[];
+        part(0,depth/2,.01,width,depth,2.86,walnut,true);
+        part(0,depth,.12,width,.055,.16,trim);
+        part(0,depth,2.68,width,.12,.13,BRASS);
+        part(0,depth+.05,2.62,width,.07,.045,glow);
+        const dw=width/count;
+        for(let i=0;i<=count;i++)part(-width/2+i*dw,depth+.045,.18,.09,.10,2.56,walnut);
+        for(let row=0;row<5;row++){
+          const base=.28+row*.46;
+          const tier=fresh?(row+count)%4:4+row%4;
+          goods(tier,width,depth+.005,base,.445);
+          part(0,depth+.06,base-.018,width,.17,.04,trim);
+          part(0,depth+.147,base-.024,width,.02,.017,glow);
+          if(fresh){
+            const n=Math.floor(dw/.16);
+            for(let i=0;i<count;i++)for(let j=0;j<n-1;j++){
+              const [x,z]=pos(-width/2+i*dw+(j+1)*dw/n,depth+.072);
+              const color=[[0xc73c25,0xd87825],[0xf6ab20,0xf3d662],[0x769b32,0x9fbc4d],[0x643553,0x963542]][tier];
+              fruit.push([x,y+base+.085,z,color[(j+i)%2]]);
+            }
+          }
+        }
+        if(fruit.length)K.stockEllipsoids('신세계 마켓 · 벽면 청과',{rx:.073,ry:.074,rz:.071,seg:6,rings:4},fruit);
+      }
+      return {rack,casework};
+    }
+
     // Round14 video finishes preserve every round12 cell and every 1F slab.
     // The market ramp is visible in p5QE9cVtWDM_90 but is unlocated: no invented level change.
     K.detail({floor:'B1',y0:y,y1:0,poly:FULL,name:'B1 보행 영상 · 대리석과 마켓 포털'},()=>{
       K.hpoly('ssg_diamond_gloss',FULL,y+.006,true,[...BASE_CORES.filter(c=>c.door!=='W').flatMap(c=>stairHoles(c,1))]);
+      marketJoinery();
       marketFruitIslands(K,[
         produceEntry(deliEntryU,deliEntryV,'E'),
         produceEntry(westEntryU,westEntryV,'N'),
@@ -4126,7 +4301,8 @@ export function build(K) {
         const clear=(u,v,w,d)=>fits(c,u,v,w,d)&&!inR(u,v,[cu0-1.2,cv0-1.2,cu1+1.2,cv1+2.5]);
         const[mU0,mV0,mU1,mV1]=uvRect(c);
         const du=mU0+1.8,dv=mV0+9.1;
-        const bottleRows = new Map(), fruitRows = new Map();
+        const {rack,casework}=marketShelves();
+        const bottleRows = new Map(), fruitRows = new Map(),crown=[];
         for(let rowU=mU0+1.8;rowU<mU1-1;rowU+=3.1)for(let v=mV0+3;v<mV1-2.2;v+=6.1){
           // The last gondola formerly left only 0.24 m in front of the adjoining specialty bay.
           // Balance the two customer aisles without removing any stock or narrowing the shop footprint.
@@ -4169,21 +4345,34 @@ export function build(K) {
           }
           if(v<mV0+7){
             // Iosn_150: shallow inclined pale timber produce crates, green cards.
-            box(u,v,1.1,4.4,y,.82,{tex:'wood',color:0xc9a877});
+            const timber={tex:'wood',color:0xffe5bf};
+            // The former full-height plinth buried both lower tiers of fruit.
+            box(u,v,1.1,4.4,y,.82,0,{skip:['top','bottom','n','s','e','w']});
+            box(u,v,1.1,4.4,y,.34,walnut,{solid:false});
+            box(u,v,.09,4.4,y+.34,.76,timber,{solid:false});
+            // Crown the two sloping sides with a low central layer.
+            for(let k=0;k<18;k++)for(const side of [-1,1]){
+              const [x,z]=P(u+side*.156,v-1.88+k*.22);
+              crown.push([x,y+1.16,z,[0x7f9e35,0x9cb53e,0xbac848][k%3]]);
+            }
+            for(const end of [-2.17,2.17])box(u,v+end,1.10,.06,y+.34,.74,timber,{solid:false});
             const rowKey=Math.floor((u-mU0)/9.3);
             if(!fruitRows.has(rowKey))fruitRows.set(rowKey,[]);
             const fruit=fruitRows.get(rowKey);
             for(let level=0;level<3;level++)for(const side of [-1,1]){
               const inner=u+side*.04,outer=u+side*.54,yy=y+.35+level*.30;
               const a=P(inner,v-2.12),b=P(outer,v-2.12),c=P(outer,v+2.12),d=P(inner,v+2.12);
-              K.quad({tex:'wood',color:0xc9a877},[[a[0],yy+.13,a[1]],[b[0],yy,b[1]],[c[0],yy,c[1]],[d[0],yy+.13,d[1]]],[0,1,0]);
-              box(outer,v,.035,4.32,yy-.015,.12,{tex:'wood',color:0xc9a877},{solid:false});
+              K.quad(timber,[[a[0],yy+.13,a[1]],[b[0],yy,b[1]],[c[0],yy,c[1]],[d[0],yy+.13,d[1]]],[0,1,0]);
+              box(outer,v,.035,4.32,yy-.015,.12,timber,{solid:false});
+              if(level>0)box(outer-side*.04,v,.035,4.27,yy-.023,.016,glow,{solid:false});
+              rack(inner,v,side===1?'E':'W').goods(level,4.24,.023,yy+.09,.225);
               for(let k=0;k<6;k++){
                 const vv=v-1.78+k*.70;
                 box(outer+side*.02,vv,.02,.25,yy+.005,.14,0x2f4a35,{solid:false});
                 sign('제철 과일',outer+side*.04,vv,yy+.075,side===1?'E':'W',.24,.065,{bg:'#2f4a35',fg:'#f4eacb',bold:false});
                 for(let n=0;n<2;n++){
-                  const[xx,zz]=P(u+side*(.22+n*.15),vv),col=[0xd3b349,0xe2bb5b,0xa5ad58,0xc37352][(level+k)%4];
+                  const[xx,zz]=P(u+side*.385,vv+(n-.5)*.23);
+                  const col=[[0xcf4623,0x903138],[0xf8bb2e,0xf48922],[0x9db541,0xb7cb59]][level][(k+n)%2];
                   fruit.push([xx,yy+.15,zz,col]);
                 }
               }
@@ -4201,22 +4390,42 @@ export function build(K) {
                 box(u+side*.58,vv,.035,.26,yy-.045,.13,0x454c48,{solid:false});
                 box(u+side*.60,vv,.015,.22,yy-.025,.09,0xe8ebdf,{solid:false});
               }
-              box(u+side*.12,v,.025,4.25,yy+.34,.025,{tex:'emit',color:0xf4f7ef},{solid:false});
+              rack(u,v,side===1?'E':'W').goods(5+level%3,4.31,.445,yy+.04,.31);
+              box(u+side*.46,v,.025,4.25,yy+.36,.025,{tex:'emit',color:0xf4f7ef},{solid:false});
             }
           }else{
             // p5QE_20: black steel grocery gondolas stocked with bottles.
             box(u,v,.10,4.4,y,1.55,0x222522);
-            for(const vv of [v-2.16,v+2.16])box(u,vv,1.1,.05,y,1.65,0x252925);
+            for(const end of [-1,1]){
+              const vv=v+end*2.16;
+              box(u,vv,1.1,.05,y,1.65,0x252925);
+              const {goods,part}=rack(u,vv,end>0?'S':'N');
+              for(let i=0;i<3;i++){
+                goods(7-i,.97,.027,.19+i*.45,.423);
+                part(0,.04,.18+i*.45,1,.052,.03,BRASS);
+              }
+              part(0,.05,1.54,1,.06,.03,glow);
+            }
             // Group nearby shelves so a turn down an aisle can cull the rows behind it.
             const cluster = Math.floor((u-mU0)/15)+','+Math.floor((v-mV0)/18);
             if(!bottleRows.has(cluster))bottleRows.set(cluster,[]);
             const stock=bottleRows.get(cluster);
             for(let level=0;level<3;level++){
               const yy=y+.20+level*.47;box(u,v,1.12,4.4,yy,.045,0x272b27,{solid:false});
-              for(const side of [-1,1])for(let k=0;k<8;k++)bottle(u+side*.33,v-1.84+k*.52,yy+.05,[0x443a25,0x3c4634,0x6d4731][k%3],1.1,stock);
+              for(const side of [-1,1]){
+                const {goods,part}=rack(u,v,side===1?'E':'W');
+                const variety=(level+Math.round(v+u))%4;
+                goods(4+variety,4.25,.275,yy-y+.045,.38);
+                part(0,.54,yy-y+.037,4.25,.038,.022,BRASS);
+                for(let k=0;k<8;k++){
+                  const hue=(k+variety)%4;
+                  bottle(u+side*.415,v-1.84+k*.52,yy+.05,[0x4b3a21,0x3c5634,0x764831,0x671f15][hue],1.10-hue*.05,stock);
+                }
+              }
             }
           }
         }
+        K.stockEllipsoids('신세계 마켓 · 제철 과일',{rx:.095,ry:.105,rz:.11,seg:8,rings:4},crown);
         for(const fruit of fruitRows.values())K.stockEllipsoids('신세계 마켓 · 과일 상자',{rx:.095,ry:.105,rz:.11,seg:8,rings:4},fruit);
         for(const stock of bottleRows.values())K.stockCylinders('신세계 마켓 · 그로서리 진열병',stock);
         // Preserve the cabinet's back, two ends, plinth and closing front in the collision model.
@@ -4268,12 +4477,24 @@ export function build(K) {
             prunierCase(K,x,y,z,RA-PI/2);
             continue;
           }
-          box(u,v,.16,2.55,y+.12,2.8,{tex:'wood',color:0x65482f},{solid:false});
-          for(const vv of [v-1.24,v+1.24])box(u-.12,vv,.23,.10,y+.14,2.78,{tex:'wood',color:0x65482f},{solid:false});
-          for(const yy of [.15,1.1,2.84])box(u-.15,v,.28,2.55,y+yy,.10,{tex:'wood',color:0x65482f},{solid:false});
+          casework(deliEntryU-.12,v,'W',2.72,2,true);
+        }
+        // West landing looks into a stocked produce wall. Behind the bins
+        // there is room to turn right and continue to the shopping aisles.
+        casework((27.9+produceEdge)/2,produceEnd-.13,'N',produceEdge-28.32,3,true,.18);
+        casework(produceEdge-.13,(westEntryV+produceEnd)/2,'W',4.16,2,true,.19);
+        casework(23.86,45.6,'W',13.9,6,false,.41);
+        const [westOuter]=BPLAN(...marketOutline[5]),[westInner]=BPLAN(...marketOutline[7]);
+        for(const [edge,v,length] of [[westInner,26.3,15.5],[westInner,43.8,10.8],[westOuter,57.2,12.3]]){
+          casework(edge+.15,v,'E',length,Math.ceil(length/2.4),false,.29);
         }
         for(const[px,py,label]of [[670,573,'청과'],[670,710,'그로서리'],[775,610,'정육 · 수산'],[705,740,'계산대']]){
-          const[u,v]=BPLAN(px,py);sign(label,u,v,y+2.8,'N',4,.45,{bg:'#354735',fg:'#f3e6c6',twoSided:true});
+          const[u,v]=BPLAN(px,py);
+          for(const side of [-1,1]){
+            box(u+side*1.72,v,.026,.026,y+3,1.85,BRASS,{solid:false});
+            box(u,v,4.08,.05,y+2.78+side*.24,.03,BRASS,{solid:false});
+          }
+          sign(label,u,v,y+2.8,'N',4,.45,{bg:'#354735',fg:'#f3e6c6',twoSided:true});
         }
       }
       if(id==='sw_plaza'){
@@ -4390,7 +4611,7 @@ export function build(K) {
     // before the deferred display builds, using the bank feet as hard controls.
     const lobby={name:'식품관 로비',floor:'B1',sub:'1층 올라감 · 신세계 마켓 방면',y0:y,y1:-1};
     K.zone({...lobby,priority:4,poly:[
-      [24,38.1],[28.5,38.1],[28.5,47.6],[39,47.6],[39,produceEnd],[43,produceEnd],
+      [24,38.1],[28.5,38.1],[28.5,caseEnd],[39,caseEnd],[39,produceEnd],[43,produceEnd],
       [43,67],[22.5,67],[22.5,produceEnd],[produceEdge,produceEnd],
       [produceEdge,westEntryV],[27.9,westEntryV],[27.9,54],[24,54],
     ].map(([u,v])=>P(u,v))});
