@@ -24,7 +24,7 @@ const icons = {
 const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[id]}</svg>`;
 const timeLabels = { live:'실시간', sunrise:'아침', day:'낮', sunset:'노을', night:'밤' };
 
-export function createSettings({ daylight, weather, sound, setTimeMode, setWeather, getMode, setMode, pause, resume, map, refreshKeys }) {
+export function createSettings({ health, daylight, weather, sound, setTimeMode, setWeather, getMode, setMode, pause, resume, map, refreshKeys }) {
   const dialog = document.getElementById('settings');
   const volume = dialog.querySelector('input[type=range]');
   const mute = dialog.querySelector('#settings-mute');
@@ -65,7 +65,7 @@ export function createSettings({ daylight, weather, sound, setTimeMode, setWeath
   mute.onclick = () => { sound.toggleMute(); sync(); };
   volume.oninput = () => { sound.setVolume(volume.valueAsNumber / 100); sync(); };
   const editor = createKeyEditor(dialog.querySelector('#settings-keys'), refreshKeys);
-  const inventory = createInventory(dialog.querySelector('#settings-inventory'));
+  const inventory = createInventory(dialog.querySelector('#settings-inventory'), health);
   const tabs = dialog.querySelectorAll('[data-panel]');
   const mapTile = dialog.querySelector('#settings-map');
   let inMap = false;

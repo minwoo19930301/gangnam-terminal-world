@@ -1,3 +1,4 @@
+import {tableService} from './b1_meals.js';
 import {counterDetails,tableDetails,stockShelves} from './terminal_goods.js';
 import {honamPassages} from './honam_passages.js';
 import {placeTerminalLanding} from '../../assets/models/central-terminal-landing/model.js';
@@ -1277,6 +1278,8 @@ function buildPlace(K,facadeGround=relief) {
   const kiboPoint=(px,py)=>courtP(-3.85+(py-400)*.067,11.9+(px-1630)*.115);
   const kiboRect=(a,b,c,d)=>[kiboPoint(a,b),kiboPoint(c,b),kiboPoint(c,d),kiboPoint(a,d)];
   const hosRect=cell=>cell.name==='키보 아츠아츠'?kiboRect:HRect;
+  // Register the customer side before streaming the furniture, for map search too.
+  const orderPoint=(shop,[x,z],y,yaw)=>K.interact({shop,x,y,z,yaw,floor:'B1',r:1.48,label:shop+' · 주문'});
   const hosB1Cell=cell=>{
     const base=cell.rect_display[0]>=1400?foodLevel:YB1;
     const r=cell.rect_display,[x0,y0,x1,y1]=r,dx=x1-x0,dy=y1-y0,front=cell.front;
@@ -1290,18 +1293,49 @@ function buildPlace(K,facadeGround=relief) {
     const wp=(u,v)=>BP(...uv(u,v)),a=wp(0,0),b=wp(1,0),c=wp(.5,.5),m=wp(.5,0);
     const len=Math.hypot(b[0]-a[0],b[1]-a[1]),dep=Math.hypot(...wp(.5,1).map((v,i)=>v-m[i]));
     const nx=(m[0]-c[0])/Math.hypot(m[0]-c[0],m[1]-c[1]),nz=(m[1]-c[1])/Math.hypot(m[0]-c[0],m[1]-c[1]),rot=Math.atan2(nx,nz);
+    const barV=Math.min(.4,1.25/dep),barBack=barV+Math.min(.16,.58/dep),seatV=Math.max(.08,barV-.6/dep);
+    const barMid=(barV+barBack)/2, seats=[];
+    if(arabica){
+      const [entryX,entryZ]=BP(x0,392);
+      orderPoint(cell.name,[entryX-.24*nx,entryZ-.24*nz],base,rot);
+    }else{
+      const n=sushi?10:Math.max(3,Math.floor(len*.84/.68));
+      for(let i=0;i<n;i++){
+        const u=.1+.8*(i+.5)/n,q=wp(u,seatV);
+        if(b1Reserved(...q,.28))continue;
+        const [px,py]=uv(u,barMid),centre=wp(u,barMid);
+        const clear=!B1_WHITE.some(([a,b,c,d])=>px>a-2&&px<c+2&&py>b-2&&py<d+2)
+          &&!K.pointInPoly(...centre,rampClearPoly);
+        seats.push({i,u,q,centre,clear});
+      }
+      // Face the nearest free seat at map arrival. Long bars also take orders at either end.
+      const free=seats.filter(s=>s.clear&&s.i%3===2).sort((a,b)=>Math.abs(a.u-.5)-Math.abs(b.u-.5));
+      for(const {u} of free)orderPoint(cell.name,wp(u,Math.max(.015,barV-1.08/dep)),base,rot);
+    }
+    return {base,r,x0,superstar,kibo,sushi,arabica,BP,BRect,b1Safe,BPrism,wr,wp,
+      len,dep,nx,nz,rot,barV,barBack,seatV,barMid,seats};
+  };
+  const renderRestaurant=(cell,layout)=>{
+    const {base,r,x0,superstar,kibo,sushi,arabica,BP,BRect,b1Safe,BPrism,wr,wp,
+      len,dep,nx,nz,rot,barV,barBack,seatV,barMid,seats}=layout;
     const box=(u0,v0,u1,v1,y,h,mat,solid=false)=>{const rr=wr(u0,v0,u1,v1);if(!solid||b1Safe(rr))BPrism(rr,base+y,h,mat,solid);};
     const cyl=(u,v,y,rad,h,mat)=>{const q=wp(u,v);if(K.pointInPoly(...q,rampClearPoly))return;K.cyl({x:q[0],z:q[1],y:base+y,r:rad,h,mat,seg:12,solid:false});};
+    const service=tableService(K,cell.name,base,facadeGround);
     if(arabica){
       // The published bay has a single opening between plan y=373 and 411.
       // Keep the two original solid worktops and their footprint.
-      const barV=Math.min(.4,1.25/dep),barBack=barV+Math.min(.16,.58/dep);
       K.hpoly({tex:'wood',color:0xd8c6a7},BRect(...r),base+.031,true);
       box(.07,barV,.93,barBack,0,.99,0xe4e5df,true);
       box(.17,.79,.83,.92,0,.87,0xd2d0c6,true);
       box(.025,.97,.975,.995,0,3.3,0xe0dfd6);
       const [entryX,entryZ]=BP(x0,392);
       arabicaFront(K,entryX+.22*nx,base,entryZ+.22*nz,rot);
+      // Leave clear space at the espresso machine and the two cup trays.
+      for(const side of [-1,1])for(let i=0;i<3;i++){
+        const u=side*(1.36+.18*i),v=1.97*.82-.22;
+        service.setting([entryX+nz*u-nx*v,entryZ-nx*u-nz*v],base+1.065,rot,i);
+      }
+      service.finish();
       return;
     }
     const plinth=superstar?0xc2452d:{tex:'wood',color:0x6b4226};
@@ -1321,7 +1355,6 @@ function buildPlace(K,facadeGround=relief) {
       cyl(u+.075,.5,3.12,.065,.025,{tex:'emit',color:0xc99862});
     }
     for(const v of [.18,.91])box(.08,v,.92,v+.012,3.17,.025,{tex:'emit',color:0xffc98a});
-    const barV=Math.min(.4,1.25/dep),barBack=barV+Math.min(.16,.58/dep),seatV=Math.max(.08,barV-.6/dep);
     if(kibo){
       // Shallow rounded stainless bar following the island's rounded plan front.
       const pts=[[.08,barBack],[.92,barBack],[.92,barV+.03],[.88,barV],[.12,barV],[.08,barV+.03]].map(q=>wp(...q));
@@ -1336,16 +1369,19 @@ function buildPlace(K,facadeGround=relief) {
       box(.34,.74,.66,.9,0,.87,{tex:'wood',color:0xbc8748},true);
       for(let u=.35;u<.66;u+=.1)for(const y of [.16,.43,.69]){box(u,.731,u+.085,.746,y,.22,0xac703a);cyl(u+.043,.724,y+.11,.035,.025,0x8f5c2d);}
     }
-    const n=sushi?10:Math.max(3,Math.floor(len*.84/.68));
-    for(let i=0;i<n;i++){
-      const u=.1+.8*(i+.5)/n,q=wp(u,seatV);if(b1Reserved(...q,.28))continue;
+    const left=wp(.1,barMid),right=wp(.9,barMid);
+    // Follow the edge of the sheared plan. Its inward axis need not
+    // be perpendicular to the counter or to the wall behind it.
+    const tangent=Math.atan2(left[1]-right[1],right[0]-left[0]);
+    const servingAngle=tangent+(Math.cos(tangent-rot)<0?PI:0);
+    for(const {i,u,q,centre,clear} of seats){
       cyl(u,seatV,.04,.23,.05,0x3a3129);cyl(u,seatV,.09,.045,.57,0x5b4936);cyl(u,seatV,.66,.23,.08,superstar?0xc2452d:0x795136);
       // Curved timber backs and individual place settings, not the former loose round cafe tables.
       for(let k=0;k<7;k++){const th=rot+PI/2+k*PI/6;K.box({x:q[0]+Math.sin(th)*.23,z:q[1]+Math.cos(th)*.23,y:base+.75,w:.11,d:.045,h:.22,rotY:th,mat:superstar?0xa5412f:0x84582e,solid:false});}
       if(i%3!==2)K.person(q[0],base+.24,q[1],{sit:true,rotY:rot+PI,shirt:[0xd7c9b6,0x4b5754,0x5a4b45,0x8c8b7a][i%4]});
-      if(kibo)box(u-.19/len,barV+.015,u+.19/len,barBack-.015,1.055,.012,0xb34035);
-      cyl(u,barV+.07,1.06,.115,.018,0xf1e6d1);cyl(u+.16/len,barV+.07,1.06,.04,.12,0xc5c8c1);
+      if(clear)service.setting(centre,base+1.05,servingAngle,i);
     }
+    service.finish();
     if(sushi){
       // Six flank stools complete the photographed U, sixteen seats in total.
       for(const u of [.035,.965])for(const v of [barBack+.12,.59,.76]){
@@ -1958,6 +1994,16 @@ function buildPlace(K,facadeGround=relief) {
     K.slab(RECT(s0,t0,s1,t1),fiveLevel,{mat:0x777772,under:false,ceil:false,thick:fiveLevel-YB1,edgeMat:0x777772});
     K.stairs(...P(s0-.96,mid),...P(s0,mid),{ya:YB1,yb:fiveLevel,w:Math.min(5.9,t1-t0),mat:0x706a63,nosing:0xede4d5,rails:false});
   }
+  const fiveTableS=(x0,s0,s1)=>x0===1276?s1-1.65:(s0+s1)/2;
+  for(const cell of B1_CELLS){
+    if(cell.name!=='파이브가이즈'&&cell.name!=='치폴레')continue;
+    const [x0,y0]=cell.rect_display,[s0,t0,s1,t1]=spBounds(cell.rect_display);
+    if(cell.name==='파이브가이즈'){
+      const aisleS=fiveTableS(x0,s0,s1);
+      for(let t=t0+2.6;t<t1-1;t+=2.6)orderPoint(cell.name,P(aisleS-1.2,t),fiveLevel,F.N);
+    }else if(x0===1344)orderPoint(cell.name,P(s0+.63,(t0+t1)/2),YB1,F.N);
+    else for(let py=y0+13;py<cell.rect_display[3]-10;py+=24)orderPoint(cell.name,BP(x0+22,py),YB1,F.S);
+  }
   const fiveGuys=cell=>{
     const [x0]=cell.rect_display,[s0,t0,s1,t1]=spBounds(cell.rect_display),mid=(t0+t1)/2;
     const timber={tex:'wood',color:0x956134};
@@ -2003,12 +2049,14 @@ function buildPlace(K,facadeGround=relief) {
       for(let i=0;i<Math.floor((t1-t0-.5)/.30);i++)for(let j=0;j<2;j++)
         if((i+j)%2===0)lbox(s1-.11,t0+.28+i*.30,.035,.29,fiveLevel+.97+j*.30,.29,0xae292d,{solid:false});
     }
-    const aisleS=x0===1276?s1-1.65:(s0+s1)/2;
+    const aisleS=fiveTableS(x0,s0,s1);
+    const service=tableService(K,cell.name,fiveLevel,facadeGround);
     for(let t=t0+2.6;t<t1-1.0;t+=2.6){
       lcyl(aisleS,t,fiveCeiling-1.36,.014,1.36,0x343232,{solid:false});
       lcyl(aisleS,t,fiveCeiling-1.54,.23,.19,0xab262a,{solid:false});
       lcyl(aisleS,t,fiveCeiling-1.56,.20,.025,{tex:'emit',color:0xffefd1},{solid:false});
       lbox(aisleS,t,.78,.72,fiveLevel+.72,.07,timber);
+      service.setting(P(aisleS,t),fiveLevel+.79,F.N,0);
       lbox(aisleS,t,.12,.12,fiveLevel,.72,0x343438,{solid:false});
       for(const d of[-.63,.63]){
         lbox(aisleS,t+d,.43,.41,fiveLevel+.42,.08,0x654530,{solid:false});
@@ -2016,6 +2064,7 @@ function buildPlace(K,facadeGround=relief) {
         for(const u of[-.16,.16])for(const v of[-.14,.14])lbox(aisleS+u,t+d+v,.036,.036,fiveLevel,.42,0x393b39,{solid:false});
       }
     }
+    service.finish();
   };
   const chipotle=cell=>{
     const [x0,y0,x1,y1]=cell.rect_display,[s0,t0,,t1]=spBounds(cell.rect_display);
@@ -2029,10 +2078,12 @@ function buildPlace(K,facadeGround=relief) {
     }
     // The operator describes seating but does not publish a surveyed table layout.
     // Fit a few tables into the other labelled footprint, leaving both aisles open.
+    const service=tableService(K,cell.name,YB1,facadeGround);
     for(const px of [x0+13,x1-13])for(let py=y0+13;py<y1-10;py+=24){
       if(!b1Safe([px-6,py-8,px+6,py+8]))continue;
       const [s,t]=BPst(px,py);
       lbox(s,t,.76,.67,YB1+.72,.045,0xb98a60);
+      service.setting(P(s,t),YB1+.765,px<x0+14?F.S:F.N,Math.floor((py-y0)/24));
       lbox(s,t,.095,.095,YB1,.72,0x52514b);
       for(const d of [-.53,.53]){
         for(const a of [-.16,.16])for(const b of [-.13,.13])
@@ -2041,6 +2092,7 @@ function buildPlace(K,facadeGround=relief) {
         lbox(s,t+d+Math.sign(d)*.155,.42,.045,YB1+.45,.32,0x715d4c);
       }
     }
+    service.finish();
   };
   const [chocolateX,chocolateZ]=P(chocS1-.13,(chocT0+chocT1)/2);
   const drawChocolatier=marcoliniShop(K,chocolateX,YB1,chocolateZ,R);
@@ -2342,7 +2394,8 @@ function buildPlace(K,facadeGround=relief) {
     else if(key!=='sweet_islands')K.hpoly(key==='hos'?{tex:'ccHosParquet',gloss:.5}:{tex:'ccB1Checker',gloss:.5},poly,key==='hos'?foodLevel+.018:YB1+.018,true);
     if(key==='hos'){
       for(const cell of B1_CELLS.filter(c=>c.zone===key)){
-        K.detail({floor:'B1',y0:YB1,y1:0,poly:hosRect(cell)(...cell.rect_display),name:cell.name},()=>hosB1Cell(cell));
+        const layout=hosB1Cell(cell);
+        K.detail({floor:'B1',y0:YB1,y1:0,poly:hosRect(cell)(...cell.rect_display),name:cell.name},()=>renderRestaurant(cell,layout));
       }
       K.detail({floor:'B1',y0:YB1,y1:0,poly,name},hosB1Finish);
       continue;

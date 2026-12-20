@@ -161,7 +161,7 @@
   <div id="response" role="status" hidden>
     <i></i><span></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 17 18 10 14 3 18Z"/></svg>
   </div>
-  <div id="stamina" hidden><label for="health">체력</label><meter id="health" min="0" max="100" low="35" high="60" optimum="100" value="100"></meter></div>
+  <div id="stamina" hidden><label for="health">체력</label><meter id="health" min="0" max="100" low="35" high="60" optimum="100" value="100"></meter> <span id="health-value"></span></div>
   <div id="down-screen" hidden role="status" aria-label="쓰러졌습니다. 잠시 후 추격이 시작된 곳에서 다시 일어납니다.">
     <div class="down-card">
       <strong lang="en" aria-label="WASTED">
@@ -261,9 +261,11 @@
         <div id="inv-details" aria-live="polite">
           <strong id="inv-name"></strong><span id="inv-index"></span>
           <small id="inv-shop"></small>
+          <small id="inv-health" hidden></small>
         </div>
         <div id="inv-actions">
           <button type="button" id="inv-wear" hidden></button>
+          <button type="button" id="inv-eat" hidden></button>
           <button type="button" id="inv-place" hidden>꺼내 놓기</button>
         </div>
         <p id="inv-feedback" role="status"></p>
@@ -288,9 +290,11 @@
       <div id="product-stage" role="img" aria-label="상품 모형" aria-describedby="model-caption"><span id="model-status"></span><small id="model-caption"></small></div>
       <div class="shop-offer"><div id="shop-items" role="group" aria-label="판매 상품"></div>
         <p id="shop-product"></p>
+        <small id="shop-health" hidden></small>
         <button type="button" id="shop-fit" hidden>착용 미리보기</button>
         <div class="shop-pay"><button type="button" id="shop-buy">구매</button>
-          <button type="button" id="shop-wear" hidden>구매 후 착용</button></div>
+          <button type="button" id="shop-wear" hidden>구매 후 착용</button>
+          <button type="button" id="shop-eat" hidden></button></div>
         <a id="shop-source" target="_blank" rel="noopener noreferrer">상품 자료 ↗</a>
       </div>
     </div>

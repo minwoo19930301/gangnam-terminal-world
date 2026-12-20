@@ -16,7 +16,8 @@ try {
   page.on('pageerror',e=>problems.push(e.message));
   page.on('request',r=>requests.push(new URL(r.url()).pathname));
   const start = pose(95,6.25,-1);
-  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html#/gotomall/B1?p='+
+  // These sight lines are measured from the player's eyes, not the offset chase camera.
+  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?view=1#/gotomall/B1?p='+
     [start.x,-6,start.z,start.yaw*180/Math.PI].join(','));
   await page.waitForFunction(()=>window.__world?.ready,null,{timeout:90000});
   await page.locator('#start').click();

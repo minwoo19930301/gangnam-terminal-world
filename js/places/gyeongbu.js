@@ -45,6 +45,7 @@ import {homewearRail} from '../../assets/models/daiso-homewear/shelf.js';
 import {buildGroceryShelves, placeHallSamples} from './gyeongbu-merchandise.js';
 import {homeShelf} from '../../assets/models/daiso-home/shelf.js';
 import {accessoryShelf} from '../../assets/models/daiso-accessories/shelf.js';
+import {merchandise, snacks, treats} from './gyeongbu-daiso-stock.js';
 import {drawAisleFaces} from '../../assets/models/daiso/aisle-stock.js';
 import {gardenShelf,gardenFlowers} from '../../assets/models/daiso-garden/shelf.js';
 import { placeDaisoEndcap } from '../../assets/models/daiso-merchandise/place.js';
@@ -1203,6 +1204,7 @@ export function build(K) {
   lspawn('3층 생화 통로',58.7,74,11,0,-1);
   lspawn('지하 1층 다이소 1번 출입구',171,6.5,-4,1,0);
   lspawn('다이소 4번 출입구 · 셀프계산대',246.05,-13.14,-4,.05,1.94,{floor:'B1',mapDestination:true,pitchDeg:-10,arrivalType:'매장 내부',aliases:['다이소 계산대','다이소 셀프계산대','포장용 신문지']});
+  lspawn('다이소 스낵 · 간식 매대',197.5,6.6,-4,0,-1,{floor:'B1',mapDestination:true,pitchDeg:-13,arrivalType:'매장 내부',aliases:['다이소 식품','다이소 과자','다이소 간식','다이소 스낵','다이소 감자칩','다이소 젤리']});
   lspawn('다이소 홈웨어 · 잠옷 매대',193.3,7.95,-4,0,-1,{floor:'B1',mapDestination:true,pitchDeg:-9,arrivalType:'매장 내부',aliases:['다이소 잠옷','홈웨어']});
   lspawn('다이소 헤어소품 · 집게핀 매대',241,6.25,-4,0,1,{floor:'B1',mapDestination:true,pitchDeg:-10,arrivalType:'매장 내부',aliases:['다이소 집게핀','다이소 머리띠','다이소 헤어롤']});
   lspawn('다이소 문구 · 사무용품 매대',179.4,6.75,-4,0,-1,{floor:'B1',mapDestination:true,pitchDeg:-10,arrivalType:'매장 내부',aliases:['다이소 문구','다이소 사무용품','다이소 볼펜','다이소 메모보드','다이소 화이트보드']});
@@ -2650,6 +2652,16 @@ export function build(K) {
     // 1F guard across the head of the lower flight; the upper flight (u 166.15..167.85) stays open.
     lwall(164,11,166.05,11,0,1.05,{mat:doorGlass,thick:.05});
     lzone('다이소 강남고속버스터미널점','B1','문구 · 완구 · 식품 · 반려동물 · 뷰티 · 주방 · 생활용품',170,0,284,30,y,y+3.1,5);
+    K.zone({name:'다이소 스낵 · 간식',floor:'B1',sub:'매대 11~15 · 과자 · 젤리 · 초콜릿',priority:7,
+      poly:[W(195.7,0),W(207.4,0),W(207.4,7.4),W(205.05,7.4),W(205.05,13.9),W(195.7,13.9)],y0:y,y1:y+3.1});
+    lzone('다이소 완구','B1','미니 블록 · 장난감',182.4,2.9,186.2,10,y,y+3.1,7);
+    lzone('다이소 홈웨어','B1','잠옷 · 양말',191.9,3.8,195.5,8.12,y,y+3.1,7);
+    lzone('다이소 여행용품','B1','가방 · 우산',227,3,232,10.3,y,y+3.1,7);
+    lzone('다이소 뷰티','B1','화장품 · 헤어 소품',236.7,4.1,242.6,9.2,y,y+3.1,7);
+    lzone('다이소 주방용품','B1','조리도구 · 홈바 잔',266.1,7.9,273.3,10.8,y,y+3.1,7);
+    lzone('다이소 인테리어','B1','달항아리 · 인테리어 소품',213.4,4.97,215.8,7.5,y,y+3.1,7);
+    lzone('다이소 홈가드닝','B1','화분 · 조화 · 원예용품',222.25,4.5,226.95,7.6,y,y+3.1,7);
+    lzone('다이소 내추럴용품','B1','목제 생활용품',260.65,7.8,265.75,10.84,y,y+3.1,7);
     lzone('다이소 홈·욕실·청소용품','B1','생활용품 벽면 진열',264,-3,284,0,y,y+3.1,6);
     lzone('다이소 디즈니 · 계산하는 곳','B1','GATE 4 · 고투몰 방면 · 셀프 계산대',238,-18,264,4,y,y+3.1,6);
     lzone('다이소 1번 출입구','1F','지하 매장 · 승차홈 22~24',164,9,168,12,0,3.3,7);
@@ -2698,8 +2710,10 @@ export function build(K) {
       banks.get(key).push([u,v,len,idx,displayEnd]);
     }
     for(let i=0,u=175;u<242;u+=4.4,i++){
-      rack(u,2.4,3.9,i,i===1||i===9?1:0);
-      if(u<205||u>215)rack(u,11.2,5.2,i+10,i===15?-1:0);
+      // Recess the crosswise racks behind the public faces. Otherwise two
+      // different ranges of stock protrude through each other in the aisle.
+      rack(u,2.07,3.24,i,1);
+      if(u<205||u>215)rack(u,11.58,4.44,i+10,-1);
       if(u<204||u>216)rack(u,19.8,5.2,i+20);
       rack(u,27,3.8,i+30);
     }
@@ -2847,7 +2861,11 @@ export function build(K) {
       }
       for(const u of [207,209,212,214])lbox(u,11,y,.07,.07,2.7,0x9ca6a6,{solid:false});
       for(const u of [208,213])lbox(u,11,y+.02,1.8,.025,2.6,doorGlass,{solid:false});
-      lsign(['GATE 2 이곳은 입구전용 입니다','나가실 때는 GATE 1번과 4번을 이용해주세요'],210.5,8.7,y+2.65,6.8,.7,'-v',{bg:'#fff',fg:'#c8102e',twoSided:true});
+      // The red-trimmed welcome panel faces arriving shoppers (daiso/134).
+      lsign(['GATE 2 이곳은 입구전용 입니다','나가실 때는 GATE 1번과 4번을 이용해주세요'],210.5,8.7,y+2.55,4.45,.62,'-v',{bg:'#fff',fg:'#c8102e',pxPerM:188});
+      lbox(210.5,8.73,y+2.21,4.5,.04,.68,0xbc1736,{solid:false});
+      lsign(['반갑습니다!   다이소 강남고속버스터미널점','← 스낵 · 간식      인테리어 · 반려동물용품 →'],210.5,8.76,y+2.55,4.45,.62,'+v',{bg:'#fff',fg:'#9b2530',pxPerM:185});
+      for(const du of [-1.86,1.86])lbox(210.5+du,8.73,y+2.89,.015,.015,.11,0x989994,{solid:false});
       for(const [u,col,t] of [[205.6,0x2da6a3,['CHECK iN SEOUL','MONEY EXCHANGE']],[215.1,0xf6f5ef,['Anytime Anywhere','daiso']]]){
         lbox(u,10.35,y,.75,.62,2.18,col);lsign(t,u,10.02,y+1.66,.65,.75,'-v',{bg:u<210?'#242e2e':'#fff',fg:u<210?'#f2cd37':'#c8102e'});lbox(u,10.02,y+.8,.45,.04,.35,0x222d35,{solid:false});
       }
@@ -2858,6 +2876,7 @@ export function build(K) {
       for(const v of [4,9])lbox(248.5,v,y+.02,.025,1.8,2.5,doorGlass,{solid:false});
       for(const v of [5.1,7.9]){lbox(248.1,v,y,.85,.36,1.1,0xaeb9b7);lsign('입구',247.65,v,y+.85,.28,.2,'-u',{bg:'#263132',fg:'#fff'});}
       lsign('GATE 3 · 입구전용',248.45,6.5,y+2.8,1.8,.28,'-u',{bg:'#fff',fg:'#b82e40'});
+      lsign('다이소   ↑ 식품 · 문구      계산대 →',248.57,6.5,y+2.72,3.9,.34,'+u',{bg:'#b82e40',fg:'#fff',pxPerM:168});
     });
     for(const [n,u,v] of [[1,166.9,10.75],[2,210.5,23.2]]){
       ldetail({name:'다이소 지상 GATE '+n,floor:'1F',y0:0,y1:3,poly:rect(u-4,v-.3,u+4,v+.3)},()=>{
@@ -2953,7 +2972,7 @@ export function build(K) {
     const [gu,gv]=toL(241.5,-167.3);
     for(const v of [gv-2.1,gv+2.1])lbox(gu,v,y,.1,.08,2.7,0xaeb6b3,{solid:false});
     for(const v of [gv-1.45,gv+1.45])lbox(gu,v,y+.03,.025,1.15,2.6,doorGlass,{solid:false});
-    lsign('GATE 4',gu+.07,gv,y+2.6,3.3,.4,'+u',{bg:'#c8102e',fg:'#fff'});
+    lsign('다이소    GATE 4',gu+.07,gv,y+2.6,3.3,.4,'+u',{bg:'#c8102e',fg:'#fff'});
     lfloorText('daiso',gu+1.3,gv,y+.018,3.4,.95,'+u',{bg:'#b7253a',fg:'#fff'});
     lzone('다이소 GATE 4 연결홀','B1','광장주차장 ↑ · 고투몰 G11 ↓',262,-19,272,-10,y,y+3.1,7);
     K.zone({name:'고투몰 G11 · 다이소 계단',floor:'B1',sub:'다이소가 고투몰보다 한 계단 위',rect:[241,-183,250,-171],y0:-6,y1:-.8,priority:7});
@@ -4632,25 +4651,80 @@ export function build(K) {
       ldetail({floor:'3F',y0:11,y1:16,poly:rect(...bounds),name:`17차 꽃시장 ${name}`},()=>furnishFlowerWalk17(section));
   }
 
-  function buildWalk17Daiso(){
-    const y=-4,palette=[0xf4f1e8,0xef9dba,0xd8272d,0x2a7fd4,0x48ac9d,0xf2c200,0xc6dce6];
-    function run(a,b,v,side,height=1.75){
-      const len=b-a,u=(a+b)/2;
-      lbox(u,v,y,len,.62,.12,0xf2f2ee);
-      lbox(u,v-side*.27,y+.12,len,.045,height-.12,0xe4e8e6,{solid:false});
-      for(const du of [-len/2,len/2])lbox(u+du,v,y+.12,.035,.62,height-.12,0xe5e9e7,{solid:false});
-      const count=Math.floor(len/.19);
-      for(let row=0;row<5;row++){
-        const h=y+.15+row*(height-.2)/5;
-        lbox(u,v,h,len,.62,.04,0xf4f4ef,{solid:false});
-        lbox(u,v+side*.315,h+.015,len,.02,.055,0xf0bdd0,{solid:false});
-        for(let k=0;k<count;k++){
-          const q=a+.1+k*(len-.2)/Math.max(1,count-1),col=palette[(k+row+Math.floor(a))%palette.length];
-          lbox(q,v+side*.06,h+.045,.16,.4,.19+(k%2)*.035,col,{solid:false});
-          lbox(q,v+side*.267,h+.075,.11,.012,.095,0xf8f4e7,{solid:false,skip:['top','bottom','e','w']});
+  function stockedBay(u,v,y,width,side,types,title){
+    const floor=y<0?'B1':'1F';
+    const poly=rect(u-width/2,v-.31,u+width/2,v+.31);
+    // Keep the footprint independent of detail visibility, including from the back.
+    lbox(u,v,y,width,.59,1.91,0,{skip:['top','bottom','n','s','e','w']});
+    ldetail({floor,y0:y,y1:y+2.2,poly,name:'다이소 '+title+' 진열 '+u+','+v},()=>{
+      merchandise(K,{W,B,box:lbox,sign:lsign},u,v,y,side,width,types,title);
+    });
+  }
+
+  function buildDaisoAnnex(){
+    // The official shop finder confirms the 1F branch, not a unit number.
+    // Approximate the travel shop in the vacant bay between the Hollys stair
+    // and emart24, preserving the through route and the stair landing.
+    const name='다이소 강남고속버스터미널2호점';
+    lzone(name,'1F','여행용품 · 문구 · 식품',180,10.4,188.92,22.3,0,3.45,7);
+    lspawn(name,184.5,20.6,0,0,-1,{floor:'1F',mapDestination:true,pitchDeg:-7,arrivalType:'매장 내부',aliases:['다이소 2호점','경부선 1층 다이소','다이소 여행용품']});
+    lwall(180,10.4,188.92,10.4,0,3.57,{mat:0xf7f7f4,thick:.12});
+    lwall(180,10.4,180,21.84,0,3.57,{mat:0xf7f7f4,thick:.12,openings:[{at:8.5,w:2.36,y0:0,y1:2.6}]});
+    lwall(180,21.84,188.92,21.84,0,2.55,{mat:doorGlass,thick:.04,openings:[{at:4.46,w:3.55,y0:0,y1:2.55}]});
+    lbox(184.46,21.89,2.55,8.92,.3,.91,0xd70011,{solid:false});
+    lbox(181.13,20.4,0,1.6,.74,.95,0xf7f7f4);
+    lbox(187.53,19.88,.03,1.74,.58,.68,0xeff0ec);
+    ldetail({name:name+' 전면 · 계산대',floor:'1F',poly:rect(180,10.4,188.92,22.16),y0:0,y1:3.6},()=>{
+      K.hpoly(0xf3f2ee,rect(180.04,10.46,188.91,21.84),.023);
+      for(let u=180.8;u<188.9;u+=.8)lquadH(u,10.46,u+.008,21.84,.028,0xd6d7d4);
+      for(let v=11.2;v<21.8;v+=.8)lquadH(180.04,v,188.91,v+.008,.028,0xd6d7d4);
+      for(const u of [180.08,182.68,186.24,188.86])lbox(u,21.84,0,.066,.1,2.55,0xb4b9ba,{solid:false});
+      for(const v of [12.4,15.7,19.6])for(const u of [182,184.5,187])lbox(u,v,3.37,2.22,.15,.045,'emit',{solid:false});
+      // The B1 delayed fixture loader is restricted to basement viewers.
+      // Here the letterforms stay visible from the far side of the concourse.
+      lsign('국민가게',183.25,22.056,3.04,1.14,.31,'+v',{bg:null,fg:'#fff',pxPerM:224});
+      lsign('다이소',184.95,22.056,3.01,1.94,.63,'+v',{bg:null,fg:'#fff',pxPerM:236});
+      K.texture('gb_daiso_wordmark',224,192,g=>{
+        g.fillStyle='#fff';g.strokeStyle='#fff';g.lineWidth=8;
+        for(const x of [42,112,182])for(const y of [35,101]){
+          g.beginPath();g.arc(x,y,22,0,Math.PI*2);if(x===42&&y===101)g.fill();else g.stroke();
         }
+        g.font='bold 62px sans-serif';g.textAlign='center';g.fillText('daiso',112,183);
+      },[1,1],{transparent:true});
+      const logo=(u,y)=>{const [x,z]=W(u,22.06);return [x,y,z];};
+      K.quad('gb_daiso_wordmark',[logo(181.76,2.69),logo(182.52,2.69),logo(182.52,3.34),logo(181.76,3.34)],[B[0],0,B[1]]);
+      lsign('승차홈   ↑   대합실',184.46,21.725,3,3.6,.34,'-v',{bg:null,fg:'#fff',pxPerM:150});
+      lsign('강남고속버스터미널 2호점',187.4,22.06,2.97,2.46,.26,'+v',{bg:null,fg:'#fff',pxPerM:230});
+      lsign('다이소   2호점',179.91,18.9,2.99,2.55,.58,'-u',{bg:'#c50c30',fg:'#fff',pxPerM:185});
+      lbox(181.13,20.4,.95,1.66,.8,.046,0x41454a,{solid:false});
+      lbox(181.16,20.3,1,.41,.11,.36,0x262934,{solid:false});
+      lsign('계산하는 곳',181.13,20.79,.63,1.5,.28,'+v',{bg:'#c50c30',fg:'#fff',pxPerM:186});
+      lperson(181.28,19.6,0,{rotY:FACE['+v'],shirt:0xc52532,pants:0x373633});
+      // Slim travel umbrellas in three rows, folded fabric and telescopic handles.
+      const umbrellas=[];
+      const colors=[0x334452,0x7a8e99,0x373742,0xc76266,0xb5a490,0x47798b,0xca9a64];
+      for(let row=0;row<3;row++)for(let n=0;n<11;n++){
+        const u=186.82+n*.141,v=20.06-row*.18,h=.72+row*.105;
+        const [x,z]=W(u,v);
+        umbrellas.push([x,.71,z,.058,h-.32,colors[(n+row)%colors.length]],[x,h+.22,z,.061,.063,0xfbfcf7],
+          [x,h+.39,z,.019,.044,0x8c8b8a],[x,h+.434,z,.043,.065,0x2e302e]);
       }
+      K.stockCylinders(name+' 여행용 우산',umbrellas);
+      lsign('여행용 우산',187.53,20.19,.42,1.48,.28,'+v',{bg:'#c50c30',fg:'#fff',pxPerM:180});
+      for(let i=0;i<9;i++)lbox(187.85,21.2,.05+i*.077,.58,.4,.065,0xc72137,{solid:false});
+    });
+    stockedBay(181.73,10.85,.03,2.94,1,[8,8,8,8,8],'여행용품');
+    stockedBay(184.71,10.85,.03,2.94,1,[5,5,5,5,5],'문구 · 사무');
+    stockedBay(187.46,10.85,.03,2.48,1,[9,9,9,9,9],'뷰티 · 헤어');
+    for(const u of [181.9,187.05]){
+      stockedBay(u,16.7,.03,3.04,1,u<184?snacks:treats,u<184?'스낵 · 쿠키':'젤리 · 초콜릿 · 생수');
+      stockedBay(u,16.04,.03,3.04,-1,u<184?[6,6,6,6,6]:[7,7,7,7,7],u<184?'완구':'선물 · 포장');
     }
+  }
+
+  function buildWalk17Daiso(){
+    buildDaisoAnnex();
+    const y=-4;
     // Centres facing the long public aisle or the kitchen/home aisles. The previous
     // crosswise gondolas still stock the deeper rows behind these shelf fronts.
     const shelves=[
@@ -4703,15 +4777,21 @@ export function build(K) {
     lbox(flowerU,flowerV,y,1.16,.68,.74,0,{skip:['top','bottom','n','s','e','w']});
     ldetail({floor:'B1',y0:y,y1:y+2,poly:rect(flowerU-.58,flowerV-.34,flowerU+.58,flowerV+.34),
       name:'다이소 원예 코너 조화'},()=>gardenFlowers(K,[flowerX,y,flowerZ],ROT+PI));
-    for(const [lo,hi] of [[174,207],[215,243]])ldetail({floor:'B1',y0:y,y1:y+3.1,poly:rect(lo,0,hi,15),name:`다이소 보존 진열 ${lo}`},()=>{
-      for(let a=lo;a<hi-2;a+=4.4){
-        const b=Math.min(hi,a+3);
-        // Dedicated shop models occupy these stretches of the aisle.
-        if(![174,187.2,191.6,200.4,223.8,237].some(start=>Math.abs(a-start)<.01)) run(a,b,4.05,1);
-        // The retained PET/pouch, dog-clothing and paint closeups occupy these south faces.
-        if(!((a<221&&b>216)||(a<182&&b>179)))run(a,b,8.95,-1);
-      }
-      for(const u of [178,192,226,239])if(u>=lo&&u<hi)for(let n=0;n<6;n++){
+    // Fill only unclaimed faces. Existing detailed GLBs, pet fixtures, the
+    // exchange machine and turnstiles retain their full widths.
+    const office=[5,5,5,5,5],toys=[6,6,6,6,6],gift=[7,7,7,7,7],travel=[8,8,8,8,8],beauty=[9,9,9,9,9];
+    const titles=new Map([[snacks,'감자칩 · 쿠키'],[treats,'젤리 · 초콜릿 · 생수'],[office,'문구 · 사무'],
+      [toys,'완구'],[gift,'선물 · 포장'],[travel,'여행용품'],[beauty,'뷰티 · 소품']]);
+    for(const [u,north,south] of [
+      [175.5,null,office],[184.3,toys,toys],[188.7,null,gift],[193.1,null,gift],
+      [197.5,snacks,treats],[201.9,null,snacks],[205.9,treats,null],
+      [225.3,null,travel],[229.7,travel,travel],[234.1,travel,beauty],[238.5,null,beauty]
+    ]){
+      if(north)stockedBay(u,4.05,y,3,1,north,titles.get(north));
+      if(south)stockedBay(u,8.95,y,3,-1,south,titles.get(south));
+    }
+    ldetail({floor:'B1',y0:y,y1:y+.6,poly:rect(177.7,10,239.3,10.4),name:'다이소 장바구니'},()=>{
+      for(const u of [178,192,226,239])for(let n=0;n<6;n++){
         lbox(u,10.2,y+.04+n*.055,.43,.33,.035,0xd22a42,{solid:false});
         for(const du of [-.205,.205])lbox(u+du,10.2,y+.07+n*.055,.02,.33,.13,0xd22a42,{solid:false});
         for(const dv of [-.155,.155])lbox(u,10.2+dv,y+.07+n*.055,.43,.02,.13,0xd22a42,{solid:false});

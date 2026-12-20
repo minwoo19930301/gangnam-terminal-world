@@ -9,7 +9,8 @@ try{
   page.on('request',r=>{if(r.url().includes('/concourse-fixtures/')&&r.url().endsWith('.glb'))downloads.push(r.url().split('/').pop());});
   page.on('pageerror',e=>errors.push(e.message));
   const [x,z]=W(172,6.6);
-  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html#/gyeongbu/B1?p='+[x,-4,z,0].join(','));
+  // These sight lines are measured from the player's eyes, not the offset chase camera.
+  await page.goto('http://127.0.0.1:'+server.address().port+'/index.html?view=1#/gyeongbu/B1?p='+[x,-4,z,0].join(','));
   await page.waitForFunction(()=>window.__world?.ready,null,{timeout:90000});await page.locator('#start').click();
   async function pose(u,v,tu,tv){
     const [x,z]=W(u,v),[tx,tz]=W(tu,tv);

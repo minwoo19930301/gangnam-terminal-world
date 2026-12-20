@@ -2531,6 +2531,42 @@ export function build(K) {
       K.sign('비상구',{x:gx,z:gz,y:y+3.56,w:.33,h:.17,rotY:Math.atan2(nx,nz),offset:.015,
         bg:'#12644a',fg:'#e3ffff',pxPerM:190});
     }
+    // A shared table can be approached from either side. Keep the cups and
+    // slices in its own lazy batch, with their bases flush to the actual top.
+    function coffeeBreak(tx,tz,top,berry){
+      const co=Math.cos(RA),si=Math.sin(RA);
+      const at=(a,b)=>[tx+a*co+b*si,tz-a*si+b*co];
+      function part(a,b,h,w,d,H,mat){
+        const [x,z]=at(a,b);
+        K.box({x,z,y:top+h,w,d,h:H,mat,solid:false,rotY:RA});
+      }
+      function round(a,b,h,r,H,mat){
+        const [x,z]=at(a,b);
+        K.cyl({x,z,y:top+h,r,h:H,mat,solid:false,seg:14});
+      }
+      const ivory=0xfff5db,steel=0xb8babb,cocoa=0x512d20;
+      part(0,0,0,.48,.385,.015,0x33251f);
+      part(0,0,.015,.462,.365,.005,0xe1c7a2);
+      round(-.096,.033,.02,.119,.017,ivory);
+      for(let layer=0;layer<5;layer++){
+        part(-.096,.033,.037+.019*layer,.12,.145,.019,layer%2?ivory:berry?0xe2b579:cocoa);
+      }
+      part(-.096,.033,.132,.123,.147,.012,berry?ivory:0x974526);
+      for(let k=0;k<3;k++){
+        const [x,z]=at(-.117+k*.022,.01+(k%2)*.038);
+        K.dome({x,z,y:top+.157,rx:.019,ry:.022,rz:.019,seg:8,rings:4,hemi:false,mat:berry?0xc93937:0x40232a});
+      }
+      round(.104,-.057,.02,.088,.014,ivory);
+      round(.104,-.057,.034,.058,.095,0x46625a);
+      round(.104,-.057,.129,.06,.01,ivory);
+      round(.104,-.057,.139,.054,.003,berry?0x804525:0xbb804e);
+      round(.104,-.057,.142,.035,.002,ivory);
+      for(const h of [.047,.107])part(.174,-.057,h,.042,.02,.013,ivory);
+      part(.193,-.057,.047,.012,.02,.07,ivory);
+      part(.116,.103,.02,.153,.084,.004,ivory);
+      part(.135,.103,.024,.108,.015,.005,steel);
+      for(const b of [.092,.103,.114])part(.068,b,.024,.041,.005,.005,steel);
+    }
     // April 2025 walk-up photo: dark woven bistro seating in the public
     // rotary, distinct from Camel Coffee's own seating. Keep it away from
     // the door, the default spawn and the routes to both shop fronts.
@@ -2546,6 +2582,7 @@ export function build(K) {
       const [tx,tz]=rotarySeats[table],frame=0x302c27,top=0x68605a;
       K.detail({floor:'B1',y0:y,y1:y+1.2,rect:[tx-1.05,tz-1.05,tx+1.05,tz+1.05],
         name:'메가박스 앞 원형 광장 · 공용 좌석'},kit=>{
+        coffeeBreak(tx,tz,y+.734,table===0);
         kit.cyl({x:tx,z:tz,y:y+.696,r:.37,h:.038,seg:20,mat:top,solid:false});
         kit.cyl({x:tx,z:tz,y:y+.671,r:.374,h:.026,seg:20,mat:frame,solid:false});
         kit.cyl({x:tx,z:tz,y:y+.05,r:.043,h:.63,seg:8,mat:frame,solid:false});
@@ -2808,6 +2845,65 @@ export function build(K) {
         K.interact({place:'shinsegae',floor:'B1',shop:merchant,label:merchant+' · 직원에게 상품 문의',
           x:cx+right*co+1.24*si,z:cz-right*si+1.24*co,y,r:1.25});
       }
+    }
+    // The guide cells often stop at the glass. Register service on the same side
+    // as the food, so a shopper in the public aisle isn't offered the next stall.
+    // Keep these in step with the B1 catalogue. The plating is illustrative.
+    const deliMenu=new Map([
+      ['고래사어묵',['어묵면','packets',0x598ca1]],
+      ['JS가든 델리',['크림새우','tempura',0xca8537]],
+      ['에그롤린',['연어 후토마끼','gimbap',0xdf8055]],
+      ['시아리',['초밥','sushi',0xde6e51]],
+      ['원디그리노스',['덮밥','rice',0xb45c36]],
+      ['노가',['떡갈비','steak',0x955135]],
+      ['하나하나',['김밥','gimbap',0x697844]],
+      ['호일당',['한식 만두','dumplings',0xd7b483]],
+      ['방촌시장떡볶이',['떡볶이','tteokbokki',0xcd4225]],
+      ['고은',['답례떡','ricecakebox',0xc88c9c]],
+      ['오목집',['족발','ribs',0xa44e2f]],
+      ['도제',['유부초밥','sushi',0xda9344]],
+      ['마음죽',['죽','rice',0xd3ad56]],
+      ['더타코부스',['부리또','beefroll',0xbb6231]],
+      ['위알 필라델피아',['필리 샌드위치','sandwich',0xce813b]],
+      ['키키모아나',['아이스크림','icecream',0xd78893]],
+      ['베통 키츠네트',['소금빵','saltbread',0xcc8338]],
+      ['온유가',['캘리포니아롤','gimbap',0x648249]],
+      ['델리카스타',['돈까스','cutlet',0xc87b2e]],
+      ['베지스튜디오',['채소밥','bibimbap',0x699144]],
+      ['남스델리',['분짜맛 닭강정','glazedchicken',0xb7451f]],
+      ['파작',['샌드위치','sandwich',0xb87540]],
+      ['타마노카',['카스테라','cake',0xe4aa4f]],
+      ['라플',['애플파이','pastry',0xb45c30]],
+      ['pbs',['프레스버터샌드','packets',0xb0894c]],
+      ['주스바',['과일 주스','juice',0xefa534]],
+    ]);
+    for(const cell of cells){
+      const menu=deliMenu.get(cell.name);
+      if(!menu||worldPoly(cell).length<3)continue;
+      const fit=fitFoodCounter(cell);
+      stockedFits.set(cell,fit);
+      if(!fit.at)continue;
+      const [label,shape]=menu, angle=FACE[fit.face];
+      const [cx,cz]=P(...fit.at),co=Math.cos(angle),si=Math.sin(angle);
+      const length=fit.horizontal?fit.w:fit.d;
+      const aisle=(right,front)=>[cx+right*co+front*si,cz-right*si+front*co];
+      for(const right of [0,-.30,.30]){
+        const [x,z]=aisle(length*right,1.10);
+        K.interact({place:'shinsegae',floor:'B1',shop:cell.name,label:cell.name+' · 상품 보기',x,z,y,yaw:angle,r:1.03});
+      }
+      // Reserve the tray ends for stacks of tubs with colour-coded lids.
+      // Limit expensive models to a tasting portion, even on the long cases.
+      const large=['glazedchicken','saltbread'].includes(shape);
+      const count=large?4:Math.max(3,Math.floor((length-.90)/.39));
+      const step=(length-.90)/count;
+      const size=['packets','icecream','saltbread','pastry','sushi','gimbap','cake','juice'].includes(shape)?1.52:1.16;
+      fit.samples=Array.from({length:count},(_,i)=>(i-(count-1)/2)*step);
+      const positions=fit.samples.map(right=>{
+        const [x,z]=aisle(right,.19);
+        return [x,y+.936,z];
+      });
+      displayGoods(K,{name:cell.name+' · '+label+' 진열',shape,positions,angle,scale:[size,size,size],
+        ground:relief(cx,cz),floor:'B1',floorY:y,height:.28});
     }
     // Five public zones: structural registration is immediate, stock/people lazy.
     const zoneSpecs=[
@@ -3770,6 +3866,110 @@ export function build(K) {
           {bg:'#e6dfcf',fg:'#38332e',pxPerM:180,bold:false});
       }
     }
+    // Low, open-front plating plus a raised row that stays visible down the aisle.
+    // All dimensions below are counter-local and all pieces are non-colliding.
+    function deliSpread(c,{at:[u,v],face,horizontal,w,d,samples}){
+      const [label,shape,accent]=deliMenu.get(c.name);
+      const len=horizontal?w:d, depth=horizontal?d:w;
+      const side=(face==='N'||face==='W')?-1:1;
+      const uv=(a,b)=>horizontal?[u+side*a,v+side*b]:[u+side*b,v-side*a];
+      const slab=(a,b,h,W,D,H,mat)=>box(...uv(a,b),horizontal?W:D,horizontal?D:W,y+h,H,mat,{solid:false});
+      const rounds=[];
+      function disc(a,b,h,r,H,mat){
+        const [x,z]=P(...uv(a,b));
+        rounds.push([x,y+h,z,r,H,mat]);
+      }
+      const cream=0xfff3d7,coal=0x342c27,wood=0x95623b,leaf=0x668536;
+      const sweet=['pastry','saltbread','cake','ricecakebox','icecream'].includes(shape);
+      const cold=['juice','packets'].includes(shape);
+      const edge=depth/2;
+      slab(0,.19,.89,len-.16,.393,.04,wood);
+      slab(0,.19,.93,len-.19,.372,.005,sweet?0xf0d7b9:0x453832);
+      slab(0,-.225,.89,len-.16,.393,.15,sweet?wood:coal);
+      slab(0,-.225,1.04,len-.16,.393,.013,0xddbe87);
+      slab(0,edge-.044,.89,len-.13,.028,.06,coal);
+      slab(0,edge-.027,.935,len-.13,.009,.012,{tex:'emit',color:0xffdc9e});
+      // Rings hold the tapered cones upright. Printed paper liners break up
+      // the dark counter between the samples, even from the far aisle.
+      for(const a of samples){
+        if(shape==='icecream'){
+          disc(a,.19,.935,.081,.013,coal);
+          disc(a,.19,.948,.028,.053,0xd89b62);
+          disc(a,.19,1.001,.044,.016,coal);
+        }else{
+          const span=Math.min(.35,(len-.90)/samples.length-.035);
+          slab(a,.19,.931,span,.321,.0045,sweet?0xffebc6:0x685442);
+        }
+      }
+      // End stacks of paper tubs with colour-coded lids.
+      for(const s of [-1,1]){
+        const a=s*(len/2-.244);
+        for(let i=0;i<3;i++){
+          disc(a,.172,.935+.031*i,.111,.029,cream);
+          disc(a,.172,.96+.031*i,.116,.007,coal);
+        }
+        disc(a,.172,1.029,.098,.005,accent);
+        disc(a,.172,1.035,.061,.004,cream);
+      }
+      const count=Math.floor((len-.19)/.39),pitch=(len-.19)/count;
+      for(let j=0;j<count;j++){
+        const a=(j-(count-1)/2)*pitch,b=-.225;
+        const tint=[accent,0xdf9f45,0x809646,0xd47959][j%4];
+        if(cold){
+          for(const dx of [-.102,.102]){
+            if(shape==='juice'){
+              disc(a+dx,b,1.053,.078,.19,tint);
+              disc(a+dx,b,1.12,.079,.066,cream);
+              disc(a+dx,b,1.243,.081,.016,coal);
+              disc(a+dx,b,1.259,.013,.045,0x638049);
+            }else{
+              slab(a+dx,b,1.053,.164,.096,.216,tint);
+              slab(a+dx,b+.05,1.11,.124,.008,.092,cream);
+              slab(a+dx,b+.055,1.144,.085,.004,.021,coal);
+              slab(a+dx,b,1.269,.164,.041,.027,cream);
+            }
+          }
+        }else if(['sushi','gimbap','ricecakebox','cake'].includes(shape)){
+          slab(a,b,1.053,.361,.31,.021,coal);
+          for(let i=0;i<6;i++){
+            const x=a+(i%3-1)*.106,z=b+(i<3?-.061:.061);
+            if(shape==='gimbap'){
+              disc(x,z,1.074,.048,.069,0x262822);
+              disc(x,z,1.143,.042,.006,cream);
+              disc(x,z,1.149,.026,.005,i%2?tint:accent);
+            }else{
+              slab(x,z,1.074,.091,.105,.06,sweet?0xefd08b:cream);
+              slab(x,z,1.134,.098,.115,.027,shape==='cake'?0xb26024:i%2?accent:tint);
+              slab(x,z,1.161,.025,.045,.01,sweet?cream:leaf);
+            }
+          }
+        }else if(sweet||shape==='dumplings'||shape==='sandwich'||shape==='beefroll'){
+          disc(a,b,1.053,.17,.038,cream);
+          for(const dx of [-.069,.069])for(const dz of [-.066,.066]){
+            const [x,z]=P(...uv(a+dx,b+dz));
+            K.dome({x,z,y:y+1.091,rx:.072,rz:.066,ry:.082,seg:7,rings:3,
+              mat:shape==='icecream'?tint:shape==='dumplings'?0xe9d9af:dx<0?0xe09a46:0xcd7e34});
+            slab(a+dx,b+dz,1.165,.012,.048,.009,cream);
+          }
+        }else{
+          disc(a,b,1.053,.14,.052,coal);
+          disc(a,b,1.105,.168,.051,cream);
+          disc(a,b,1.156,.146,.009,accent);
+          for(let i=0;i<7;i++){
+            const t=i*2.4+j,r=.045+.014*(i%5);
+            const [x,z]=P(...uv(a+r*Math.sin(t),b+r*Math.cos(t)));
+            const rice=shape==='tteokbokki';
+            K.box({x,z,y:y+1.165+i*.003,w:rice?.027:.062,d:rice?.089:.054,h:.032,
+              mat:rice?0xf0833f:i%3===0?tint:0xd58d4d,rotY:FACE[face]+t,solid:false});
+          }
+          disc(a-.01,b,1.203,.034,.011,leaf);
+          disc(a+.03,b,1.206,.025,.011,cream);
+        }
+      }
+      K.stockCylinders(c.name+' · 델리 진열대',rounds);
+      slab(0,edge+.009,.678,.99,.03,.208,accent);
+      sign(label,...uv(0,edge+.03),y+.782,face,.961,.18,{bg:'#28211b',fg:'#fff1cf',pxPerM:242});
+    }
     function counter(c,index){
       const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:stockedFits.get(c)??fitFoodCounter(c);
       // Keep the lobby signs above their counters, clear of the two market lintels.
@@ -3858,17 +4058,19 @@ export function build(K) {
       const skewers=c.name==='야키토리코우키', wasabi=c.name==='와사비그린';
       if(wasabi)wasabiColdCase(u,v,w,d);
       else if(['deli','bakery'].includes(c.kind)){
-        const glass=boAndMie||skewers?K.material('ssg_bonmie_case_glass',new K.THREE.MeshLambertMaterial({
+        const openCase=boAndMie||skewers||deliMenu.has(c.name);
+        const glass=openCase?K.material('ssg_bonmie_case_glass',new K.THREE.MeshLambertMaterial({
           color:0xe2e8e0,transparent:true,opacity:.12,depthWrite:false,side:K.THREE.DoubleSide
         })):'glass';
         box(u,v,w-.04,d-.04,y+.9,.42,glass,{solid:false});
         for(const du of [-w/2+.05,w/2-.05])for(const dv of [-d/2+.05,d/2-.05])box(u+du,v+dv,.025,.025,y+.9,.43,BRASS,{solid:false});
-        if(boAndMie||skewers){
+        if(openCase){
+          const rim=deliMenu.has(c.name) ? .014 : .05;
           // Gangnam's opening photo shows the black wordmark on the pale counter front.
           if(boAndMie)sign('BO&MIE',u-w*.33,v-d/2-.014,y+.39,'N',.74,.22,{bg:null,fg:'#332a24',bold:true});
           for(const side of [-1,1]){
-            box(u,v+side*(d/2-.025),w,.05,y+1.31,.025,BRASS,{solid:false});
-            box(u+side*(w/2-.025),v,.05,d-.10,y+1.31,.025,BRASS,{solid:false});
+            box(u,v+side*(d/2-.025),w,rim,y+1.31,rim/2,BRASS,{solid:false});
+            box(u+side*(w/2-.025),v,rim,d-.05-rim,y+1.31,rim/2,BRASS,{solid:false});
           }
           if(boAndMie){const [x,z]=P(u,v);pastryCounter(K,x,y+.90,z,RA,w,d);}
         }else box(u,v,w,d,y+1.31,.025,BRASS,{solid:false});
@@ -3934,12 +4136,14 @@ export function build(K) {
         }
       }else if(c.name==='베키아에누보 가스트로'){
         gastroCaseFood(u,v,w,d);
+      }else if(deliMenu.has(c.name)){
+        deliSpread(c,stockedFits.get(c));
       }else if(!boAndMie&&!skewers&&!wasabi)for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
         const uu=u-w*.4+(a+.5)*w*.8/nx,vv=v-d*.4+(b+.5)*d*.8/nz;
         if(c.kind==='cafe'&&Math.abs(uu-u)<.36&&Math.abs(vv-v)<.3)continue;
         box(uu,vv,Math.min(.21,w/nx*.8),Math.min(.20,d/nz*.8),y+.90,.08+(a%3)*.035,[0xdbad6a,0xf2d299,0x975c3e,0x93a16b][(a+b+index)%4],{solid:false});
       }
-      if(!wasabi)box(u+w*.28,v+d*.24,.22,.16,y+1.0,.28,0x252b28,{solid:false});
+      if(!wasabi&&!deliMenu.has(c.name))box(u+w*.28,v+d*.24,.22,.16,y+1.0,.28,0x252b28,{solid:false});
       if(c.name==='카멜커피'&&w>.7&&d>.5){
         // p5QE_620: 0.8×0.55×0.5 m chrome two-group machine, red displays.
         box(u,v,.8,.55,y+.90,.055,'ssg_camel_chrome',{solid:false});
@@ -3984,6 +4188,7 @@ export function build(K) {
       }
       if(c.kind==='cafe')for(const du of [-1.5,1.5]){
         const tu=u+du,tv=v+2.2;if(!fits(c,tu,tv,1.5,1.5))continue;
+        coffeeBreak(...P(tu,tv),y+.78,du<0);
         box(tu,tv,.8,.8,y+.72,.06,{tex:'wood',color:0x7f6045});
         for(const dd of [-.6,.6])box(tu,tv+dd,.4,.42,y+.43,.10,0x6b5845);
       }
@@ -4531,6 +4736,7 @@ export function build(K) {
           box(uu,vv+.22,.52,.045,y+.96,.06,0xb08b5c,{solid:false});
         }
         if(fits(cinema,seatU,seatV,1.0,1.0)){
+          coffeeBreak(...P(seatU,seatV),y+.78,true);
           cyl(seatU,seatV,y+.72,.5,.06,{tex:'wood',color:0xc1a377},true,16);cyl(seatU,seatV,y,.08,.72,0x493f33);
         }
         // p5QE_700: freestanding photo prints on easels beside the seating.

@@ -1,3 +1,4 @@
+import { foodInfo } from './food.js';
 import { itemKey, slotOf, appearance, outfitWith } from './wardrobe.js';
 export { itemKey, slotOf, wearLabel, slotLabels, usesJacket, appearance as previewLook } from './wardrobe.js';
 
@@ -117,6 +118,32 @@ export function wearItem(item, equip) {
   });
 }
 
+function removeOne(bag,line) {
+  if (--line.count === 0) {
+    bag.items.splice(bag.items.indexOf(line),1);
+    const slot = slotOf(line);
+    if (slot && bag.equipped[slot] === itemKey(line)) delete bag.equipped[slot];
+  }
+}
+
+// Buying a meal directly never touches an existing stack. Check availability
+// again inside the wallet transaction and only heal after the commit succeeds.
+export async function consumeItem(item, health, purchase = false) {
+  const result = await transact(bag => {
+    const line = purchase ? item : owned(bag,item);
+    const food = foodInfo(line);
+    if (!food) throw new Error('먹을 수 없는 상품입니다.');
+    if (health.value <= 0 || health.value >= health.max) throw new Error('지금은 체력을 회복할 수 없어요.');
+    if (purchase) {
+      if (!Number.isSafeInteger(item.price) || item.price <= 0) throw new Error('상품 정보 오류');
+      if (bag.coins < item.price) return false;
+      bag.coins -= item.price;
+    } else removeOne(bag,line);
+    return food.points;
+  });
+  return {...result, healed:result.paid ? health.heal(result.result) : 0};
+}
+
 export function overlapsPlacement(entries, {area='out',x,y,z,radius}) {
   // Older saves contain outdoor placements only.
   return entries.some(p => (p.area ?? 'out') === area && Math.abs(p.y-y)<.8 && Math.hypot(p.x-x,p.z-z) < p.radius+radius);
@@ -129,11 +156,7 @@ export function placeItem(item, {x,y,z,yaw,radius,area='out',location}) {
     if (overlapsPlacement(bag.placed,{x,y,z,radius,area})) {
       throw new Error('이미 물건이 있는 자리예요. 옆으로 이동해 주세요.');
     }
-    if (--line.count === 0) {
-      bag.items.splice(bag.items.indexOf(line),1);
-      const slot = slotOf(line);
-      if (slot && bag.equipped[slot] === itemKey(line)) delete bag.equipped[slot];
-    }
+    removeOne(bag,line);
     const id = crypto.getRandomValues(new Uint32Array(4)).join('-');
     // Keep model information resolved by the inventory for pre-model purchases.
     const copy = { ...line, shape:line.shape ?? item.shape, model:line.model ?? item.model, count:1 };

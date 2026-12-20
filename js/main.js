@@ -2,6 +2,7 @@ import { Q, SHOT, startView, entry } from './entry.js';
 import { getLook, readBag } from './shopping/wallet.js';
 import { createPlacements } from './shopping/placement.js';
 import { createPickups } from './shopping/pickups.js';
+import { createHealth } from './health.js';
 import { createResponse } from './action/response.js';
 import { collapseShot } from './action/collapse.js';
 import { createSettings } from './settings.js';
@@ -523,7 +524,8 @@ async function boot() {
     if (!catalog && (zone.shop === true || shoppingPlaces.has(zone.place))) shoppingReady();
     return lookupShop?.(zone) ?? null;
   }
-  const counter = createShopCounter();
+  const health = createHealth($('health'), $('stamina'), $('health-value'));
+  const counter = createShopCounter(health);
   const guide = createShopGuide(counter);
   const menuIsOpen = () => liftMenuOpen || counter.active || guide.active || settings.active;
   // ---- leaving the area: reload at the new address with a loading screen ----
@@ -577,6 +579,7 @@ async function boot() {
   });
   const map = createMap({ THREE, K, osm, onClose: moved => settings.mapClosed(moved), player, phys, spawns, places: placeInfo, directory: META, shopAt, prepareShopSearch:shoppingReady, container: $('app'), zoneAt: () => currentZone, leaveArea, notice: toast, openLandmark: landmark => route.openLandmark(landmark) });
   const settings = createSettings({
+    health,
     daylight, weather, sound, setTimeMode, setWeather, map, refreshKeys,
     getMode: () => pendingMode ?? (player.fly ? 'explore' : String(view)), setMode: setView,
     pause() {
@@ -924,7 +927,7 @@ async function boot() {
     onFoot: () => !drive?.active && !boarding });
   const canAct = () => view === 'gta' && !player.fly && !boarding && !drive?.active &&
     playable() && $('help').classList.contains('hidden');
-  const response = createResponse({scene, isInterior: AREA.id.startsWith('in:'), driveSys: drive?.sys, player, camera, sound, phys, relief, osm, traffic, parked: pedCars,
+  const response = createResponse({scene, health, isInterior: AREA.id.startsWith('in:'), driveSys: drive?.sys, player, camera, sound, phys, relief, osm, traffic, parked: pedCars,
     canStrike: canAct,
     onDown() {
       resetTouch(); releaseKeys(); cancelBoarding();
@@ -1179,9 +1182,9 @@ async function boot() {
     const elapsed = clock.getDelta() * (arcade.choosing ? .2 : 1);
     const dt = Math.min(elapsed, 0.05);
     // Preview the sky and precipitation, but freeze the player, traffic and game events.
-    if (settings.active) {
+    if (settings.active || counter.active || guide.active) {
       updateEnvironment(dt, !!drive?.active);
-      settings.update(dt);
+      if (settings.active) settings.update(dt);
       renderer.render(scene, camera);
       requestAnimationFrame(frame);
       return;

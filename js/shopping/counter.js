@@ -1,10 +1,12 @@
+import { foodInfo, foodAction, mealMessage } from './food.js';
 import { keyIs } from '../keys.js';
-import { readBag, buyItem, wearItem, itemKey, previewLook, slotOf, WALK_METRES, WALK_COINS } from './wallet.js';
+import { readBag, buyItem, consumeItem, wearItem, itemKey, previewLook, slotOf, WALK_METRES, WALK_COINS } from './wallet.js';
 
-export function createShopCounter() {
+export function createShopCounter(health) {
   const byId = id => document.getElementById(id);
   const dialog = byId('shop'), list = byId('shop-items'), buy = byId('shop-buy');
   const bagList = byId('shop-bag'), message = byId('shop-message'), status = byId('model-status');
+  const eat = byId('shop-eat'), hint = byId('shop-health');
   const fit = byId('shop-fit'), wear = byId('shop-wear');
   let preview = false, owned, equipped;
   let shop, location, selected, bag, busy = false, generation = 0, selection = 0, viewPromise;
@@ -25,6 +27,8 @@ export function createShopCounter() {
     buy.disabled = busy || !bag || !selected || selected.price > bag.coins;
     const slot = slotOf(selected);
     fit.hidden = wear.hidden = !slot;
+    foodAction(selected, health, eat, hint, true);
+    eat.disabled ||= buy.disabled;
     if (!selected) return;
     const key = itemKey({ ...location, merchant:location.name ?? shop.name, name:selected.name });
     owned = slot && lines.find(line => itemKey(line) === key);
@@ -76,23 +80,26 @@ export function createShopCounter() {
       if (ticket === selection) status.textContent = '모형을 불러오지 못했습니다.';
     }
   }
-  async function pay(andWear = false) {
-    if (!dialog.open || busy || (andWear ? wear.disabled || wear.hidden : buy.disabled)) return;
+  async function pay(action = buy) {
+    if (!dialog.open || busy || action.disabled || action.hidden) return;
+    const andWear = action === wear;
     const reuse = andWear && owned, remove = reuse && equipped;
     const visit = generation;
     busy = true; updateBag();
     try {
-      const result = reuse ? await wearItem({...selected,...owned},!remove)
+      const result = action === eat ? await consumeItem(selected, health, true)
+        : reuse ? await wearItem({...selected,...owned},!remove)
         : await buyItem(location.name ?? shop.name, selected, location, andWear);
       if (visit !== generation) return;
       bag = result.bag;
       if (!result.paid) message.textContent = '게임 코인이 부족합니다.';
+      else if (action === eat) message.textContent = mealMessage(selected, result, health);
       else if (andWear) {
         message.textContent = selected.name + (remove ? ' 해제 완료' : (reuse ? ' 적용 완료' : ' 구매 및 적용 완료')) + ' · 설정 → 인벤토리에서 바꿀 수 있어요.';
         display(!remove);
       } else {
         message.textContent = selected.name + ' 1개를 쇼핑백에 담았습니다. 설정 → 인벤토리에서 ' +
-          (slotOf(selected) ? '착용할 수 있어요.' : '꺼내 놓을 수 있어요.');
+          (slotOf(selected) ? '착용할 수 있어요.' : foodInfo(selected) ? '체력을 회복할 수 있어요.' : '꺼내 놓을 수 있어요.');
       }
     } catch (error) {
       if (visit === generation) message.textContent = reuse ? error.message : '구매를 저장하지 못했습니다. 다시 시도해 주세요.';
@@ -139,7 +146,8 @@ export function createShopCounter() {
   byId('shop-close').onclick = () => dialog.close();
   byId('shop-bag-toggle').onclick = e => { bagList.hidden = !bagList.hidden; e.currentTarget.setAttribute('aria-expanded', String(!bagList.hidden)); };
   buy.onclick = () => pay();
-  wear.onclick = () => pay(true);
+  wear.onclick = () => pay(wear);
+  eat.onclick = () => pay(eat);
   fit.onclick = () => display(!preview);
   // The Buy button loses focus while a transaction disables it. The next key
   // can target the document body even though the native dialog is still open.
