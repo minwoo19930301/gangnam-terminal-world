@@ -7,7 +7,50 @@ const store = (place, floor, name, source, ...items) => ({
   items: items.map(([name, shape]) => ({ name, shape })),
 });
 
+// Official listing confirms the two floors. Shelf selections are illustrative.
+const daiso = (floor, name, ...products) => ({
+  place:'gyeongbu', floor, stores:[name], example:true,
+  source:'https://www.daiso.co.kr/cs/shop?name_address=%EA%B0%95%EB%82%A8',
+  sourceNote:'다이소 매장 안내 · 진열 상품 예시',
+  items:products.map(([name,shape,price]) => ({name,shape,price})),
+});
+const water = ['생수 500ml','springwater',3];
+const chips = ['소금 감자칩','potatochips',5];
+const cookies = ['초코칩 쿠키','chipcookies',5];
+
+const diningGuide = 'https://www.shinsegae.com/store/restaurant.do?storeCd=SC00002';
+const opening = 'https://www.shinsegaegroupnewsroom.com/house-of-shinsegae/';
+const foodHall = (name, source, ...items) => ({
+  ...store('centralcity', 'B1', name, source, ...items), sourceNote:'메뉴별 게임용 진열 예시',
+});
 export const terminalMoreGoods = [
+  foodHall('키쿠카와', opening, ['장어덮밥','eelrice']),
+  foodHall('슈퍼스타','https://www.shinsegaegroupnewsroom.com/superstar-paulstar-opens-at-house-of-shinsegae-gangnam/',
+    ['파마산 튀일 시저샐러드','salad'], ['치즈 칠 파스타','pasta']),
+  foodHall('%아라비카', diningGuide, ['아메리카노','americano'], ['아이스 라떼','icedlatte']),
+  foodHall('타치바나','https://www.diningcode.com/profile.php?rid=5oCIsyNlce9g',
+    ['봉골레 쇼유라멘','noodles'], ['카라구치 쇼유라멘','noodles']),
+  foodHall('키보 아츠아츠', diningGuide, ['돈카츠','cutlet']),
+  foodHall('미도한우함박', diningGuide, ['한우 함박스테이크','steak']),
+  foodHall('혼','https://www.diningcode.com/profile.php?rid=kPgE6G4fI6VG',
+    ['한우 채끝등심 스키야키','hotpot'], ['한우 채끝등심 샤브샤브','hotpot']),
+  foodHall('자주한상','https://www.diningcode.com/profile.php?rid=T8JBfdYxOJQ6',
+    ['미역국 반상','seaweedsoup'], ['들기름 문어국수','noodles']),
+  foodHall('김수사', opening, ['모둠 초밥','sushi']),
+  foodHall('미가훠궈', diningGuide, ['훠궈','hotpot']),
+  foodHall('아이스크림 소사이어티','https://www.diningcode.com/profile.php?rid=IbNFj6C6dn8G',
+    ['젤라또 컵','gelatocup'], ['아이스크림 콘','icecream']),
+  foodHall('치폴레','https://www.hankyung.com/article/2026102780947',
+    ['치킨 타코','taco'], ['샐러드','salad']),
+  daiso('B1', '다이소 완구', ['미니 자동차','toycar',8], ['장난감 기차','trainset',12]),
+  daiso('B1', '다이소 홈웨어', ['홈웨어 잠옷','pajamas',10], ['양말','socks',4]),
+  daiso('B1', '다이소 여행용품', ['여행용 우산','umbrella',8], ['여행용 지갑','wallet',6]),
+  daiso('B1', '다이소 뷰티', ['집게핀','hairclip',4], ['립스틱','lipstick',7], ['쿠션 팩트','compact',8]),
+  daiso('B1', '다이소 주방용품', ['양손 도마','cuttingboard',8], ['수저 세트','cutlery',6], ['유리잔','glass',4]),
+  daiso('B1', '다이소 스낵 · 간식', chips, cookies, ['과일 젤리','gummybag',4],
+    ['밀크 초콜릿','chocolate',5], water),
+  daiso('1F', '다이소 강남고속버스터미널2호점', water, cookies, chips,
+    ['여행용 우산','umbrella',8], ['밴드 수첩','book',5], ['클립 볼펜','pen',3]),
   // These guides identify the stores. No branch-specific product could be established.
   store('gyeongbu', '1F', '데일리햇', 'https://exterminal.co.kr/main_floor/main_floor.html'),
   store('shinsegae', 'B1', '고메시푸드', 'https://www.shinsegae.com/store/floor.do?storeCd=SC00002'),

@@ -1,3 +1,5 @@
+import {quickMeals} from './gyeongbu-stock.js';
+
 // Menu names on the operator's branch pages, supplemented by branch menus where
 // a directory tile has no item list. A branch alias belongs to the same counter.
 const operator = slug => 'https://www.shinsegaecentral.com/famille/' + encodeURIComponent(slug);
@@ -16,9 +18,10 @@ export const familleGoods = [
   goods(['M플라워샵', '엠플라워샵'],
     'https://www.localnaeil.com/News/View/645573/10?pageidx=153',
     ['프리저브드 플라워', 'bouquet']),
-  goods(['이마트24', '이마트24 파미에 1호점', '이마트24 파미에 2호점', '이마트24 메리어트점', '이마트24 센트럴1호점', '이마트24 2호점', '이마트24(1호)', '이마트24(4호)', '이마트24 5호점'],
-    'https://emart24.co.kr/press/971',
-    ['이프레쏘 핫 아메리카노', 'americano'], ['이프레쏘 아이스 아메리카노', 'icedcoffee']),
+  {stores:['이마트24', '이마트24 파미에 1호점', '이마트24 파미에 2호점', '이마트24 메리어트점', '이마트24 센트럴1호점', '이마트24 2호점', '이마트24(1호)', '이마트24(4호)', '이마트24 5호점'],
+    source:'https://emart24.co.kr/press/971', sourceNote:'이마트24 공식 상품 · 지점별 재고 미확인',
+    items:[{name:'이프레쏘 핫 아메리카노',shape:'americano'},
+      {name:'이프레쏘 아이스 아메리카노',shape:'icedcoffee'}, ...quickMeals]},
   goods(['크리스피프레시', 'crispy fresh'], branchMenu('hjNARUJfRBmR'),
     ['참치 포케', 'tunapoke'], ['연어 포케', 'salmonpoke']),
   goods(['천진포자', '天津包子'], operator('TianjinBaozi'),

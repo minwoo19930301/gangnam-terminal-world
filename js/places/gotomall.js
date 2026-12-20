@@ -1,3 +1,4 @@
+import {diningTrays} from './gotomall-meals.js';
 import {displayGoods} from '../../assets/models/shopping-goods/counter.js';
 import {gotoStockFor, prepareGotoStock} from './gotomall-stock.js';
 import {relief} from '../banpo_relief.js';
@@ -1623,8 +1624,8 @@ export function build(K) {
       mapArrival = {x,y:FL,z,yaw:Math.atan2(x-targetX,z-targetZ),pitchDeg:-3};
       shopArrivals.push({name,aliases:[...entranceAliases,S.num],floor:'B1',mapDestination:true,...mapArrival});
     }
-    const zone=K.zone({ name: info.zname || name, floor: 'B1', sub: info.zsub, mapArrival, poly: R(Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])), y0: FL - 0.5, y1: CY, priority: 4 });
-    if(S.num && !info.samples && info.fx!=='office') {
+    const zone=K.zone({ name: info.zname || name, floor: 'B1', sub: info.foodCourt && info.unit ? info.sub : info.zsub, mapArrival, poly: R(Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])), y0: FL - 0.5, y1: CY, priority: 4 });
+    if((S.num || info.foodCourt) && !info.samples && info.fx!=='office') {
       // Shoppers can stop at the open frontage. Bind it to the numbered bay so two
       // shops with the same sign still show their own stock and receipt address.
       const [x,z]=P(...Lp(loc,W/2,-.28));
@@ -2278,6 +2279,30 @@ export function build(K) {
   }
 
   // ---------- end halls: 서편 푸드코트 (bulge) and 동편 푸드코트 ----------
+  const mealDisplays = {
+    '얌샘김밥':['gimbap'], '냉면':['noodles','dumplings'], '비빔밥':['bibimbap'],
+    '도넛 · 꽈배기':['donut'], '도넛':['donut'], '분식':['gimbap','tteokbokki'],
+    '카페':['coffee'], '압구정칼국수':['noodles','gimbap'], '쇼부':['noodles','salmonrice'],
+    '냉면 · 비빔밥':['noodles','bibimbap'], '떡볶이 · 튀김':['tteokbokki','tempura'],
+    'COMPOSE COFFEE':['americano','icedcoffee'], '돈가스':['cutlet','noodles'],
+  };
+  // One group per product and worktop. Load the close-up mesh only when the
+  // player approaches its service side, independent of the hall's furniture.
+  function counterMeals(it,loc,left,right,depth,height) {
+    const dishes = mealDisplays[it.name];
+    if (!dishes) return; // G-022 has its own pans and warming trays.
+    const count = Math.min(6,Math.floor((right-left)/.57));
+    for (const [index,shape] of dishes.entries()) {
+      const positions=[];
+      for (let i=index;i<count;i+=dishes.length) {
+        const along=left+(right-left)*(i+.5)/count;
+        const [x,z]=P(...Lp(loc,along,depth));
+        positions.push([x,FL+height,z]);
+      }
+      if (positions.length) displayGoods(K,{name:'고투몰 '+it.name+' · '+shape,shape,positions,
+        angle:FACE[outFace(loc)],ground:relief(positions[0][0],positions[0][2]),floor:'B1',floorY:FL});
+    }
+  }
   function stallRow(list, frm, a0, a1, depthFn, zsub) {
     const n = list.length, w = (a1 - a0) / n;
     const fa = frm.au !== 0 ? 'u' : 'v';
@@ -2286,8 +2311,9 @@ export function build(K) {
     wl(p[0], p[1], q[0], q[1], FY, CY, { mat: M.fascia, thick: 0.14 });
     list.forEach((it, i) => {
       const S = makeShop({ line: 'F' + fa + frm.pu.toFixed(1) + frm.pv.toFixed(1), a0: a0 + i * w, a1: a0 + (i + 1) * w, fr: frm, depth: depthFn, r: rnd() });
-      buildShop(S, { unit:it.unit, fx: it.fx || 'food', name: it.name, sub: it.sub, bg: it.bg, fg: it.fg, menu: it.menu, glass: it.glass, zsub, floor: 0xd7d0c4, back: 0xf0ebe3 });
+      buildShop(S, { foodCourt:true, unit:it.unit, fx: it.fx || 'food', name: it.name, sub: it.sub, bg: it.bg, fg: it.fg, menu: it.menu, glass: it.glass, zsub, floor: 0xd7d0c4, back: 0xf0ebe3 });
       const loc = { ...S, fr: { ...frm, pu: frm.pu + frm.au * S.a0, pv: frm.pv + frm.av * S.a0 } };
+      counterMeals(it,loc,.18,w-.92,.4,.883);
       furnish(Lp(loc, w / 2, 0)[0], () => {
         // Keep both table sets separate even at the narrower east approach stalls.
         const inset = Math.min(1.25, w * 0.22);
@@ -2488,13 +2514,17 @@ export function build(K) {
     // gm-L7: a shallow stool lane, with the dining room screened behind it.
     wallU(-371, -344.6, -5.5, FL, FL + 3.0, { mat: 0xd8d0c0, thick: 0.14 });
     furnish(-360, () => {
+    const meals = diningTrays(K,P,FL,ROT,'고투몰 서편');
     // Separate restaurant clusters leave a six-metre clear through route in the centre.
     const seats = { fr: { pu: 0, pv: 0, au: 1, av: 0, du: 0, dv: 1 } };
     for (const v of [-5.8, 6.6]) for (const u of [-373.8, -367.6, -359.8, -351.8, -339.4]) {
       if (v < 0 && u > -371 && u < -344.6) continue; // the frame closes behind the stool row
       if (cols.some(([cu, cv]) => Math.abs(u - cu) < 1.1 && Math.abs(v - cv) < 1.5)) continue;
       if (u === -339.4 && v < 0) diningSet(seats, -336, -9, false);
-      else diningSet(seats, u, v, u < -367);
+      else {
+        diningSet(seats, u, v, u < -367);
+        if(u < -367) meals.serve(u,v,v<0?'gimbap':'bibimbap',.76);
+      }
     }
     foodHallSkin(-390, -329, -24, 20.2, FL + 3.0);
     ovalCove(-329, 0, 3.0, 2.1, FL + 2.95);
@@ -2536,8 +2566,9 @@ export function build(K) {
       }
       shopper(u - 0.5, 2.52, 40 + j, FACE['-v'], true);
       if (j % 2 === 0) shopper(u + 0.5, 1.48, 44 + j, FACE['+v'], true);
-      bx(u - 0.15, u + 0.14, 1.83, 2.07, FL + 0.77, 0.035, 0xe6dfd3, { solid: false });
+      meals.serve(u,2,j%2?'gimbap':'tteokbokki');
     }
+    meals.finish();
     bx(-339, -322.8, -0.2, 0.55, FL, 0.95, 0x9a9d91, { top: { color: 0xe0ddd4, gloss: 0.5 }, solid: false });
     bx(-332.6, -332.48, 3.0, 4.0, FL + 0.03, 1.95, 0xf5f3ed, { solid: false });
     sg(['식사 메뉴', '김밥 · 우동', '분식'], -332.45, 3.5, FL + 1.08, 0.9, 1.7, '+u', { bg: '#fffef6', fg: '#554c40', pxPerM: 100 });
@@ -2666,7 +2697,19 @@ export function build(K) {
     }
     { const [x, z] = P(377, 1.4); K.cyl({ x, z, y: FL, r: 0.3, h: 3.3, mat: 0xf1efea, seg: 24 }); }
     bx(391.55, 392.45, 4.05, 4.95, FL, CY - FL, 0xd9d2c4);
+    const service = [];
+    for (const side of [-1,1]) for (let j=0;j<(side<0?3:2);j++) {
+      const u=373.6+j*8, v=side<0?-10.2:2.2, W=5.5;
+      const S={fr:{pu:u,pv:v,au:1,av:0,du:0,dv:side}};
+      const it=(side<0?north:east)[j];
+      service.push({side,j,u,v,W,S,it});
+      counterMeals(it,S,.18,W-.18,.27,.947);
+      const [x,z]=P(u+W/2,v-side*.55);
+      const shopZone={place:'gotomall',floor:'B1',name:it.name,sub:'동편 푸드코트'};
+      K.interact({shop:it.name,shopZone,x,y:FL,z,yaw:FACE[outFace(S)],r:1.61,label:it.name+' · 주문'});
+    }
     furnish(383, () => {
+    const meals = diningTrays(K,P,FL,ROT,'고투몰 동편');
     foodHallSkin(368.3, 404, -19.5, 19.7, FL + 3.5);
     const endBay = bays.at(-1);
     tactilePath([[endBay.ub, (endBay.L.fA + endBay.L.fB) / 2], [371.2, -6.2], [371.2, 0], [398.3, 0]]);
@@ -2693,7 +2736,7 @@ export function build(K) {
         for (const du of [-0.17, 0.17]) for (const dv of [-0.17, 0.17]) bx(cu + du - 0.015, cu + du + 0.015, v + dv - 0.015, v + dv + 0.015, FL, 0.42, 0x333634, { solid: false });
         if ((seed + side) % 4 !== 0) shopper(cu, v, seed + (side > 0 ? 41 : 0), FACE[side > 0 ? '-u' : '+u'], true);
       }
-      K.cyl({ x, z, y: FL + 0.77, r: 0.16, h: 0.025, mat: 0xf4eee4, seg: 10, solid: false });
+      meals.serve(u,v,cafe?'cafe':['bibimbap','tteokbokki','gimbap'][seed%3]);
     };
     for (const [i, u] of [373.8, 376.1, 378.4, 380.7, 383.0, 386.0].entries()) for (const [j, v] of [-2.2, -3.85, -5.5, -7.15, -8.8].entries()) {
       if (!cols.some(([cu, cv]) => Math.abs(u - cu) < 1.05 && Math.abs(v - cv) < 0.8)) smallTable(u, v, 180 + i * 5 + j);
@@ -2701,22 +2744,19 @@ export function build(K) {
     for (const [i, u] of [389.5, 392.0, 395.0].entries()) for (const v of [-2.3, -5.4]) smallTable(u, v, 230 + i, true);
     // Rear kitchens and their tenants remain. Only the duplicated south front
     // ends at u=387: beyond it the original frame shows an empty cream hall.
-    for (const side of [-1, 1]) for (let j = 0; j < 3; j++) {
-      if (side > 0 && j === 2) continue;
-      const u = 373.6 + j * 8.0, v = side < 0 ? -10.2 : 2.2, W = 5.5;
-      const S = { fr: { pu: u, pv: v, au: 1, av: 0, du: 0, dv: side } };
-      const it = side < 0 ? north[j] : east[j];
+    meals.finish();
+    for (const {side,j,u,v,W,S,it} of service) {
       lbox(S, 0.1, W - 0.1, 0.0, 0.65, FL, 0.94, j % 2 ? 0xe0d9c7 : 0x9f8262, { top: { color: 0xdddcd3, gloss: 0.5 }, solid: false });
       foodMenuFront(S, W, it);
       lsign(S, it.name, W / 2, -0.025, FL + 2.82, W - 0.15, 0.28, outFace(S), { bg: it.bg, fg: it.fg || '#ffffff', pxPerM: 120 });
       for (const a of [0, W]) lbox(S, a - 0.10, a + 0.10, -0.02, 0.4, FL, 3.0, 0xf1efea, { solid: false });
       if (side > 0) {
-        lquadV(S, 0.12, W - 0.12, 0.15, FL + 0.98, FL + 2.42, 'gt_food_menu_lit');
-        for (const y of [FL + 1.45, FL + 1.93]) lbox(S, 0.12, W - 0.12, 0.12, 0.16, y, 0.035, 0xf4f2ee, { solid: false });
+        lquadV(S, 0.12, W - 0.12, 0.54, FL + 0.98, FL + 2.42, 'gt_food_menu_lit');
+        for (const y of [FL + 1.45, FL + 1.93]) lbox(S, 0.12, W - 0.12, 0.51, 0.55, y, 0.035, 0xf4f2ee, { solid: false });
       }
-      for (let a = 0.55; a < W - 0.3; a += 0.65) {
-        const [x, z] = P(...Lp(S, a, 0.3));
-        K.cyl({ x, z, y: FL + 0.95, h: 0.07, r: 0.17, seg: 10, mat: a < 2 ? 0xe4ddd0 : 0x68716c, solid: false });
+      for (let i=0;i<6;i++) {
+        const a=.18+(W-.36)*(i+.5)/6;
+        lbox(S,a-.21,a+.21,.065,.475,FL+.94,.006,j%2?0x85786e:0x5b4032,{solid:false});
       }
       shopper(u + 2.4, v + side * 1.1, 120 + j, FACE[side < 0 ? '+v' : '-v']);
       for (let q = 0; q < 2; q++) {

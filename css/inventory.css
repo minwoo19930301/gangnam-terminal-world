@@ -68,8 +68,11 @@
 #inv-details { flex-wrap:wrap; gap:4px; border-top:1px solid #ffffff1c; margin:12px 0; padding-top:12px; }
 #inv-name { font-size:17px; flex:1; overflow-wrap:anywhere; }
 #inv-shop { width:100%; }
+#inv-health { color:#92e6c5; font-size:13px; font-variant-numeric:tabular-nums; }
+#settings #inv-actions #inv-eat { color:#92e6c5; border-color:#6dcab38a; background:#6dcab315; }
+#settings #inv-actions #inv-eat:disabled { opacity:.55; cursor:default; }
 #settings #inv-actions button { flex:1; min-height:40px; background:#ffffff0a; border:1px solid #ffffff38; }
-#settings #inv-actions #inv-wear, #settings #inv-actions #inv-wear[hidden] + #inv-place { color:#ffc585; border-color:#ffb36399; background:#ffaf6312; }
+#settings #inv-actions #inv-wear, #settings #inv-actions #inv-wear[hidden] + #inv-eat[hidden] + #inv-place { color:#ffc585; border-color:#ffb36399; background:#ffaf6312; }
 #settings #inv-actions button:hover { background:#ffffff22; }
 #settings-inventory[aria-busy] :is(#inv-actions, #inv-placed) { opacity:.6; pointer-events:none; }
 #inv-feedback { min-height:18px; margin:7px 0 0; font-size:12px; font-weight:500; color:#ffc585; line-height:1.45; }

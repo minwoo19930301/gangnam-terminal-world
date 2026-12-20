@@ -5,7 +5,7 @@ import {loadArchitecture} from '../interior-architecture/model.js';
 const resources = new Map();
 
 export function displayGoods(K, {name, shape, positions, angle, ground, floor = '1F', floorY = 0,
-  scale = [1, 1, 1], height = .22}) {
+  scale = [1, 1, 1], height = .22, bothSides = false}) {
   let resource = resources.get(shape);
   if (!resource) {
     resource = detailResource(async () => {
@@ -29,7 +29,7 @@ export function displayGoods(K, {name, shape, positions, angle, ground, floor = 
   // the upper galleries, and a distant map arrival should not request its close-up stock.
   function visibleFrom(x,y,z) {
     const dx=x-cx, dz=z-cz;
-    return y>floorY-.45 && y<floorY+2.95 && dx*dx+dz*dz<=42.25 && dx*directionX+dz*directionZ>-.48;
+    return y>floorY-.45 && y<floorY+2.95 && dx*dx+dz*dz<=42.25 && (bothSides || dx*directionX+dz*directionZ>-.48);
   }
   K.detail({name,floor,visualOnly:true,resource,visibleFrom,
     rect:[Math.min(...xs)-.15,Math.min(...zs)-.15,Math.max(...xs)+.15,Math.max(...zs)+.15],

@@ -1337,6 +1337,7 @@ export const retailGoods = [
   {
     stores: ["신세계 마켓"],
     items: [
+      { name: "제철 과일 모둠", shape: "fruit", price: 7 },
       { name: "신세계 암소한우", shape: "rawmeat" },
       { name: "신세계 프라임 포크", shape: "rawmeat" },
       { name: "여주 소식재배미", shape: "packets" },

@@ -31,12 +31,15 @@ export const noBrandSections = [
 ];
 const branchMenu = rid => 'https://www.diningcode.com/profile.php?rid=' + rid;
 const dunkinMenu = 'https://app.passorder.co.kr/normal/6ebd658b-21f6-4176-801b-7a5582508a59';
+export const quickMeals = [
+  item('고추장제육삼각김밥','onigiri','https://emart24.co.kr/goods/ff?category_seq=41',6),
+  item('뉴전주비빔참치마요삼각김밥','onigiri','https://emart24.co.kr/goods/ff?category_seq=41',6),
+];
 const convenience = {
   place:'gyeongbu', source:'https://emart24.co.kr/goods/ff?category_seq=41',
   sourceNote:'이마트24 공식 상품 · 지점별 재고 미확인',
   items:[
-    item('고추장제육삼각김밥','onigiri','https://emart24.co.kr/goods/ff?category_seq=41',6),
-    item('뉴전주비빔참치마요삼각김밥','onigiri','https://emart24.co.kr/goods/ff?category_seq=41',6),
+    ...quickMeals,
     item('이프레쏘 핫 아메리카노','americano','https://emart24.co.kr/press/971',6),
     item('이프레쏘 아이스 아메리카노','icedcoffee','https://emart24.co.kr/press/971',6),
   ],

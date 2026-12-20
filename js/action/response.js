@@ -81,8 +81,7 @@ export function createResponse(options) {
   const arrow = status.querySelector('svg'), label = status.querySelector('span');
   const count = document.createElement('small');
   label.after(count);
-  const stamina = document.getElementById('stamina');
-  const health = document.getElementById('health');
+  const { health } = options;
   const down = document.getElementById('down-screen');
   const fade = document.getElementById('down-fade');
   const noCars = [];
@@ -99,7 +98,7 @@ export function createResponse(options) {
   }
   function onContact() {
     if (down.hidden === false) return;
-    health.value = Math.max(0, health.value - 25);
+    health.damage(25);
     if (!health.value) {
       elapsed = 0;
       present(0);
@@ -116,10 +115,11 @@ export function createResponse(options) {
       stopCue?.();
       sound?.setAmbience(1);
       shot = stopCue = null;
+      health.respawn();
     }
-    stamina.hidden = down.hidden = true;
+    health.pursue(false);
+    down.hidden = true;
     document.body.classList.remove('player-down');
-    health.value = 100;
     elapsed = 0;
   }
   function stopSiren() { siren?.stop(); siren = null; }
@@ -137,7 +137,6 @@ export function createResponse(options) {
       patrol ??= createPatrol({...options,onContact});
       if (patrol.state === 'idle') {
         checkpoint = {x:player.x, y:player.y, z:player.z, yaw:player.yaw};
-        health.value = 100;
       }
       patrol.notify();
     },
@@ -190,7 +189,7 @@ export function createResponse(options) {
       patrol.update(dt);
       const pos = patrol.position;
       if (patrol.state === 'idle') {
-        if (!stamina.hidden) recover();
+        health.pursue(false);
         if (!status.hidden) status.hidden = true;
         stopSiren();
         return;
@@ -209,7 +208,7 @@ export function createResponse(options) {
         siren.update(range, (x*m[0]+z*m[2])/(range||1));
       } else stopSiren();
       if (status.hidden) status.hidden = false;
-      stamina.hidden = false;
+      health.pursue(true);
       const text = approaching ? '경찰 출동 중' : patrol.tired ? '추격 약화 중' :
         patrol.state === 'down' ? '지원 출동 중' : '경찰 추격 중';
       const size = patrol.count+'명';

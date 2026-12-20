@@ -1,4 +1,5 @@
-import { readBag, slotOf, itemKey, setFemale, wearItem, takeItem, WALK_COINS, WALK_METRES,
+import { foodInfo, foodAction, mealMessage } from './food.js';
+import { consumeItem, readBag, slotOf, itemKey, setFemale, wearItem, takeItem, WALK_COINS, WALK_METRES,
   slotLabels, wearLabel, previewLook, getLook } from './wallet.js';
 import { placeFromBag, placementLabel } from './placement.js';
 import { keyLabel } from '../keys.js';
@@ -13,8 +14,9 @@ async function product(line) {
   return found ? {...line, shape:found.shape, model:found.model} : line;
 }
 
-const categories = { all:'전체', clothes:'의류·신발', jewels:'장신구', beauty:'화장품', other:'물건' };
+const categories = { all:'전체', food:'음식·음료', clothes:'의류·신발', jewels:'장신구', beauty:'화장품', other:'물건' };
 function category(item) {
+  if (foodInfo(item)) return 'food';
   switch (slotOf(item)) {
     case 'jacket': case 'bottom': case 'shoes': return 'clothes';
     case 'makeup': case 'complexion': return 'beauty';
@@ -31,10 +33,11 @@ function button(text, click) {
 }
 function pressed(b, state) { b.setAttribute('aria-pressed', String(!!state)); }
 
-export function createInventory(panel) {
+export function createInventory(panel, health) {
   const el = id => panel.querySelector('#inv-' + id);
   const stage = el('stage'), status = el('status'), strip = el('strip');
   const prev = el('prev'), next = el('next'), tip = el('tip');
+  const eat = el('eat'), hint = el('health');
   const wear = el('wear'), place = el('place'), placed = el('placed'), feedback = el('feedback');
   const male = el('male'), female = el('female');
   const modes = el('modes'), camera = el('camera'), filters = el('filters');
@@ -96,7 +99,7 @@ export function createInventory(panel) {
       if (current !== session) return;
       if (action === 'recover') { filter = 'all'; index = 0; }
       await render(result.bag, action);
-      if (current === session) feedback.textContent = message;
+      if (current === session) feedback.textContent = typeof message === 'function' ? message(result) : message;
     } catch (error) {
       if (current === session) feedback.textContent = error.message || '저장할 수 없어요.';
     } finally {
@@ -172,6 +175,9 @@ export function createInventory(panel) {
     feedback.textContent = '';
     wear.hidden = !slot;
     place.hidden = !item;
+    foodAction(item, health, eat, hint);
+    eat.onclick = eat.hidden ? null : () => change(() => consumeItem(item, health),
+      result => mealMessage(item, result, health), 'eat');
     if (!item) {
       for (const id of ['name','shop','index']) el(id).textContent = '';
       frame = 'full';
@@ -237,7 +243,8 @@ export function createInventory(panel) {
     rows.forEach((row, i) => {
       const b = button(row.name + (row.count > 1 ? ' × '+row.count : ''), () => select(i));
       const tag = document.createElement('small');
-      tag.textContent = wearing(row) ? '착용 중' : slotLabels[slotOf(row)] ?? '물건';
+      const food = foodInfo(row);
+      tag.textContent = food ? '체력 +' + food.points : wearing(row) ? '착용 중' : slotLabels[slotOf(row)] ?? '물건';
       if (wearing(row)) tag.className = 'equipped';
       b.append(tag);
       strip.append(b);
@@ -273,7 +280,7 @@ export function createInventory(panel) {
     rows = [];
     strip.replaceChildren();
     for (const id of ['balance','name','shop','index','count','tip','feedback','look']) el(id).textContent = '';
-    for (const control of [next, prev, wear, place, placed, camera, modes, filters, el('turn')]) control.hidden = true;
+    for (const control of [next, prev, wear, eat, hint, place, placed, camera, modes, filters, el('turn')]) control.hidden = true;
     status.textContent = '쇼핑백 여는 중';
     try {
       const saved = await readBag();

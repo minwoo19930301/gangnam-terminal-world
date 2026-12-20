@@ -25,12 +25,13 @@
 #shop-items button[aria-pressed="true"] { border-color: var(--shop-accent); background: #e6ede4; }
 #shop-items small { white-space: nowrap; }
 #shop-product { font-weight: 700; margin: auto 0 0; padding-top: 3px; }
+#shop-health { color:var(--shop-accent); font-weight:600; font-variant-numeric:tabular-nums; }
 .shop-pay { display: flex; gap: 6px; }
 .shop-pay button { flex: 1; word-break: keep-all; }
 #shop-fit, #shop-wear { padding: 9px 6px; border: 1px solid var(--shop-accent); border-radius: 5px; color: var(--shop-accent); background: #fffaf2; }
 #shop-fit[aria-pressed="true"] { background: #e6ede4; }
-.shop-pay:has(#shop-wear:not([hidden])) #shop-buy { background: #e6ede4; color: var(--shop-accent); }
-#shop-buy, #shop-wear { border: 0; border-radius: 5px; padding: 10px; background: var(--shop-accent); color: white; font-weight: 700; }
+.shop-pay:has(:is(#shop-wear, #shop-eat):not([hidden])) #shop-buy { background: #e6ede4; color: var(--shop-accent); }
+#shop-buy, #shop-wear, #shop-eat { border: 0; border-radius: 5px; padding: 10px; background: var(--shop-accent); color: white; font-weight: 700; }
 #shop button:disabled { opacity: .55; cursor: default; }
 #shop-source { font-size: .8rem; align-self: flex-start; }
 .shop-foot { padding-top: 11px; border-top: 1px solid #d5c9b8; }
