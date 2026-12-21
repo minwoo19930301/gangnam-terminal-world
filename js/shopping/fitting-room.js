@@ -1,5 +1,6 @@
+import { fittingLights } from './product-view.js';
 import * as THREE from 'three';
-import { fullLength } from './wardrobe.js';
+import { fullOutfit } from './wardrobe.js';
 import { createAvatar } from '../character/index.js';
 
 // Same skeleton, outfit materials and jewellery as the player, with an
@@ -12,14 +13,7 @@ function createFittingRoom() {
   const camera = new THREE.PerspectiveCamera(23, 1, .01, 20);
   const avatar = createAvatar({ THREE, scene });
   avatar.fadeTo(1, 0);
-  const key = new THREE.DirectionalLight(0xfff8f3, 2.2);
-  key.position.set(-.86, .72, .69);
-  const fill = new THREE.DirectionalLight(0xe4eeff, .5);
-  fill.position.set(.82, .13, .47);
-  const rim = new THREE.DirectionalLight(0xd7e7ff, 2.75);
-  rim.position.set(.65, .37, -.79);
-  scene.add(key, fill, rim, new THREE.AmbientLight(0xffffff, .23),
-    new THREE.HemisphereLight(0xf5f8ff, 0xf8e7dc, .45));
+  scene.add(fittingLights());
 
   const target = new THREE.Vector3();
   let height, angle, pitch;
@@ -32,7 +26,7 @@ function createFittingRoom() {
     angle = 0;
     pitch = .03;
     const bone = name => avatar.rig.bones[name].getWorldPosition(target);
-    if (frame === 'jacket' && fullLength(avatar.state.look.jacketShape)) frame = 'full';
+    if (frame === 'jacket' && fullOutfit(avatar.state.look.jacketShape)) frame = 'full';
     switch (frame) {
       case 'face': case 'makeup': case 'complexion': case 'glasses': case 'earrings': case 'hairclip':
         bone('head').y += .03;

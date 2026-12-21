@@ -327,7 +327,7 @@ export const retailGoods = [
   {
     stores: ["파타고니아 키즈"],
     items: [
-      { name: "키즈 하이로프트 다운 스웨터 후디", shape: "jacket" },
+      { name: "키즈 하이로프트 다운 스웨터 후디", shape: "puffer" },
     ],
     source: "https://www.patagonia.com/product/kids-hi-loft-down-sweater-hoody/68645.html",
   },
@@ -362,7 +362,7 @@ export const retailGoods = [
   {
     stores: ["베이비 디올", "베이비디올"],
     items: [
-      { name: "베이비 가디건", shape: "knitwear" },
+      { name: "베이비 가디건", shape: "cardigan" },
     ],
     source: "https://www.dior.com/en_us/fashion/products/6SBM34CARM_Y712",
   },

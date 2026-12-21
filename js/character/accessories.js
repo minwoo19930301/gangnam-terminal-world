@@ -6,6 +6,7 @@
 // the rest frame (+X left, +Y up, +Z forward). One mesh per occupied slot.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hat, tuckHair } from './headwear.js';
 import { REST } from './rig.js';
 import { hook } from './hero-mat.js';
 import { shortSleeves } from './fabrics.js';
@@ -88,32 +89,6 @@ function glasses(add, color, shape, female) {
     add(bead(2,s*64,1666,z-4),0xcfa669);
   }
   add(tube([[-8,1664,z],[0,1668,z+2],[8,1664,z]],1.65),color);
-}
-
-function hat(add, color, shape, female) {
-  const y = 1699, z = female ? -21 : -9;
-  const w = female ? 101 : 91, h = female ? 112 : 108;
-  const depth = 1.15, stitch = new THREE.Color(color).multiplyScalar(1.6);
-  const profile = [[1,0],[1,.22],[.96,.48],[.88,.69],[.75,.83],[.58,.92],[.35,.98],[0,1]];
-  const crown = new THREE.LatheGeometry(profile.map(([x,v])=>new THREE.Vector2(x*w,v*h)),36);
-  add(crown.scale(1,1,depth).translate(0,y,z),color);
-  for (let i=0; i<6; i++) {
-    const a = tau*i/6;
-    add(tube(profile.map(([r,v])=>[Math.sin(a)*r*w,y+v*h,z+Math.cos(a)*r*w*depth]),1.4),stitch);
-  }
-  add(hoop(w,2).rotateX(Math.PI/2).scale(1,1,depth).translate(0,y,z),color);
-  add(bead(5,0,y+h,z),color);
-  // Eyelets and the curved topstitch make the panels readable at head scale.
-  for (let i=0; i<6; i++) {
-    const a = tau*(i+.5)/6;
-    add(hoop(2.7,1.2).rotateX(-.40).rotateY(a)
-      .translate(w*.928*Math.sin(a),y+h*.58,z+depth*w*.928*Math.cos(a)), stitch);
-  }
-  const visor = new THREE.SphereGeometry(1,28,10).scale(83,5,63);
-  const pos = visor.attributes.position;
-  for (let i=0; i<pos.count; i++) pos.setY(i,pos.getY(i) - .0015*pos.getX(i)**2);
-  visor.computeVertexNormals();
-  add(visor.rotateX(.074).translate(0,y+7,97),color);
 }
 
 function ring(add, color, shape) {
@@ -253,18 +228,20 @@ const fittings = {
 
 export function accessories(bones, fade) {
   const cache = new Map();
-  return look => {
+  return (look,levels,pattern) => {
+    tuckHair(levels,look.hat && pattern ? look.hatShape : null,look.female);
     const jacket = usesJacket(look);
     const cuff = jacket && !shortSleeves(look.jacketShape);
     for (const [slot,[joint,build]] of Object.entries(fittings)) {
       let mesh = cache.get(slot);
-      if (!look[slot]) {
+      if (!look[slot] || (slot==='hat' && !pattern)) {
         if (mesh) mesh.visible = false;
         continue;
       }
       const shape = look[slot+'Shape'], color = look[slot+'Color'] ?? 0xf5ce85;
       const outer = joint === 'spine3' ? jacket : joint.startsWith('forearm') && cuff;
-      const signature = [shape,color,look.female,outer].join('/');
+      const trim=look[slot+'Trim'];
+      const signature = [shape,color,trim,look.female,outer].join('/');
       if (mesh) {
         mesh.visible = true;
         if (mesh.userData.signature === signature) continue;
@@ -278,7 +255,7 @@ export function accessories(bones, fade) {
           g.setAttribute('color',new THREE.BufferAttribute(colors,3));
         }
         parts.push(g);
-      }, color, shape, look.female, outer);
+      }, color, shape, look.female, outer, trim, pattern);
       const origin = REST[joint];
       const geometry = mergeGeometries(parts).scale(.001,.001,.001).translate(-origin.x,-origin.y,-origin.z);
       if (!mesh) {

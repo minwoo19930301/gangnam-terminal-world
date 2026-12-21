@@ -68,7 +68,7 @@ export function createSettings({ health, daylight, weather, sound, setTimeMode, 
   const inventory = createInventory(dialog.querySelector('#settings-inventory'), health);
   const tabs = dialog.querySelectorAll('[data-panel]');
   const mapTile = dialog.querySelector('#settings-map');
-  let inMap = false;
+  let inMap = false, fromInventory = false;
   function panel(id) {
     editor.cancel();
     inventory.close();
@@ -89,11 +89,18 @@ export function createSettings({ health, daylight, weather, sound, setTimeMode, 
     }
   }
   for (const tab of tabs) tab.onclick = () => panel(tab.dataset.panel);
-  mapTile.onclick = () => {
+  function showMap(query) {
+    fromInventory = !!query;
+    if (fromInventory) inventory.close();
     inMap = true;
     dialog.close();
     map.toggle();
-  };
+    if (query) map.searchFor(query);
+  }
+  mapTile.onclick = () => showMap();
+  for (const b of dialog.querySelectorAll('#inv-find [data-query]')) {
+    b.onclick = () => showMap(b.dataset.query);
+  }
   const open = () => {
     if (dialog.open || inMap) return;
     panel('general');
@@ -119,7 +126,11 @@ export function createSettings({ health, daylight, weather, sound, setTimeMode, 
       if (!inMap) return;
       inMap = false;
       if (moved) resume({});
-      else open();
+      else {
+        open();
+        if (fromInventory) panel('inventory');
+      }
+      fromInventory = false;
     },
     get active() { return dialog.open || inMap; },
     update(dt) { if (inMap) map.update(dt); if (clock.textContent !== daylight.state.clock) clock.textContent = daylight.state.clock; },

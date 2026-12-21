@@ -151,7 +151,7 @@ export function prepareGotoStock(K, {shop,width,depth,frontOnly=false,floorY,ang
   }
   for(const [item,positions] of batches) {
     const [x,,z]=positions[0],form=hanging[item.shape];
-    displayGoods(K,{name:shop.stores[0]+' · '+item.name+' 진열',shape:item.shape,positions,angle,
+    displayGoods(K,{name:shop.stores[0]+' · '+item.name+' 진열',shape:item.shape,productName:item.name,positions,angle,
       ground:relief(x,z),floor:'B1',floorY,scale:form?.scale,height:form?.height ?? .32});
   }
   return () => {

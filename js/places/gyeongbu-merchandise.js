@@ -9,7 +9,7 @@ function placeCopies(F, storeName, item, floor, floorY, angle, points, height) {
     return [x,y,z];
   });
   const [x,,z]=positions[0];
-  displayGoods(F.K,{name:storeName+' · '+item.name+' 진열',shape:item.shape,positions,
+  displayGoods(F.K,{name:storeName+' · '+item.name+' 진열',shape:item.shape,productName:item.name,positions,
     angle,ground:relief(x,z),floor,floorY,height});
 }
 

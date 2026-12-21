@@ -8,6 +8,7 @@
 // walker's speed over the ground (./lead-pose.js: idle, walk, jog, run, sprint, starts, stops, turns on the spot), with
 // its feet held where they touch the ground.
 // The clips run on the walker's motion, with a dissolve when boarding and an optional upper-body overlay.
+import { loadHat } from './headwear.js';
 import { usesJacket } from '../shopping/wardrobe.js';
 import { createStance } from './stance.js';
 import { makeRig } from './rig.js';
@@ -68,7 +69,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     const style = usesJacket(look) ? (look.female ? 'jacket-f' : 'jacket') : (look.female ? 'basic-f' : 'minjun');
     selected = look;
     if (st.request === style) {
-      if (st.style === style) dress(look);
+      if (st.style === style) return dress(look);
       return st.loading;
     }
     st.request = style;
@@ -86,8 +87,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
       st.model?.removeFromParent();
       mdlG.add(model);
       Object.assign(st, { model, hero, style, loaded: true });
-      dress(selected);
-      return true;
+      return dress(selected);
     }).catch(e => {
       styles.delete(style);
       if (st.request === style) st.request = null;
@@ -96,10 +96,13 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     });
     return st.loading;
   }
-  function dress(look) {
+  async function dress(look) {
+    const pattern = look.hat ? await loadHat() : null;
+    if (selected !== look) return false;
     st.hero.wear(look);
-    wearAccessories(look);
+    wearAccessories(look, st.hero.levels, pattern);
     st.look = look;
+    return true;
   }
 
   // dissolve in (1) or out (0) over `seconds`

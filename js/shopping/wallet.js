@@ -1,3 +1,4 @@
+import { restoreCut } from './legacy-cuts.js';
 import { foodInfo } from './food.js';
 import { itemKey, slotOf, appearance, outfitWith } from './wardrobe.js';
 export { itemKey, slotOf, wearLabel, slotLabels, usesJacket, appearance as previewLook } from './wardrobe.js';
@@ -43,6 +44,8 @@ async function transact(change) {
     let bag, result, error;
     request.onsuccess = () => {
       bag = { ...emptyBag(), ...request.result }; // v1 bags only have coins and items
+      for (const line of bag.items) restoreCut(line);
+      for (const entry of bag.placed) restoreCut(entry.item);
       // Earlier versions treated base cosmetics and lip colour as one slot.
       if (bag.equipped.makeup && slotOf(bag.items.find(line => itemKey(line) === bag.equipped.makeup)) === 'complexion') {
         bag.equipped.complexion ??= bag.equipped.makeup;

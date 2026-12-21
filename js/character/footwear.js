@@ -176,7 +176,7 @@ function tailored(shape, lod) {
 export function fitShoes(levels, skeleton, fade, breath) {
   const pairs = levels.map(({meshes})=>meshes.shoes).filter(Boolean);
   const originals = pairs.map(({geometry,material})=>({geometry,material}));
-  const dye = {value:new THREE.Color()};
+  const dye = {value:new THREE.Color()}, sole = {value:new THREE.Color()};
   let material;
   return look => {
     const shape = look.shoesShape;
@@ -184,12 +184,21 @@ export function fitShoes(levels, skeleton, fade, breath) {
       if (material) pairs.forEach((pair,i)=>Object.assign(pair,originals[i]));
       return;
     }
-    // Leave the rubber sole, piping, laces and sock yarn in their original colours.
+    // Remove the beige/brown tint of the source leather and outsole in
+    // linear space. Preserve the atlas grain and leave sock and laces alone.
     material ??= hook(originals[0].material.clone(),'footwear',{
-      fade, breath, env:.25, uniforms:{uShoeDye:dye}, fragPars:'uniform vec3 uShoeDye;',
-      fragMap:`if (vMapUv.y < .5 && vMapUv.x < .75) diffuseColor.rgb *= uShoeDye;`,
+      fade, breath, env:.25, uniforms:{uShoeDye:dye,uSole:sole}, fragPars:'uniform vec3 uShoeDye, uSole;',
+      fragMap:`{
+        float swatch = floor(vMapUv.x*4.) + 4.*floor((1.-vMapUv.y)*2.);
+        float luma = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+        if (swatch==0.) diffuseColor.rgb = uSole * (luma/.046);
+        if (swatch==1.) diffuseColor.rgb = uSole * (luma/.604);
+        if (swatch>=4. && swatch<7.) diffuseColor.rgb = uShoeDye *
+          (luma/(swatch==4. ? .568 : swatch==5. ? .759 : .686));
+      }`,
     });
-    dye.value.setHex(look.shoesColor ?? 0x403a38).multiplyScalar(1.36);
+    dye.value.setHex(look.shoesColor ?? 0x403a38);
+    sole.value.setHex(look.shoesTrim ?? 0x34282a);
     material.roughness = shape==='loafer' ? .74 : shape==='clog' ? 1.35 : 1;
     pairs.forEach((pair,i)=>{
       const key = shape+i;

@@ -25,6 +25,10 @@
 #shop-items button[aria-pressed="true"] { border-color: var(--shop-accent); background: #e6ede4; }
 #shop-items small { white-space: nowrap; }
 #shop-product { font-weight: 700; margin: auto 0 0; padding-top: 3px; }
+#shop-product.dyed::before {
+  content:""; display:inline-block; width:.86em; height:.86em; border-radius:50%;
+  background:var(--swatch); border:1px solid #35291e38; margin-right:7px; vertical-align:-.06em;
+}
 #shop-health { color:var(--shop-accent); font-weight:600; font-variant-numeric:tabular-nums; }
 .shop-pay { display: flex; gap: 6px; }
 .shop-pay button { flex: 1; word-break: keep-all; }
