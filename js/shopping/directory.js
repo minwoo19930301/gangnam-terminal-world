@@ -1,3 +1,5 @@
+import { garmentShapes } from './apparel-search.js';
+
 const searchKey = text => text.normalize('NFKC').toLowerCase().replace(/[\s-]/g, '');
 
 export function createShopGuide(counter) {
@@ -9,7 +11,10 @@ export function createShopGuide(counter) {
 
   function render() {
     const filter = searchKey(query.value);
-    const rows = entries.filter(row => row.search.some(key => key.includes(filter)));
+    const shapes = garmentShapes(filter);
+    const rows = entries.filter(row => shapes
+      ? row.merchant.items.some(item => shapes.has(item.shape))
+      : row.search.some(key => key.includes(filter)));
     count.textContent = rows.length ? rows.length + '개 매장' : '일치하는 매장이 없습니다.';
     results.replaceChildren();
     function append(start) {

@@ -14,11 +14,12 @@ async function product(line) {
   return found ? {...line, shape:found.shape, model:found.model} : line;
 }
 
-const categories = { all:'전체', food:'음식·음료', clothes:'의류·신발', jewels:'장신구', beauty:'화장품', other:'물건' };
+const categories = { all:'전체', clothes:'상의', bottom:'하의', hat:'모자', shoes:'신발', jewels:'장신구', food:'음식·음료', beauty:'화장품', other:'물건' };
 function category(item) {
   if (foodInfo(item)) return 'food';
   switch (slotOf(item)) {
-    case 'jacket': case 'bottom': case 'shoes': return 'clothes';
+    case 'jacket': return 'clothes';
+    case 'bottom': case 'hat': case 'shoes': return slotOf(item);
     case 'makeup': case 'complexion': return 'beauty';
     case null: return 'other';
     default: return 'jewels';
@@ -262,7 +263,7 @@ export function createInventory(panel, health) {
     panel.classList.toggle('inv-empty', !items.length);
     tip.textContent = (items.length || bag.placed.length ? '' : '매장에서 ‘상품 보기’를 누르면 쇼핑할 수 있어요. ') + WALK_METRES+'m 걸을 때마다 '+WALK_COINS+' 코인을 받아요.';
     const groups = new Set(items.map(category));
-    filters.hidden = groups.size < 2;
+    filters.hidden = groups.size < 2 && !groups.has('bottom') && !groups.has('hat');
     filters.replaceChildren();
     for (const [code,label] of Object.entries(categories)) {
       if (code !== 'all' && !groups.has(code)) continue;

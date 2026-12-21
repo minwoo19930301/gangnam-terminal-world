@@ -4,7 +4,7 @@ const directory = 'https://www.elandretail.com/store05.do?branchID=00110001&lang
 const modern = 'https://korean.visitseoul.net/gangnam/modernhouse-life/KOPw8jvg2';
 const menu = id => 'https://www.diningcode.com/profile.php?rid=' + id;
 const goods = (store, source, ...pairs) => ({
-  place: 'newcore', stores: [store], source, items: pairs.map(([name, shape]) => ({name, shape})),
+  place: 'newcore', stores: [store], source, items: pairs.map(([name, shape, source]) => source ? {name, shape, source} : {name, shape}),
 });
 
 export const newcoreGoods = [
@@ -73,7 +73,7 @@ export const newcoreGoods = [
   goods('파올라', 'https://www.lotteon.com/p/display/shop/seltBrdShop/2/P12223',
     ['라인 아트 프린트 셔츠 A253BL3670GR', 'shirt']),
   goods('이상봉', 'https://m-shinsegaemall.ssg.com/mall/disp/brandMain.ssg?brandId=3000005326',
-    ['이상봉 에디션 밍크 하프코트', 'jacket']),
+    ['이상봉 에디션 밍크 하프코트', 'coat']),
   goods('마담포라', 'https://m-shinsegaemall.ssg.com/mall/disp/brandMain.ssg?brandId=3000046408&dispCtgId=6000189224',
     ['다이아 패턴 니트티 MC4KT704A', 'knitwear']),
   goods('캘리클럽', 'https://tencl.co.kr/modules/board/bd_view.html?id=caliclub&mc_code=1210&no=32',
@@ -102,14 +102,17 @@ export const newcoreGoods = [
     ['미샤 트위드 재킷', 'jacket']),
   goods('보티첼리', 'https://www.dept.kr/product/botticelli-jacket/2650/category/418/display/1/',
     ['보티첼리 여성 재킷', 'jacket']),
-  goods('오브제', 'https://www.thehandsome.com/ko/PM/productDetail/OB2F4WJC021W?itmNo=001',
-    ['원 버튼 셋업 재킷과 엠블럼 브로치', 'jacket']),
+  {...goods('오브제', 'https://www.thehandsome.com/ko/PM/productDetail/OB2F4WJC021W?itmNo=001',
+    ['원 버튼 셋업 재킷과 엠블럼 브로치', 'jacket'],
+    ['울 블렌드 플리츠 플레어 스커트', 'skirt', 'https://www.thehandsome.com/ko/PM/productDetail/OB2FAWSC440W?itmNo=004'],
+    ['캐시미어 블렌드 스트레이트 팬츠', 'trousers', 'https://www.thehandsome.com/ko/PM/productDetail/OB2FBWPC336W?itmNo=001']),
+    sourceNote:'오브제 공식 상품 · 지점별 재고 미확인'},
   goods('앤클라인', 'https://anneklein.co.kr/category/%EC%9E%90%EC%BC%93/57/',
     ['오픈칼라 박스핏 셔츠 재킷', 'jacket']),
   goods('NBA', 'https://m.gsshop.com/section/brandSect/22887?lCate=1734459&mCate=1734488&mseq=406604',
     ['시카고 불스 볼캡 265AP449', 'hat']),
   goods('루이까스텔', 'https://www.auction.co.kr/n/search?keyword=%EB%A3%A8%EC%9D%B4%EA%B9%8C%EC%8A%A4%ED%85%94%EC%97%AC%EC%84%B1%EB%B0%94%EB%9E%8C%EB%A7%89%EC%9D%B4&s=8',
-    ['패턴 바람막이 조끼 7LEJP307', 'jacket']),
+    ['패턴 바람막이 조끼 7LEJP307', 'vest']),
   goods('파크랜드', 'https://www.parkland.co.kr/bbs/bbs.asp?bbsId=ROGU',
     ['남성 정장 PKC26305S', 'jacket']),
   goods('로가디스', 'https://www.ssfshop.com/search/result?keyword=%EB%A1%9C%EA%B0%80%EB%94%94%EC%8A%A4+%EC%A0%95%EC%9E%A5',

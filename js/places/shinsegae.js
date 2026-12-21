@@ -21,6 +21,7 @@ import {placeGuo} from '../../assets/models/guo-dumpling/model.js';
 import {placeOakberry} from '../../assets/models/oakberry-gangnam/model.js';
 import {bakeCounter} from '../../assets/models/bake-gangnam/model.js';
 import {placeSpringRolls} from '../../assets/models/blue-butterfly/model.js';
+import {departmentAssortments} from '../shopping/department-assortments.js';
 import {displayGoods} from '../../assets/models/shopping-goods/counter.js';
 import {relief} from '../banpo_relief.js';
 import {placeOnimaru} from '../../assets/models/kyoto-onimaru/model.js';
@@ -350,7 +351,8 @@ export function build(K) {
   // A fixture and its close-up stock use the same floor-plan transform and terrain datum.
   function stockOnFixture(name, floor, shape, positions, angle, height) {
     const [x,,z]=positions[0];
-    displayGoods(K,{name:name+' · '+shape+' 상품 진열',shape,positions,angle,
+    const productName=departmentAssortments.get(floor+':'+name)?.find(([,type])=>type===shape)?.[0];
+    displayGoods(K,{name:name+' · '+shape+' 상품 진열',shape,productName,positions,angle,
       ground:relief(x,z),floor,floorY:LV[floor],height});
   }
 

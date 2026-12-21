@@ -24,17 +24,23 @@ try {
     await readBag();
     // The former wallet wrote compacts into the single makeup slot.
     const old = product('compact');
+    const pants = {merchant:'슬로웨어',name:'인코텍스 슬림핏 트리코치노 팬츠',shape:'jeans',count:1};
+    const coat = {merchant:'틸아이다이',name:'울 핸드메이드 퀼팅 코트',shape:'jacket'};
     await new Promise((resolve,reject) => {
       const req = indexedDB.open('gtw-shopping');
       req.onsuccess = () => {
         const db = req.result, tx = db.transaction('player','readwrite');
-        tx.objectStore('player').put({coins:100,items:[{...old,count:1}],equipped:{makeup:itemKey(old)}},'bag');
+        tx.objectStore('player').put({coins:100,items:[{...old,count:1},pants],
+          placed:[{item:coat}],equipped:{makeup:itemKey(old),bottom:itemKey(pants)}},'bag');
         tx.oncomplete = () => { db.close(); resolve(); };
         tx.onerror = () => reject(tx.error);
       };
     });
     await readBag();
     check(getLook().complexion && !getLook().makeup,'Migrate base makeup');
+    const restored = await readBag();
+    check(restored.coins===100 && restored.items[1].count===1 && restored.placed[0].item.shape==='coat','Recover old stock');
+    check(getLook().bottomShape==='trousers' && getLook().bottomColor===0x25252b,'Keep equipped slacks');
     const buy = shape => buyItem('가게',product(shape),{},true);
     await Promise.all([buy('lipstick'),buy('lipstick')]);
     check(getLook().complexion && getLook().makeup,'Layer lip colour');

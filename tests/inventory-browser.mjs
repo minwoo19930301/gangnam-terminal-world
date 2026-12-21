@@ -193,8 +193,8 @@ try {
   await category('beauty');
   assert.equal(await get('inv-strip').locator('button').count(),2);
   for (const {slot,name} of purchases) {
-    if (slot === 'shoes') await category('clothes');
-    if (slot === 'bracelet') await category('jewels');
+    if (['shoes','bottom','hat'].includes(slot)) await category(slot);
+    if (['bracelet','ring'].includes(slot)) await category('jewels');
     await get('inv-strip').locator('button').filter({hasText:name}).first().click();
     await selected();
     assert.equal((await look())[slot],false);

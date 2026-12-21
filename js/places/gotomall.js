@@ -3,6 +3,7 @@ import {displayGoods} from '../../assets/models/shopping-goods/counter.js';
 import {gotoStockFor, prepareGotoStock} from './gotomall-stock.js';
 import {relief} from '../banpo_relief.js';
 import {gotoUnitGoods} from '../shopping/goto-units.js';
+import {garmentNames} from '../shopping/apparel-search.js';
 import {mappedTourFrontages} from './gotomall-tour-frontages.js';
 import {placeG11Door} from '../../assets/models/gotomall-g11/place.js';
 import {placeExit81Lift} from '../../assets/models/goto-exit81-lift/model.js';
@@ -179,6 +180,9 @@ const shopEntranceAliases = new Map([
   ['A-008 애니타임',['ANY TIME']], ['A-144 명플라워',['Myeong Flower']],
   ['D-086 헤쎄드',['헤쎄드 가방','D086']],
 ]);
+// A few stocked frontages stay searchable from other buildings. Their map
+// destinations use the same purchase points and stock as the local racks.
+const clothingStops = new Set(['C-004', 'C-016', 'B-059', 'C-090', 'D-077', 'A-084']);
 const directoryBays = [
   ['B', -285.8, 'B-004', '에메트', 'scarves', '#302e29', '#faf7e7'],
   ['C', -274.6, 'C-006', '앤하우스', 'quilts', '#48423b', '#faf5e9'],
@@ -1629,6 +1633,13 @@ export function build(K) {
       // Shoppers can stop at the open frontage. Bind it to the numbered bay so two
       // shops with the same sign still show their own stock and receipt address.
       const [x,z]=P(...Lp(loc,W/2,-.28));
+      if (stock && clothingStops.has(S.num)) {
+        zone.mapArrival = {x,y:FL,z,yaw:FACE[outFace(loc)],pitchDeg:-12};
+        const goods = stock.items.map(i => i.name);
+        const aliases = [...new Set([S.num, S.num.replace('-',''), ...goods, ...stock.items.flatMap(garmentNames)])];
+        shopArrivals.push({name,aliases,floor:'B1',mapDestination:true,...zone.mapArrival,
+          arrivalType:'고투몰 '+S.num+' · '+goods.join(' · ')+' · 위치 추정'});
+      }
       K.interact({shop:name,shopZone:zone,floor:'B1',label:name+' · 매장 보기',x,y:FL,z,
         yaw:FACE[outFace(loc)],r:Math.min(1.22,W*.46)});
     }

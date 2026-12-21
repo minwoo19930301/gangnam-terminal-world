@@ -1,3 +1,4 @@
+import { garmentShapes } from './shopping/apparel-search.js';
 import { areaIdAt } from './areas.js';
 import { keyIs, MAP_SWALLOWS, MOVE_CODES } from './keys.js';
 import { LANDMARKS, STREET_VIEWS } from './landmarks.js';
@@ -105,10 +106,16 @@ export function createMap(opts) {
   const selectedType = el('div', 'gt-selection-type', '', selection), selectedTitle = el('h3', '', '', selection), selectedDetail = el('p', '', '', selection);
   const teleportButton = button(selection, '여기로 이동', 'gt-teleport', () => { if (selected) teleportTo(selected, false); });
   const status = el('div', 'gt-status', '', work); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-  const panelToggle = button(work, '장소 목록 열기', 'gt-panel-toggle', () => {
-    const expanded = full.classList.toggle('panel-open'); panelToggle.setAttribute('aria-expanded', String(expanded));
+  function showResultsPanel(expanded) {
+    full.classList.toggle('panel-open', expanded);
+    panelToggle.setAttribute('aria-expanded', String(expanded));
     panelToggle.setAttribute('aria-label', expanded ? '장소 목록 닫기' : '장소 목록 열기');
-  }, 'list'); el('span', '', '장소 찾기', panelToggle); panelToggle.setAttribute('aria-expanded', 'false'); panelToggle.setAttribute('aria-controls', side.id);
+  }
+  const panelToggle = button(work, '장소 목록 열기', 'gt-panel-toggle',
+    () => showResultsPanel(!full.classList.contains('panel-open')), 'list');
+  el('span', '', '장소 찾기', panelToggle);
+  panelToggle.setAttribute('aria-expanded', 'false');
+  panelToggle.setAttribute('aria-controls', side.id);
 
   const g = canvas.getContext('2d'), lg = live.getContext('2d'), mg = mini.getContext('2d');
   const metric = document.createElement('canvas').getContext('2d');
@@ -269,7 +276,7 @@ export function createMap(opts) {
       details.push(merchant.sourceNote || (merchant.example ? '업종별 진열 예시' : ''));
       entries.set(key, {target:{...target, name:shop, purchaseAt:shop}, nameKey:searchText(shop),
         detail:details.filter(Boolean).join(' · '), example:!!merchant.example && !merchant.sourceNote,
-        goods:merchant.items.map(item => ({name:item.name, key:searchText(item.name)}))});
+        goods:merchant.items.map(item => ({name:item.name, shape:item.shape, key:searchText(item.name)}))});
     }
     if (opts.shopAt) {
       for (const staff of K?._?.interactables || []) {
@@ -530,7 +537,7 @@ export function createMap(opts) {
     const place = placeIndex.get(item.place);
     if (item.floor && place?.floors.some(f => f.label === item.floor)) { chooseFloorPlace(place); setLayer('floor'); floorLabel = item.floor; floorSelect.value = floorLabel; updateFloorLevel(); }
     else setLayer(underground(item.y, item.floor) ? 'underground' : 'surface');
-    flyTo(item.x, item.z, Math.max(view.scale, item.floor ? 4 : 2.3)); full.classList.remove('panel-open'); panelToggle.setAttribute('aria-expanded', 'false'); panelToggle.setAttribute('aria-label', '장소 목록 열기'); liveDirty = true;
+    flyTo(item.x, item.z, Math.max(view.scale, item.floor ? 4 : 2.3)); showResultsPanel(false); liveDirty = true;
   }
   function resultButton(parent, item) {
     const b = button(parent, item.name + (item.floor ? ` ${item.floor}` : ''), 'gt-result', () => selectItem(item)); b.replaceChildren();
@@ -541,15 +548,20 @@ export function createMap(opts) {
   function renderResults() {
     const q = searchText(search.value); results.replaceChildren();
     if (q) {
+      const shapes = garmentShapes(q);
       const matches = searchItems.filter(s => s.match.includes(q));
       // Preserve existing public arrivals in name searches. Product queries
       // show the matching item beside its own store and floor.
       const existingNames = new Set(matches.map(s => [s.place, s.floor, s.name].join('/')));
       const existingZones = new Set(matches.map(s => s.zone).filter(Boolean));
+      // Keep the address visible from any building, without repeating it
+      // when the same shop counter is already loaded in the current area.
+      const arrivals = new Set(matches.filter(s => s.mapDestination).map(s => [s.name, s.x, s.z].join('/')));
       for (const entry of shopSearchEntries()) {
         const {target, nameKey, detail, goods} = entry;
-        const names = goods.filter(item => item.key.includes(q)).map(item => item.name);
+        const names = goods.filter(item => shapes ? shapes.has(item.shape) : item.key.includes(q)).map(item => item.name);
         if (!names.length && !nameKey.includes(q)) continue;
+        if (arrivals.has([target.name, target.x, target.z].join('/'))) continue;
         const key = [target.place, target.floor, target.name].join('/');
         if (!names.length && existingNames.has(key)) continue;
         if (existingZones.has(target.zone) && target.name === target.zone.name) continue;
@@ -788,5 +800,14 @@ export function createMap(opts) {
     shoppingEntries = null;
     if (search.value) renderResults();
   }
-  return { update, toggle, isOpen: () => open, teleportTo, basementLanding, refreshShopSearch };
+  function searchFor(query) {
+    selected = null;
+    selection.hidden = true;
+    liveDirty = true;
+    search.value = query;
+    renderResults();
+    results.scrollTop = 0;
+    showResultsPanel(true);
+  }
+  return { update, toggle, isOpen: () => open, teleportTo, basementLanding, refreshShopSearch, searchFor };
 }

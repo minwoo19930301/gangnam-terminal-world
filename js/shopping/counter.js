@@ -1,4 +1,5 @@
 import { foodInfo, foodAction, mealMessage } from './food.js';
+import { finishOf } from './finishes.js';
 import { keyIs } from '../keys.js';
 import { readBag, buyItem, consumeItem, wearItem, itemKey, previewLook, slotOf, WALK_METRES, WALK_COINS } from './wallet.js';
 
@@ -47,7 +48,11 @@ export function createShopCounter(health) {
     if (!shop.items[index] || busy) return;
     selected = shop.items[index];
     Array.from(list.children).forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
-    byId('shop-product').textContent = selected.name;
+    const title = byId('shop-product');
+    title.textContent = selected.name;
+    const finish = finishOf(selected);
+    title.classList.toggle('dyed', !!finish);
+    if (finish) title.style.setProperty('--swatch','#'+finish.color.toString(16).padStart(6,'0'));
     byId('shop-source').href = selected.source ?? shop.source;
     message.textContent = '';
     updateBag();
@@ -58,8 +63,8 @@ export function createShopCounter(health) {
     preview = tryOn;
     fit.setAttribute('aria-pressed',String(preview));
     fit.textContent = preview ? '상품만 보기' : '착용 미리보기';
-    byId('model-caption').textContent = preview ? '착용 예시 · 드래그해서 회전'
-      : selected.model ? '제품별 3D 모형' : '게임용 모형 · 색상과 세부 형태는 예시';
+    byId('model-caption').textContent = preview ? '착용 모습 · 드래그해서 회전'
+      : slotOf(selected) ? '상품 모형 · 드래그해서 회전' : selected.model ? '제품별 3D 모형' : '게임용 모형 · 색상과 세부 형태는 예시';
     status.textContent = '모형 불러오는 중';
     try {
       viewPromise ??= import('./product-view.js').then(m => m.createProductView(byId('product-stage')))
@@ -117,6 +122,7 @@ export function createShopCounter(health) {
     const source = byId('shop-source');
     source.textContent = stocked ? '상품 자료 ↗' : '공식 점포 안내 ↗';
     source.href = shop.source;
+    byId('shop-product').classList.remove('dyed');
     byId('shop-product').textContent = stocked ? '' : '이 매장의 판매 품목은 아직 확인되지 않았습니다.';
     message.textContent = ''; updateBag();
     const locationNote = zone.approximate ? (zone.unit ? '호수 기준 추정 위치' : '위치 추정') : '';
