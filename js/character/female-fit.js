@@ -1,3 +1,5 @@
+// Adapted from GTA-Times-Square by Patrick Sun (MIT)
+// Rest-frame conventions from ./rig.js. Original terminal avatar fitting.
 // The four avatar bases have separate bind meshes but use the same skeleton.
 // Work in metres, before skinning, so seams on the skin and fabric move
 // together. The neck, wrists and hips stay in the original animation space.
