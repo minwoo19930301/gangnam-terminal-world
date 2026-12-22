@@ -1,6 +1,6 @@
 // Adapted from GTA-Times-Square by Patrick Sun (MIT)
 import * as THREE from 'three';
-import { fitFemaleBase } from './female-fit.js';
+import { fitFemaleBase, waistTaper, depthTaper } from './female-fit.js';
 import { fitShoes } from './footwear.js';
 import { hook } from './hero-mat.js';
 import { shortSleeves } from './fabrics.js';
@@ -192,17 +192,30 @@ function drape(shape, look, segments) {
     [hem+.016,wide+flare,.234,0],
     [hem,wide+flare,.234,0],
   ];
+  // Bring the waist seam in to meet the tucked top. Blend into the
+  // original hip and hem rings without narrowing the leg opening.
+  if (look.female && !hood && !long) {
+    const ease = look.jacketShape==='puffer' ? .018 : usesJacket(look) ? .006 : 0;
+    rings[0]=[1.049,.147+ease,.108+ease,-.006];
+    rings[1]=[1.012,.166+ease,.121+ease,-.006];
+    rings[2]=[1.007,.171+ease,.126+ease,-.008];
+  }
   if (pleated && look.jacketShape==='coat') {
     // Cut the hidden part above the hips and tuck the rest under the coat.
     rings.splice(0,7,[.798,.13,.076,0],[.731,.151,.109,0]);
   }
+  const fitted = look.female && !hood;
   const pos=[], colours=[], bones=[], weights=[], idx=[];
   rings.forEach(([y,w,d,cz],j) => {
+    const width = fitted ? w*(1-waistTaper(y)) : w;
+    const depth = fitted ? d*(1-depthTaper(y)) : d;
     for (let i=0;i<segments;i++) {
       const a=2*Math.PI*i/segments, side=Math.sin(a);
       const t=1-smooth(y,hem,1.029), ripple=Math.cos(a*(pleated ? 16 : 12)+.38*t);
-      const fold=hood ? .003*Math.cos(a*5) : (pleated ? .003+.018*t : t*.014)*ripple;
-      pos.push((w+fold)*side,y,cz+(d+fold)*Math.cos(a));
+      // The fitted waistband stays smooth above the first row of pleats.
+      const fold=hood ? .003*Math.cos(a*5) : fitted && j<2 ? 0 :
+        (pleated ? .003+.018*t : t*.014)*ripple;
+      pos.push((width+fold)*side,y,cz+(depth+fold)*Math.cos(a));
       const shade = j===rings.length-1 || (long && j<2) ? .66 : .95+(pleated ? .18 : .06)*ripple;
       const c = pleated && y>1.01 ? trim : base;
       const seam = shape==='dress' && j>=2 && j<rings.length-1 &&
