@@ -1,6 +1,6 @@
 // Adapted from GTA-Times-Square by Patrick Sun (MIT)
 import * as THREE from 'three';
-import { fitFemaleBase, waistTaper, depthTaper } from './female-fit.js';
+import { fitFemaleBase, widthTaper, depthTaper } from './female-fit.js';
 import { fitShoes } from './footwear.js';
 import { hook } from './hero-mat.js';
 import { shortSleeves } from './fabrics.js';
@@ -137,7 +137,7 @@ function tailor(base,look,panel) {
     } else if (top === 'coat' && arm < .3) {
       const hem = 1-smooth(y,.939,1.159);
       const height=y-.285*hem;
-      const width=skirt ? 1+.49*hem : 1+.33*hem;
+      const width=1+hem*(look.female ? (skirt ? .32 : .22) : (skirt ? .49 : .33));
       p.setXYZ(i,x*width,height,z*(1+(skirt ? .68 : .30)*hem));
       if (height<.955) {
         const [leg,left]=thighBlend(x*width,height);
@@ -207,7 +207,7 @@ function drape(shape, look, segments) {
   const fitted = look.female && !hood;
   const pos=[], colours=[], bones=[], weights=[], idx=[];
   rings.forEach(([y,w,d,cz],j) => {
-    const width = fitted ? w*(1-waistTaper(y)) : w;
+    const width = fitted ? w*(1-widthTaper(y)) : w;
     const depth = fitted ? d*(1-depthTaper(y)) : d;
     for (let i=0;i<segments;i++) {
       const a=2*Math.PI*i/segments, side=Math.sin(a);

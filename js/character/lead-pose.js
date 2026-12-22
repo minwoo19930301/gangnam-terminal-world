@@ -21,6 +21,7 @@
 //    ground until it slows to land; standing, a foot left too far from where the clip has it takes a step
 import * as THREE from 'three';
 import { CLIPS, LOOPS, BONES, NB, makePose, sample, blend, rootAt, curveAt } from './mocap.js';
+import { usesJacket, fullLength } from '../shopping/wardrobe.js';
 
 // position and orientation of a bone in character space (the space of the model group) (src/characters/anim.js)
 const stack = [], _tf = new THREE.Vector3();
@@ -83,18 +84,67 @@ for (const side of ['L', 'R']) {
   stanceJoint('foot' + side, -pitch - .10, 0, -.025 * sign);
   stanceJoint('toe' + side, 0, 0, 0);
 }
-function relaxIdle(p) {
+// Lower the shoulder line and bring the elbows under the upper arms.
+// Keep a small carrying angle at the elbow so the hands clear the hips.
+// These are idle targets only, mixed out by the existing locomotion blend.
+function relaxedArms(ease,flare,radius,height=.135) {
+  const target=stance.q.slice();
+  for (const side of ['L','R']) {
+    const sign=side==='L' ? 1 : -1;
+    const set=(bone,x,y,z)=>_q.setFromEuler(new THREE.Euler(x,y,z,'YXZ'))
+      .toArray(target,4*BONES.indexOf(bone+side));
+    set('clav',0,0,-.13*sign-.012);
+    set('upperarm',.082-.02*sign,-.15*sign,(.079+ease)*sign+.02);
+    set('forearm',-.194,-.046*sign,(.14+flare)*sign);
+    set('hand',.044,.274*sign,-.075*sign);
+  }
+  return {target,radius,height};
+}
+// Allowance at wrist height in metres, including the fingers. The hanbok
+// flares from the chest and the padded jacket stays wide above the waist.
+const light=relaxedArms(.008,0,.227), layered=relaxedArms(.023,0,.227);
+const flared=relaxedArms(.038,.049,.254), hanbok=relaxedArms(.038,.049,.254,.26);
+const padded=relaxedArms(.064,.061,.256,.215);
+const coat=relaxedArms(.064,.061,.253), wideCoat=relaxedArms(.064,.061,.273);
+function armFit(look) {
+  if (!look?.female) return null;
+  const top=look.jacketShape;
+  if (top==='puffer') return padded;
+  if (top==='coat') return look.bottomShape==='skirt' ? wideCoat : coat;
+  if (top==='hanbok') return hanbok;
+  if (look.bottomShape==='skirt' || fullLength(top)) return flared;
+  return usesJacket(look) ? layered : light;
+}
+function relaxIdle(p,target) {
   p.p[0] *= .105;
   p.p[1] = .977;  // 3 mm below the bind height, enough for the knees to soften
   p.p[2] = .006 + p.p[2] * .10;
   for (let i = 0; i < NB; i++) {
-    _q.fromArray(stance.q, i * 4).slerp(_q2.fromArray(p.q, i * 4), idleMotion[i]).toArray(p.q, i * 4);
+    _q.fromArray(target, i * 4).slerp(_q2.fromArray(p.q, i * 4), idleMotion[i]).toArray(p.q, i * 4);
   }
 }
 
-// Poses the body (hips, spine, neck, head, arms, legs) for this frame. ctx: { spd, sc, dirA, intent, g, dt }
+// At the low point of the walking swing, steer the wrist around the
+// garment. Work relative to the pelvis so turning does not change sides.
+// Keep the forward swing and the arm length from the capture.
+function clearHips(upper,hand,hips,side,radius,top) {
+  fk(hand,_h,_q);
+  _h.sub(hips.position).applyQuaternion(_q2.copy(hips.quaternion).invert());
+  const margin=radius-side*_h.x;
+  if (margin<=0 || _h.y>top || Math.abs(_h.z)>.27) return;
+  const near=1-THREE.MathUtils.smoothstep(Math.abs(_h.z),.105,.27);
+  const low=1-THREE.MathUtils.smoothstep(_h.y,-.015,top);
+  // Rotate in the plane of the hips, expressed in the clavicle's frame.
+  fk(upper.parent,_v,_q);
+  _v.set(0,0,1).applyQuaternion(hips.quaternion).applyQuaternion(_q.invert());
+  const roll=side*near*low*Math.min(.19,margin/(.54-Math.max(0,_h.y)));
+  upper.quaternion.premultiply(_q.setFromAxisAngle(_v,roll));
+}
+
+// Poses the body (hips, spine, neck, head, arms, legs) for this frame. ctx: { spd, sc, dirA, intent, g, dt, look }
 export function leadPose(ch, s, b, ctx) {
   const { dt, sc, g } = ctx, M = s.mo || (s.mo = newState(s, g)), v = ctx.spd / sc, intent = ctx.intent / sc;
+  const fit=armFit(ctx.look);
   M.idleT += dt;
   if (v < 0.12) M.still += dt; else M.still = 0;
   // ---- travel direction against facing: the legs turn toward it, or run backwards ----
@@ -115,7 +165,7 @@ export function leadPose(ch, s, b, ctx) {
   sample(L[i], ph * L[i].n, pA); sample(L[i + 1], ph * L[i + 1].n, pB); blend(pA, pB, w, pL);
   if (wIdle > 0) {
     sample(CLIPS.idle, M.idleT / CLIPS.idle.dur * CLIPS.idle.n, pI);
-    relaxIdle(pI);
+    relaxIdle(pI,fit?.target ?? stance.q);
     blend(pL, pI, wIdle, pL);
   }
   // ---- transitions ----
@@ -188,6 +238,10 @@ export function leadPose(ch, s, b, ctx) {
   const pw = (1 - wIdle) * (1 - Math.min(1, Math.max(0, (v - 2) / 1.2)));
   M.idle = wIdle * (T ? 1 - T.w : 1);
   if (pw > 0.01) { b.spine1.quaternion.multiply(_q.setFromAxisAngle(_x, 0.05 * pw)); b.spine2.quaternion.multiply(_q.setFromAxisAngle(_x, 0.04 * pw)); }
+  if (fit) {
+    clearHips(b.upperarmL,b.handL,b.hips,1,fit.radius,fit.height);
+    clearHips(b.upperarmR,b.handR,b.hips,-1,fit.radius,fit.height);
+  }
   gaze(M, b, dt, wIdle, v);
   const yb = M.yawOff + M.legYaw;
   if (Math.abs(yb) > 1e-4) {

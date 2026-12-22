@@ -39,6 +39,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
   const fingers = { L: [], R: [] };
   for (const n of ['L', 'R']) for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) fingers[n].push(rig.bones[fingerBoneName(n, i, k)]);
   const relaxed = { L: fingerQuats('relaxed', 1), R: fingerQuats('relaxed', -1) };
+  const loose = { L: fingerQuats('open', 1), R: fingerQuats('open', -1) };
   // The sculpted thumbs splay farther than the finger rig. Let them fall
   // beside the index fingers and leave the fingertips loosely curled.
   for (const n of ['L', 'R']) {
@@ -48,6 +49,8 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     for (let i = 0; i < 4; i++) {
       relaxed[n][i * 3 + 1].multiply(curl);
     }
+    // With the arms down, soften the curl and let the thumb rest by the index.
+    for (let i = 0; i < 15; i++) loose[n][i].slerp(relaxed[n][i], i < 12 ? .61 : .9);
   }
   let action;
   function setAction(id, focused, flashTime, progress) {
@@ -162,7 +165,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     // the pose: the clips by speed, relaxed hands, the feet held on the ground
     ch.moveIntent = intent;
     restPose(rig.list);
-    if (MOCAP_READY) leadPose(ch, s, rig.bones, { dt: mt, g: group, sc: HERO_SCALE, spd: ch.speed, dirA, intent });
+    if (MOCAP_READY) leadPose(ch, s, rig.bones, { dt: mt, g: group, sc: HERO_SCALE, spd: ch.speed, dirA, intent, look: st.look });
     // At the door, lower the hips and duck into the seat while the walk fades.
     // Plant the feet after this bend so both shoes stay on the pavement.
     if (fade.value < 1) {
@@ -177,7 +180,8 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
       }
     }
     if (s.mo?.tr) seen[s.mo.tr.kind] = (seen[s.mo.tr.kind] || 0) + 1;
-    for (const n of ['L', 'R']) for (let i = 0; i < 15; i++) fingers[n][i].quaternion.copy(relaxed[n][i]);
+    const hands = st.look?.female ? loose : relaxed;
+    for (const n of ['L', 'R']) for (let i = 0; i < 15; i++) fingers[n][i].quaternion.copy(hands[n][i]);
     if (action?.visible) action.pose(dt, p.camera.rotation.x, ch.speed, s.phase);
     group.updateMatrixWorld(true);
     // When straddling a kerb the player's centre can still be on the road.

@@ -16,6 +16,8 @@ try {
     const {loadHero}=await import('/js/character/hero.js');
     const {BONE_INDEX}=await import('/js/character/rig.js');
     const avatar=createAvatar({THREE,scene:new THREE.Scene()});
+    const camera=new THREE.PerspectiveCamera();
+    avatar.fadeTo(1,0);
     const check=(ok,message)=>{if(!ok) throw Error(message);};
     const extent=p=>{
       let width=0,depth=0;
@@ -29,15 +31,16 @@ try {
     // Compare the same vertices of the whole clothing base, including panels
     // hidden by a particular shirt. The rig separates overlapping sleeves.
     const spine=new Set([BONE_INDEX.spine1,BONE_INDEX.spine2,BONE_INDEX.spine3]);
-    const torsoRatio=(base,p,low,high)=>{
+    const hips=new Set([BONE_INDEX.hips,BONE_INDEX.thighL,BONE_INDEX.thighR]);
+    const widthRatios=(base,p,bones,low,high,fromZ=-Infinity,toZ=Infinity)=>{
       const {position:q,skinWeight,skinIndex}=base;
       let left=0,right=0,fitLeft=0,fitRight=0;
       for (let i=0;i<q.count;i++) {
-        const y=q.getY(i);
-        if (y<low || y>high) continue;
+        const y=q.getY(i),z=q.getZ(i);
+        if (y<low || y>high || z<fromZ || z>toZ) continue;
         let weight=0;
         for (let j=0;j<4;j++) {
-          if (spine.has(skinIndex.getComponent(i,j))) weight+=skinWeight.getComponent(i,j);
+          if (bones.has(skinIndex.getComponent(i,j))) weight+=skinWeight.getComponent(i,j);
         }
         if (weight<.5) continue;
         left=Math.min(left,q.getX(i));
@@ -45,8 +48,8 @@ try {
         fitLeft=Math.min(fitLeft,p.getX(i));
         fitRight=Math.max(fitRight,p.getX(i));
       }
-      check(left<0 && right>0,'Missing torso vertices at '+low+'–'+high);
-      return (fitRight-fitLeft)/(right-left);
+      check(left<0 && right>0,'Missing vertices at '+low+'–'+high);
+      return [fitLeft/left,fitRight/right];
     };
     for (const female of [false,true]) for (const jacket of [false,true]) {
       const look={female,jacket,jacketShape:jacket?'stripedshirt':undefined};
@@ -66,7 +69,8 @@ try {
         for (let i=0;i<p.count;i++) {
           const y=q.getY(i);
           check(y===p.getY(i),key+' height');
-          if (!female || y<=.99 || y>=1.52) {
+          // Only the clothing mesh contains hips. Skin in this band is hands.
+          if (!female || y<=.67 || y>=1.52 || (part==='body' && y<=.99)) {
             check(q.getX(i)===p.getX(i) && q.getZ(i)===p.getZ(i),key+' unintended displacement');
           }
         }
@@ -77,29 +81,68 @@ try {
         if (part==='cloth') {
           check(after.depth<=before.depth+.001,key+' depth grew');
           // The far starter top has its nearest waist vertices at 1.137 and 1.144 m.
-          const waist=torsoRatio(base,p,1.09,1.15);
-          const chest=torsoRatio(base,p,1.28,1.33);
-          check(waist>.85 && waist<.92,key+' waist width ratio '+waist);
-          check(chest>.87 && chest<.94,key+' chest width ratio '+chest);
+          const waist=widthRatios(base,p,spine,1.09,1.15);
+          const hip=widthRatios(base,p,hips,.82,.95);
+          // Compare the front with the back on each side. Scaling the whole
+          // ribcage or adding depth alone must not pass the shape check.
+          const back=widthRatios(base,p,spine,1.28,1.35,-Infinity,0);
+          const front=widthRatios(base,p,spine,1.28,1.35,.05);
+          for (const side of [0,1]) {
+            check(waist[side]>.85 && waist[side]<.92,key+' waist width ratio '+waist);
+            check(hip[side]>.90 && hip[side]<.97,key+' hip width ratio '+hip);
+            check(back[side]>.86 && back[side]<.92,key+' back width ratio '+back);
+            check(front[side]>back[side]+.01 && front[side]<1.05,key+' chest profile '+front+' vs '+back);
+          }
         }
       }
     }
-    // The waistband must follow the tucked-in top in all three LODs.
+    // Check the same idle used in the fitting room, through a full walk
+    // and back to standing. A wider hem needs more wrist clearance.
+    for (const skirt of [false,true]) {
+      await avatar.load({female:true,bottom:skirt,bottomShape:skirt?'skirt':undefined});
+      avatar.still();
+      const b=avatar.rig.bones;
+      const hand=new THREE.Vector3();
+      let z=0;
+      for (let frame=0;frame<=360;frame++) {
+        const speed=frame>=90 && frame<210 ? 1.55 : 0;
+        z+=speed/60;
+        camera.position.set(0,1,z+3);
+        avatar.update(frame ? 1/60 : 0,{x:0,y:0,z,face:0,intent:speed,visible:true,camera});
+        for (const side of ['L','R']) {
+          const wrist=b['hand'+side];
+          if (frame<90 || frame>=330) {
+            const shoulder=b['upperarm'+side].matrixWorld.elements;
+            const elbow=b['forearm'+side].matrixWorld.elements;
+            check(Math.abs(elbow[12]-shoulder[12])<(skirt ? .03 : .022),'Elbow splayed '+side);
+            check(shoulder[13]-wrist.matrixWorld.elements[13]>.50,'Wrist raised '+side);
+          }
+          hand.setFromMatrixPosition(wrist.matrixWorld);
+          b.hips.worldToLocal(hand);
+          if (hand.y<-.015 && Math.abs(hand.z)<.105)
+            check(Math.abs(hand.x)>(skirt ? .24 : .215),'Wrist inside hip at '+frame+' '+side);
+        }
+      }
+    }
+    // The separate skirt panels must follow the tucked-in top and hip curve.
     for (const shape of ['skirt','dress']) {
       const dress=shape==='dress';
       await avatar.load({female:true,jacket:dress,jacketShape:dress?'dress':undefined,
         bottom:!dress,bottomShape:dress?undefined:'skirt'});
       for (const {g} of avatar.hero.levels) {
         const band=g.getObjectByName('hero_'+shape).geometry.attributes.position;
-        let radius=0;
+        let radius=0,hipRadius=0;
         for(let i=0;i<band.count;i++) {
-          if (band.getY(i)>1.04) radius=Math.max(radius,Math.abs(band.getX(i)));
+          const y=band.getY(i),x=Math.abs(band.getX(i));
+          if (y>1.04) radius=Math.max(radius,x);
+          if (y>.84 && y<.91) hipRadius=Math.max(hipRadius,x);
         }
         check(radius>.13 && radius<.15,shape+' waistband '+radius);
+        check(hipRadius>.18 && hipRadius<.205,shape+' hip radius '+hipRadius);
       }
     }
   });
-  console.log('OK: female waist, chest, shoulder fit and rig, unchanged male meshes across all four styles and three LODs');
+  console.log('OK: female hip, waist, chest, shoulder fit and rig, unchanged male meshes across all four styles and three LODs');
 } finally {
   await browser.close();
   await new Promise(resolve=>server.close(resolve));
