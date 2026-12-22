@@ -4,18 +4,45 @@
 // Work in metres, before skinning, so seams on the skin and fabric move
 // together. The neck, wrists and hips stay in the original animation space.
 import * as THREE from 'three';
+import { BONE_INDEX as joints } from './rig.js';
 
 const smooth=(low,high,x)=>THREE.MathUtils.smoothstep(x,low,high);
 const bell=t=>Math.exp(-t*t);
 
-function shoulder(x,y) {
+// Work in the bind pose. Sleeves can be closer to the centre than the
+// side seam, so use the rig to leave the arms and their swing alone.
+const arms = new Set([joints.upperarmL,joints.upperarmR,joints.forearmL,joints.forearmR]);
+function torsoWeight(indices,weights,i) {
+  let arm = 0;
+  for(let j=0;j<4;j++) {
+    if (arms.has(indices.getComponent(i,j))) arm+=weights.getComponent(i,j);
+  }
+  return 1-smooth(.20,.93,arm);
+}
+
+// A continuous taper from the waistband to the lower ribs, easing out
+// under the collarbone. Apply the same fit to the separate skirt yokes.
+export function waistTaper(y) {
+  const waist=smooth(.99,1.11,y);
+  const ribs=smooth(1.145,1.32,y);
+  return waist*(.125-.037*ribs)*(1-smooth(1.345,1.47,y));
+}
+
+export function depthTaper(y) {
+  return .062*smooth(.99,1.11,y)*(1-smooth(1.15,1.30,y));
+}
+
+function lateral(x,y,torso) {
   const reach=smooth(1.19,1.36,y)*(1-smooth(1.46,1.52,y));
-  return x*(1-.041*reach*smooth(.063,.163,Math.abs(x)));
+  return x*(1-.041*reach*smooth(.063,.163,Math.abs(x))-torso*waistTaper(y));
 }
 
 // Move the high centre fold of the starter top down and toward the sides.
 // The jacket has a deeper inset under the old zip, handled separately.
-function front(x,y,z,sleeved) {
+function front(x,y,z,sleeved,torso) {
+  // Take most of the depth from the midriff, preserving the curve of
+  // the bust and the position of the necklace on the sternum.
+  z-=(z+.006)*depthTaper(y)*torso;
   const side=Math.abs(x);
   const weight=smooth(.045,.083,z)*(1-smooth(.094,.139,side))
     *smooth(1.175,1.245,y)*(1-smooth(1.366,1.438,y));
@@ -35,16 +62,17 @@ function front(x,y,z,sleeved) {
 // inverse transpose keeps the authored normals, including those at UV seams
 // and eyelids. Recomputing normals on the full body would discard them.
 export function fitFemaleBase(geometry,sleeved) {
-  const {position:p,normal:n}=geometry.attributes;
+  const {position:p,normal:n,skinIndex,skinWeight}=geometry.attributes;
   const e=.0002;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-    if(y<=1.175 || y>=1.52) continue;
-    const dx=shoulder(x,y),dz=front(x,y,z,sleeved);
+    if(y<=.99 || y>=1.52) continue;
+    const torso=torsoWeight(skinIndex,skinWeight,i);
+    const dx=lateral(x,y,torso),dz=front(x,y,z,sleeved,torso);
     if(dx===x && dz===z) continue;
-    const xx=(shoulder(x+e,y)-dx)/e, xy=(shoulder(x,y+e)-dx)/e;
-    const zx=(front(x+e,y,z,sleeved)-dz)/e, zy=(front(x,y+e,z,sleeved)-dz)/e;
-    const zz=(front(x,y,z+e,sleeved)-dz)/e;
+    const xx=(lateral(x+e,y,torso)-dx)/e, xy=(lateral(x,y+e,torso)-dx)/e;
+    const zx=(front(x+e,y,z,sleeved,torso)-dz)/e, zy=(front(x,y+e,z,sleeved,torso)-dz)/e;
+    const zz=(front(x,y,z+e,sleeved,torso)-dz)/e;
     const nz=n.getZ(i)/zz, nx=(n.getX(i)-zx*nz)/xx;
     const ny=n.getY(i)-xy*nx-zy*nz;
     const length=Math.hypot(nx,ny,nz)||1;
