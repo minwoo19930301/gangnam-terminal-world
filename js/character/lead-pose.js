@@ -106,13 +106,15 @@ const light=relaxedArms(.008,0,.227), layered=relaxedArms(.023,0,.227);
 const flared=relaxedArms(.038,.049,.254), hanbok=relaxedArms(.038,.049,.254,.26);
 const padded=relaxedArms(.064,.061,.256,.215);
 const coat=relaxedArms(.064,.061,.253), wideCoat=relaxedArms(.064,.061,.273);
+const regular={target:stance.q,radius:.218,height:.135};
 function armFit(look) {
-  if (!look?.female) return null;
+  if (!look) return regular;
   const top=look.jacketShape;
   if (top==='puffer') return padded;
   if (top==='coat') return look.bottomShape==='skirt' ? wideCoat : coat;
   if (top==='hanbok') return hanbok;
   if (look.bottomShape==='skirt' || fullLength(top)) return flared;
+  if (!look.female) return regular;
   return usesJacket(look) ? layered : light;
 }
 function relaxIdle(p,target) {
@@ -233,14 +235,31 @@ export function leadPose(ch, s, b, ctx) {
   // ---- write the bones ----
   for (let k = 0; k < NB; k++) b[BONES[k]].quaternion.fromArray(pL.q, k * 4);
   b.hips.position.fromArray(pL.p);
-  // posture: the captured walker carries his chest a little back of his hips; walking, the trunk is brought forward a
-  // few degrees (nothing at a run, which leans of itself)
-  const pw = (1 - wIdle) * (1 - Math.min(1, Math.max(0, (v - 2) / 1.2)));
   M.idle = wIdle * (T ? 1 - T.w : 1);
-  if (pw > 0.01) { b.spine1.quaternion.multiply(_q.setFromAxisAngle(_x, 0.05 * pw)); b.spine2.quaternion.multiply(_q.setFromAxisAngle(_x, 0.04 * pw)); }
-  if (fit) {
-    clearHips(b.upperarmL,b.handL,b.hips,1,fit.radius,fit.height);
-    clearHips(b.upperarmR,b.handR,b.hips,-1,fit.radius,fit.height);
+  // Keep the captured heel contacts. Carry the ribcage forward gradually
+  // as the stride lengthens, keeping the chin in the gaze solver below.
+  const pace=THREE.MathUtils.smoothstep(v,.25,1.45);
+  const run=THREE.MathUtils.smoothstep(v,2.3,5.9);
+  const lean=(.082-.030*run)*pace;
+  const inhale=Math.sin(1.46*M.idleT)*M.idle;
+  const shift=Math.sin(.83*M.idleT+.42)*M.idle;
+  const step=Math.cos(TAU*s.phase)*pace;
+  b.spine1.rotateX(.58*lean+.004*inhale);
+  b.spine2.rotateX(.42*lean-.009*inhale);
+  b.spine2.rotateY(.027*shift+.018*step);
+  b.spine3.rotateZ(.012*shift);
+  b.neck.rotateZ(-.008*shift);
+  // Let one elbow lead the passing wrist. Reduce the backward flick of
+  // the palm on a run. A small shoulder rise travels with the breath.
+  for(const side of ['L','R']) {
+    const sign=side==='L'?1:-1;
+    const arm=b['upperarm'+side], wrist=b['hand'+side];
+    b['clav'+side].rotateZ(sign*.012*inhale+.011*shift);
+    arm.rotateX(.025*shift*sign+.054*pace+.044*run);
+    b['forearm'+side].rotateX(-.049*pace-.064*run-.017*inhale);
+    wrist.rotateY(sign*(.083*pace+.135*run));
+    wrist.rotateX(-.084*run+.022*step*sign);
+    clearHips(arm,wrist,b.hips,sign,fit.radius,fit.height);
   }
   gaze(M, b, dt, wIdle, v);
   const yb = M.yawOff + M.legYaw;
@@ -270,7 +289,7 @@ function gaze(M, b, dt, wIdle, v) {
     _qc.identity(); for (const n of CHAIN) _qc.multiply(b[n].quaternion);
     _fw.set(0, 1, 0).applyQuaternion(_qc); const lean = Math.atan2(_fw.z, _fw.y);
     M.chP = M.chP == null ? lean : M.chP + (lean - M.chP) * (1 - Math.exp(-dt / 1.1));
-    const c = clamp(0.04 + 0.03 * (1 - wIdle) - M.chP, -0.25, 0.1) * up;
+    const c = clamp(0.04 + 0.051 * (1 - wIdle) - M.chP, -0.25, 0.1) * up;
     _qc.identity(); _qc.multiply(b.hips.quaternion).multiply(b.spine1.quaternion);
     _ax.set(1, 0, 0).applyQuaternion(_q2.copy(_qc).invert()); b.spine2.quaternion.premultiply(_q.setFromAxisAngle(_ax, 0.5 * c));
     _qc.multiply(b.spine2.quaternion); _ax.set(1, 0, 0).applyQuaternion(_q2.copy(_qc).invert()); b.spine3.quaternion.premultiply(_q.setFromAxisAngle(_ax, 0.5 * c));

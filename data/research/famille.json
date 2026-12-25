@@ -1,4 +1,504 @@
 {
+  "turning_arc_20261225": {
+    "base": "파미에 주차장 동관. 기존 사평대로 도로하부 옹벽과 동쪽 연결부 원점 s=196, v=-3.9…41, 1·2·3층 3개 슬래브 높이를 유지했다.",
+    "estimate": "블록으로 막힌 1~3층 동쪽 쐐기 끝에서 차가 돌아나올 수 있는 회차선과 가드레일, 반사판, 환기구, 설비함, 형광등은 구역 내 실측 자료가 없는 보완 설계다. 실제 도로 진행 방향 안내에 쓰지 않는다.",
+    "changes": "벽을 향하던 칠을 지우고 접근 곡선과 접선을 거쳐 반지름 6.466m의 회차로로 갈라지도록 바꿨다. 4.16m 폭 안쪽의 섬을 뺀 단일 도장면과 두 줄의 모서리, 바닥 방향표시, 층별 반사판과 완충대로 구성한다. 원래 도로 모듈의 벽과 보행 경계는 수정하지 않았다.",
+    "qa": "shots/famille/round15/checks/eastPaint.mjs. 3개 층 평면과 지형 적용을 따로 검증했다. 각각 5,967회 노면 일치 확인, 칠을 분할한 삼각형 면적 합계 및 기하 검증, 차체 7종 3개 편차를 포함한 41,769개 위치의 벽 교차 0. 회전 반경은 차량 조향 물리 측정 대신 경로에 차체를 수평 투영해 확인했다. garageWalk 242건, 서측 진입차량 투영 7,245건, 옥상 표본 56,445건 통과."
+  },
+  "garden_wall_20261225": {
+    "zone": "파미에가든 남측 주차동과 높은 도로 사이, 서측 진입부와 4층 보도",
+    "basis": [
+      {
+        "local": "data/research/famille.json parking_decks_20261225, garden_roof_20261225",
+        "use": "기존 조사에 기록된 파미에가든 층별 안내, 주차동과 가든 연결, 위성 윤곽 및 프로젝트 차량 크기."
+      },
+      {
+        "local": "js/places/streets.js 경사로와 경계, js/places/_familleGarage*.js, js/kit.js",
+        "use": "교량 아래 높이, 도로와 실내 바닥 기준, 차량 폭, 실내광 반사 처리와 포장재를 실제 게임에서 대조했다."
+      }
+    ],
+    "rebuild": "도로 경사와 어긋나던 한 덩어리 옹벽을 철거하고 길이 방향으로 31개 구간을 나누었다. 경사 변화부에 이음선을 추가하고 입면·돌출부·상단 마감을 꺾인 길에 따라 잘랐다. 서측 차로가 회전 중 벽에 스치는 문제는 진입곡선과 세 층의 유도선 위치로 조정했다. 옥상 보도는 반광을 빼서 주차동 천장 뒤 실내광이 상부 포장재에 번지는 문제를 바로잡았다.",
+    "limits": "게임 도로의 절대 높이와 연결부를 맞춘 가상 설계다. 옹벽 형식, 도색, 경사 전환 길이와 마감은 실측 자료가 없으며 실제 도로 설계와 다를 수 있다. 차량 검사는 차체의 기하학적 통과 영역으로 동역학과 실제 운전 성능을 보증하지 않는다.",
+    "qa": "shots/famille/round14/checks. 새 경로의 차체 7종과 차선 양옆의 7245회 배치 검사에서 벽 간섭 0건(이전 경로 1880건). 436면의 이음 1584개에서 틈 0, 가장자리 2046점에서 상부 물림 약 25~32mm. 평면과 실제 기복에서 보행 242건, 주차 차량 127대, 옥상 표면 56445점, 끝단 난간 102건을 재검사했다. 9차 메타데이터 전후와 접점 양방향 검사 58회도 통과했다. shots/famille/round08/checks/matteA.log에서 4층 밤/낮 밝기 0.09064.",
+    "views": "shots/famille/round14/views.json 및 shots/famille/round08/roofCompare-{day,night}.png와 matteA-{day,night}.png"
+  },
+  "gate_street_20261225": {
+    "date": "2026-12-25",
+    "operator": [
+      {
+        "name": "파미에스테이션 층별 지도와 매장 대표사진",
+        "url": "https://www.shinsegaecentral.com/famille/",
+        "note": "키커피 컴퍼니의 밝은 석재와 금속 열쇠, 크림라벨의 갈색 영문 간판과 세 단 냉장 쇼케이스, 더블해피니스의 검은 간판과 유리를 확인했다."
+      },
+      {
+        "name": "호호식당",
+        "url": "https://www.shinsegaecentral.com/famille/HOHOSIKDANG",
+        "note": "실제 전면과 식당 내부 사진을 확인했다. 밝은 금속 창틀과 흰 글자, 유백색 구형등과 나무 살 천장, 황색 웃는 간판을 반영했다."
+      },
+      {
+        "name": "진중우육면관",
+        "url": "https://www.shinsegaecentral.com/famille/JinjungBeefNoodlesRestaurant",
+        "note": "공식 메뉴사진의 밝은 식탁과 엠보 유리, 짙은 붉은 창살, 우육면과 덮밥 구성을 참고했다. 다른 지점의 출입구와 상장을 가져오지 않았다."
+      },
+      {
+        "name": "더블해피니스",
+        "url": "https://www.shinsegaecentral.com/famille/CafeDoubleHappiness"
+      },
+      {
+        "name": "천진포자",
+        "url": "https://www.shinsegaecentral.com/famille/TianjinBaozi"
+      },
+      {
+        "name": "씨즈캔디",
+        "url": "https://www.shinsegaecentral.com/famille/See%27sCandies"
+      },
+      {
+        "name": "젤라띠젤라띠",
+        "url": "https://www.shinsegaecentral.com/famille/GelatiGelati"
+      }
+    ],
+    "corroboration": [
+      {
+        "url": "https://hagoharu.com/6",
+        "reference": "호호식당 입구의 글자판과 조명, 대기 시 바라보는 방향"
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=heHEeOZNO3gG",
+        "reference": "파미에스테이션에 들어선 진중우육면관의 메뉴와 실내 규모에 대한 보완 참고"
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=IHwnjM9g1iqG",
+        "reference": "키커피 파미에스테이션 지점의 메뉴 참고"
+      }
+    ],
+    "assumptions": "기존 1게이트 약도의 단위와 사용자 동선 기준을 보존했다. 분기점과 점포의 미터 단위 크기, 냉장고·선반·손님과 직원의 위치, 주방 내부, 진중우육면관 정면과 키커피 가구는 설계도 원본이 없어 게임 동선에 맞춘 재구성이다. 바깥 아치 회랑과 광정의 등기구·식재·짐·좌석은 추가 점포명을 붙이지 않은 가상 보완이다. 실제 영업과 좌석 정보를 대체할 수 없다.",
+    "procedure": "기존 키커피·호호식당·진중우육면관 일반형 점포와 크림라벨·더블해피니스 구형 조립식 가구를 해체하고 전용 구조로 교체했다. 씨즈캔디·젤라띠젤라띠·천진포자는 전용 GLB를 보존하고 판매대 상호작용·지도 도착점·사람을 신규 구성했다. 겹치던 1게이트 쪽 돌기둥 세 개와 2층 아래 대기석 난간은 매장 동선을 피해 재배치했다. 도착 위치는 손님 쪽으로 한정했다.",
+    "tests": "shots/famille/round13/checks/gateD*.log. 매장 8곳을 입구와 계산대 양쪽에서 확인했다. 실내와 지형 양쪽 178경로, 기존 256경로와 높이 검사를 통과했다. 40명 중 27명 착석, 입식과 고정 시설 겹침 0건. shots/famille/round13/views.json에 전후와 야간 구도를 기록했다."
+  },
+  "station_street_20261225": {
+    "date": "2026-12-25",
+    "references": [
+      {
+        "title": "신세계 센트럴 파미에스테이션 1층 공식 약도 및 입점사",
+        "url": "https://www.shinsegaecentral.com/famille/",
+        "map": "https://www.shinsegaecentral.com/public/img/famille_floor_1_ko_map.png",
+        "use": "1~7번 게이트와 매장 배치의 관계를 확인했다. 6·7번은 서쪽 복도에서 이어지고 5번은 주차장 방향이다."
+      },
+      {
+        "title": "파미에스테이션 공간 사례",
+        "url": "https://idbr.co.kr/famille",
+        "use": "역사의 느낌을 내는 아치, 돌림띠와 철재 창틀의 명암을 참조했다."
+      },
+      {
+        "title": "Famille Station 방문기",
+        "url": "https://www.trip.com/moments/detail/seoul-234-124466119/",
+        "use": "시계와 높은 격자형 천장, 2층 갤러리의 비례를 참조했다."
+      },
+      {
+        "title": "파미에스테이션 실내 사진",
+        "url": "https://en.trippose.com/shopping/famille-station",
+        "use": "주 동선의 석주 간격과 가로등, 붉은 벽돌과 밝은 기둥 마감 대비를 참고했다."
+      },
+      {
+        "title": "식당가 방문기",
+        "url": "https://rec-moamoa.tistory.com/30",
+        "use": "실내 보행로와 테라스의 상대적 폭, 밝은 난간과 매장들의 대비를 참고했다."
+      }
+    ],
+    "interpretation": "건물 외곽은 기존 OSM 폴리곤 356127040에 맞췄다. 공식 약도에는 치수가 없어 게임 안의 계단과 호남선 승하차장 접속면을 우선했다. 1~2층 게이트의 좌표, 천장과 조명, 기둥의 간격, 대기실과 정원은 사진과 동선에 맞춘 추정이다. 실측 좌표가 아니다. 옥상 자동차 통행을 보존하려고 유리 천창으로 보이는 부분을 데크 하부의 유백색 광천장으로 제작했다.",
+    "unverified": "이전 약도의 빈 점포 칸 8개는 동관에 이미 실제 매장이 있는 칸이었다. 서측의 식물원형 대기실과 낮은 서가, 중앙 벤치와 유리 칸막이 등은 가상 보완이다. 상호, 지도 이동 대상, 구매처, 실제 운영 중이라는 안내를 추가하지 않았다.",
+    "geometry": "35개 기둥과 아치, 2층 바닥 턱, 상단 쇠창과 지붕 트러스, 복도 양면 시계를 구조적으로 연결했다. 2층 독서실 앞 0.4m 통로는 해당 구간만 1.178m 넓히고 보행판과 난간을 함께 이동했다. 하차장 4곳은 도로 경사·건물 쪽 평지 기준을 나눴다. 외벽 5곳에는 기존 계단을 따라 문틀, 레일, 점형 경고 타일, 난간 지주를 시공했다. 2게이트 중복 표지는 없애고 나머지 번호는 개구부와 복도를 마주 보도록 잡았다.",
+    "validation": "shots/famille/round12/views.json, checks/arcadeD*.log. 실제 컨트롤러 기본 256개의 경로를 확인했다. 2개 높이 조건에서 78개 난간과 1층·2층 각각 459개 지지면을 검사했다. 35명 중 23명 착석, 유효 거리 중복 0건. 실내와 지형, streets 접합부의 출입 경로 별도 기록."
+  },
+  "plaza_dining_20261225": {
+    "zone": "파미에스테이션 서쪽 1층과 부다스벨리 앞 보행 광장",
+    "basis": [
+      {
+        "url": "https://www.shinsegaecentral.com/famille/",
+        "use": "운영사 1층 안내 13번 에토레, 14번 이마트24 파미에 2호점, 15번 차이797, 16번 폴바셋, 17번 일상정원, 18번 슈가스컬, 28번 부다스벨리. 번호와 명칭을 확인했다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/Ettore",
+        "use": "개방 조리실, 아치형 연결부, 벽화와 레트로 이탈리아 분위기를 참고했다. 언덕 마을 벽화는 자체 도안이다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/Chai797",
+        "use": "중식과 딤섬. 긴 좌석 열과 주방의 찜통은 모형 안쪽 길이에 맞춘 해석이다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/PaulBassett",
+        "use": "로스터리 분위기와 에스프레소 기구, 라떼·밀크 아이스크림을 확인했다."
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=bDGXwrfcJwiv",
+        "use": "매장 내 좌석과 바깥 벤치에 대한 실제 이용자 기록을 참고했다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/SUGARSKULL",
+        "use": "멕시코의 가정집·길거리·칸티나를 다룬 소개를 참고했다. 색종이 줄 장식과 꽃 해골 액자는 새로 그렸다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/Buddha%27sBelly",
+        "use": "태국 음식점의 위치와 메뉴 성격을 대조했다."
+      },
+      {
+        "url": "https://blog.naver.com/pessoa0605/224465065386",
+        "use": "기존 자료 centralcity.json cc_famille 09~11 촬영 기록. 벽돌 전면과 푸른 바탕 흰 글씨, 짙은 타일과 남색 의자, 목재 천장, 테라스의 나무와 금속 의자를 반영했다."
+      },
+      {
+        "url": "https://blog.naver.com/qkralfl2020/224465702949",
+        "use": "기존 자료 centralcity.json cc_famille 12~14 촬영 기록. 일상정원의 살구색 외장, 검은 바탕의 원형 표식과 흰 글자, 오렌지색 유리문, 디지털 메뉴, 연잎 수로와 백색 간접 조명."
+      },
+      {
+        "url": "https://sunlightfill.tistory.com/3051",
+        "use": "일상정원의 메뉴와 실내 연못, 식사 공간의 관계를 참고했다."
+      },
+      {
+        "url": "https://emart24.co.kr/press/971",
+        "use": "게임 내 이마트24의 커피류 참고. 실제 지점의 현재 재고를 그대로 나타내지 않는다."
+      }
+    ],
+    "fit": "터미널 좌표의 입구를 기준으로 매장마다 개별 좌표계를 두었다. 7개 점포의 기존 공통 틀과 중복 집기를 제거했다. 채광 아치 뒤 부다스벨리의 높이는 기존 보이드와 2층 난간에 맞췄다. 광장의 양면 안내판에는 지지부와 간접등을 붙이고 양옆 우회를 확보했다.",
+    "inferred": "운영사의 현행 벡터 안내도와 모델이 쓰는 예전 구획 투영은 같은 도면이 아니다. 구획의 절대 위치를 새로 실측하지 않았다. 기존 모형의 출입구와 보행 여유를 우선했다. 특히 일상정원 수로와 슈가스컬 홀은 실제보다 작은 게임 칸에 맞춰 줄여 표현했다. 조리기기 위치와 입면, 세부 간격과 사람, 천장 높이, 재고 수량은 추정이다. 원본 사진 픽셀을 사용하지 않았다.",
+    "qa": "shots/famille/round11/checks/plazaWalk.mjs로 입구와 주문대, 안내판 양면, 출입 우회와 지도 도착점까지 106회 보행했다. plazaPeople.mjs로 25명 중 직원 두 명의 집기 간섭을 발견해 수정했다."
+  },
+  "parking_decks_20261225": {
+    "zone": "파미에스테이션 주차동 A구역, 주차장 1층부터 3층과 동쪽 굽은 차로",
+    "basis": [
+      {
+        "ref": "data/research/famille.json의 현장 조사 L3, L4, D1, T1과 trace_cameras #227~240",
+        "use": "주차동 2층 서쪽 보행 경로와 단차 없는 상가 출입구. 회색 에폭시 바닥, 초록색 주행 구간, 파란 주차칸, 형광등, 노랑과 파랑 배관, 노출 보와 난간, A1~A3 번호판과 소화기함, 화장실 벽과 정산기의 근거다."
+      },
+      {
+        "ref": "data/osm.json 건물 414891732와 js/places/_rearParking.js의 주차 장축",
+        "use": "A구역의 외곽과 동쪽 연결동의 차로 선형을 맞췄다. 1층 Y0, 2층 Y5, 3층 Y9, 가든 Y12.6을 유지했다. 이전 L3의 지붕 Y9는 기존 조사 기록으로 보존한다."
+      },
+      {
+        "url": "https://ebtseoul.com/stores/pamier",
+        "use": "식당 측 안내에 있는 파미에주차장 2층과 식당가 진입 동선을 교차 확인했다."
+      }
+    ],
+    "fit": "3개 층의 전면, 북측 가장자리 보, 측면 기둥과 받침, 저층 서쪽 포켓을 따로 구성했다. 상업시설로 이어지는 2층 카펫 구간과 북쪽 난간을 열어 두었다. 주차장 보행로가 닿는 정산기는 차량을 빼고 별도 공간으로 옮겼다.",
+    "inferred": "1층 서측 공간의 용도는 근거가 부족해 상호와 용도 안내를 넣지 않았다. 2층 화장실의 안쪽 세면기와 칸 배치, 주차 차량과 색상, 3층의 주차칸 수, 조명과 보의 간격, 충돌 여유와 동쪽 기둥 규격은 보행과 차량 크기에 맞춘 추정이다.",
+    "qa": "shots/famille/round09/checks/garageContacts.mjs에서 이전 주차 차량 29대 중 16대가 서로 또는 기둥에 걸렸다. 개편 후 127대의 차체 바닥 외곽을 두 지도에서 점검해 차량·기둥 중첩 0건을 확인했다. garageWalk.mjs의 층별 보행 242건은 실내와 지형 적용 상태에서 모두 통과했다. 계단과 주차장 비교 시점는 shots/famille/round08, round09의 views.json을 참조한다."
+  },
+  "garden_roof_20261225": {
+    "zone": "파미에가든 상부 보행로와 매리어트 정원 접점, 동측 주차동의 도로 접점",
+    "basis": [
+      {
+        "ref": "data/osm.json 건물 414891732와 경로 1067157376, 1067157384, 1067157386 및 356129686",
+        "use": "주차동 상부, 건물 쪽 수직 접근선과 앞 보도, 진입차로의 위치. 주차동 경사로 앞을 열고 4층에 공용 보행 공간을 만들었다."
+      },
+      {
+        "ref": "js/places/_gardenGrade.js, _gardenFrontage.js, _gardenArrival.js, _rearParking.js와 streets.js",
+        "use": "단지의 기존 표고, 지형과 접합하는 부분, 앞 보도의 노면 높이와 화단 재질을 공유했다. 주차동이 도로와 겹치는 구간은 도로 아래쪽에 천장면을 붙여 위아래 통행을 보존했다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/",
+        "use": "파미에가든 점포의 상대 위치를 확인했다. 운영사 지도상 1~3번 시설은 원형관 4번 반대편에 있어 이마트24 5번 서쪽의 빈 옥상에는 같은 상호를 추가하지 않았다."
+      }
+    ],
+    "fit": "옥상은 S0~104.86에서 V11.402~16.765 방향으로 완만하게 남측으로 내려온다. 서측은 S0~7.692에서 정원 높이에 붙고, 동측은 S188.93~196과 V9~16.765에서 도로까지 내려간다. 위아래 지점을 연결하는 4층 바닥과 3층 보의 높이를 함께 조정했다.",
+    "inferred": "비어 있던 부분의 석재와 화단, 수목 수와 배치, 배수 트렌치와 줄눈, 벤치, 화단 끝 조명, 방문객은 현장 사진으로 위치를 확인할 수 없어 시각 및 보행을 위해 만든 보완 부분이다. 면적, 경사, 조명 간격, 전용 면적과 경계는 실측 도면을 사용한 값이 아니다.",
+    "qa": "shots/famille/round10/checks/roofWalk.mjs의 경사로 212건, publicWalk.mjs의 보도 394건, wedge.mjs의 동측 횡단 20건 및 북측 난간 102지점을 점검했다. 하부 보가 옥상면 위로 나오던 후보의 돌출 부재 63개를 다시 조정했다."
+  },
+  "garden_arcade_20261225": {
+    "zone": "파미에가든 서쪽 4층과 주차장 1층에서 가든까지 이어지는 세 계단",
+    "evidence": [
+      {
+        "url": "https://www.shinsegaecentral.com/famille/",
+        "use": "입점 안내도 #5 이마트24 메리어트점, #6 랑데자뷰, #7 천사약국, #8 텍사스데브라질, #9 모던눌랑의 상대 순서. 실내 쇼핑몰 기준 3층과 주차동의 4층은 표기가 다르다."
+      },
+      {
+        "url": "https://bizsurfing.com/l/64922680/랑데자뷰-신세계강남점",
+        "use": "랑데자뷰의 사평대로 205, 4층 BP4-2호 표기."
+      },
+      {
+        "url": "https://wifeview.tistory.com/entry/랑데자뷰-고속버스터미널역-3번-출구-제주-감성-물씬-느껴지는-감성-카페",
+        "use": "제주를 주제로 한 카페 방문 기록. 2개 층의 좌석, 이끼와 현무암 소재, 계단 분위기."
+      },
+      {
+        "url": "https://yakguk365.com/pharmacy/298212343",
+        "use": "천사약국 주소의 지상 4층 표기. 의약품의 효능·재고를 추정하거나 판매 기능을 넣지 않았다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/TexasdeBrazil",
+        "use": "운영사의 식당 설명과 메뉴 구분."
+      },
+      {
+        "url": "https://dongnelog.com/b/970349673573548",
+        "use": "텍사스데브라질의 4층 BP4-5A·5B호 표기."
+      },
+      {
+        "url": "https://euneunwriter.tistory.com/entry/고속터미널역-맛집다-구워주는-무한리필-스테이크-텍사스데브라질",
+        "use": "주차장 3층 A8에서 회색 금속계단으로 한 층 올라가면 바로 식당을 만난다는 현장 후기."
+      },
+      {
+        "url": "https://wifeview.tistory.com/entry/텍사스데브라질-고속버스터미널역-슈하스코-바베큐-무한리필-주말-가격-샐러드바-이용-후기",
+        "use": "그릴과 꼬치 서비스, 샐러드 진열, 중앙 꽃 장식과 차림 참고."
+      },
+      {
+        "url": "https://wifeview.tistory.com/entry/텍사스데브라질-브라질-스테이크-슈하스코-무한-리필-센트럴시티점-vs-압구정점-비교",
+        "use": "센트럴시티 지점 사진과 다른 지점 사진을 구별해 창호·동선·식기 배치를 대조했다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/ModernNulang",
+        "use": "1930년대 상하이 분위기를 해석한 브랜드 소개."
+      },
+      {
+        "url": "https://korean.visitseoul.net/restaurants/%EB%AA%A8%EB%8D%98%EB%88%8C%EB%9E%91/KOP017695",
+        "use": "서울 관광 안내의 모던눌랑 지점 확인."
+      },
+      {
+        "url": "https://dongnelog.com/b/4007319292895963",
+        "use": "모던눌랑 반포센트럴시티점 영업 신고 주소와 입점 건물 대조."
+      },
+      {
+        "url": "https://blog.naver.com/dentist_baek/224466286025",
+        "use": "이 저장소의 data/research/centralcity.json 내 현장 메모 #15~17에 인용된 사진. 흰 벽돌 아치·검은 격자, 노출 철골과 유리 지붕, 남색 열차 좌석·마호가니·황동, 구리색 펜던트·민트색 수납장. 초기에 적어 둔 1층 위치는 운영사 안내도의 순서와 인허가 주소에 따라 옮겼다. 원본 사진을 여기서 새로 측정하지 않았다."
+      },
+      {
+        "url": "https://www.openstreetmap.org/way/414891732",
+        "use": "서측 주차장의 모델 기준 외곽선. 좌표는 data/osm.json의 이 저장소 사본을 썼다."
+      },
+      {
+        "url": "https://www.openstreetmap.org/way/356129692",
+        "use": "동측 차량 진입 램프. S111.405, v6.643 지점의 콘크리트 난간이 식당 별실을 가로질러 동쪽 끝을 S108.943까지 옮겼다."
+      }
+    ],
+    "fit": "신세계 안내도에 연속해서 나오는 점포의 상대 순서와 주차동 보행 동선을 함께 적용했다. 랑데자뷰의 기존 지점 핀, A8 계단과 병행하는 현장 기록, 고가 차량 램프의 위치에 맞춰 지붕을 분할했다. 공개 안내도는 점포 경계가 실측 도면인 자료가 아니다. 두 레스토랑의 실제 영업 면적 전체가 아니라, 게임에서 진입 가능한 홀과 별실을 모델링했다.",
+    "addressing": "주차동 4층 Y=12.60, 랑데자뷰 내부의 상층 Y=15.84. 텍사스데브라질은 S80.677~108.943, v1.381~8.849, 모던눌랑은 S121.58~156.42, v1.395~8.779의 주차동 축을 사용했다. 모던눌랑의 점 단위 OSM 좌표는 안내도에서 확인한 텍사스데브라질과의 순서와 맞지 않아 점포명 확인에만 썼다.",
+    "inferred": "추정한 부분은 각 점포의 폭과 깊이 및 천장 단면, 편의점 계산대·약국 접수대의 방향, 카페 내부 계단의 정확한 회전과 폭, 중식당의 황동 부조·벽화와 음료 카트, 후면 주방 및 창고의 크기, 판매 상품의 배치·수량, 가구와 손님 배치다. 중식당 객실의 강변 그림은 새로 그린 가상 장식이다. 영업 상태나 재고를 실시간으로 나타내지 않는다.",
+    "tests": "shots/famille/round08/ 및 round09/checks/parkC*.log. 1·2·3층 계단 51곳과 가든 양방향 보행 210건, 실내 등화 11,704개와 인접 실외 1,677개 표본을 검사했다. 실제 브라우저의 A8 계단 상·하행은 a8up.log와 a8back.log 참조."
+  },
+  "garden_walk_20261225": {
+    "zone": "파미에스테이션 2층 채광정, 하프커피와 담꽃 안쪽 보행로, 미용매장, 정원과 3층 파미에파크 연결 계단",
+    "sources": [
+      {
+        "url": "https://www.shinsegaecentral.com/famille/",
+        "note": "운영사 층별 안내와 입점 목록. 점포별 조사 및 GLB 출처는 기존 halff_fp212_20261126과 damccot_fp204_20261126도 참조."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/public/img/famille_floor_2_ko_map.png",
+        "note": "2층 점포 순서, 채광정, 정원 진입 방향과 외곽 벽선의 근거."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/public/img/famille_block_1_img.png",
+        "note": "아치·철제 난간·벽돌 등 공용부 재료와 개방감 참조."
+      },
+      {
+        "url": "https://sacademy.shinsegae.com/sdotcom/web/HP0030P0/HP0030P5.do",
+        "note": "강남점 시설에 공개된 회원 라운지, 공예 및 어학과 교양 수업, 커뮤니티 공간을 압축한 예시 교실."
+      },
+      {
+        "url": "https://familyseoul.or.kr/branch-info",
+        "note": "서초구 가족 서비스 시설의 명칭과 용도."
+      },
+      {
+        "url": "https://mediahub.seoul.go.kr/archives/2007206",
+        "note": "육아나눔터 현장 자료의 신발장, 이용자 확인용 단말, 그림책과 놀이 물품을 참고했다."
+      },
+      {
+        "url": "https://daejeon.ferrorium.com/p/hair/36184222",
+        "note": "빗경 지점명 교차 확인."
+      },
+      {
+        "url": "https://www.placeview.co.kr/id/ODYwMjc1ODAz",
+        "note": "위치네일스 지점명 교차 확인."
+      }
+    ],
+    "estimate": "실측 도면이 없다. 기존 지도 정합 위치와 높이 y=5, 9.6 m, 2층 양 끝 연결점은 유지했다. 세라믹 패널 문양, 지점 내 경대와 의자·상품장, 뒤편 벤치, 수목, 계단과 유리 지붕, 기둥과 배수 위치는 보행 폭과 계단 경사에 맞춘 추정이다. 키움과 아카데미 실내는 각 시설 일부를 보여 주는 장면이다. 2층 루경은 기존 조사와 점포표를 따랐다.",
+    "validation": "shots/famille/round07/README.md 및 views.json 참조."
+  },
+  "annex_20261225": {
+    "zone": "파미에스테이션 중층. 중2층 식당가를 2층 바닥과 같은 게임 y=5 m로 두고 기존 지도상 소속인 1M을 유지했다.",
+    "sources": [
+      {
+        "url": "https://www.g-enews.com/article/Distribution/2015/06/201506021142541588823_1",
+        "note": "2015년 이전 개점 보도. 개방형 테라스, 긴 터널, 어두운 금속 구조와 목재, 별빛을 본뜬 조명, 환영 바와 대기석을 근거로 삼았다. 보도 당시 실내 길이는 50m였고 이후 변동 가능성이 있다."
+      },
+      {
+        "url": "https://biz.newdaily.co.kr/site/data/html/2015/06/02/2015060210063.html",
+        "note": "센트럴시티 지점의 개방형 배치가 나타난 당시 사진 안내."
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=SDp27F2TvYCr",
+        "note": "방문 후기에서 스테이크, 투움바 파스타, 식전빵 등 식사 구성을 확인했다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/DimDimSum",
+        "note": "운영사의 딤딤섬 안내 및 메뉴."
+      },
+      {
+        "url": "https://h-man.tistory.com/m/194",
+        "note": "딤딤섬 지점 방문 기록. 상세 배치는 이 파일의 dimdimsum_mezzanine_20261126 조사와 원래의 Blender 점포 자료를 유지했다."
+      }
+    ],
+    "retained": [
+      "assets/models/outback-central/front.blend",
+      "assets/models/dimdimsum/restaurant.blend",
+      "assets/models/outback-central/README.md",
+      "assets/models/dimdimsum/README.md"
+    ],
+    "fit": "아웃백은 기존 지도상 43×9m 구획을 유지하고 테라스 맞은편 통로와 뒤 카운터를 조정했다. 기존 접수 바의 재료와 GLB를 유지했다. 딤딤섬의 16×9m 배치, 유리블록, 주방·찜통과 진열대는 유지했다. 길이·좌석 수·진열장 형태와 높이, 조도, 두 가게 사이 대기석 등은 추정이며 현장 실측이 아니다.",
+    "audit": "shots/famille/round06/README.md"
+  },
+  "west_gallery_20261225": {
+    "zone": "파미에 2층 서관 주차장 쪽에서 중층 연결부까지. 호남선과 서관의 두 옥상 계단실을 함께 고쳤다.",
+    "sources": [
+      {
+        "url": "https://www.shinsegaecentral.com/public/img/famille_floor_2_ko_map.png",
+        "note": "기존 2층 번호표와 배치 도면 기록 재사용. 2층 번호 5·8·10·12는 동관 현장 사진 #244~260의 입점 점포와 같은 이름의 옛 복제본이었다. 사진 순서와 FP216·218의 점포 입면을 우선해 중복을 제거했다. 현행 도면 전체를 다시 실측하지 않았다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/MuwolTable",
+        "note": "운영사 한식점 안내를 기준으로 식기와 메뉴를 구성했다."
+      },
+      {
+        "url": "https://one-castle.tistory.com/55",
+        "note": "무월식탁 지점 방문 후기의 실내를 참고했고, https://www.diningcode.com/profile.php?rid=3EFEuRUqcBYq 등의 공개 매장 사진 설명에 나온 녹색 조명과 벽돌, 소파와 태블릿을 구성했다."
+      },
+      {
+        "url": "https://www.tabling.co.kr/place/677cd41f66de5f06988cd2c7",
+        "note": "카츠8 종전 입점 기록 및 https://www.diningcode.com/profile.php?rid=N7mScFa1nWEd 에서 검색된 지점 사진 설명의 목재·검은 포장대·산수 장식을 반영했다. 벽화는 좌표로 그린 별도 그림이다."
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=C9heRCXJDqXF",
+        "note": "매우매오 판매 메뉴와 지점 사진 설명에 나온 소갈비찜 화구와 곁들임을 참고했다."
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=kiLFfvfCqfkC",
+        "note": "하프커피 기존 FP212 Blender 모형과 본 파일의 조사 기록상 목제 아치, 청록색과 푸른색 바깥 의자, 원형 집기, 유리창을 유지하고 직원과 손님을 배치했다."
+      }
+    ],
+    "inferences": "중복 점포를 비운 자리의 대기석, 서가, 식물 화단, 아치와 창턱 및 주차장 계단실은 가상 보완이다. 별도 영업점이나 공식 시설을 나타내지 않는다. 두 개의 옥상 계단은 지붕 주차장 평면에 있던 관통 위치와 계단 폭, 외벽 네 면을 유지했다. 마감·조명과 내부 가구 치수 및 보행자의 배치는 추정했다.",
+    "checks": "shots/famille/round05/README.md"
+  },
+  "upper_gallery_20261225": {
+    "zone": "파미에스테이션 동관 2층. 차량동 출입구 아래 보행로, 승강기 1층 출구 및 2층 복도부터 차알, 소이연남, 케르반, 이비티 피자, 빈브라더스와 정원 다리까지.",
+    "sources": [
+      {
+        "url": "https://www.shinsegaecentral.com/famille/Cha%E2%80%99R",
+        "note": "차알 운영사 안내와 이 파일의 2층 D3 기록을 대조했다. 흑백 바닥과 상호, 개방형 전면은 기존 3D 점포 자산을 유지했다."
+      },
+      {
+        "url": "https://yunchelin.com/reviews/seocho/soi-yeonnam-famille-station/",
+        "note": "소이연남 방문 후기. 식탁 위 조미료와 태블릿, 식탁보, 벽돌 화분을 참고했다."
+      },
+      {
+        "url": "https://korean.visitseoul.net/restaurants/케르반-파미에스테이션점/KOP029995",
+        "note": "해당 층의 터키 음식점과 메뉴를 확인한 기존 조사 기록. kervan_fp216_20261126 및 https://share2learn.tistory.com/224 의 매장 자료를 참고했다."
+      },
+      {
+        "url": "https://elboncorp.com/sub/PIZZA.html",
+        "note": "이비티 운영사의 거리형 레스토랑 소개. 차양과 녹색 아치, 개방 주방의 위치는 기존 동관 D5 답사 메모를 참고했다."
+      },
+      {
+        "url": "https://www.beanbrothers.co.kr/info/location_detail?goodsNo=1000000527",
+        "note": "빈브라더스 지점 안내를 참고했다."
+      },
+      {
+        "url": "https://www.interndeco.com/en/projects/project-14322186",
+        "note": "열린 바 형식과 연결 공간을 참고했다. 게임에서는 정원 다리 쪽에 보이는 약 15×3m 구간을 재구성했다. 설계 자료의 전체 면적과 다른 치수다."
+      }
+    ],
+    "method": "이 파일의 현장기록 L4·L5 및 D2~D5, #238~262 시점과 기존 FP216·218 Blender 점포를 기준으로 동선과 출입 폭을 유지했다. 현장 사진 원본을 다시 열어 치수를 실측하지 않았다. 점포 중복을 해소하고자 소이연남 지도 목적지를 동관의 해당 접수대로 옮겼다.",
+    "estimates": "1층 승강기 입구와 외부 경사의 접점, 계단실 폭과 난간, 2층 경간·배관·조명, 식탁과 음식·진열, 승객, 정원 다리의 유리 분할과 길이는 게임 안에서 추정한 구조다. 현행 전체 점포 배치와 다를 수 있다.",
+    "checks": "shots/famille/round04/README.md"
+  },
+  "rear_arcade_20261225": {
+    "zone": "파미에스테이션 1층 동관 후면. 지하 1층 연결 계단과 상부 연결다리, 두 줄 회랑, 두 곳의 외부 출구와 점포.",
+    "sources": [
+      {
+        "url": "https://www.shinsegaecentral.com/famille",
+        "note": "이 파일의 east_gallery_routes_20261216 현장 메모와 당시 운영사 층별 안내에 기록한 매장과 번호를 유지했다. 이번 작업에서는 운영사 층별 지도를 다시 내려받지 못했다."
+      },
+      {
+        "url": "https://www.seoulfoodie.com/blog-1/famille-station-food-court-central-city",
+        "note": "2014년 개관기 현장 사진에서 백색 곡면 발광 천장, 타원 철제 난간, 벽돌 기둥과 돌림띠, 흰색 점포명 패널을 모은 안내벽, 아치와 벽등을 확인했다. 후면 공간의 상세와 현시점 영업을 보증하는 자료는 아니다."
+      },
+      {
+        "url": "https://fs.pc.mipretty.co.kr/about/about.php",
+        "note": "지하철 7호선에서 파미에스테이션과 제3게이트 쪽으로 접근하는 미앤미의원 지점 안내를 참고했다. 대기실 배치는 자료가 없어 추정했다."
+      },
+      {
+        "url": "https://www.dwhf.co.kr/kor/brand/crispyfresh",
+        "note": "운영사 사진의 녹색 타일과 목재 수납장, 냉장 오픈 키친, 밝은 음식 사진 메뉴판과 원형 펜던트를 참고했다. 해당 지점 사진인지는 알 수 없다."
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=hjNARUJfRBmR",
+        "note": "파미에스테이션점 후기에서 식물 장식, 4인석과 셀프 식기 코너, 포케를 확인했다."
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=2BMkhy4I2Bs9",
+        "note": "마르르 파미에스테이션점 방문 기록에 바구니와 소포장한 식재료를 고르는 냉장고, 주문 절차 안내가 있다."
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=uGA4axry6wGr",
+        "note": "오장동 함흥냉면 파미에스테이션점 및 회냉면 메뉴."
+      },
+      {
+        "url": "https://www.diningcode.com/profile.php?rid=fDUw8zbar9iT",
+        "note": "한우리 센트럴시티점의 샤브샤브와 로스편채."
+      },
+      {
+        "url": "https://inhu.kr/permits/64923372",
+        "note": "청담미역 강남신세계점 이름을 대조했다. 점포 위치와 내부 배치는 기존 층별 모델과 카탈로그를 따랐고 현장 실측 자료는 없다."
+      }
+    ],
+    "fit": "게임 좌표에서 u축은 서남서쪽, v축은 남남동쪽으로 향한다. 1층 바닥은 y=-1.36m, 7호선 대합실은 y=-6m다. 길이 15m의 계단을 15단과 12단으로 나누고 두 구간 사이에 1.45m 참을 만들었다. 참 바닥에서 위층 연결다리 마감까지 2.37m가 남는다. 원래 고정된 대합실 출구와 두 식당 사이의 입구를 그대로 두고 유리와 금속 난간을 둘렀다.",
+    "frontage": "와라쿠샤샤는 기존 Blender 소스를 연결한 방의 방향을 회전하고 횡축도 함께 반전했다. 통로 쪽에서 유리 진열장, 샤브샤브와 면 요리, 착석 가구가 실제로 보인다. 후면 3개 식당은 곡면 조명과 간판이 겹치지 않게 간판 중심 높이를 2.858m로 조정했다.",
+    "estimates": "출입구와 공용 라운지, 계단 참의 폭, 조명과 벽면 판넬 배치, 각 점포의 진열품과 수량, 치과·의원의 대기실과 접수대, 음식 모형, 좌석과 점원은 보행을 고려한 모형용 추정치다. 음식 도판과 상품 포장 도안은 절차적으로 그렸다. 원본 사진과 가격표는 사용하지 않았다.",
+    "checks": "shots/famille/round03/의 README.md, views.json, checks. 실내 렌더와 보행, 매장 상호작용은 각각 분리했다."
+  },
+  "east_gallery_20261225": {
+    "evidence": [
+      {
+        "url": "https://idbr.co.kr/famille",
+        "fact": "2014년 파미에스테이션 브랜드 작업의 아치창 모티프를 확인했다. 공개 적용 사진의 시계, 유리 채광창 정보는 기존 public_gallery_20261125 기록을 참조했다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/DALGAMA",
+        "fact": "달가마의 상호는 달과 가마솥에서 유래하며 운영사에 한우 떡갈비와 한우국밥, 멸치국물수제비가 안내돼 있다."
+      },
+      {
+        "url": "https://www.shinsegaecentral.com/famille/Wafille",
+        "fact": "와필레 운영사 상점명과 기존 전면 사진 관찰 기록을 사용했다. 해당 페이지 하단의 다른 브랜드 메뉴는 가게의 진열 근거로 쓰지 않았다."
+      }
+    ],
+    "photographic_basis": "기존 현장 조사 D6~D9 및 T2의 벽돌 홀, 검은 간판과 원형 진열대, 흰색 여닫이문, 청동 격자, 은색 글자와 주철등, 수목, 복도 방향을 기준으로 삼았다. 원본 비공개 사진은 이 체크아웃에 없어 기존 관찰 기록과 운영사 자료를 함께 참고했다.",
+    "fit": "JF1 양쪽 벽을 파미에 입면까지 단축하고 계단과 지하행 에스컬레이터 앞은 비워 뒀다. JF2 하단은 기존 외벽 높이에 맞춰 양면 석조 아치로 재구성했다. 진중우육면관을 s=187.12까지 후퇴시켜 4.5m 합의 폭을 확보했다. 벽돌 마감, 가구, 조명과 출입구의 깊이는 실측치가 아니다.",
+    "interpretation": "호텔과 맞닿은 4개 창의 입점 업체는 미확인이다. 실제 출입구로 오인하지 않도록 유리 돔, 도자기, 커피와 빵, 여행용 짐을 주제로 얕은 전시함을 만들었다. 매장 인테리어와 등기구 등 추정은 실측 자료 확보 시 조정한다.",
+    "verification": "shots/famille/round02/의 두 연결부, 매장들과 에스컬레이터에 대한 주간 61장, 야간 26장 및 82+54개 경로. 원형관 66개와 6개 구역 1,537개 경로를 재검사했다."
+  },
+  "pavilion_20261225": {
+    "evidence": [
+      {
+        "url": "https://www.shinsegaecentral.com/famille/fourb",
+        "detail": "운영사 매장 설명에서 붉은 벽돌 아치, 커피 바, 베이커리와 베이글을 확인했다."
+      },
+      {
+        "url": "https://lamts.tistory.com/37",
+        "detail": "광장 전광판 양옆의 아치, 왼쪽 주문대의 매달린 흰 글자, 오른쪽 식사 공간, 화분과 붉은 의자, 진열대의 높이와 매장 안쪽 공용 테이블을 참고했다."
+      },
+      {
+        "url": "https://chloe-kim.tistory.com/74",
+        "detail": "2020년 방문 기록에서 상부 채광탑, 강재 링과 조명, 에스컬레이터에서 보이는 유리 가림판과 난간 안쪽의 목재 삼각 무늬를 비교했다."
+      },
+      {
+        "url": "https://hiiambk.tistory.com/840",
+        "detail": "공중에 걸린 새 조형물 뒤, 황갈색 패널과 창 사이의 원형 엠블럼과 아래쪽 난간을 확인했다."
+      },
+      {
+        "url": "https://onespotdiary.com/starbucks-reserve-famille-park-seoul-coffee-tree-concept/",
+        "detail": "커피나무 줄기 형태 기둥, 잎을 연상시키는 패널과 보관용 원두 자루, 펜던트가 보이는 2025년 방문 기록을 반영했다."
+      }
+    ],
+    "site": "OSM 593858530의 19개 외벽 변과 모형의 1층 -1.36m, 2층 5m, 3층 9.6m를 유지했다. 기존 Blender 채광돔 내장재와 카운터 소품, 목재 기둥 세 본은 위치를 유지하고 빗살 채광탑의 내·외부 프레임, 실내 스크린, 회랑, 조명, 추가 목재 기둥과 카페 주문대 구조를 새로 모델링했다. 매장 위치는 기존 사용자 사진과 길 안내의 우선순위를 따랐다.",
+    "transfer": "J7의 지하 유도선 끝에서 원형관 승강기 및 두 에스컬레이터의 하단부로 유도선을 연결했다. 지하 마감 사진과 실측 도면은 확보되지 않았다. B1의 중간 기둥과 원형 반자, 전시판, 쉼터 위치는 기존 상부 회랑과 보행 경로에 맞춘 설계안이다. 안내판은 모델의 실제 층과 점포를 표시하며 새 지하 매장을 가정하지 않았다.",
+    "limits": "천장 리브와 목공 단면, 조명, 진열 수량과 좌석 배치는 모델용 추정치다. 사진에 보이는 원형 상표 대신 별과 R, 800을 조합한 자체 동판과 식물 도안을 그렸다. 사진의 픽셀과 실제 광고 원본은 포함하지 않았다.",
+    "checks": "shots/famille/round01/에 보행·상점 전환·모델 로딩 검사와 같은 시점의 전후 자료를 남겼다."
+  },
   "east_gallery_routes_20261216": {
     "sources": [
       "https://www.shinsegaecentral.com/famille",

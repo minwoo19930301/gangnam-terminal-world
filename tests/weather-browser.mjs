@@ -39,14 +39,15 @@ const perf = (n) => page.evaluate(async n => {
 }, n);
 const lines = [];
 // pixels the drops change in the lower half of the frame (in front of the street and the buildings, not only the
-// sky): one render with the mesh shown and one hidden, read back at once
-const dropPixels = (n) => page.evaluate(n => {
+// sky): one render with the mesh shown and one hidden, read back at once. roofless: as if no roof hid any drop
+const dropPixels = (n, roofless = false) => page.evaluate(([n, roofless]) => {
   const w = window.__world, gl = w.renderer.getContext(), m = w.weather.precip[n], W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+  if (roofless) m.material.uniforms.uCover.value.fill(0);   // the next frame's update puts the roof back
   const grab = vis => { m.visible = vis; w.renderer.render(w.scene, w.camera); const px = new Uint8Array(W * (H >> 1) * 4); gl.readPixels(0, 0, W, H >> 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
   const a = grab(true), c = grab(false); m.visible = true; let k = 0;
   for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2]) > 24) k++;
   return k;
-}, n);
+}, [n, roofless]);
 // a user gesture: the start button when it shows, a harmless key otherwise
 const gesture = async () => { const b = page.getByRole('button', { name: '들어가기' }); if (await b.isVisible().catch(() => false)) await b.click(); else { await page.keyboard.press('KeyH'); await page.keyboard.press('KeyH'); } };
 
@@ -105,17 +106,18 @@ await page.waitForTimeout(1200);
 s = await S(); assert.ok(s.sound.rain && s.sound.rms > 0.005, 'the rain bed again with the next rain: ' + JSON.stringify(s.sound));
 lines.push(`rain bed: stopped 4 s after the rain, built again with the next (rms ${s.sound.rms.toFixed(4)})`);
 
-// under a deck (the covered forecourt at x -65, z 60, 6.5 m roof): the drops stay outside the roof's outline
-await page.evaluate(() => { const w = window.__world; w.player.teleport(-65, 0.15, 60, Math.PI / 2); w.player.pitch = 0; });
+// under a deck (the parking deck east of the terminal at x 268, z 54, 4.7 m roof, looking out over the car park): the drops stay outside the roof's outline
+await page.evaluate(() => { const w = window.__world; w.player.teleport(268, 0.15, 54, Math.PI / 8); w.player.pitch = -0.35; });   // the lower half sees only the floor within the roof's 8 m
 await page.waitForTimeout(1200); await frames(5);
 const cov = await page.evaluate(() => { const u = window.__world.weather.precip.rain.material.uniforms; return { near: u.uNear.value, reach: [...u.uCover.value] }; });
 s = await S();
 assert.ok(s.rainOn && cov.near === 0, 'under the deck: the near layer off, the others drawn outside the cover: ' + JSON.stringify(cov));
 assert.ok(Math.min(...cov.reach) >= 3, 'the roof outline round the viewer: ' + cov.reach.join(' '));
-const coverLow = await dropPixels('rain');
+const coverLow = await dropPixels('rain'), bareLow = await dropPixels('rain', true);
+assert.ok(bareLow > 300, 'the view is open: without the roof the rain would show in it: ' + bareLow + ' px');
 assert.ok(coverLow < 150, 'no rain falling under the deck in front of the viewer: ' + coverLow + ' px');
 await shot('2b-rain-under-deck');
-lines.push(`under the deck: roof reach ${cov.reach.map(r => r.toFixed(0)).join('/')} m, drops in the lower half ${coverLow} px (open street ${rainLow} px)`);
+lines.push(`under the deck: roof reach ${cov.reach.map(r => r.toFixed(0)).join('/')} m, drops in the lower half ${coverLow} px (${bareLow} px without the roof, open street ${rainLow} px)`);
 await page.evaluate(() => { const w = window.__world; w.player.teleport(29, 0.15, -116.5, -60 * Math.PI / 180); w.player.pitch = -0.07; });
 await page.waitForTimeout(800);
 

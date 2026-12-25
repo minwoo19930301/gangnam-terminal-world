@@ -121,15 +121,18 @@ export function gardenSurface(s,v) {
   const stationBlend=clamp((s-198)/35)*clamp((390-s)/18);
   if (!stationBlend || v>=streetEdge) return terrace;
   // The pub and adjacent restaurant have a level entry arcade about 2 m
-  // deep outside their sills at offset 19. Crossfall starts at its kerb.
+  // deep outside their sills at offset 19.
   const apronV=21.3;
   if (v<=apronV) return terrace+(top-terrace)*stationBlend;
   const high=outdoor?gardenSurveyY(absoluteDeck)-.03:top+relief(...gardenPoint(s,apronV));
   const low=gardenGrade(s,streetEdge)+relief(...gardenPoint(s,streetEdge));
   const footwayV=gardenKerb(s)-3.55;
-  // The long parking aisle stays on the apron. Only its last few metres
-  // cross over to the lower, separately surveyed public road.
-  const crestV=outdoor?33.8:apronV;
+  // The pub's zebra crossing (station 327.65) is on the upper parking
+  // aisle on both pages. On interior pages ease the crest out from the
+  // existing west ramp over the first 18 m of the east garage. Preserve
+  // the surveyed outdoor surface, arcade, lower footway and curved end.
+  const east=clamp((s-291.6)/18);
+  const crestV=outdoor||east===1?33.8:apronV+(33.8-apronV)*east;
   const setback=clamp((footwayV-v)/(footwayV-crestV));
   const finished=low+(high-low)*setback;
   return terrace+(finished-ground-terrace)*stationBlend;

@@ -1,3 +1,17 @@
+import {poolMaterials,poolHall,bathDeck,baths} from './jwmarriott-pool.js';
+import {gallery,runningLine,courts,practice,weights,exercise,training,fitnessWelcome} from './jwmarriott-gym.js';
+import {surfaces,reception,changing,treatmentEntry,care,diningRoom} from './jwmarriott-wellness.js';
+import {corridor,guestRooms,duplex} from './jwmarriott-bedrooms.js';
+import {checkIn,executive,offices} from './jwmarriott-lounge.js';
+import {pavilionInteriors,pavilionGarden} from './jwmarriott-pavilion.js';
+import {backstage} from './jwmarriott-service.js';
+import {salon,prefunction,ballroom,bridalHall,weddingFloor,weddingStudio} from './jwmarriott-events.js';
+import {approachShell,lowerHall,valetLounge,retailLink} from './jwmarriott-foyer.js';
+import {boutiqueStock,boutique,boutiqueHall} from './jwmarriott-retail.js';
+import {flavors,cafe,patisserie,tamayura} from './jwmarriott-restaurants.js';
+import {gardenGates,garden as southernTerrace} from './jwmarriott-terrace.js';
+import {materials as courtMaterials,portico as trimEntrance} from './jwmarriott-portico.js';
+import {hotelGlass,hotelSkyline} from './jwmarriott-elevation.js';
 import {registerSalonSix,tableRuns as salonSixTables} from '../../assets/models/jw-salon-six/model.js';
 import {registerHotelWalnut} from '../../assets/models/jw-arrival/walnut.js';
 import {registerMargauxHearth} from '../../assets/models/margaux-woodfire/model.js';
@@ -97,7 +111,8 @@ const ESC = {                                       // podium escalator voids (h
   '2F': [21.6, 30, 25.2, 41.6], '4F': [21.6, 31.7, 25.2, 41.6], '5F': [26.0, 32.6, 29.6, 41.6],
 };
 const BALL = [-31, -56, 3, -10];
-const POOL = [-28, -50, -13, -25], KIDS = [-8, -50, 0, -42], SCUBA = [-8, -28, 0, -20];  // B3 basins                    // 5F 그랜드 볼룸 (7 m ceiling, through 6F)
+const POOL=[-28,-50,-13,-25], KIDS=[-8,-50,0,-42], SCUBA=[-8,-28,0,-20];
+const THERAPY=[4,-49.25,12,-36.95];
 
 // palette
 const STONE = 0xd8cab2, STONE_D = 0xb8a68a, BRONZE = 0x7a5f40, WARM = 0xece4d6, WALNUT = 0x6b4a32, IVORY = 0xf3ecdf;
@@ -142,35 +157,16 @@ export function build(K) {
   }});
   const rnd = K.rand(976);
   // ---------- custom textures ----------
-  // tower shaft (Commons 메리어트호텔.jpg, 2009): continuous dark-blue glass ribbon per floor between cream spandrel bands
-  K.texture('jwTower', 256, 256, (g, w, h) => {
-    g.fillStyle = '#e4ded2'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 220; i++) { g.fillStyle = `rgba(${150 + (i * 37) % 50},${140 + (i * 11) % 40},120,0.07)`; g.fillRect((i * 97) % w, (i * 53) % h, 5, 2); }
-    const g0 = h * 0.24, g1 = h * 0.7;
-    const gr = g.createLinearGradient(0, g0, 0, g1); gr.addColorStop(0, '#6f8aa6'); gr.addColorStop(0.45, '#3d5a7a'); gr.addColorStop(1, '#22374f');
-    g.fillStyle = gr; g.fillRect(0, g0, w, g1 - g0);
-    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(w * 0.08, g0, w * 0.3, g1 - g0);
-    g.fillStyle = '#1c2a38'; g.fillRect(0, g0, 3, g1 - g0); g.fillRect(w / 2 - 1, g0, 2, g1 - g0);
-    g.fillStyle = '#b9b2a4'; g.fillRect(0, g0 - 3, w, 3); g.fillRect(0, g1, w, 3);
-    g.fillStyle = 'rgba(90,80,64,0.18)'; g.fillRect(0, h * 0.94, w, 2); g.fillRect(0, h * 0.1, w, 1);
-  }, [3.0, 1], { facade: true });
+  // Bedroom walls retain their physical openings and an opaque backing.
+  // The limestone and window bands beyond them are on a level datum.
+  hotelGlass(baseKit);
   // tower crown band: cream stone panels with joint lines
   K.texture('jwCrown', 256, 256, (g, w, h) => {
     g.fillStyle = '#e6e0d4'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(${150 + (i * 13) % 40},${140 + (i * 7) % 40},120,0.08)`; g.fillRect((i * 71) % w, (i * 37) % h, 3, 2); }
     g.strokeStyle = 'rgba(110,98,80,0.25)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
   }, [1.5, 1.2]);
-  // podium (Commons photo): grey-beige granite, thin rose joint lines, small square punched windows
-  K.texture('jwPodium', 256, 256, (g, w, h) => {
-    g.fillStyle = '#c9beb2'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 400; i++) { const c = 160 + (i * 13) % 50; g.fillStyle = `rgba(${c},${c - 12},${c - 22},0.2)`; g.fillRect((i * 71) % w, (i * 37) % h, 2 + i % 3, 2); }
-    g.strokeStyle = 'rgba(150,110,100,0.35)'; g.lineWidth = 2;
-    for (let y = h / 8; y <= h; y += h / 4) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-    g.strokeStyle = 'rgba(90,80,70,0.12)'; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
-    g.fillStyle = '#3c4c5a'; g.fillRect(w * 0.38, h * 0.3, w * 0.24, h * 0.27);
-    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(w * 0.38, h * 0.3, w * 0.08, h * 0.27);
-    g.fillStyle = '#d8d0c4'; g.fillRect(w * 0.36, h * 0.57, w * 0.28, h * 0.025);
-  }, [4.2, 1], { facade: true });
+  courtMaterials(baseKit);
   K.texture('jwStone', 256, 256, (g, w, h) => {
     g.fillStyle = '#d9ccb6'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 900; i++) { const c = 170 + (i * 13) % 50; g.fillStyle = `rgba(${c},${c - 15},${c - 40},0.25)`; g.fillRect((i * 71) % w, (i * 37) % h, 2 + i % 3, 2); }
@@ -208,18 +204,31 @@ export function build(K) {
     }
     g.fillStyle='#39332e';g.fillRect(0,0,w,1.1);
   },[1.1,.46]);
-  K.texture('jwCarpet', 256, 256, (g, w, h) => {
-    g.fillStyle = '#6d5646'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(214,180,120,0.55)'; g.lineWidth = 3;
-    for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(w / 2, h / 2, 20 + i * 26, 0, Math.PI * 2); g.stroke(); }
-    g.fillStyle = 'rgba(30,20,15,0.25)'; g.fillRect(0, 0, w, 6); g.fillRect(0, 0, 6, h);
-  }, [2.4, 2.4]);
-  K.texture('jwBallCarpet', 256, 256, (g, w, h) => {
-    g.fillStyle = '#3d4a63'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(220,190,120,0.6)'; g.lineWidth = 2;
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.beginPath(); g.ellipse(w / 2 + Math.cos(a) * 60, h / 2 + Math.sin(a) * 60, 30, 14, a, 0, Math.PI * 2); g.stroke(); }
-    g.beginPath(); g.arc(w / 2, h / 2, 26, 0, Math.PI * 2); g.stroke();
-  }, [3, 3]);
+  // Interleaved yarn bundles and fine, broken threads. The same period
+  // is used for the long threads on each edge of the carpet roll.
+  for(const [key,base,tuft,gold] of [
+    ['jwCarpet','#897567',['#8a7970','#a59588','#604e44','#cdb897'],'#c5a987'],
+    ['jwBallCarpet','#3a4659',['#bfb094','#3e4d5f','#6e7782','#1f3048'],'#aca08d']
+  ]) K.texture(key,256,256,(g,w,h)=>{
+    const random=K.rand(1110);
+    g.fillStyle=base;g.fillRect(0,0,w,h);
+    for(let j=-5;j<25;j++){
+      g.beginPath();
+      for(let x=0;x<=w;x+=2){
+        const t=x/w*2*Math.PI;
+        const y=j*13+17*Math.sin(t+.25*Math.sin(t*2)+.154*j)+8*Math.sin(t*2+.31*j);
+        if(x)g.lineTo(x,y);else g.moveTo(x,y);
+      }
+      g.strokeStyle=j%5?tuft[(j+8)%4]:gold;
+      g.globalAlpha=j%5?.194:.381;
+      g.lineWidth=j%5?1.616:.891;g.stroke();
+    }
+    for(let j=0;j<5200;j++){
+      g.fillStyle=tuft[j%4];g.globalAlpha=.133+random()*.212;
+      g.fillRect(random()*w,random()*h,.7+random(),1.46+random()*2.704);
+    }
+    g.globalAlpha=1;
+  },[2.87,2.87],{lazy:true});
   K.texture('jwWine', 256, 256, (g, w, h) => {
     g.fillStyle = '#3b2a1e'; g.fillRect(0, 0, w, h);
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
@@ -527,14 +536,14 @@ export function build(K) {
   };
   const PLACESETTING = (u, v, y, du, dv) => {
     // Two plates, linen, knife/fork, water glass and stemware at a single cover.
-    const px = u + du * .28, pz = v + dv * .28, sideU = -dv, sideV = du;
+    const px = u + du * .28, pz = v + dv * .28, sideU = -dv, sideV = du, angle = Math.atan2(du,dv);
     CY(px, pz, y, .125, .012, 0xeeeae1, { seg: 20, solid: false });
     CY(px, pz, y + .012, .094, .009, 0xfaf5e9, { seg: 18, solid: false });
-    B({ u: px, v: pz, y: y + .023, w: .11, d: .16, h: .018, r: du ? Math.PI / 2 : 0, mat: 0xe5ddcc, solid: false });
+    B({ u: px, v: pz, y: y + .023, w: .11, d: .16, h: .018, r: angle, mat: 0xe5ddcc, solid: false });
     for (const s of [-1, 1]) {
       const cu = px + sideU * .16 * s, cv = pz + sideV * .16 * s;
-      B({ u: cu, v: cv, y: y + .009, w: du ? .17 : .018, d: du ? .018 : .17, h: .009, mat: 0xa9a79d, solid: false });
-      if (s < 0) for (let i = 0; i < 3; i++) B({ u: cu + sideU * (i - 1) * .008 - du * .065, v: cv + sideV * (i - 1) * .008 - dv * .065, y: y + .01, w: .004, d: .028, h: .009, mat: 0xc7c5ba, solid: false });
+      B({ u: cu, v: cv, y: y + .009, w: .018, d: .17, r: angle, h: .009, mat: 0xa9a79d, solid: false });
+      if (s < 0) for (let i = 0; i < 3; i++) B({ u: cu + sideU * (i - 1) * .008 - du * .065, v: cv + sideV * (i - 1) * .008 - dv * .065, y: y + .01, w: .004, d: .028, r: angle, h: .009, mat: 0xc7c5ba, solid: false });
     }
     const gu = u + sideU * .2 + du * .04, gv = v + sideV * .2 + dv * .04;
     CY(gu, gv, y + .005, .033, .09, { tex: 'glass', color: 0xe2e0d8 }, { seg: 10, caps: false, solid: false });
@@ -565,7 +574,7 @@ export function build(K) {
     if (k !== 'B4') h.push(STH);
     if (ESC[k]) h.push(ESC[k]);
     if (k === '6F') h.push([-19.3,.1,3,32]);
-    if (k === 'B3') h.push(POOL, KIDS, SCUBA);
+    if (k === 'B3') h.push(POOL, KIDS, SCUBA, THERAPY);
     if (k === '2F') h.push(HALL);
     // Escalator and stair well up from the 7m store-link hall (the stair lane runs on past its landing), and the link lift.
     if (k === '3F') h.push([27.30,11.20,32.95,19.00],[27.30,19.00,29.75,20.50],[30.85,.30,32.85,2.30],upperWell);
@@ -585,6 +594,9 @@ export function build(K) {
     const tower = y >= Y['8F'];
     const poly = tower ? RECT(TW[0] + 0.06, TW[1] + 0.06, TW[2] - 0.06, TW[3] - 0.06) : ['3F','4F','5F','6F','7F'].includes(k) ? RECT(UW + .06, 0, UE - .06, 60.5) : y < Y.B1 ? FPB : (y > 1 ? FPLI : FPL);   // inset: keeps the slab edge off the facade plane (z-fighting)
     const holes = holesFor(k).map(h => RECT(...h));
+    // The 85 m cardio gallery is directly above the pool. Match its
+    // rounded cut to the rail instead of drawing a ceiling across it.
+    if(k==='B2')holes.push(runningLine(-.817).map(([x,z])=>P(x,z)));
     // The escalator crosses the south edge, so this is an open notch,
     // not a hole touching the outer polygon (invalid for triangulation).
     const {left,right,head}=valetWell;
@@ -612,14 +624,28 @@ export function build(K) {
   EW('W', -60.88, 60.58, 0, H1, { mat: { tex: 'jwStone' }, inner: WARM, openings: [
     { ...OPEN_STAGE_FRONT, s: plazaV }, { s: -0.12, w: 6.6, y0: 0, y1: 3.3 }
   ] });
-  EW('E', -60.58, -30, 0, H1, { mat: { tex: 'jwStone' }, inner: WARM });
-  EW('E', -30, 60.89, 0, 4.2, { mat: GL, thick: 0.06, openings: [{ s: 0, w: 5, y0: 0, y1: 3.4 }, { s: 44.5, w: 3.2, y0: 0, y1: 3.4 }, { s: 52.5, w: 3.2, y0: 0, y1: 3.4 }] });
-  EW('E', -30, 60.89, 4.2, H1, { mat: { tex: 'jwStone' }, inner: WARM });
+  // The public hall page clips the hotel outside a short preview. Carry
+  // the north end of this elevation and the opening on v=0 into that
+  // page. Split at v=3, past the jamb, without moving any of the doors.
+  const eastPiers = (first, last) => {
+    for (let v = first; v <= last; v += 6) {
+      if (Math.abs(v) <= 3.2 || Math.abs(v-44.5) <= 2.2 || Math.abs(v-52.5) <= 2.2) continue;
+      B({ u: UE - 0.2, v, y: 0, w: 0.7, d: 0.9, h: 4.2, mat: { tex: 'jwStone' } });
+    }
+  };
+  K.withSharedShell('centralcity', () => {
+    EW('E', -60.58, -30, 0, H1, { mat: { tex: 'jwStone' }, inner: WARM });
+    EW('E', -30, 3, 0, 4.2, { mat: GL, thick: 0.06, openings: [{ s: 0, w: 5, y0: 0, y1: 3.4 }] });
+    EW('E', -30, 3, 4.2, H1, { mat: { tex: 'jwStone' }, inner: WARM });
+    eastPiers(-27, 3);
+  });
+  EW('E', 3, 60.89, 0, 4.2, { mat: GL, thick: 0.06, openings: [{ s: 44.5, w: 3.2, y0: 0, y1: 3.4 }, { s: 52.5, w: 3.2, y0: 0, y1: 3.4 }] });
+  EW('E', 3, 60.89, 4.2, H1, { mat: { tex: 'jwStone' }, inner: WARM });
+  eastPiers(9, 60);
   EW('S', UW, -10, 0, H1, { mat: { tex: 'jwStone' }, inner: WARM });
   EW('S', -10, 4, 0, 4.2, { mat: GL, thick: 0.06 });
   EW('S', -10, 2.2, 4.2, H1, { mat: { tex: 'jwStone' }, inner: WARM });
-  // 1F stone piers on the glass storefronts
-  for (let v = -27; v <= 60; v += 6) if (Math.abs(v - 0) > 3.2 && Math.abs(v - 44.5) > 2.2 && Math.abs(v - 52.5) > 2.2) B({ u: UE - 0.2, v, y: 0, w: 0.7, d: 0.9, h: 4.2, mat: { tex: 'jwStone' } });
+  // Stone piers on the south storefront.
   for (let u = -8; u <= 2; u += 6) if (Math.abs(u - 8) > 2.6) B({ u, v: vS(u) - 0.2, y: 0, w: 0.9, d: 0.7, h: 4.2, mat: { tex: 'jwStone' } });
   // 2F–5F department-store guide passages cross the north podium seam.
   // Their widths are plan-derived, not a claim about the unseen structure.
@@ -639,9 +665,11 @@ export function build(K) {
     }
     K.polyWalls(FPL,Y[k],NEXT[k],{mat:{tex:'jwPodium'},inner:WARM,thick:.35,floorH:NEXT[k]-Y[k],openings:[...original,...interior]});
   }
-  // podium cornice + 7F parapet (stone base + glass balustrade)
-  K.polyWalls(RECT(UW,0,UE,60.5), Y['7F'] - 0.6, Y['7F'] + 0.45, { mat: STONE_D, inner: STONE, thick: 0.5 });
-  K.polyWalls(RECT(UW,0,UE,60.5), Y['7F'] + 0.45, Y['7F'] + 1.25, { mat: GL, thick: 0.04 });
+  // The two roof walks pass the sides of the pavilion. The new south slab
+  // abuts v=60.5, with a separate continuous guard on its outside edge.
+  const terraces=gardenGates(P);
+  K.polyWalls(RECT(UW,0,UE,60.5), Y['7F'] - 0.6, Y['7F'] + 0.45, { mat: STONE_D, inner: STONE, thick: 0.5, openings:terraces });
+  K.polyWalls(RECT(UW,0,UE,60.5), Y['7F'] + 0.45, Y['7F'] + 1.25, { mat: GL, thick: 0.04, openings:terraces });
   // tower bands
   const twp = RECT(...TW);
   const opW = (u, v, w, y0, y1) => { const [x, z] = P(u, v); return { x, z, w, y0, y1 }; };
@@ -649,7 +677,7 @@ export function build(K) {
   K.polyWalls(twp, Y['8F'], Y['12F'], { mat: GLD, thick: 0.05 });
   // room shaft 12F–32F: ribbon-window facade texture; two show rooms get real clear windows (2006 west, 2014 east)
   const SHOWW = [[-8, 33.0, 4.0, Y['20F']], [16, 42.5, 5.4, Y['20F']]];
-  K.polyWalls(twp, Y['12F'], Y['33F'], { mat: { tex: 'jwTower' }, inner: 0xe9e1d3, thick: 0.3, floorH: 3.6, openings: SHOWW.map(([u, v, w, y]) => opW(u, v, w, y + 0.95, y + 2.75)) });
+  K.polyWalls(twp, Y['12F'], Y['33F'], { mat: 0x344352, inner: 0xe9e1d3, thick: 0.3, floorH: 3.6, openings: SHOWW.map(([u, v, w, y]) => opW(u, v, w, y + 0.95, y + 2.75)) });
   for (const [u, v, w, y] of SHOWW) {
     const uu = u < 0 ? u + 0.05 : u - 0.05;
     WL(uu, v - w / 2, uu, v + w / 2, y + 0.95, y + 2.75, { mat: { tex: 'glass', color: 0xc8dcea }, thick: 0.03 });
@@ -674,23 +702,16 @@ export function build(K) {
     for (let v = 7.5; v < 58; v += 1.5) { B({ u: -8.07, v, y: y0, w: 0.14, d: 0.08, h: y1 - y0, mat: 0x26323f, solid: false, skip: ['top', 'bottom'] }); B({ u: 16.07, v, y: y0, w: 0.14, d: 0.08, h: y1 - y0, mat: 0x26323f, solid: false, skip: ['top', 'bottom'] }); }
     for (let u = -6.5; u < 16; u += 1.5) { B({ u, v: 5.93, y: y0, w: 0.08, d: 0.14, h: y1 - y0, mat: 0x26323f, solid: false, skip: ['top', 'bottom'] }); B({ u, v: 58.07, y: y0, w: 0.08, d: 0.14, h: y1 - y0, mat: 0x26323f, solid: false, skip: ['top', 'bottom'] }); }
   }
-  // crown (135.8 → 144): flat cream stone band, dark window strip at its foot, square plaque + dark slot on the short faces
-  K.polyWalls(twp, ROOF, CROWN, { mat: { tex: 'jwCrown' }, inner: STONE_D, thick: 0.5 });
-  K.polyWalls(twp, CROWN, CROWN + 0.25, { mat: 0xcfc8ba, thick: 0.7 });
-  B({ u: -8.3, v: 32, y: ROOF + 0.5, w: 0.1, d: 51.2, h: 0.9, mat: 0x22374f, solid: false, skip: ['top', 'bottom'] });
-  B({ u: 16.3, v: 32, y: ROOF + 0.5, w: 0.1, d: 51.2, h: 0.9, mat: 0x22374f, solid: false, skip: ['top', 'bottom'] });
-  for (const [v, f, dv] of [[5.7, 'N', -0.06], [58.3, 'S', 0.06]]) {
-    B({ u: 4, v, y: Y['31F'], w: 1.4, d: 0.12, h: ROOF + 2.0 - Y['31F'], mat: 0x22374f, solid: false });
-    B({ u: 4, v, y: ROOF + 1.9, w: 5.4, d: 0.16, h: 5.4, mat: 0x2a2018, solid: false });
-    SG(['JW'], { u: 4, v: v + dv * 2, y: ROOF + 4.6, w: 4.6, h: 3.0, f, bg: '#b8975a', fg: '#2a2018', bold: true });
-    SG(['MARRIOTT'], { u: 4, v: v + dv * 2, y: ROOF + 2.55, w: 4.6, h: 1.0, f, bg: '#b8975a', fg: '#2a2018' });
-  }
-  B({ u: -4.5, v: 12, y: ROOF, w: 4, d: 3.2, h: 2.6, mat: 0x9a9690 }); B({ u: 12, v: 52, y: ROOF, w: 4, d: 3.2, h: 2.6, mat: 0x9a9690 });
-  for (let i = 0; i < 3; i++) CY(12 + (i - 1) * 1.4, 12, ROOF, 0.55, 2.2, 0xa8a49c, { seg: 10 });
-  PR([-1, 22, 9, 42], ROOF, ROOF + 4.5, { mat: 0xb9b2a4, top: 0x8a857c });   // machine room / BMU housing
-  // JW MARRIOTT letters at the top of the long faces (navy letters, as in the 2009 photo)
-  SG(['JW MARRIOTT'], { u: -8.32, v: 32, y: ROOF + 5.6, w: 28, h: 2.8, f: 'W', bg: '#e4ded2', fg: '#1d3566', bold: true });
-  SG(['JW MARRIOTT'], { u: 16.32, v: 32, y: ROOF + 5.6, w: 28, h: 2.8, f: 'E', bg: '#e4ded2', fg: '#1d3566', bold: true });
+  // Coordinate the parapet, its services and the exterior finish. The
+  // visitor levels and their occupied floor plates stay in the existing frame.
+  K.withTerrainAnchor(...P(4,32),()=>{
+    K.polyWalls(twp, ROOF, CROWN, { mat: { tex: 'jwCrown' }, inner: STONE_D, thick: 0.5 });
+    K.polyWalls(twp, CROWN, CROWN + 0.25, { mat: 0xcfc8ba, thick: 0.7 });
+    B({ u: -4.5, v: 12, y: ROOF, w: 4, d: 3.2, h: 2.6, mat: 0x9a9690 }); B({ u: 12, v: 52, y: ROOF, w: 4, d: 3.2, h: 2.6, mat: 0x9a9690 });
+    for (let i = 0; i < 3; i++) CY(12 + (i - 1) * 1.4, 12, ROOF, 0.55, 2.2, 0xa8a49c, { seg: 10 });
+    PR([-1, 22, 9, 42], ROOF, ROOF + 4.5, { mat: 0xb9b2a4, top: 0x8a857c });   // machine room / BMU housing
+  });
+  hotelSkyline(baseKit,{P,Y,ROOF,CROWN,windows:SHOWW});
 
   // =====================================================================
   // CORE: stairs + guest elevator + service blocks (B4 → 33F)
@@ -759,7 +780,7 @@ export function build(K) {
   // stair's own datum, flush with the 2F slab (same y, edge to edge), through the existing 2F door in the shaft wall.
   baseKit.slab(RECT(-12.3,26.3,-10.55,30.6),Y['2F'],{mat:{tex:'marble',color:0xeee4d4},under:false,edge:false,thick:.3});
   const elevFloors = [
-    ['B4', '마르퀴스 피트니스 · 농구장 · 스쿼시 · 조깅트랙'], ['B3', '마르퀴스 수영장 · 키즈풀 · 스쿠버풀'], ['B2', '마르퀴스 스파 리셉션 · 라커 · 스파 레스토랑'],
+    ['B4', '마르퀴스 피트니스 · 농구장 · 스쿼시'], ['B3', '마르퀴스 수영장 · 키즈풀 · 스쿠버풀'], ['B2', '마르퀴스 리셉션 · 스파 · 조깅 트랙'],
     ['3F', '연회장 살롱 1–6'], ['4F', '웨딩 · 연회 사무실'], ['5F', '그랜드 볼룸'], ['6F', '연회 지원 (직원)'],
     ['7F', '더 마고 그릴 · 모보 바 · JW 가든'], ['8F', '로비 · 체크인 · 더 라운지'], ['9F', '이그제큐티브 라운지'], ['10F', '사무실'], ['11F', '호텔 사무실'],
   ];
@@ -923,11 +944,18 @@ export function build(K) {
   // =====================================================================
   const NM = meta.name;
   const zf = (k, sub, rect) => ZN(NM, k, sub, rect ?? (Y[k] >= Y['8F'] ? TW : FPL), Y[k], NEXT[k]);
-  zf('B4', '마르퀴스 스파 & 피트니스 클럽 · 피트니스 · 농구 코트 · 스쿼시 · 85m 조깅트랙', FPB);
+  zf('B4', '마르퀴스 스파 & 피트니스 클럽 · 피트니스 · 농구 코트 · 스쿼시 · 필라테스', FPB);
   zf('B3', '마르퀴스 스파 & 피트니스 클럽 · 25m 6레인 수영장 · 키즈풀 · 자쿠지 · 스쿠버풀', FPB);
-  zf('B2', '마르퀴스 스파 & 피트니스 클럽 · 리셉션 · 스파 트리트먼트 · 라커 · 스파 레스토랑', FPB);
+  zf('B2', '마르퀴스 스파 & 피트니스 클럽 · 리셉션 · 스파 트리트먼트 · 라커 · 85m 조깅트랙 · 스파 레스토랑', FPB);
   zf('1F', '호텔 현관 · 컨시어지 · 벨 데스크', [-33.2,4,2,60.4]);
-  zf('2F', '플레이버즈(뷔페) · 타마유라(일식) · 파티세리 · 카페 원',[-33.2,-6,2,60.4]);
+  // The arcade paving continues to the first House of Shinsegae pier.
+  // Keep those two narrow strips on this indoor page while walking along
+  // the hotel. Exclude the central stair and every existing tenant zone.
+  for(const [a,b]of [[4,30.74],[40.60,57.79]]){
+    K.zone({name:NM,sub:'호텔 현관 · 센트럴시티 연결로',floor:'1F',
+      poly:RECT(2,a,2.9,b),y0:0,y1:3.4,priority:-2,shop:false,streetAccess:false});
+  }
+  zf('2F', '플레이버즈(뷔페) · 타마유라(일식) · 파티세리 · 커피 라운지',[-33.2,-6,2,60.4]);
   zf('3F', '연회장 살롱 1–6 · 프리펑션');
   zf('4F', '웨딩 상담 · 연회 사무실');
   const [foyerX,foyerZ]=P(18,30.2);
@@ -956,12 +984,14 @@ export function build(K) {
     floor:'2F', mapDestination:true, aliases:['Flavors(플레이버즈)', 'JW 메리어트 플레이버즈'], poiIds:[12079262441]
   });
   SPAWN('플레이버즈 2F · 다이닝', -20.6757, 29, Y['2F'], -1, .4);
-  SPAWN('그랜드 볼룸 5F · 포이어', 7, 35, Y['5F'], 1, 0);
+  SPAWN('웨딩 전시 · 4F',19.079,25.537,Y['4F'],1,0,{arrivalFloor:'4F'});
+  SPAWN('직원 복도 · 6F',19.488,32.07,Y['6F'],0,-1,{arrivalFloor:'6F'});
+  SPAWN('그랜드 볼룸 5F · 포이어', 18, 30.2, Y['5F'], 1, -3.4, {arrivalFloor:'5F'});
   SPAWN('이그제큐티브 라운지 9F', 5.5, 22, Y['9F'], .5, -1);
   SPAWN('모보 바 7F · 정원 쪽 카운터', 7.16, 9.42, Y['7F'], 1, .62);
   SPAWN('JW 가든 (7F)', 4, 3.5, Y['7F'], 0, 1);
   SPAWN('마르퀴스 수영장 (B3)', -6, -10, Y.B3, -.4, -1);
-  SPAWN('객실 2006 (20F)', -1.3, 34.5, Y['20F'], -1, -.55);
+  SPAWN('객실 2006 (20F)',-1.339,34.207,Y['20F'],-1,-.141,{arrivalFloor:'20F'});
 
   SPAWN('타마유라 스시 바 (2F)',-8.1,50.08,Y['2F'],-.7,1);
   SPAWN('타마유라 데판야키 (2F)',-9.4,44.50,Y['2F'],-.7,1);
@@ -1043,31 +1073,11 @@ export function build(K) {
       ZN(shop.name, '1F', shop.goods === 'bags' || shop.goods === 'shoes' ? 'JW 메리어트 · 부티크' : 'JW 메리어트 · 팝업', bay, y - .04, soffit, 17);
       HP(shop.goods === 'bags' ? shop.accent : shop.inner, [lo + .55, front + .75, hi - .55, back - 1.25], y + .018);
       LIGHTS(bay, soffit, 2.7, .2, 0xffe5c6);
-      if (shop.goods === 'event') continue;
-      if (shop.goods === 'knitwear') {
-        const v = back - 1;
-        for (const u of [lo + .85, hi - .85]) B({ u, v, y, w: .08, h: 1.75, d: .36, mat: shop.accent });
-        B({ u: mid, v, y: y + 1.67, w: width - 1.65, h: .06, d: .06, mat: shop.accent, solid: false });
-        for (const [j, color] of [0xbcb6a7, 0x7a6d63, 0xd6c8b6, 0x6d6966, 0xb78c73, 0xd3cec4].entries()) {
-          B({ u: lo + 1 + j * .75, v, y: y + .5, w: .42, h: 1.14, d: .24, mat: color, solid: false });
-        }
-      } else {
-        for (const shelf of [.8, 1.45]) {
-          B({ u: mid, v: back - .52, y: y + shelf, w: width - .8, d: .72, h: .06, mat: shop.accent });
-          for (const [j, color] of [0x5b483b, 0xae9472, 0x39312e, 0xa66d62].entries()) {
-            const u = lo + .95 + j * 1.3, v = back - .58;
-            if (shop.goods === 'bags') {
-              B({ u, v, y: y + shelf + .06, w: .42, h: .28, d: .16, mat: color, solid: false });
-              ROD([u - .12,y + shelf + .33,v],[u,y + shelf + .46,v],.016,color);
-              ROD([u,y + shelf + .46,v],[u + .12,y + shelf + .33,v],.016,color);
-            } else {
-              B({ u, v, y: y + shelf + .06, w: .18, h: .1, d: .35, mat: color, solid: false });
-              B({ u, v: v - .09, y: y + shelf + .16, w: .1, h: .024, d: .065, mat: shop.accent, solid: false });
-            }
-          }
-        }
-      }
+      const aisleKit={P,y,R,B,CY,ROD,MAN,SG};
+      boutiqueStock(baseKit,aisleKit,shop,mid);
+      DEC(()=>boutique(baseKit,aisleKit,shop,mid));
     }
+    DEC(()=>boutiqueHall(baseKit,{P,y,R,B,CY,ROD,MAN,SG}));
   }, 10.37);
 
   registerSalonSix(baseKit,{P,RECT,angle:R,y:Y['3F']});
@@ -1079,17 +1089,18 @@ export function build(K) {
   DETAIL('1F', [-33.2, 4, 2, 60.4], '호텔 현관 홀 · 승강기 로비', floor1, 15.77);
   DETAIL('2F', [UW, -6, 2, 60.9], '플레이버즈 · 파티세리 · 타마유라', floor2);
   floor3(); floor4();
-  // The ballroom's double-height event space is visible from the sixth floor.
-  // Its broad bounds also cover the 7F pavilion, where the opaque roof slab
-  // under the bar, its garden entrance, the cellar and the foyer blocks it.
+  // The ballroom opens through 6F. On 7F its solid roof runs from
+  // v=0 to 60.5 under the whole podium garden. Exclude the stair core
+  // and keep all side views from the exterior and projecting patio.
   const ballroomVisible=(x,height,z)=>{
     if(height<Y['7F'])return true;
     const dx=x-C0[0],dz=z-C0[1];
     const u=dx*EV[0]+dz*EV[1],v=dx*SV[0]+dz*SV[1];
-    return !inR(u,v,[-7.92,1,15.90,22]) && !inR(u,v,[-7.92,22,8.95,40]);
+    return !inR(u,v,[-32.87,.41,32.87,60.03]) || inR(u,v,[7.311,22.73,17.39,41.04]);
   };
   DETAIL('5F', [UW, -60.7, UE, 60.9], '그랜드 볼룸 · 포이어', floor5, 28.4,ballroomVisible);
-  floor6(); floor7();
+  DETAIL('6F',[3,0,33,60.4],'연회 지원 구역',floor6,NEXT['6F'],ballroomVisible);
+  floor7();
   DETAIL('8F', TW, '더 라운지 · 프런트', floor8);
   floors9to11(); roomFloors(); floor33(); basements(); exterior();
 
@@ -1104,8 +1115,11 @@ export function build(K) {
     // centralcity now constructs the hall/1M arcade and the HOS upper floor.
     // ---- ground entrance hall, photos 05/11/12/14/15 ----
     // The lower hall opens through 2F. Its central well continues through the back of the modelled 3F salon.
-    HP('jwHoney', [-3.7, 4, 33, 60.4], .009, true, [[21.4, 29.5, 29.8, 41.8], [8.8, 24.2, 15.9, 39.5]]);
-    HP('jwWalnut', [-3.7, 4, 33, 60.4], 5.66, false, [HALL, [8.8, 24.2, 15.9, 39.5], [21.4, 29.5, 29.8, 41.8]]);
+    K.withSharedShell('centralcity', () => {
+      HP('jwHoney', [-3.7, 4, 33, 60.4], .009, true, [[21.4, 29.5, 29.8, 41.8], [8.8, 24.2, 15.9, 39.5]]);
+      HP('jwWalnut', [-3.7, 4, 33, 60.4], 5.66, false, [HALL, [8.8, 24.2, 15.9, 39.5], [21.4, 29.5, 29.8, 41.8]]);
+      inFit(ID,()=>STRUCT(()=>approachShell(baseKit,{P,y,R,B,CY,ROD,MAN,SG})));
+    });
     fit=ID;
     for(const [u,v,U,V,h] of ceilingZones)HP(0x483328,[u,v,U,V],h+.205,false);
     const [a,b,c,e]=upperWell;
@@ -1155,19 +1169,16 @@ export function build(K) {
     WL(-1.3, 42.2, -1.3, 54.8, .12, 3.3, { mat: { tex: 'glass', color: 0xc2bba9 }, thick: .03, solid: false });
     for (const yy of [.12, 1.65, 3.3]) B({ u: -1.26, v: 48.5, y: yy, w: .07, d: 12.6, h: .045, mat: 0x302824, solid: false });
     for (const v of [43.2, 45.6, 48, 50.4, 53.6]) B({ u: -1.15, v, y: .12, w: .06, d: .14, h: .06, mat: { tex: 'emit', color: 0xedc58d }, solid: false });
-    for (const v of [44.7, 52.3]) B({ u: 3.1, v, y: 0, w: .6, d: 2.4, h: .45, mat: 0xb9b3a6 });
     LIGHTS([-1.4, 42.6, 16.5, 55], 11.14, 3.6, .16, 0xf3d3a1,(u,v)=>inR(-29.7+u*.95,v,upperWell,.10));
-    // Low vestibule and concierge remain under the unchanged facade/entrance canopy.
-    for (const [u, label] of [[25.8, '컨시어지'], [19.8, '벨 데스크']]) {
-      B({ u, v: 57.7, y: 0, w: 3.6, d: .9, h: .98, mat: 'jwWalnut', top: 'jwDarkMarble' });
-      SG(label, { u, v: 57.22, y: .73, w: .85, h: .17, f: 'N', bg: null, fg: '#dfcfab' });
-    }
-    MAN(25.8, 58.7, 0, { shirt: 0x292623 });
-    CHAIR(13.8, 52.8, 0, 'W', 0x93836d); MAN(13.8, 52.8, 0, { sit: true, shirt: 0x34302a, rotY: FACE.W });
+    // The loose furniture is registered in physical metres. The sculpture,
+    // columns, existing trolley placements and the gallery keep their own fit.
+    inFit(ID,()=>DEC(()=>lowerHall(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING})));
     // Preserve the 1F/2F escalator and its open landing.
     setFit(-24.4);
     ESCL(22.6, 40.4, 22.6, 30, 0, 6, 'up'); ESCL(24.2, 40.4, 24.2, 30, 0, 6, 'down');
-    B({ u: 27.8, v: 35.65, y: 0, w: 3.5, d: 9.8, h: .6, mat: 'jwTravertine', structural: true });
+    K.withSharedShell('centralcity', () => {
+      B({ u: 27.8, v: 35.65, y: 0, w: 3.5, d: 9.8, h: .6, mat: 'jwTravertine', structural: true });
+    });
     // 06/07: warm staggered travertine, three flush bronze portals and one aubergine directory panel.
     setFit(-21);
     COVE([4.2, 24.2, 8.68, 39.6], 3.5);
@@ -1202,10 +1213,11 @@ export function build(K) {
       ['33', '펜트하우스', '프레지덴셜 펜트하우스'], ['32', '앰배서더 펜트하우스', '객실'], ['12', '객실', '12–31층'],
       ['9', '이그제큐티브 라운지', '비즈니스 센터'], ['8', '리셉션 · 컨시어지', 'THE LOUNGE'], ['7', '더 마고 그릴 · 모보 바', 'JW 가든'],
       ['5', '그랜드 볼룸', '웨딩 센터'], ['3', '살롱 1–6', '연회장'], ['2', 'FLAVORS · TAMAYURA', '플레이버즈 · 파티세리 · 타마유라'],
-      ['L', '현관 · 벨 데스크', '신세계백화점 연결'], ['B2', '마르퀴스 피트니스 클럽', '스파 · 주차장'], ['B3', '주차장', '호텔 주차장'],
+      ['L', '현관 · 벨 데스크', '신세계백화점 연결'], ['B2', '마르퀴스 피트니스 클럽', '스파 · 조깅 트랙'], ['B3', '마르퀴스 수영장', '풀 · 사우나'],
+      ['B4', '마르퀴스 피트니스', '체력단련실 · 코트'],
     ];
     for (const [i, [floor, facility, detail]] of directory.entries()) {
-      const yy = 2.1 - i * .12;
+      const yy = 2.1 - i * .113;
       SG(floor, { u: 4.32, v: 36.58, y: yy, w: .1, h: .058, f: 'E', bg: null, fg: '#e4d9df', bold: true, pxPerM: 700 });
       SG(facility, { u: 4.32, v: 36.22, y: yy + .012, w: .55, h: .045, f: 'E', bg: null, fg: '#e4d9df', bold: false, align: 'left', pxPerM: 700 });
       SG(detail, { u: 4.32, v: 36.22, y: yy - .036, w: .55, h: .032, f: 'E', bg: null, fg: '#cfbdc7', bold: false, align: 'left', pxPerM: 700 });
@@ -1265,10 +1277,11 @@ export function build(K) {
   }
 
   // =====================================================================
-  // 2F — 플레이버즈 · 타마유라 · 파티세리 · 카페 원 · 신세계 연결
+  // 2F — 플레이버즈 · 타마유라 · 파티세리 · 커피 라운지 · 신세계 연결
   // =====================================================================
   function floor2() {
     const y = Y['2F'], yc = NEXT['2F'] - 0.3;
+    const dine=fn=>inFit(ID,()=>DEC(()=>fn(baseKit,{P,y,R,B,CY,ROD,MAN,PLACESETTING,ROUND,SG})));
     // The restaurant doorway and its opaque front wall are at v=43. Project each entire
     // neighbouring room onto that opening, conservatively retaining anything visible through it.
     function diningRoom(name,rect,build){
@@ -1284,19 +1297,19 @@ export function build(K) {
       };
       DETAIL('2F',rect,name,build,NEXT['2F'],visible);
     }
-    diningRoom('카페 원 · 카운터와 좌석',[-33.2,-.2,-16.8,12.2],()=>{
+    diningRoom('커피 라운지 · 카운터와 좌석',[-33.2,-.2,-16.8,12.2],()=>{
       // The north section is the Central City double-height hall below.
       // Its 1M bridge is at y=3.6, built by centralcity, not this former y=6 link.
-      // 카페 원: west north bay, retaining every furnishing.
+      // A coffee seating annex in the old west bay. Café One was reported
+      // at the former 1F lobby, not here. No separate tenant is assumed.
       setFit(-11.88,.64,4,2/3);
-      FRONT('u', -8, -6, 12, y, yc, 'E', 'CAFÉ ONE', { sub: '카페 원', fascia: 0x3b2c22, fg: '#efe2c4' });
+      FRONT('u', -8, -6, 12, y, yc, 'E', 'COFFEE', { sub: '커피 라운지', fascia: 0x3b2c22, fg: '#efe2c4' });
       WL(-33.1, -6, -8, -6, y, yc, { mat: WARM });
       HP({ tex: 'wood', color: 0xc8a477 }, [-33, -6, -8, 12], y + 0.01);
       B({ u: -30.8, v: 3, y, w: 1.2, d: 10, h: 1.05, mat: 0x3b2c22, top: 0xefe6d8 });
       for (let v = -1; v <= 7; v += 2) B({ u: -30.6, v, y: y + 1.05, w: 0.7, d: 1.6, h: 0.45, mat: GL, solid: false });
-      for (let u = -26; u <= -11; u += 3.5) for (let v = -3.5; v <= 9.5; v += 3.2) TABLE(u, v, y, { r: 0.42, chairs: 2, chair: 0xd8cbb5 });
-      CROWD([-27, -4, -10, 10], y, 6, 201);
-      SUBZ('카페 원', '2F', '카페 · 델리', [-33, -6, -8, 12]);
+      dine(cafe);
+      SUBZ('커피 라운지', '2F', '베이커리 좌석', [-33, -6, -8, 12]);
     });
     diningRoom('플레이버즈 · 뷔페와 다이닝',[-33.3,11.7,-14.25,41.95],()=>{
       // Keep the inferred western boundary fixed and make a narrow public aisle
@@ -1354,54 +1367,10 @@ export function build(K) {
       SLATS('u', -20.5, 27.2, 33.4, y, yc - y, .10, { w: .035, d: .05 });
       SLATS('v', 35.8, -18.8, -12, y, yc - y, .10, { w: .035, d: .05 });
       SLATS('v', 35.8, -7.7, -.2, y, yc - y, .10, { w: .035, d: .05 });
-      // 20: curved tan backs, upholstered arms, four separate legs and a dark plinth below booths.
-      const diningChair = (u, v, du, dv) => {
-        const cu = u + du * .88, cv = v + dv * .88, su = -dv, sv = du;
-        CY(cu, cv, y + .39, .29, .12, 0xb9aa8d, { seg: 14, solid: false });
-        for (let i = 0; i < 9; i++) {
-          const a = -.2 + i * (Math.PI + .4) / 9, b = -.2 + (i + 1) * (Math.PI + .4) / 9;
-          const at = t => [cu + su * Math.cos(t) * .32 + du * Math.sin(t) * .28, cv + sv * Math.cos(t) * .32 + dv * Math.sin(t) * .28];
-          WL(...at(a), ...at(b), y + .46, y + .72 + Math.sin((a + b) / 2) * .22, { mat: 0xb4a186, capMat: 0xc7b69b, thick: .065, solid: false });
-        }
-        for (const a of [-.2, .2]) for (const b of [-.19, .19]) B({ u: cu + su * a + du * b, v: cv + sv * a + dv * b, y, w: .033, d: .033, h: .4, mat: 0x292522, solid: false });
-      };
-      const diningSet = (u, v, booth = false) => {
-        ROUND(u, v, y, .51, .74, 'jwDarkMarble');
-        if (booth) {
-          HP(0x514b42, [u - 1.16, v - .5, u + 1.16, v + 1.2], y + .019);
-          // A seven-segment curved U, open to the north, with a continuous low seat.
-          for (let i = 0; i < 7; i++) {
-            const a = -Math.PI * .08 + i * Math.PI * 1.16 / 6, cu = u + Math.cos(a) * .91, cv = v + Math.sin(a) * .91;
-            B({ u: cu, v: cv, y, w: .49, d: .25, h: 1.1, r: -a - Math.PI / 2, mat: 0xb4a186, solid: false });
-            B({ u: u + Math.cos(a) * .71, v: v + Math.sin(a) * .71, y: y + .32, w: .49, d: .5, h: .16, r: -a - Math.PI / 2, mat: 0xc4b297, solid: false });
-          }
-          diningChair(u, v, 0, -1);
-        } else for (const [du, dv] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) diningChair(u, v, du, dv);
-        for (const [du, dv] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) PLACESETTING(u, v, y + .742, du, dv);
-        B({ u, v, y: y + .76, w: .09, d: .035, h: .18, mat: 0x493429, solid: false });
-        SG('메뉴', { u, v: v + .025, y: y + .87, w: .07, h: .07, f: 'S', bg: '#e5d8bc', fg: '#544135', bold: false, pxPerM: 500 });
-        for (const du of [-.1, .1]) CY(u + du, v, y + .745, .022, .065, du < 0 ? 0x33302a : 0xe3ded1, { seg: 8, solid: false });
-      };
-      let seatIndex = 0;
-      for (let u = -18.8; u < 3; u += 2.6) for (const v of [28.4, 31, 33.6, 37.3, 39.9]) {
-        if ((u > 1 && v < 33.4) || Math.hypot(u + 18, v - 33) < 1.55 || Math.hypot(u + 1, v - 27.5) < 1.55 || Math.hypot(u + 9, v - 29) < 1.55) continue;
-        diningSet(u, v, seatIndex++ % 3 === 0);
-      }
-      for (let u = -30.8; u <= -9.1; u += 2.4) for (let v = 14; v < 25; v += 2.4) {
-        if (Math.abs(u + 21.2) < .2 || Math.hypot(u + 11.5, v - 20.7) < 1.7 || Math.hypot(u + 8, v - 24) < 1.55) continue;
-        diningSet(u, v);
-      }
-      // Tall wine cabinet against the east wall, with five backlit shelves behind glass.
-      B({ u: 3.5, v: 30, y, w: .5, d: 6, h: 2.4, mat: 'jwWalnut' });
-      B({ u: 3.23, v: 30, y: y + .1, w: .02, d: 5.8, h: 2.2, mat: 0x26221c, solid: false });
-      for (let row = 0; row < 5; row++) {
-        B({ u: 3.1, v: 30, y: y + .25 + row * .43, w: .28, d: 5.8, h: .035, mat: { tex: 'emit', color: 0xdcc49a }, solid: false });
-        for (let j = 0; j < 20; j++) {
-          B({ u: 3.1, v: 27.25 + j * .285, y: y + .29 + row * .43, w: .09, d: .1, h: .23, mat: j % 3 ? 0x33402a : 0x542e28, solid: false });
-          B({ u: 3.1, v: 27.25 + j * .285, y: y + .52 + row * .43, w: .04, d: .04, h: .07, mat: 0xb29862, solid: false });
-        }
-      }
-      WL(2.94, 27, 2.94, 33, y + .1, y + 2.4, { mat: GL, thick: .025, solid: false });
+      // The former unscaled table grid was squeezed into half its width.
+      // Upholstery, settings and guests now retain their true local aspect.
+      dine(flavors);
+      // The backlit cellar is now part of the full-size dining layout.
       // Stemware rack beside the buffet, seen through the slender walnut screen in photo 20.
       B({ u: -19.8, v: 39.3, y, w: .6, d: 3.8, h: 1.02, mat: 'jwWalnut', top: 'jwDarkMarble' });
       for (let row = 0; row < 3; row++) {
@@ -1415,7 +1384,7 @@ export function build(K) {
       }
       LIGHTS([-32, 13, 3.6, 25], yc - .06, 2.6, .08, 0xf0c98e);
       LIGHTS([-20, 27, 3.6, 41], yc - .12, 3.2, .08, 0xf0c98e);
-      MAN(-16, 40.1, y, { sit: true, shirt: 0xddd4c7 }); MAN(-31.18, 38.02, y, { shirt: 0xe5e0d5, rotY: FACE.E });
+      MAN(-31.18, 38.02, y, { shirt: 0xe5e0d5, rotY: FACE.E });
       // The hall void is kept out of all restaurant/landing surfaces and bounded at 2F.
       SUBZ('플레이버즈', '2F', '뷔페 · 황동 펜던트 · 대리석 카운터', [-33, 12, 4, 41.7]);
       SUBZ('플레이버즈 다이닝', '2F', '월넛 스크린 · 소파 좌석', [-20.4, 26.4, 3.7, 41.6]);
@@ -1454,8 +1423,7 @@ export function build(K) {
       B({ u: 32.4, v: 10, y, w: 0.9, d: 30, h: 2.4, mat: WALNUT, solid: true });
       for (let k = 0; k < 3; k++) B({ u: 31.9, v: 10, y: y + 0.9 + k * 0.5, w: 0.1, d: 29, h: 0.04, mat: 0xc9a85c, solid: false });
       B({ u: 28, v: -2.5, y, w: 6, d: 1.0, h: 1.05, mat: 0x3b2c22, top: 0xefe6d8 }); SG(['티 바'], { u: 28, v: -1.9, y: y + 2.4, w: 1.8, h: 0.4, f: 'S', bg: '#2b241d', fg: '#efe2c4' });
-      for (let u = 24.5; u <= 30; u += 2.8) for (let v = 3; v <= 22; v += 3.2) TABLE(u, v, y, { r: 0.38, chairs: 2, chair: 0xe8dccb });
-      CROWD([18, -4, 31, 24], y, 8, 204);
+      dine(patisserie);
       SUBZ('파티세리 · 티 바', '2F', '케이크 · 베이커리 · 차', [17, -6, 33, 26]);
     });
     fit=ID;RAILBOX([-31.6,42,-14.025,55],y);
@@ -1476,7 +1444,7 @@ export function build(K) {
     PARTS('v', 0, [47.4, 51.5], 27.5, 33.1, y, yc - y, 0xe9dcc4);
     ROOMROW('v', 55.5, [[17.2, 21.2, '룸 4'], [21.2, 25.2, '룸 5'], [25.2, 29.2, '룸 6'], [29.2, 33.1, '룸 7']], y, yc - y, 'N', { dw: 1.4, lw: 1.0, mat: 0xe9dcc4 });
     PARTS('u', 0, [21.2, 25.2, 29.2], 55.5, 60.4, y, yc - y, 0xe9dcc4);
-    for (const [u, v] of [[30.3, 45.35], [30.3, 49.45], [30.3, 53.5], [19.2, 58], [23.2, 58], [27.2, 58], [31.1, 58]]) TABLE(u, v, y, { square: true, r: 0.7, chairs: 4, h: 0.72, top: 0x3a2a20, chair: 0x8a6e55, rot: Math.PI / 4 });
+    dine(tamayura);
     SUBZ('타마유라', '2F', '일식 · 데판야키 · 룸 7실', [17, 43, 33, 60.4]);
     fit=ID;
     for(const r of[[-17,-6,-14,12],[-14,26,-12.3,42],[-14,41.8,2,43],[-12.2,26,2,29.6]]){
@@ -1496,6 +1464,20 @@ export function build(K) {
   function floor3() {
     const y = Y['3F'], yc = NEXT['3F'] - 0.3;
     const bins = [[-31, -19.5], [-19.5, -8], [-8, 3.5]];
+    const eventKit={P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING};
+    // Each room has a full-height opaque partition. Only the visitor's own
+    // room and those visible from the six door aprons need their contents.
+    function meetingRoom(a,b,number){
+      const low=number<4?7.5:33.5,high=low+20,mid=(a+b)/2;
+      const visible=(x,h,z)=>{
+        const dx=x-C0[0],dz=z-C0[1],u=dx*EV[0]+dz*EV[1],v=dx*SV[0]+dz*SV[1];
+        if(h<y-.1||h>y+4.68)return false;
+        if(v>low-.15&&v<high+.15&&u>a-.16&&u<b+.16)return true;
+        return v>26.29&&v<34.71&&Math.abs(u-mid)<11.57;
+      };
+      inFit(ID,()=>DETAIL('3F',[a,low,b,high],'살롱 '+number+' · 연회 집기와 참석자',
+        ()=>DEC(()=>salon(baseKit,eventKit,number,mid)),yc,visible));
+    }
     setFit(0,1,65.5,1);
     BOH([-33.1, -60.4, 3.5, -58], y, yc - y); BOH([-33.1, -58, -31, -12], y, yc - y);
     // row A (north, doors face south), row B (south, doors face north)
@@ -1505,6 +1487,7 @@ export function build(K) {
     WL(3.5, -58, 3.5, -38, y, yc, { mat: WARM }); WL(3.5, -32, 3.5, -12, y, yc, { mat: WARM });
     bins.forEach(([a, b], i) => {
       for (const [v0, v1, n] of [[-58, -38, i + 1], [-32, -12, i + 4]]) {
+        meetingRoom(a,b,n);
         if(n===6){
           for(const [du,dv,w,d,h] of salonSixTables){
             const u=(a+b)/2+du,v=(v0+v1)/2+dv;
@@ -1519,30 +1502,21 @@ export function build(K) {
         }
         const well=n===4?[upperWell[0],upperWell[1]-65.5,upperWell[2],upperWell[3]-65.5]:null;
         HP('jwBallCarpet', [a, v0, b, v1], y + 0.01,true,well?[well]:undefined);
-        CHAND((a + b) / 2, (v0 + v1) / 2, yc, 1.0);
-        for (const du of [-2.8, 2.8]) for (const dv of [-4.5, 0, 4.5]) {
-          const u=(a+b)/2+du,v=(v0+v1)/2+dv;
-          if(!well||!inR(u,v,well,1.37))TABLE(u,v,y,{r:.75,chairs:6,cover:true,chair:IVORY});
-        }
-        LIGHTS([a, v0, b, v1], yc, 3.8, 0.7, 0xfff0d6,well?(u,v)=>inR(u,v,well,.45):undefined);
         SUBZ(`살롱 ${n}`, '3F', '연회 · 미팅 · 스몰 웨딩', [a, v0, b, v1]);
       }
     });
     fit=ID;
     BOH([-33.1,53.5,-1.6,60.4],y,yc-y);
-    // prefunction (east band + corridor between rows)
-    for (const [u, v, f] of [[10, 15.5, 'E'], [10, 21.5, 'E'], [22, 21.5, 'E'], [22, 25.5, 'E'], [10, 50, 'E']]) SOFA(u, v, y, 3.2, f, 0xbfae92);
-    for (const v of [19.5, 45.5]) { B({ u: 12, v, y, w: 1.0, d: 4.2, h: 0.76, mat: 0xf2ede4, solid: true }); MAN(12.9, v, y, { rotY: FACE.W, shirt: 0x1d2433 }); }
-    SG(['오늘의 행사 안내', '살롱 1 · 기업 세미나 10:00', '살롱 4 · 돌잔치 12:00', '그랜드 볼룸(5F) · 웨딩 13:00'], { u: 4.9, v: 0, y: y + 1.9, w: 2.8, h: 2.0, f: 'E', bg: '#1c1a18', fg: '#efe2c4' });
-    FLOWERS(20, 30.5, y, 1.2); FLOWERS(20, 10, y, 1.0);
+    DETAIL('3F',[-31,5.2,24.14,54.831],'연회장 · 등록 데스크와 복도',()=>
+      DEC(()=>prefunction(baseKit,eventKit)));
+    SG(['SALONS  1–6','연회장   ←','그랜드 볼룸   5F'],{u:3.684,v:23.761,y:y+1.817,w:1.245,h:1.428,f:'E',bg:'#2f2621',fg:'#efe2c4'});
+    // The two aisle vases have smaller freestanding bases in prefunction().
     // The former 2F flight was removed when the lower lobby moved. Its
     // obsolete 3F floor well and rail crossed the department-store passage.
     ESCL(22.6, 40.4, 22.6, 31.7, y, Y['4F'], 'up'); ESCL(24.2, 40.4, 24.2, 31.7, y, Y['4F'], 'down');
     SG(['4F · 5F 그랜드 볼룸'], { u: 23.4, v: 41.3, y: y + 2.9, w: 3.6, h: 0.42, f: 'S', bg: '#2b241d', fg: '#efe2c4' });
     DOORP(4.93, 10, y, 'E', 1.2, 0xbcae98); DOORP(4.93, 14, y, 'E', 1.2, 0xbcae98); SG(['화장실'], { u: 5.0, v: 12, y: y + 2.75, w: 2.2, h: 0.45, f: 'E', bg: '#2b241d', fg: '#f0e2c4' });
     LIGHTS([3.5, 0, 33, 60.4], yc, 4.5, 1.0, 0xfff0d6, (u, v) => inR(u, v, [8.8, 24.2, 15.9, 39.5], 0.6) || inR(u, v, [21, 29, 30, 42]) || (u < 4.9 && v > -12));
-    LIGHTS([-31, 27.5, 3.5, 33.5], yc, 3, 0.8);
-    CROWD([6, 0, 27, 25], y, 18, 301); CROWD([-30, 28, 3, 33], y, 5, 302);
     SUBZ('행사 안내 · 등록 데스크', '3F', '살롱 행사 접수', [10, 17.5, 14, 47.5]); SUBZ('화장실', '3F', '연회장 층', [2.5, 8, 4.9, 16]);
     SUBZ('연회장 프리펑션', '3F', '살롱 1–6 로비', [3.5, 0, 33, 60.4]);
   }
@@ -1559,61 +1533,22 @@ export function build(K) {
     const rooms = [[-20, -12, '웨딩 상담실 1'], [-12, -4, '웨딩 상담실 2'], [-4, 4, '연회 예약실'], [4, 14, '연회 사무실'], [38, 46, '신부 메이크업실'], [46, 60.4, '드레스룸']];
     for (const [v0, v1, n] of rooms) {
       FRONT('u', 4.9, v0, v1, y, yc, 'E', n, { door: v0 + 1.8, dw: 1.6, fascia: 0xe8dcc4, fg: '#6b4a32', gh: 2.9, sw: 3.6 });
-      HP(n.startsWith('연회') ? { tex: 'carpet', color: 0x8a7a6a } : { tex: 'wood', color: 0xc8a477 }, [-12, v0, 4.9, v1], y + 0.01);
+      HP(n.startsWith('연회') ? 'jwLoungeRug' : { tex: 'wood', color: 0xc8a477 }, [-12, v0, 4.9, v1], y + 0.01);
       LIGHTS([-12, v0, 4.9, v1], yc, 3.2, 0.7, 0xfff0d6);
       SUBZ(n, '4F', n.startsWith('웨딩') ? 'JW 웨딩 상담' : n.startsWith('연회') ? '연회 · 행사 문의' : '그랜드 볼룸 웨딩', [-12, v0, 4.9, v1]);
     }
     for (const v of [-12, -4, 4, 14, 38, 46]) WL(-12, v, 4.9, v, y, yc, { mat: 0xefe6da, thick: 0.15 });
-    // 웨딩 상담실: round table, sofa, album sideboard, presentation screen
-    for (const v0 of [-20, -12]) {
-      TABLE(-3, v0 + 4, y, { r: 0.75, chairs: 4, chair: 0xe8dccb, top: 0xf6f2ea });
-      FLOWERS(-3, v0 + 4, y + 0.74, 0.35);
-      SOFA(-9.5, v0 + 4, y, 2.6, 'E', 0xe6dccb);
-      B({ u: -11.6, v: v0 + 4, y, w: 0.5, d: 3.2, h: 0.9, mat: WALNUT, top: 0xefe7da });
-      for (let j = 0; j < 6; j++) B({ u: -11.55, v: v0 + 2.7 + j * 0.45, y: y + 0.9, w: 0.3, d: 0.08, h: 0.32, mat: [0xf2ede4, 0xc9a85c, 0x7a5f40][j % 3], solid: false });
-      B({ u: -11.85, v: v0 + 4, y: y + 1.4, w: 0.05, d: 2.2, h: 1.25, mat: 0x0d1014, solid: false }); B({ u: -11.8, v: v0 + 4, y: y + 1.45, w: 0.01, d: 2.1, h: 1.15, mat: { tex: 'emit', color: 0xf2e2d8 }, solid: false });
-      for (const dv of [1.6, 6.4]) B({ u: -4, v: v0 + dv - (dv < 4 ? 1.48 : -1.48), y: y + 0.9, w: 6, d: 0.04, h: 1.6, mat: 0xd9cbb4, solid: false });
-      SOFA(2.2, v0 + 1.4, y, 1.0, 'N', 0xe8dccb); SOFA(3.6, v0 + 1.4, y, 1.0, 'N', 0xe8dccb); TABLE(2.9, v0 + 2.9, y, { r: 0.4, chairs: 0, h: 0.45, top: 0x5a463a });
-      CY(1.0, v0 + 6.6, y, 0.35, 0.12, 0xd8cab2, { seg: 12 }); CY(1.0, v0 + 6.6, y + 0.12, 0.38, 1.0, 0xfbf9f4, { seg: 12, solid: false }); B({ u: 1.0, v: v0 + 6.6, y: y + 1.12, w: 0.36, d: 0.26, h: 0.45, mat: 0xfbf9f4, solid: false }); CY(1.0, v0 + 6.6, y + 1.57, 0.1, 0.18, 0xd8c0a8, { seg: 8, solid: false });
-      PLANT(4.2, v0 + 7.2, y, 0.8);
-      MAN(-1.9, v0 + 4, y, { sit: true, rotY: FACE.W, shirt: 0x1d2433 }); MAN(-4.1, v0 + 3.2, y, { sit: true, rotY: FACE.E }); MAN(-4.1, v0 + 4.8, y, { sit: true, rotY: FACE.E, shirt: 0xe8b8c0 });
-    }
-    // 연회 예약실 + 연회 사무실: desks with monitors
-    const DESK = (u, v, f = 'W') => {
-      B({ u, v, y, w: 0.8, d: 1.6, h: 0.75, mat: 0xe8e0d0, top: 0xf2ede4 });
-      const du = f === 'W' ? 0.15 : -0.15;
-      B({ u: u + du, v, y: y + 0.75, w: 0.05, d: 0.6, h: 0.4, mat: 0x1a1d22, solid: false }); B({ u: u + du - (f === 'W' ? 0.03 : -0.03), v, y: y + 0.8, w: 0.01, d: 0.55, h: 0.32, mat: { tex: 'emit', color: 0xcfe2f2 }, solid: false });
-      B({ u: u - (f === 'W' ? 0.75 : -0.75), v, y, w: 0.5, d: 0.5, h: 0.46, mat: 0x2b2b2b, solid: false });
-    };
-    DESK(-8, -2); DESK(-8, 2); SOFA(1.5, 0, y, 2.2, 'W', 0xcfc3b0); MAN(-8.75, -2, y, { sit: true, rotY: FACE.E, shirt: 0x1d2433 });
-    for (const u of [-9.5, -5.5, -1.5]) for (const v of [6.5, 11]) DESK(u, v);
-    for (let v = 5; v <= 13; v += 1.2) if (Math.abs(v-5.8)>1.4) B({ u: 4.3, v, y, w: 0.6, d: 1.0, h: 1.3, mat: 0x9a968e });
-    MAN(-10.25, 6.5, y, { sit: true, rotY: FACE.E }); MAN(-2.25, 11, y, { sit: true, rotY: FACE.E, shirt: 0xf2f2f2 });
-    // 신부 메이크업실: vanity mirrors with bulb frames + chairs
-    for (let i = 0; i < 3; i++) {
-      const v = 39.5 + i * 2.2;
-      B({ u: -11.6, v, y, w: 0.6, d: 1.8, h: 0.78, mat: 0xf2ede4 }); B({ u: -11.85, v, y: y + 1.0, w: 0.04, d: 1.4, h: 1.1, mat: { tex: 'glass', color: 0xe8f2f8 }, solid: false });
-      for (const dv of [-0.75, 0.75]) B({ u: -11.82, v: v + dv, y: y + 1.0, w: 0.06, d: 0.08, h: 1.1, mat: { tex: 'emit', color: 0xfff2d0 }, solid: false });
-      B({ u: -10.6, v, y, w: 0.6, d: 0.6, h: 0.6, mat: 0xd8c3a0, solid: false });
-    }
-    SOFA(1.5, 42, y, 2.6, 'W', 0xf6f2ea); MAN(-10.6, 41.7, y, { sit: true, rotY: FACE.W, shirt: 0xf8f8f8 });
-    // 드레스룸: gown racks, fitting podium, three-way mirror
-    for (let i = 0; i < 9; i++) { const v = 47.5 + i * 1.1; CY(-10.9, v, y, 0.42, 1.3, 0xfbf9f4, { seg: 10, solid: false }); B({ u: -10.9, v, y: y + 1.3, w: 0.4, d: 0.3, h: 0.45, mat: 0xfbf9f4, solid: false }); }
-    B({ u: -10.9, v: 52, y: y + 1.85, w: 0.06, d: 10.5, h: 0.05, mat: 0xc9a85c, solid: false });
-    CY(-4, 54, y, 1.1, 0.25, 0xe8dcc4, { seg: 16 }); CY(-4, 54, y + 0.25, 0.5, 1.2, 0xfbf9f4, { seg: 12, solid: false }); B({ u: -4, v: 54, y: y + 1.45, w: 0.4, d: 0.3, h: 0.4, mat: 0xfbf9f4, solid: false });
-    for (const [du, dv, r] of [[-1.6, 0, 0], [-1.2, -1.2, 0.6], [-1.2, 1.2, -0.6]]) B({ u: -4 + du, v: 54 + dv, y, w: 0.06, d: 1.0, h: 2.1, mat: { tex: 'glass', color: 0xe8f2f8 }, solid: false, r });
-    SOFA(1.5, 54, y, 2.6, 'W', 0xe8dccb);
-    // east hall: wedding showcase table, flower arch, brochure stand, consultants
-    for (const [u, v, f] of [[12, -10, 'S'], [12, -5, 'N'], [26, 50, 'W'], [26, 56, 'W']]) SOFA(u, v, y, 3, f, 0xd7c8b0);
-    TABLE(12, -7.5, y, { r: 0.7, chairs: 0, h: 0.45, top: 0x5a463a });
-    for (let v = -16; v <= 8; v += 6) B({ u: 31.8, v, y: y + 0.6, w: 0.3, d: 4.2, h: 2.6, mat: 0xf0e8de, solid: true });
-    SG(['JW 웨딩'], { u: 31.6, v: -4, y: y + 3.4, w: 4, h: 0.6, f: 'W', bg: '#ece4d6', fg: '#7a5f40' });
-    TABLE(20, 6, y, { r: 0.95, chairs: 10, cover: true, chair: IVORY, top: 0xf8f5ee }); FLOWERS(20, 6, y + 0.74, 0.45);
-    for (let i = 0; i < 10; i++) { const a = i / 9 * Math.PI; B({ u: 26 + Math.cos(a) * 1.6, v: 14, y: y + Math.sin(a) * 2.4, w: 0.55, d: 0.4, h: 0.55, mat: [0xf3f0ea, 0xe6b8c0, 0xd4e4c8][i % 3], solid: false }); }
-    for (const du of [-1.6, 1.6]) CY(26 + du, 14, y, 0.08, 2.4, 0xc9a85c, { seg: 6 });
-    SG(['웨딩 쇼케이스 · 테이블 세팅 샘플'], { u: 20, v: 3.2, y: y + 2.6, w: 3.2, h: 0.36, f: 'N', bg: '#2b241d', fg: '#efe2c4', twoSided: true });
-    B({ u: 10.5, v: 16, y, w: 0.5, d: 1.4, h: 1.4, mat: WALNUT }); for (let j = 0; j < 3; j++) B({ u: 10.78, v: 15.6 + j * 0.4, y: y + 1.0, w: 0.05, d: 0.3, h: 0.4, mat: 0xf2ede4, solid: false });
-    B({ u: 18, v: 22, y, w: 3.2, d: 0.9, h: 1.05, mat: WALNUT, top: 0xefe7da }); SG(['웨딩 · 연회 안내'], { u: 18, v: 21.5, y: y + 1.5, w: 2.2, h: 0.32, f: 'N', bg: '#2b241d', fg: '#e8d29a' }); MAN(18, 22.9, y, { shirt: 0x1d2433, rotY: FACE.N });
+    // Fit the dividers to the public plan, then place whole garments and
+    // seated customers in metres to preserve body and product scale.
+    const wing={P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING};
+    const depth=v=>15.0248756+.75124378*v;
+    inFit(ID,()=>{
+      for(const [i,[a,b,label]]of rooms.entries()){
+        DETAIL('4F',[-12,depth(a),4.9,depth(b)],label+' · 가구와 이용객',
+          ()=>DEC(()=>weddingStudio(baseKit,wing,i,depth(a),depth(b))));
+      }
+      DETAIL('4F',[4.9,1,33,60.4],'웨딩 전시와 라운지',()=>DEC(()=>weddingFloor(baseKit,wing)));
+    });
     fit=ID;
     RAILBOX(ESC['4F'], y, 'n');
     ESCL(27, 40.4, 27, 32.6, y, Y['5F'], 'up'); ESCL(28.6, 40.4, 28.6, 32.6, y, Y['5F'], 'down');
@@ -1622,7 +1557,6 @@ export function build(K) {
     // The grid runs in the stretched frame above; the core and the escalator well are real coordinates.
     LIGHTS([4.9, -20, 33, 60.4], yc, 4.5, 1.0, 0xfff0d6, (u, v) => { const tv = 15.0248756 + .75124378 * v; return inR(u,tv,[valetWell.left,valetWell.head,valetWell.right,60.5],.5) || inR(u, tv, [8.8, 24.2, 15.9, 39.5], 0.6) || inR(u, tv, [21, 29, 30, 42]); });
     for (const [u, v] of [[20, 6], [20, 46]]) CHAND(u, v, yc, 0.9);
-    CROWD([6, -18, 31, 28], y, 10, 401); CROWD([10.5, 42, 24, 58], y, 4, 402);
     SUBZ('웨딩 라운지', '4F', '웨딩 쇼케이스 · 상담 대기', [4.9, -20, 33, 60.4]);
     fit=ID;
   }
@@ -1643,20 +1577,11 @@ export function build(K) {
     // stage + flower backdrop + screen
     B({ u: -14, v: -53.4, y, w: 20, d: 5, h: 0.75, mat: 0x3a2f28, top: 0xefe6d8, structural: true });
     for (const du of [-4, 4]) STR(-14 + du, -49.6, -14 + du, -50.9, y, y + 0.75, 1.4, { rails: false });
-    B({ u: -14, v: -55.8, y, w: 22, d: 0.3, h: 6.5, mat: 0xf3e4e2, solid: false });
-    for (let i = 0; i < 40; i++) B({ u: -24.5 + (i % 20) * 1.1, v: -55.55, y: y + 0.9 + Math.floor(i / 20) * 2.2 + rnd() * 1.6, w: 0.7, d: 0.25, h: 0.6, mat: [0xf2f2ee, 0xe6b8c0, 0xd4e4c8, 0xf6e6c8][i & 3], solid: false });
-    SG(['JW MARRIOTT', '그랜드 볼룸'], { u: -14, v: -55.5, y: y + 5.4, w: 4.5, h: 1.1, f: 'S', bg: '#f3e4e2', fg: '#b89a62' });
-    // 21 m virgin road with flower stands
-    B({ u: -14, v: (15-56*32/46)/(32/46), y, w: 3, d: 21/(32/46), h: 0.12, mat: IVORY, solid: false, skip: ['bottom'] });
-    for (let v = -50; v <= -31; v += 3.2) for (const du of [-2.1, 2.1]) { CY(-14 + du, v, y, 0.12, 1.1, 0xd8d0c4, { seg: 6 }); B({ u: -14 + du, v, y: y + 1.1, w: 0.7, d: 0.7, h: 0.5, mat: [0xf3f0ea, 0xe6b8c0][(v | 0) & 1], solid: false }); }
-    for (let v = -48; v <= -33; v += 5) CHAND(-14, v, bc, 0.8);
-    // round tables (10 seats each)
-    for (const u of [-27.5, -23, -18.5, -9.5, -5, -0.5]) for (let v = -47; v <= -14; v += 5) TABLE(u, v, y, { r: 0.9, chairs: 10, cover: true, chair: IVORY, top: 0xf8f5ee });
-    for (const u of [-24, -4]) for (const v of [-48, -37, -26, -15]) CHAND(u, v, bc, 1.6);
-    LIGHTS(BALL, bc, 3.6, 0.5, 0xffe9c0);
-    for (const [a, b] of [[[b0 + 0.3, c0 + 0.3], [b1 - 0.3, c0 + 0.3]], [[b0 + 0.3, c1 - 0.3], [b1 - 0.3, c1 - 0.3]]]) { const p = [P(a[0], a[1]), P(b[0], b[1]), P(b[0], b[1] + (a[1] > -30 ? -0.6 : 0.6)), P(a[0], a[1] + (a[1] > -30 ? -0.6 : 0.6))]; DK.quad({ tex: 'emit', color: 0xffe2b0 }, p.map(q => [q[0], bc - 0.02, q[1]]), [0, -1, 0]); }
-    CROWD([-30, -45, 2, -12], y, 26, 501);
-    SG(['그랜드 볼룸'], { u: -14, v: -9.75, y: y + 4.3, w: 5, h: 0.8, f: 'S', bg: '#d8cab2', fg: '#7a5f40' });
+    // Preserve the seed progression used by the trees outside, independently
+    // of whether the new floral installation is streamed on this visit.
+    for(let i=0;i<40;i++)rnd();
+    inFit(ID,()=>DETAIL('5F',[-19.3,0,3,32],'그랜드 볼룸 · 예식 배치와 미디어 월',
+      ()=>DEC(()=>ballroom(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING})),bc,ballroomVisible));
     SG(['그랜드 볼룸'], { u: 3.2, v: -35, y: y + 4.0, w: 5, h: 0.6, f: 'E', bg: '#d8cab2', fg: '#7a5f40' });
     SUBZ('그랜드 볼룸', '5F', '천고 7m · 버진로드 21m · 웨딩 · 연회', BALL, bc);
     fit=ID;
@@ -1668,7 +1593,7 @@ export function build(K) {
     setFit(0,1,46,1);
     FRONT('u', -18, 0, 14, y, yc, 'E', '신부 대기실', { door: 7, dw: 2.2, fascia: 0x514238, fg: '#e7ddd0', glass: GL, sw: 1.8 });
     WL(-33.1, 0, -18, 0, y, yc, { mat: 0xdcd0bf });
-    SOFA(-28, 7, y, 3.6, 'E', 0xe4dbcf);
+    // Dressing-room furniture is placed in metres once the plan has been fitted.
     SUBZ('신부 대기실', '5F', '그랜드 볼룸 웨딩', [-33, 0, -18, 14]);
     fit=ID;
     HP({ tex: 'jwHoney', gloss: .7 }, [-18, 46, 3, 56], y + 0.012);
@@ -1786,13 +1711,8 @@ export function build(K) {
       B({ u, v: 24.9 + (i % 2) * .13, y, w: 1.23, d: .12, h: 1.95, mat: [0x39352e, 0x4c463a, 0x302f29][i % 3], solid: false });
       B({ u: u + .61, v: 24.92 + (i % 2) * .13, y, w: .025, d: .14, h: 1.95, mat: 0x1c1b18, solid: false });
     }
-    // Discreet waiting groups continue the same finish along the full pre-function hall.
-    for (const [u, v, face] of [[6.4, 22, 'E'], [30.6, 44, 'W'], [6.4, 5, 'E'], [18.2, 52, 'E']]) {
-      const inward = face === 'E' ? 1 : -1;
-      CHAIR(u, v - 1.1, y, face, 0xc3b6a0); CHAIR(u, v + 1.1, y, face, 0xc3b6a0);
-      ROUND(u + inward * .55, v, y, .42, .48, 'jwDarkMarble');
-      FLOWER(u + inward * .55, v, y + .48, .24, [0x75835b, 0xc99468, 0xdfc6ad]);
-    }
+    DETAIL('5F',[-33,.1,32.9,60.3],'신부 대기실 · 볼룸 입구와 포이어',
+      ()=>DEC(()=>bridalHall(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING})));
     B({ u: 30.7, v: 42.8, y, w: .9, d: 3.8, h: .82, mat: 'jwWalnut', top: 'jwDarkMarble' });
     for (let i = 0; i < 7; i++) {
       CY(30.7, 41.6 + i * .37, y + .84, .055, .13, { tex: 'glass', color: 0xe2ddd2 }, { seg: 8, solid: false });
@@ -1807,9 +1727,14 @@ export function build(K) {
     SG('그랜드 볼룸', { u: 30.3, v: 30.1, y: y + 1.55, w: 0.8, h: 0.32, f: 'S', bg: '#382e28', fg: '#e6dcc7' });
     DOORP(4.93, 20, y, 'E', 1.2, 0x68513c); DOORP(4.93, 24, y, 'E', 1.2, 0x68513c);
     SG('화장실', { u: 5.02, v: 22, y: y + 1.5, w: 0.45, h: 0.23, f: 'E', bg: '#382e28', fg: '#eee5d5' });
-    MAN(12, 17.7, y, { shirt: 0x26252a }); MAN(24.5, -28, y, { shirt: 0x5b4d44 });
+    MAN(12, 17.7, y, { shirt: 0x26252a }); MAN(24.5, 28, y, { shirt: 0x5b4d44, outfit:'suit',rotY:FACE.N });
     SUBZ('방명록 · 축의금 접수', '5F', '웨딩 리셉션', [16.2, 24.6, 30.2, 28.2]);
-    SUBZ('웨딩 무대', '5F', '그랜드 볼룸 · 플라워 월', [-24, 0, -4, 5]); SUBZ('버진로드 21m', '5F', '그랜드 볼룸', [-15.5, 5, -12.5, 26]);
+    // The old names used the original pre-fit centre line (-14), well
+    // west of the true stage. Follow the fitted axis at -8.15.
+    ZN('웨딩 무대','5F','그랜드 볼룸 · 미디어 월',[-14.71,.07,-1.59,3.67],y,bc,3);
+    ZN('버진로드 21m','5F','그랜드 볼룸',[-9.281,4.5,-7.019,25.5],y,bc,3);
+    SUBZ('그랜드 볼룸 남문', '5F', '볼룸 1–3 · 신부 대기실', [-19.28,32.04,3,45.998]);
+    SUBZ('그랜드 볼룸 포이어', '5F', '신부 대기실 연결', [-18,46,3,56]);
     SUBZ('그랜드 볼룸 포이어', '5F', '푸른 추상 카펫 · 브론즈 격자 천장 · 리셉션', [3, 0, 33, 60.4]);
     // The removed speculative bridal flower wall consumed 24 random values.
     // Preserve the existing rooftop tree heights and basement vehicle layout downstream.
@@ -1841,41 +1766,33 @@ export function build(K) {
     // 연회 창고 (NW): stacked banquet chairs, round table tops on dollies, carts
     WL(4.9, -30, 18, -30, y, yc, { mat: WH, thick: 0.15 });
     room(4.9, -60.4, 18, -30, '연회 창고', '연회 의자 · 원탁 · 무대 자재', 'E', 20);
-    for (let u = 6.5; u <= 16; u += 1.6) for (let v = -54; v <= -44; v += 2.5) for (let k = 0; k < 6; k++) B({ u, v, y: y + k * 0.22, w: 0.5, d: 0.5, h: 0.2, mat: k % 2 ? IVORY : 0xc9a85c, solid: k === 0 });
-    for (let i = 0; i < 5; i++) { B({ u: 7 + i * 2.1, v: -37, y, w: 1.4, d: 0.6, h: 0.12, mat: 0x5a5a5a }); for (let k = 0; k < 4; k++) B({ u: 7 + i * 2.1, v: -37.2 + k * 0.12, y: y + 0.12, w: 1.8, d: 0.06, h: 1.8, mat: 0xa88a62, solid: false }); }
-    B({ u: 12, v: -33, y, w: 6, d: 1.2, h: 0.75, mat: 0x6b4a32 }); B({ u: 12, v: -33, y: y + 0.75, w: 5.8, d: 1.0, h: 0.06, mat: 0xd8d0c4, solid: false });
     // 린넨실 (NE): shelving with folded linen + linen carts
     WL(21, -30, 33.1, -30, y, yc, { mat: WH, thick: 0.15 });
     room(21, -60.4, 33.1, -30, '린넨실', '테이블 린넨 · 객실 리넨', 'W', 20);
-    for (const u of [24, 28, 32.3]) { B({ u, v: -43, y, w: 0.6, d: 22, h: 2.4, mat: 0x9a968e, skip: ['bottom'] }); for (let k = 0; k < 4; k++) for (let v = -53; v <= -33; v += 1.25) B({ u: u - 0.31, v, y: y + 0.3 + k * 0.55, w: 0.04, d: 1.0, h: 0.3, mat: [0xfbfaf6, 0xf2ede4, 0xe8c8c8, 0xdce4ec][(k + Math.round(v)) & 3], solid: false }); }
-    for (const v of [-50, -45, -40]) { B({ u: 22.3, v, y: y + 0.15, w: 0.9, d: 1.4, h: 0.85, mat: 0x5a6a7a, solid: false }); B({ u: 22.3, v, y: y + 1.0, w: 0.8, d: 1.3, h: 0.25, mat: 0xfbfaf6, solid: false }); }
     // 연회 조정실 (W, office) + 직원 탈의실 (E)
     WL(4.9, -4, 8.85, -4, y, yc, { mat: WH, thick: 0.15 }); WL(15.85, -4, 18, -4, y, yc, { mat: WH, thick: 0.15 }); WL(4.9, -24, 18, -24, y, yc, { mat: WH, thick: 0.15 }); WL(21, -24, 33.1, -24, y, yc, { mat: WH, thick: 0.15 });
     room(4.9, -24, 18, -4, '연회 조정실', '연회 운영 · 행사 조정', 'E', 10);
-    for (const u of [7.5, 11, 14.5]) for (const v of [-20, -15, -10]) { if (v === -10 && u > 8.85) continue; /* inside the stair core */ B({ u, v, y, w: 1.4, d: 0.75, h: 0.74, mat: 0xe8e0d0 }); B({ u, v: v - 0.25, y: y + 0.74, w: 0.6, d: 0.05, h: 0.38, mat: 0x1a1d22, solid: false }); B({ u, v: v + 0.65, y, w: 0.5, d: 0.5, h: 0.46, mat: 0x2b2b2b, solid: false }); }
     B({ u: 5.1, v: -14, y: y + 0.9, w: 0.06, d: 4, h: 1.6, mat: 0xf6f6f2, solid: false }); SG(['오늘의 연회 · 그랜드 볼룸 13:00', '살롱 1 10:00 · 살롱 4 12:00'], { u: 5.2, v: -14, y: y + 1.7, w: 3.6, h: 0.9, f: 'E', bg: '#f6f6f2', fg: '#333' });
-    MAN(7.5, -19.35, y, { sit: true, rotY: FACE.N, shirt: 0x1d2433 }); MAN(14.5, -14.35, y, { sit: true, rotY: FACE.N, shirt: 0xf2f2f2 });
     WL(21, -4, 33.1, -4, y, yc, { mat: WH, thick: 0.15 });
     room(21, -24, 33.1, -4, '직원 탈의실', '사물함 · 샤워실', 'W', 4);
-    for (const v of [-21, -15, -9]) { B({ u: 27, v, y, w: 10, d: 0.6, h: 1.95, mat: 0x7d8a96 }); for (let u = 22.6; u < 32; u += 0.55) B({ u, v: v - 0.31, y: y + 0.1, w: 0.02, d: 0.02, h: 1.75, mat: 0x4a5560, solid: false }); B({ u: 27, v: v + 1.4, y, w: 8, d: 0.4, h: 0.45, mat: 0xb98f63 }); }
     // 세탁물 집하장 (E middle)
     room(21, -4, 33.1, 20, '세탁물 집하장', '객실 · 연회 세탁물', 'W', 12);
-    for (let i = 0; i < 8; i++) { const u = 23 + (i % 4) * 2.4, v = 0 + Math.floor(i / 4) * 6; B({ u, v, y: y + 0.15, w: 1.0, d: 1.6, h: 0.9, mat: 0xd0d4d8, solid: false }); B({ u, v, y: y + 1.05, w: 0.9, d: 1.5, h: 0.2, mat: [0xfbfaf6, 0xe8e2d8][i & 1], solid: false }); }
-    for (let i = 0; i < 4; i++) { const v = 8 + i * 2.6; B({ u: 32, v, y, w: 1.6, d: 1.4, h: 1.5, mat: 0xc8ccd0 }); CY(31.18, v, y + 0.6, 0.35, 0.05, 0x2b2b2b, { seg: 12, solid: false }); }
     // 직원 식당 (SW)
     WL(4.9, 40, 20, 40, y, yc, { mat: WH, thick: 0.15, openings: [{ at: 9, w: 2.4, y0: y, y1: y + 2.6 }] });
     WL(20, 40, 20, 60.4, y, yc, { mat: WH, thick: 0.15 });
     SG(['직원 식당'], { u: 13.9, v: 39.9, y: y + 2.9, w: 2.2, h: 0.4, f: 'N', bg: '#333', fg: '#fff' });
     HP({ tex: 'tile', color: 0xe6e2da }, [4.9, 40, 20, 60.4], y + 0.012);
-    B({ u: 6, v: 50, y, w: 1.0, d: 14, h: 0.95, mat: 0xb8bcc0, top: 0xd8dcdf }); B({ u: 5.6, v: 50, y: y + 0.95, w: 0.5, d: 13, h: 0.45, mat: GL, solid: false });
-    for (let j = 0; j < 8; j++) B({ u: 6.1, v: 44 + j * 1.6, y: y + 0.95, w: 0.6, d: 0.9, h: 0.08, mat: [0xd9a46a, 0x9fc06a, 0xe8d6b8, 0xc8553a][j & 3], solid: false });
-    for (let u = 9.5; u <= 18; u += 3) for (let v = 43; v <= 58; v += 3.2) TABLE(u, v, y, { square: true, r: 0.55, chairs: 4, chair: 0x8a8a8a, top: 0xf2f2f2 });
-    CROWD([8, 42, 19, 59], y, 12, 601); MAN(5.3, 47, y, { shirt: 0xf2f2f2, rotY: FACE.E });
     SUBZ('직원 식당', '6F', '직원 전용 · 조식 · 중식 · 석식', [4.9, 40, 20, 60.4]);
     SG(['STAFF ONLY · 직원 전용'], { u: 6.6, v: 22.0, y: y + 2.6, w: 3.0, h: 0.4, f: 'S', bg: '#333', fg: '#fff' });
     LIGHTS([3, -60.4, 33, 60.4], yc, 4, 0.7, 0xf2f6ff, (u, v) => inR(u, 30.2 + .5 * v, [8.8, 24.2, 15.9, 39.5], 0.6) || inR(u, v, [20, 20, 33, 60.4]) || u < 4.9);
-    MAN(19.5, -27, y, { shirt: 0x1d2433 }); MAN(19.5, 10, y, { shirt: 0xf2f2f2 }); MAN(26, -27, y, { shirt: 0x2b3a55 });
-    SUBZ('직원 복도', '6F', '연회 지원 동선', [18, -30, 21, 40], NEXT['6F']);
+    SUBZ('직원 복도', '6F', '연회 지원 동선', [18, -60.4, 21, 40], NEXT['6F']);
+    // The 6F shell uses a 1:2 depth fit. Transfer only structure through
+    // that transform, then fit the mobile carts and workers at human scale.
+    inFit(ID,()=>{
+      WL(4.9,.24,4.9,28.18,y,yc,{mat:WH,thick:.15});
+      WL(4.9,.24,32.91,.24,y,yc,{mat:WH,thick:.15});
+      DEC(()=>backstage(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING}));
+    });
     fit=ID;
   }
 
@@ -1895,13 +1812,6 @@ export function build(K) {
     B({u:14.54,v:14.25,y,w:.86,d:10.14,h:1.03,mat:WALNUT,skip:invisibleBar});
     for(const x of moboChairs)B({u:11.01,v:14.25-x,y,w:.48,d:.48,h:.766,mat:WALNUT,skip:invisibleBar});
     for(const u of [8.22,10.53,12.84])B({u,v:20.70,y,w:2.26,d:.47,h:2.57,mat:WALNUT,skip:invisibleBar});
-    for (const v of [9,14,19]){
-      SOFA(-6.6,v,y,3.2,'E',0x635347);
-      TABLE(-4.6,v,y,{r:.45,chairs:0,h:.50,top:0x947f69});
-    }
-    SG(['MOBO BAR'], { u: 4, v: 21.75, y: y + 3.6, w: 4.5, h: 0.7, f: 'N', bg: '#6b4a32', fg: '#e0b870', sub: '모보 바' });
-    LIGHTS([-7.85, 6.1, 15.85, 22], yc, 3.2, 0.3, 0xffc880);
-    CROWD([-3.8, 8, 8.2, 20], y, 6, 701);
     SUBZ('모보 바', '7F', '바 · 칵테일 · 야외 테라스', [-8, 6, 16, 22]);
     // foyer and wine cellar
     HP({ tex: 'darkstone', color: 0x7c7064 }, [-7.85, 22, 8.85, 40], y + 0.01);
@@ -1915,9 +1825,9 @@ export function build(K) {
     }
     B({u:-4.43,v:32.76,y,w:1.14,d:.61,h:.88,mat:0xb99d73,skip:unseen});
     for(const v of [26.25,35.51])B({u:-4.43,v,y,w:1.16,d:.44,h:.74,mat:0xb98e65,skip:unseen});
-    SG(['WINE CELLAR'], { u: -0.9, v: 31, y: y + 3.0, w: 2.6, h: 0.4, f: 'E', bg: '#1f1a16', fg: '#e0b870', sub: '더 마고 그릴 · 와인 셀러' });
     SUBZ('와인 셀러', '7F', '더 마고 그릴', [-8, 24, -1, 38]);
-    B({ u: 4.5, v: 31, y, w: 0.8, d: 1.4, h: 1.15, mat: WALNUT }); MAN(5.3, 31, y, { shirt: 0x1d2433, rotY: FACE.W });
+    B({u:4.5,v:31,y,w:.8,d:1.4,h:1.15,mat:WALNUT});
+    MAN(5.37,31,y+.013,{shirt:0x232630,outfit:'suit',rotY:FACE.W});
     SG(['← THE MARGAUX GRILL', 'MOBO BAR →'], { u: 8.75, v: 31, y: y + 2.4, w: 2.4, h: 0.9, f: 'W', bg: '#1f1a16', fg: '#e0b870' });
     // The Margaux Grill (south)
     HP({ tex: 'tile', color: 0xcbb9a7 }, [-7.85, 40, 15.85, 57.9], y + 0.01);
@@ -1926,7 +1836,6 @@ export function build(K) {
     // Keep the existing collision volume. Its old solid front hid the entire fire.
     B({u:14.6,v:49,y:y+.95,w:1.6,d:3,h:.7,mat:0x2a2a2a,skip:['top','bottom','n','s','e','w']});
     registerMargauxHearth(baseKit,{P,rect:RECT,angle:R,y});
-    for (const v of [43.5, 47, 51, 54.5]) MAN(13.6, v, y, { shirt: 0xf2f2f2, rotY: FACE.W });
     // The architect's 7F photographs show cream banquettes enclosed by oak
     // returns and individual bronze lanterns. Keep the eastern kitchen aisle clear.
     const tableDepths=[43.5,47.5,51.5,55.5];
@@ -1934,7 +1843,6 @@ export function build(K) {
       fixture('booth',-6.5,v,y,-Math.PI/2);
       B({u:-6.5,v,y,w:.85,d:2.38,h:.50,solid:true,skip:['top','bottom','n','s','e','w']});
       TABLE(-5.5,v,y,{square:true,r:.5,chairs:0,top:0xcab49a});
-      CHAIR(-4.64,v,y,'W',0x615244);
     }
     const diningRows=[-1.5,2.5,6.5].map(u=>{
       const row=[];
@@ -1952,9 +1860,10 @@ export function build(K) {
     // Herb beds sit inside the existing lawn edge along the public garden path.
     for (const v of [13, 15, 17]) fixture('herbs', -13.5, v, y + .03, Math.PI / 2);
 
-    SG(['THE MARGAUX GRILL'], { u: 3.5, v: 40.3, y: y + 3.6, w: 6.5, h: 0.65, f: 'S', bg: '#6b4a32', fg: '#e0b870', sub: '더 마고 그릴' });
     registerGardenWindow(baseKit,{P,rect:RECT,angle:R,y});
-    CROWD([-7, 41, 9, 57], y, 16, 702);
+    const kit={P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING};
+    DETAIL('7F',TW,'모보 바 · 와인 셀러 · 더 마고 그릴',
+      ()=>DEC(()=>pavilionInteriors(baseKit,kit,moboChairs)));
     SUBZ('더 마고 그릴', '7F', '우드 파이어 그릴 · 스테이크', [-8, 40, 16, 58]);
     // ---- outdoor: JW 가든 on the podium roof ----
     // The physical roof and parapet end at v=0. Fit the garden to the
@@ -1966,9 +1875,8 @@ export function build(K) {
       HP(mat,rect,height);
     };
     roofSurface('모보 바 테라스',{ tex: 'wood', color: 0x9a7452 }, [-8, .45, 16, 5.9], gy);
-    for (const [u, v] of [[-5, 2.8], [0, 2.5], [9, 2.5], [14, 2.8]]) { TABLE(u, v, y, { r: 0.5, chairs: 4, top: 0xeeeeee, chair: 0x2b2b2b }); CY(u, v, y + 0.74, 0.04, 1.6, 0xdddddd, { seg: 4, solid: false, caps: false }); CY(u, v, y + 2.3, 1.4, 0.06, 0xf2ede4, { seg: 10, solid: false }); }
     const lawns = [[-31, 8, -24, 56], [-17, 8, -12, 56], [19, 8, 31, 56]];
-    for (const r of lawns) { roofSurface('정원 잔디',{ tex: 'grass', color: 0x8db86a }, r, gy); const [a, b, c, d] = r; for (const [p, q, s, t] of [[a, b, c, b], [a, d, c, d], [a, b, a, d], [c, b, c, d]]) { const horiz = q === t; B({ u: (p + s) / 2, v: (q + t) / 2, y, w: horiz ? Math.abs(s - p) : 0.5, d: horiz ? 0.5 : Math.abs(t - q), h: 0.55, mat: 0x4e7a3c, top: 0x5a8a44 }); } }
+    for (const r of lawns) { roofSurface('정원 잔디',{ tex: 'grass', color: 0x8db86a }, r, gy); const [a, b, c, d] = r; for (const [p, q, s, t] of [[a, b, c, b], [a, d, c, d], [a, b, a, d], [c, b, c, d]]) { const horiz = q === t; B({ u: (p + s) / 2, v: (q + t) / 2, y, w: horiz ? Math.abs(s - p) : 0.5, d: horiz ? 0.5 : Math.abs(t - q), h: 0.55, mat: 0x776f62, top: 0x666051 }); } }
     roofSurface('정원 산책로',{ tex: 'darkstone', color: 0xc9bfae }, [-23.6, 5.5, -17.4, 57], gy + 0.005);
     // Night: the garden has no roof, so only registered lamps light it. Slim post lamps stand in the
     // lawn kerbs beside the promenade and the perimeter paving (positions are inferred, not surveyed).
@@ -1983,19 +1891,16 @@ export function build(K) {
     // 0.55 m, like the lawn kerbs: taller than a footstep, so nobody walks across the water.
     B({ u: -20.5, v: 31, y, w: 3.1, d: 17, h: 0.55, mat: STONE, top: STONE, solid: true, skip: [] });
     roofSurface('리플렉팅 풀','water', [-21.85, 23, -19.15, 39], y + 0.57);
-    for (let i = 0; i < 6; i++) CY(-21.3 + (i % 3) * .8, 27 + Math.floor(i / 3) * 8, y + 0.5, 0.08, 0.9, { tex: 'emit', color: 0xdff2ff }, { seg: 6, solid: false });
     const trees = [];
     for (let v = 12; v <= 52; v += 8) {
       trees.push([-27.5,v,'zelkova'],[-14.5,v,'cherry'],[25,v,'zelkova']);
     }
     for (const [u, v, kind] of trees) TREE(u, v, y + 0.55, { h: 4.5 + rnd() * 2, kind });
-    for (const [u, v, f] of [[-23.3, 46, 'E'], [-17.7, 46, 'W'], [-23.3, 18, 'E'], [-17.7, 18, 'W'], [-9.3, 30, 'W'], [17.4, 30, 'E']]) { B({ u, v, y, w: f === 'E' || f === 'W' ? 0.6 : 2, d: f === 'E' || f === 'W' ? 2 : 0.6, h: 0.45, mat: { tex: 'wood', color: 0x9a7452 } }); }
-    // pergola over the terrace edge
+    // Vertical supports keep their original collision profiles under the planted pergola.
     for (let u = -7; u <= 15; u += 5.5) for (const v of [.65, 5.5]) if (!(v > 0 && Math.abs(u - 4) < 2)) CY(u, v, y, 0.12, 3, 0x3b302a, { seg: 6 });
-    for (let u = -7.5; u <= 15.5; u += 0.9) B({ u, v: 3.1, y: y + 3, w: 0.12, d: 5.3, h: 0.18, mat: 0x3b302a, solid: false });
     B({ u: -20.5, v: 56.8, y, w: 4.4, d: 0.6, h: 1.2, mat: { tex: 'jwStone' } }); SG(['JW 가든'], { u: -20.5, v: 56.45, y: y + 0.8, w: 3.4, h: 0.5, f: 'N', bg: '#d9ccb6', fg: '#5a4630' });
-    SG(['JW GARDEN'], { u: -20.5, v: 7, y: y + 2.4, w: 3.2, h: 0.45, f: 'N', bg: '#2b241d', fg: '#efe2c4', twoSided: true });
-    CROWD([-23.5, 9, -17.5, 22], y, 10, 703); CROWD([-7, 1, 15, 5], y, 8, 704);
+    DETAIL('7F',[-32.5,.1,32.5,60.4],'JW 가든 · 정원 산책로와 테라스',
+      ()=>DEC(()=>pavilionGarden(baseKit,kit,lawns)));
     SUBZ('리플렉팅 풀', '7F', 'JW 가든 수경 시설', [-22.05, 22.5, -18.95, 39.5]); SUBZ('모보 바 테라스', '7F', '파라솔 좌석 · 퍼골라', [-8, .45, 16, 5.9]); SUBZ('정원 산책로', '7F', 'JW 가든', [-23.6, 5.5, -17.4, 57]);
     // Guests view the grill across the serving counter. Keep the existing
     // floor area and include its spectator bay rather than dropping them behind the counter.
@@ -2005,6 +1910,7 @@ export function build(K) {
     K.zone({name:'그릴 오픈 키친',floor:'7F',sub:meta.name+' · 더 마고 그릴 · 우드 파이어',
       poly:hearthFront.map(([u,v])=>P(u,v)),y0:y,y1:NEXT['7F'],priority:1,
       mapArrival:{x:guestX,z:guestZ,yaw:yawTo(14.6-9.22,49-47.1)}});
+    SUBZ('JW 가든', '7F', '동편 식재와 테라스 연결', [16.072,.25,33,60.3]);
     SUBZ('JW 가든', '7F', '루프탑 정원 · 모보 바 테라스', [-33, .25, -8.1, 60.3]);
   }
 
@@ -2181,6 +2087,28 @@ export function build(K) {
           DK.quad(piping, [at(b, .337, base), at(b - .014, .337, base), at(a, .337, base + .14), at(a + .014, .337, base + .14)], n.map(v => -v));
         }
       }
+      // Rounded leather returns meet the shell and the inner upholstery.
+      // Bare semicircular ends made the near arm see-through from the side.
+      for (const sign of [-1, 1]) {
+        const angle = sign < 0 ? 5 * Math.PI / 6 : 13 * Math.PI / 6;
+        const shellPoint = (a, h, r=.04) => {
+          const radius = .38 + Math.cos(a) * r, tangent = Math.sin(a) * r * sign;
+          return at(angle + Math.atan2(tangent, radius), Math.hypot(radius, tangent), h);
+        };
+        const edge = [];
+        for (let i = 0; i <= 7; i++) {
+          const b=i*Math.PI/7,a=b-Math.PI/7;
+          const [x,,z]=shellPoint(b,.72);
+          edge.push([x,z]);
+          if (i===0) continue;
+          const heading=angle-ang+sign*(a+b)/2;
+          const du=Math.cos(heading),dv=Math.sin(heading);
+          const n=[du*EV[0]+dv*SV[0],0,du*EV[1]+dv*SV[1]];
+          DK.quad(shell,[shellPoint(a,.391),shellPoint(b,.391),shellPoint(b,.72),shellPoint(a,.72)],n);
+          DK.quad(piping,[shellPoint(a,.697,.041),shellPoint(b,.697,.041),shellPoint(b,.706,.041),shellPoint(a,.706,.041)],n);
+        }
+        DK.hpoly(seat,edge,y+.72,true);
+      }
     };
     for (const [u, v] of [[-3.8, 20], [.4, 25.7], [.3, 28.6], [.5, 45.7], [1.6, 14.8]]) {
       ROUND(u, v, y, .62, .62, { tex: 'marble', color: 0xe8dcc8, gloss: .5 });
@@ -2208,21 +2136,19 @@ export function build(K) {
     }
     B({ u: 4.0, v: 22.9, y, w: .65, d: 1.5, h: .82, mat: 'jwWalnut', top: { tex: 'jwDarkMarble', gloss: .7 } });
     for (let i = 0; i < 4; i++) goblet(3.95, 22.43 + i * .3, y + .83, .85);
-    MAN(-4.9, 20, y, { sit: true, rotY: FACE.E, shirt: 0x65554b });
-    MAN(1.5, 45.7, y, { sit: true, rotY: FACE.W, shirt: 0x90837a });
+    MAN(-4.9, 20, y, { sit: true, h: 1.671, rotY: FACE.E, shirt: 0x65554b });
+    MAN(1.5, 45.7, y, { sit: true, h: 1.723, rotY: FACE.W, shirt: 0x90837a });
     LIGHTS([-7.4, 7, 4.6, 47], yc - .04, 2.6, .07, 0xf3d4a4);
     // Photos 07/08 confirm reception on 8F, beside The Lounge; exact desk positions remain approximate.
-    for (const u of [7.6, 10.6, 13.6]) B({ u, v: 48.2, y, w: 2.5, d: .9, h: 1.08, mat: 'jwWalnut', top: 'jwHoney' });
-    SG('체크인 · 체크아웃', { u: 10.6, v: 47.72, y: y + .78, w: 1.1, h: .16, f: 'N', bg: null, fg: '#e4d3b2', bold: false });
+    DEC(()=>checkIn(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING}));
     WL(6, 53.5, 15.85, 53.5, y, yc, { mat: 'jwWalnut' });
     BOH([6, 53.6, 15.85, 57.9], y, 5.2);
-    SG('JW MARRIOTT', { u: 10.9, v: 53.35, y: y + 2.5, w: 2.5, h: .36, f: 'N', bg: null, fg: '#c5aa7b' });
-    MAN(10.6, 49.6, y, { shirt: 0x292623 });
     STR(4.1, 56.2, 4.1, 48.8, y, Y['9F'], 1.8);
     COVE([5.2, 6.2, 15.8, 24.1], yc);
     COVE([2.5, 39.6, 8.7, 48.5], yc);
     COVE([5.2, 24.2, 8.7, 39.5], y + 3.5);
     HP(0xe4dccd, [6, 48.5, 15.8, 53.5], yc, false);
+    SUBZ('라운지 서가', '8F', '더 라운지 · 휴식 공간', [5.2,6.2,15.8,24.15]);
     SUBZ('프런트 데스크', '8F', '체크인 · 체크아웃', [5.2, 44, 16, 53.5]);
     // The old map centre lay under the open lid. Aim across the keys from
     // the front corner of the same listening area, beside the bench.
@@ -2301,13 +2227,13 @@ export function build(K) {
         }
         SG('이그제큐티브 라운지', { u: 7.5, v: 24.32, y: y + 1.5, w: 0.9, h: 0.28, f: 'S', bg: '#46382e', fg: '#dfd3bd' });
         // Photo 16: a blue-shirted guest working at the nearer window table.
-        MAN(-.87, 10.7, y, { sit: true, rotY: FACE.E, shirt: 0x59758e, pants: 0x403c35 });
+        MAN(-.87, 10.7, y, { sit: true, h: 1.642, rotY: FACE.E, shirt: 0x59758e, pants: 0x403c35 });
         B({ u: .13, v: 10.7, y: y + .775, w: .28, d: .34, h: .018, mat: { color: 0x424642, gloss: .3 }, solid: false });
         B({ u: .25, v: 10.7, y: y + .793, w: .025, d: .34, h: .24, mat: 0x303532, solid: false });
         B({ u: .232, v: 10.7, y: y + .82, w: .006, d: .29, h: .185, mat: 0x6d817e, solid: false });
-        MAN(-5.92, 14.8, y, { sit: true, rotY: FACE.E, shirt: 0x59718b });
-        MAN(-.87, 20.6, y, { sit: true, rotY: FACE.E, shirt: 0x463c35 });
-        MAN(14.52, 10.4, y, { sit: true, rotY: FACE.W, shirt: 0xc6b9a5 });
+        MAN(-5.92, 14.8, y, { sit: true, h: 1.684, rotY: FACE.E, shirt: 0x59718b });
+        MAN(-.87, 20.6, y, { sit: true, h: 1.756, rotY: FACE.E, shirt: 0x463c35 });
+        MAN(14.52, 10.4, y, { sit: true, h: 1.637, rotY: FACE.W, shirt: 0xc6b9a5 });
         SUBZ('이그제큐티브 라운지', '9F', '창가 좌석 · 조식 · 해피아워', [-8, 6, 16, 24.2]);
         SUBZ('라운지 계단 홀', '9F', '8F 로비 연결 계단', [-7.85, 48, 5.2, 57.9]);
         // The directory confirms a business centre; these desks and the south waiting area are inferred.
@@ -2316,35 +2242,24 @@ export function build(K) {
         SG('비즈니스 센터', { u: 5.07, v: 42.5, y: y + 1.5, w: 0.7, h: 0.25, f: 'W', bg: '#49392e', fg: '#e5dcca' });
         HP({ tex: 'jwChevron', gloss: .3 }, [5.3, 39.7, 15.8, 57.8], y + 0.012);
         COVE([5.3, 39.7, 15.8, 57.8], y + 3.45);
-        for (const v of [42, 46.2, 50.4]) {
-          B({ u: 14.7, v, y, w: 1.7, d: .8, h: .74, mat: 'jwWalnut', top: 'jwHoney' });
-          B({ u: 14.93, v, y: y + .86, w: .055, d: .5, h: .36, mat: 0x333631, solid: false });
-          B({ u: 14.89, v, y: y + .9, w: .012, d: .43, h: .28, mat: 0x65716d, solid: false });
-          B({ u: 14.48, v, y: y + .75, w: .22, d: .44, h: .022, mat: 0x474944, solid: false });
-          CHAIR(13.45, v, y, 'E', 0xb3a38d);
-        }
-        B({ u: 10.2, v: 55.3, y: y + .7, w: 4.1, d: 1.25, h: .07, mat: 'jwWalnut' });
-        for (const u of [8.65, 11.75]) B({ u, v: 55.3, y, w: .1, d: .8, h: .7, mat: 0x3b3028, solid: false });
-        for (const u of [9, 11.3]) for (const v of [54.1, 56.5]) CHAIR(u, v, y, v < 55 ? 'S' : 'N', 0xc5b79f);
-        SOFA(-6.4, 44.7, y, 4, 'E', 0x877363);
-        SOFA(-6.4, 53.9, y, 4, 'E', 0x877363);
-        ROUND(-3.8, 44.7, y, .65, .45, 'jwHoney'); ROUND(-3.8, 53.9, y, .65, .45, 'jwHoney');
-        for (const v of [44.7, 53.9]) {
-          FLOWER(-3.8, v, y + .46, .24, [0x5f774c, 0xe0c4a2, 0x986f50]);
-          CHAIR(-2.6, v, y, 'W', 0xc5b79f);
-        }
+        DEC(()=>executive(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING},executiveTables));
+        SUBZ('라운지 데스크', '9F', '이그제큐티브 라운지 안내', [-7.81,24.41,3.11,39.47]);
         COVE([-7.8, 39.7, 2.75, 57.8], y + 3.45, 0xf1eee5);
         SUBZ('비즈니스 센터', '9F', '비즈니스 서비스', [5.2, 39.6, 15.85, 57.9]);
         });
         continue;
       }
-      // 08 labels both floors as offices. Unphotographed offices stay undecorated.
+      // The guide labels both floors as offices. No named tenants or
+      // internal partitions are asserted for these inferred work areas.
       for (const [v0, v1] of [[6.2, 24], [39.7, 57.8]]) {
         WL(5.2, v0, 5.2, v1, y, yc, { mat: 0xccc0ac, thick: .15, openings: [{ at: 2, w: 1.4, y0: y, y1: y + 2.3 }] });
         SG('사무실', { u: 5.08, v: v0 + 3.2, y: y + 1.5, w: .42, h: .17, f: 'W', bg: '#514536', fg: '#ece4d6' });
         HP(0xe7dfd1, [5.3, v0, 15.8, v1], yc - .04, false);
       }
       COVE([-7.8, 6.2, 5, 57.8], yc - .05);
+      DETAIL(k,TW,'호텔 사무실 · 창가 업무석과 회의 공간',
+        ()=>DEC(()=>offices(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING},k==='11F')));
+      SPAWN('호텔 사무실 · '+k,3.612,31.976,y,0,k==='10F'?-1:1,{arrivalFloor:k});
       SUBZ('사무실', k, '호텔 사무실', TW);
     }
   }
@@ -2364,104 +2279,52 @@ export function build(K) {
       WL(3, 6.15, 3, 57.85, y, yc, { mat: 0xdccbb0, thick: 0.15, openings: show ? [{ at: dW(showRoom[0], showRoom[1], false) - 6.15, w: 1.0, y0: y, y1: y + 2.25 }] : [] });
       WL(5.2, 6.15, 5.2, 24.2, y, yc, { mat: 0xdccbb0, thick: 0.15 }); WL(5.2, 39.5, 5.2, 57.85, y, yc, { mat: 0xdccbb0, thick: 0.15, openings: show ? [{ at: 44.7 - 39.5, w: 1.0, y0: y, y1: y + 2.25 }] : [] });
       WL(5.2, 24.2, 8.85, 24.2, y, yc, { mat: 0xdccbb0, thick: 0.15 }); if (!show) WL(5.2, 39.5, 8.85, 39.5, y, yc, { mat: 0xdccbb0, thick: 0.15 });   // lift hall ends: close off the east rooms
-      for (const [a, b, no, suite] of west) {
-        const v = dW(a, b, suite), num = `${n}${String(no).padStart(2, '0')}`;
-        if (!(show && no === 6)) DOORP(3.09, v, y, 'E', suite ? 1.2 : 0.95, 0x5a3e2a, 2.3);
-        SG([num], { u: 3.1, v: v + (suite ? -1.0 : -0.85), y: y + 1.55, w: 0.36, h: 0.17, f: 'E', bg: '#3a2c20', fg: '#e8d29a', pxPerM: 360 });
-        if (!(show && no === 6)) SUBZS(`${num}호`, n + 'F', suite ? '스위트' : '디럭스', [-7.85, a, 3, b], y + 3.3);
+      // Leave all unverified private rooms closed. Their marked doors
+      // still correspond to each original room number and zone.
+      for(const [a,b,no,suite]of west.concat(east)){
+        if(show&&(no===6||no===14))continue;
+        const num=String(n)+String(no).padStart(2,'0');
+        SUBZS(num+'호',n+'F',suite?'스위트':'디럭스',no<=11?[-7.85,a,3,b]:[5.2,a,15.85,b],yc);
       }
-      for (const [a, b, no, suite] of east) {
-        const v = dW(a, b, suite), num = `${n}${String(no).padStart(2, '0')}`;
-        if (!(show && no === 14)) DOORP(5.11, v, y, 'W', suite ? 1.2 : 0.95, 0x5a3e2a, 2.3);
-        SG([num], { u: 5.1, v: v + (suite ? -1.0 : -0.85), y: y + 1.55, w: 0.36, h: 0.17, f: 'W', bg: '#3a2c20', fg: '#e8d29a', pxPerM: 360 });
-        if (!(show && no === 14)) SUBZS(`${num}호`, n + 'F', suite ? '스위트' : '디럭스', [5.2, a, 15.85, b], y + 3.3);
-      }
-      for (let v = 8; v < 57; v += 4) { const p = [P(3.6, v - 0.35), P(4.6, v - 0.35), P(4.6, v + 0.35), P(3.6, v + 0.35)]; K.quad({ tex: 'emit', color: 0xfff0d0 }, p.map(q => [q[0], yc - 0.02, q[1]]), [0, -1, 0]); }
-      SUBZS('객실 복도', n + 'F', `${n}01–${n}19호`, [3, 6.15, 5.2, 57.85], y + 3.3);
-      LIGHTS([5.2, 24.2, 8.8, 39.5], yc, 3.5, 0.6);
-      SG([`${n}F`], { u: 3.1, v: 32, y: y + 1.9, w: 1.4, h: 0.8, f: 'E', bg: '#d8cab2', fg: '#7a5f40' });
-      SG([`${n}01 – ${n}11  /  ${n}12 – ${n}19`], { u: 3.1, v: 32, y: y + 1.2, w: 2.4, h: 0.3, f: 'E', bg: '#dccbb0', fg: '#5a4630' });
-      B({ u: 3.25, v: 32, y, w: 0.4, d: 1.6, h: 0.85, mat: WALNUT, top: 0xe8e0d0 });
-      if (n % 3 === 0) { B({ u: 4.1, v: 12 + (n % 5) * 7, y, w: 0.8, d: 1.4, h: 1.1, mat: 0xd8d2c6, solid: false }); MAN(4.4, 14 + (n % 5) * 7, y, { shirt: 0x2b3a55 }); }
+      SUBZS('객실 복도',n+'F',n+'01–'+n+'19호',[3,6.15,5.2,57.85],yc);
+      // Structure and all room addresses exist from build time, but keep
+      // lamps, artwork, door levers and signs in their own floor packet.
+      B({u:3.25,v:32,y,w:.4,d:1.6,h:.85,mat:WALNUT,top:0xe8e0d0,structural:true});
+      const kit={P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING};
+      DETAIL(n+'F',[3,6.15,8.85,57.85],'객실 복도 · '+n+'F',
+        ()=>DEC(()=>corridor(baseKit,kit,n,west,east)));
+      if(!show)SPAWN(n+'F 객실 복도',4.271,31.831,y,0,n%2?1:-1,{arrivalFloor:n+'F'});
     }
-    // ---- room 2006 (디럭스 킹, west view) — fully furnished ----
-    const y = Y['20F'], yc = y + 3.3, [a, b] = west[5];
-    const LAMP = (u, v, yy, hgt = 0.62) => { CY(u, v, yy, 0.07, hgt - 0.28, 0x8a7458, { seg: 6, solid: false }); CY(u, v, yy + hgt - 0.3, 0.2, 0.3, { tex: 'emit', color: 0xfff0c8 }, { seg: 10, solid: false }); };
-    const PILLOWS = (u, v, w, yy) => { for (let i = 0; i < Math.round(w / 0.7); i++) B({ u: u - w / 2 + 0.35 + i * 0.7, v, y: yy, w: 0.62, d: 0.32, h: 0.2, mat: 0xfbfaf6, solid: false }); };
-    WL(-7.85, a, 3, a, y, yc, { mat: 0xe8dfd0, thick: 0.15 }); WL(-7.85, b, 3, b, y, yc, { mat: 0xe8dfd0, thick: 0.15 });
-    HP({ tex: 'carpet', color: 0xb8a68c }, [-7.85, a, -0.8, b], y + 0.01); HP({ tex: 'wood', color: 0x9c7a58 }, [-0.8, b - 1.6, 3, b], y + 0.012);
-    B({ u: 2.5, v: b - 0.12, y, w: 0.95, d: 0.05, h: 2.25, mat: 0x5a3e2a, solid: false });                      // door leaf (open)
-    // bathroom (marble) by the door: tub, vanity + mirror, WC, glass shower
-    WL(-0.8, a, -0.8, b - 1.6, y, yc, { mat: 0xefe9de, thick: 0.12 });
-    WL(-0.8, b - 1.6, 3, b - 1.6, y, yc, { mat: 0xefe9de, thick: 0.12, openings: [{ at: 1.8, w: 0.9, y0: y, y1: y + 2.2 }] });
-    HP({ tex: 'marble', color: 0xf2ede4 }, [-0.8, a, 3, b - 1.6], y + 0.015);
-    B({ u: 1.6, v: a + 0.45, y, w: 2.6, d: 0.8, h: 0.55, mat: 0xf8f8f6, top: 0xdfeef4 });
-    B({ u: -0.25, v: a + 0.75, y, w: 1.0, d: 1.4, h: 0.04, mat: 0xd8d0c4, solid: false }); WL(0.25, a + 0.05, 0.25, a + 1.5, y, y + 2.1, { mat: { tex: 'glass', color: 0xdff0f6 }, thick: 0.02, solid: false });
-    B({ u: 2.55, v: b - 2.45, y, w: 0.8, d: 1.2, h: 0.85, mat: 0x6b4a32, top: 0xf2ede4 }); CY(2.5, b - 2.45, y + 0.85, 0.2, 0.12, 0xffffff, { seg: 10, solid: false });
-    B({ u: 2.95, v: b - 2.45, y: y + 1.15, w: 0.04, d: 1.1, h: 0.95, mat: { tex: 'glass', color: 0xe8f2f8 }, solid: false });
-    B({ u: 0.2, v: b - 2.15, y, w: 0.5, d: 0.65, h: 0.42, mat: 0xf8f8f6, solid: false }); B({ u: 0.2, v: b - 1.82, y: y + 0.42, w: 0.45, d: 0.15, h: 0.35, mat: 0xf8f8f6, solid: false });
-    K.quad({ tex: 'emit', color: 0xfff6e8 }, [P(0.2, a + 0.6), P(2.4, a + 0.6), P(2.4, b - 2.2), P(0.2, b - 2.2)].map(q => [q[0], y + 2.6, q[1]]), [0, -1, 0]);
-    HP({ tex: 'ceiling', color: 0xf4efe6 }, [-0.8, a, 3, b - 1.6], y + 2.62, false);
-    // entry: wardrobe + minibar
-    B({ u: 1.2, v: b - 0.3, y, w: 2.0, d: 0.5, h: 2.4, mat: 0x6b4a32, solid: true }); B({ u: 1.2, v: b - 0.56, y: y + 1.2, w: 2.3, d: 0.02, h: 0.02, mat: 0xc9a85c, solid: false });
-    // headboard wall (walnut panel + art) and king bed
-    B({ u: -4.3, v: a + 0.1, y, w: 4.6, d: 0.08, h: 2.7, mat: 0x6b4a32, solid: false });
-    B({ u: -4.3, v: a + 0.2, y: y + 0.3, w: 2.4, d: 0.12, h: 1.25, mat: 0xd9cbb4, solid: false });                // upholstered headboard
-    B({ u: -4.3, v: a + 0.17, y: y + 1.75, w: 1.6, d: 0.04, h: 0.8, mat: 0x8aa0b0, solid: false }); B({ u: -4.3, v: a + 0.16, y: y + 1.7, w: 1.75, d: 0.03, h: 0.9, mat: 0xc9a85c, solid: false });
-    B({ u: -4.3, v: a + 1.3, y, w: 2.0, d: 2.1, h: 0.36, mat: 0x4a3a2c, skip: ['bottom'] });
-    B({ u: -4.3, v: a + 1.3, y: y + 0.36, w: 1.95, d: 2.05, h: 0.24, mat: 0xf8f6f2, solid: false, skip: ['bottom'] });
-    B({ u: -4.3, v: a + 1.75, y: y + 0.6, w: 2.0, d: 1.2, h: 0.06, mat: 0xfdfcf8, solid: false });              // duvet fold
-    B({ u: -4.3, v: a + 2.0, y: y + 0.61, w: 2.02, d: 0.42, h: 0.06, mat: 0x7a5f40, solid: false });              // bed runner
-    PILLOWS(-4.3, a + 0.48, 1.9, y + 0.6); PILLOWS(-4.3, a + 0.68, 1.4, y + 0.62);
-    for (const du of [-1.55, 1.55]) { B({ u: -4.3 + du, v: a + 0.45, y, w: 0.6, d: 0.5, h: 0.55, mat: WALNUT }); LAMP(-4.3 + du, a + 0.45, y + 0.55); }
-    B({ u: -4.3, v: a + 2.75, y, w: 1.4, d: 0.45, h: 0.45, mat: 0xb8a68c, solid: false });                    // bench at the foot
-    // media wall opposite the bed: credenza + TV
-    B({ u: -4.6, v: b - 0.3, y, w: 2.8, d: 0.5, h: 0.6, mat: WALNUT, top: 0x2b241d });
-    B({ u: -4.6, v: b - 0.1, y: y + 1.0, w: 1.45, d: 0.05, h: 0.85, mat: 0x0d1014, solid: false }); B({ u: -4.6, v: b - 0.13, y: y + 1.03, w: 1.37, d: 0.01, h: 0.79, mat: { tex: 'emit', color: 0x24384c }, solid: false });
-    // writing desk + chair by the window, armchair + floor lamp in the corner
-    B({ u: -7.2, v: b - 1.2, y, w: 0.6, d: 1.5, h: 0.75, mat: WALNUT, top: 0x3b2c22 }); B({ u: -6.55, v: b - 1.2, y, w: 0.5, d: 0.5, h: 0.46, mat: 0x5a4636, solid: false }); B({ u: -6.35, v: b - 1.2, y: y + 0.46, w: 0.08, d: 0.48, h: 0.5, mat: 0x5a4636, solid: false });
-    LAMP(-7.3, b - 0.65, y + 0.75, 0.5);
-    SOFA(-7.05, a + 3.3, y, 0.9, 'E', 0x8a7a6a); LAMP(-7.3, a + 2.6, y, 1.6);
-    CY(-6.2, a + 3.3, y, 0.3, 0.5, 0x2b241d, { seg: 10 });
-    // drapes, sheer + ceiling cove light + downlights
-    for (const v of [a + 0.25, b - 0.25]) B({ u: -7.55, v, y: y + 0.05, w: 0.25, d: 0.35, h: 3.15, mat: 0xd9cdb8, solid: false });
-    B({ u: -7.7, v: (a + b) / 2, y: y + 3.15, w: 0.2, d: b - a - 0.2, h: 0.12, mat: 0x6b4a32, solid: false });
-    K.quad({ tex: 'emit', color: 0xfff2dc }, [P(-5.4, a + 1.3), P(-2.8, a + 1.3), P(-2.8, b - 1.3), P(-5.4, b - 1.3)].map(q => [q[0], yc - 0.02, q[1]]), [0, -1, 0]);
-    SUBZ('객실 2006 · 디럭스 킹', '20F', '킹 베드 · 욕조 · 시티 뷰 (반포 방면)', [-7.85, a, 3, b], yc);
-    SUBZ('2006 욕실', '20F', '욕조 · 샤워 · 세면대', [-0.8, a, 3, b - 1.6], yc);
-    // ---- room 2014 (디럭스 트윈, east view toward 경부선 터미널) — fully furnished ----
-    {
-      const a2 = 39.5, b2 = 45.5, bw = 9.0;
-      WL(5.2, a2, 8.8, a2, y, yc, { mat: 0xe8dfd0, thick: 0.15 }); WL(5.2, b2, 15.85, b2, y, yc, { mat: 0xe8dfd0, thick: 0.15 });
-      WL(8.8, a2 + 0.08, 15.85, a2 + 0.08, y, yc, { mat: 0xe8dfd0, thick: 0.05, solid: false });
-      HP({ tex: 'carpet', color: 0xa89a86 }, [bw, a2, 15.85, b2], y + 0.01); HP({ tex: 'wood', color: 0x9c7a58 }, [5.2, b2 - 1.6, bw, b2], y + 0.012);
-      B({ u: 5.75, v: b2 - 0.12, y, w: 0.95, d: 0.05, h: 2.25, mat: 0x5a3e2a, solid: false });
-      WL(bw, a2, bw, b2 - 1.6, y, yc, { mat: 0xefe9de, thick: 0.12 });
-      WL(5.2, b2 - 1.6, bw, b2 - 1.6, y, yc, { mat: 0xefe9de, thick: 0.12, openings: [{ at: 1.9, w: 0.9, y0: y, y1: y + 2.2 }] });
-      HP({ tex: 'marble', color: 0xf2ede4 }, [5.2, a2, bw, b2 - 1.6], y + 0.015);
-      B({ u: 6.0, v: a2 + 1.4, y, w: 1.2, d: 2.4, h: 0.04, mat: 0xd8d0c4, solid: false }); WL(5.3, a2 + 2.65, 6.7, a2 + 2.65, y, y + 2.1, { mat: { tex: 'glass', color: 0xdff0f6 }, thick: 0.02, solid: false });
-      B({ u: 8.0, v: a2 + 0.5, y, w: 1.6, d: 0.55, h: 0.85, mat: 0x6b4a32, top: 0xf2ede4 }); B({ u: 8.0, v: a2 + 0.2, y: y + 1.15, w: 1.5, d: 0.04, h: 0.95, mat: { tex: 'glass', color: 0xe8f2f8 }, solid: false });
-      B({ u: 8.4, v: a2 + 2.6, y, w: 0.65, d: 0.5, h: 0.42, mat: 0xf8f8f6, solid: false });
-      K.quad({ tex: 'emit', color: 0xfff6e8 }, [P(5.6, a2 + 0.4), P(8.6, a2 + 0.4), P(8.6, b2 - 2.0), P(5.6, b2 - 2.0)].map(q => [q[0], y + 2.6, q[1]]), [0, -1, 0]);
-      HP({ tex: 'ceiling', color: 0xf4efe6 }, [5.2, a2, bw, b2 - 1.6], y + 2.62, false);
-      B({ u: 7.4, v: b2 - 0.35, y, w: 2.4, d: 0.55, h: 2.4, mat: 0x6b4a32 });
-      B({ u: 12.4, v: a2 + 0.18, y, w: 6.6, d: 0.08, h: 2.7, mat: 0x5a4636, solid: false });
-      for (const uc of [11.0, 13.9]) {
-        B({ u: uc, v: a2 + 0.27, y: y + 0.3, w: 1.3, d: 0.1, h: 1.15, mat: 0xcfc2ad, solid: false });
-        B({ u: uc, v: a2 + 1.3, y, w: 1.2, d: 2.05, h: 0.36, mat: 0x4a3a2c, skip: ['bottom'] });
-        B({ u: uc, v: a2 + 1.3, y: y + 0.36, w: 1.16, d: 2.0, h: 0.24, mat: 0xf8f6f2, solid: false, skip: ['bottom'] });
-        B({ u: uc, v: a2 + 1.95, y: y + 0.61, w: 1.2, d: 0.38, h: 0.06, mat: 0x3d4a63, solid: false });
-        PILLOWS(uc, a2 + 0.5, 1.1, y + 0.6);
-      }
-      B({ u: 12.45, v: a2 + 0.45, y, w: 0.6, d: 0.5, h: 0.55, mat: WALNUT }); LAMP(12.45, a2 + 0.45, y + 0.55);
-      B({ u: 9.6, v: a2 + 0.45, y, w: 0.5, d: 0.5, h: 0.55, mat: WALNUT }); LAMP(9.6, a2 + 0.45, y + 0.55);
-      B({ u: 12.0, v: b2 - 0.3, y, w: 2.8, d: 0.5, h: 0.6, mat: WALNUT, top: 0x2b241d });
-      B({ u: 12.0, v: b2 - 0.1, y: y + 1.0, w: 1.45, d: 0.05, h: 0.85, mat: 0x0d1014, solid: false }); B({ u: 12.0, v: b2 - 0.13, y: y + 1.03, w: 1.37, d: 0.01, h: 0.79, mat: { tex: 'emit', color: 0x24384c }, solid: false });
-      SOFA(15.1, b2 - 1.5, y, 0.9, 'W', 0x7a6a5a); CY(14.2, b2 - 1.5, y, 0.3, 0.5, 0x2b241d, { seg: 10 }); LAMP(15.3, b2 - 0.6, y, 1.6);
-      for (const v of [a2 + 0.3, b2 - 0.25]) B({ u: 15.55, v, y: y + 0.05, w: 0.25, d: 0.35, h: 3.15, mat: 0xd9cdb8, solid: false });
-      K.quad({ tex: 'emit', color: 0xfff2dc }, [P(bw + 1.6, a2 + 1.3), P(14.2, a2 + 1.3), P(14.2, b2 - 1.3), P(bw + 1.6, b2 - 1.3)].map(q => [q[0], yc - 0.02, q[1]]), [0, -1, 0]);
-      SUBZ('객실 2014 · 디럭스 트윈', '20F', '트윈 베드 · 샤워 · 경부선 터미널 방면 뷰', [5.2, a2, 15.85, b2], yc);
-    }
+
+    // The two show suites keep the exact original room, bath and entry
+    // boundaries. Only these corridors have an opening in the side wall.
+    const y=Y['20F'],yc=y+3.3,[a,b]=west[5];
+    const divider={mat:0xe8dfd0,thick:.15};
+    const bath={mat:0xefe9de,thick:.12};
+    const opening=at=>({...bath,openings:[{at,w:.9,y0:y,y1:y+2.2}]});
+    const planks={tex:'wood',color:0xab8463};
+    const marble={tex:'marble',color:0xf2ede4};
+    WL(-7.85,a,3,a,y,yc,divider);WL(-7.85,b,3,b,y,yc,divider);
+    HP(planks,[-7.85,a,-.8,b],y+.01);
+    HP(planks,[-.8,b-1.6,3,b],y+.012);
+    WL(-.8,a,-.8,b-1.6,y,yc,bath);
+    WL(-.8,b-1.6,3,b-1.6,y,yc,opening(1.8));
+    HP(marble,[-.8,a,3,b-1.6],y+.015);
+    SUBZ('객실 2006 · 디럭스 킹','20F','킹 베드 · 욕조 · 시티 뷰 (반포 방면)',[-7.85,a,3,b],yc);
+    SUBZ('2006 욕실','20F','욕조 · 샤워 · 세면대',[-.8,a,3,b-1.6],yc);
+    const a2=39.5,b2=45.5,bw=9;
+    WL(5.2,a2,8.8,a2,y,yc,divider);
+    WL(5.2,b2,15.85,b2,y,yc,divider);
+    WL(8.8,a2+.08,15.85,a2+.08,y,yc,{mat:0xe8dfd0,thick:.05,solid:false});
+    HP(planks,[bw,a2,15.85,b2],y+.01);
+    HP(planks,[5.2,b2-1.6,bw,b2],y+.012);
+    WL(bw,a2,bw,b2-1.6,y,yc,bath);
+    WL(5.2,b2-1.6,bw,b2-1.6,y,yc,opening(1.9));
+    HP(marble,[5.2,a2,bw,b2-1.6],y+.015);
+    SUBZ('객실 2014 · 디럭스 트윈','20F','트윈 베드 · 샤워 · 경부선 터미널 방면 뷰',[5.2,a2,15.85,b2],yc);
+    SUBZ('2014 욕실','20F','샤워 · 세면대',[5.2,a2,bw,b2-1.6],yc);
+    DETAIL('20F',[-7.85,a,15.85,b2],'도시 전망 · 디럭스 킹과 디럭스 트윈',
+      ()=>DEC(()=>guestRooms(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING})));
   }
 
   // =====================================================================
@@ -2476,26 +2339,26 @@ export function build(K) {
     DOORP(4.1, 24.29, y, 'S', 1.6, 0x3a2c20, 2.5); SG(['펜트하우스 B'], { u: 4.1, v: 24.35, y: y + 2.85, w: 1.6, h: 0.3, f: 'S', bg: '#2b241d', fg: '#e8d29a' });
     SG(['펜트하우스 A'], { u: 4.1, v: 39.35, y: y + 2.85, w: 1.6, h: 0.3, f: 'N', bg: '#2b241d', fg: '#e8d29a' });
     LIGHTS([3, 24.2, 8.8, 39.5], y + 3.4, 3.5, 0.5);
-    // penthouse A: double-height living + mezzanine bedroom (east part)
-    HP({ tex: 'wood', color: 0x9c7a58 }, [-7.85, 39.6, 15.85, 57.9], y + 0.01);
-    SLAB([6, 39.65, 15.85, 57.9], ym, { mat: { tex: 'carpet', color: 0xb8a68c }, thick: 0.25, holes: [] });
-    STR(-2, 56.6, 6, 56.6, y, ym, 1.5);
-    RAIL(6, 39.7, 6, 55.7, ym); RAIL(6, 57.35, 6, 57.9, ym);
-    for (const [u, v, f] of [[-5.5, 50, 'S'], [-1.5, 53.5, 'W'], [-5.5, 54, 'N']]) SOFA(u, v, y, 3.2, f, 0xe8e0d2);
-    TABLE(-4, 52, y, { r: 0.7, chairs: 0, h: 0.42, top: 0x2b2b2b });
-    B({ u: 2.5, v: 50.5, y: y + 0.65, w: 1.5, d: 2.2, h: 0.35, mat: 0x0f0f10 });
-    TABLE(-2, 44, y, { square: true, r: 1.0, chairs: 8, top: 0x2b241d, chair: 0xd8cbb5 });
-    B({ u: 10.5, v: 45, y, w: 3, d: 1.2, h: 0.95, mat: 0x2b2b2b, top: 0xefe9de }); B({ u: 15.3, v: 48, y, w: 0.9, d: 8, h: 2.3, mat: WALNUT });
-    B({ u: 11, v: 51, y: ym, w: 2.0, d: 2.2, h: 0.55, mat: 0x5a4636, top: 0xf8f6f2 }); B({ u: 11, v: 52.2, y: ym, w: 2.6, d: 0.1, h: 1.3, mat: 0x4a3a2c, solid: false });
-    SOFA(11, 44, ym, 2.4, 'S', 0x8a7a6a);
-    CHAND(-1, 47, yc, 1.6);
-    LIGHTS([-7.85, 39.6, 6, 57.9], yc, 3.5, 0.5); LIGHTS([6, 39.6, 15.85, 57.9], ym - 0.25, 3.5, 0.5);
-    SUBZ('펜트하우스 A', '33F', '복층 · 최상층 · 전망', [-7.85, 39.5, 15.85, 58], ROOF);
-    // Night: the room light stops at the first ceiling, which here is the underside of the mezzanine.
-    baseKit.coveredLightWell?.(RECT(6, 39.65, 15.85, 57.9), ym, yc);
-    // penthouse B (closed, furnished behind glass)
-    for (const [u, v, f] of [[-4, 12, 'S'], [0, 16, 'W'], [10, 12, 'S']]) SOFA(u, v, y, 3.2, f, 0xe8e0d2);
-    HP({ tex: 'wood', color: 0x9c7a58 }, [-7.85, 6.1, 15.85, 24.2], y + 0.01);
+    // Both private suites have a double-height salon and a bedroom
+    // gallery. Preserve the locked B threshold, A doorway and 33F landing.
+    SPAWN('펜트하우스 A · 33F',4.187,35.181,y,-.01,1,{arrivalFloor:'33F'});
+    for(const second of [false,true]){
+      const z=t=>second?t-33.64:t;
+      const near=second?6.1:39.6,far=second?24.1:57.9;
+      const bounds=[-7.85,near,15.85,far],loft=[6,near+.05,15.85,far];
+      HP({tex:'wood',color:second?0x8f735a:0x674d3d},bounds,y+.01);
+      SLAB(loft,ym,{mat:'jwLoungeRug',thick:.25,holes:[]});
+      STR(-2,z(56.6),6,z(56.6),y,ym,1.5);
+      RAIL(6,near+.1,6,z(55.7),ym); RAIL(6,z(57.35),6,far,ym);
+      baseKit.coveredLightWell?.(RECT(...loft),ym,yc);
+      const area=second?bounds:[-7.85,24.21,15.85,57.9];
+      DETAIL('33F',area,'펜트하우스 '+(second?'B':'A')+' · 복층 거실과 침실',()=>DEC(()=>{
+        const a={P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING};
+        duplex(baseKit,a,{second});
+        duplex(baseKit,{...a,y:ym},{second,upper:true});
+      }),ROOF);
+    }
+    SUBZ('펜트하우스 A','33F','복층 · 최상층 · 전망',[-7.85,39.5,15.85,58],ROOF);
     SUBZ('펜트하우스 B', '33F', '복층 · 최상층 (비공개)', [-7.85, 6.1, 15.85, 24.2], ROOF); SUBZ('펜트하우스 홀', '33F', '전용 현관', [3, 24.2, 8.85, 39.5], ROOF);
   }
 
@@ -2509,61 +2372,54 @@ export function build(K) {
     // ---------- B2 Marquis reception / spa / lockers / spa restaurant ----------
     {
       const y = Y.B2, yc = NEXT.B2 - 0.3;
-      BOH([-33.1, -60.4, 33.1, -6], y, yc - y);
+      BOH([-4.8,-60.4,33.1,-6],y,yc-y);
+      WL(-30,-6,-4.8,-6,y,yc,{mat:WARM});
+      const rail=runningLine(-.821);
+      for(let i=0;i<rail.length;i++){
+        const [x,z]=rail[i],[u,v]=rail[(i+1)%rail.length];
+        WL(x,z,u,v,y,y+1.112,{mat:{tex:'glass',color:0xc0d4de},thick:.053});
+      }
+      const rim=runningLine(-.817).map(([x,z])=>P(x,z));
+      K.hpoly({tex:'wood',color:0xb38d67},RECT(-33.071,-60.328,-4.812,-6.035),y+.011,true,[rim]);
+      HP({tex:'wood',color:0xb18c68},[-33.049,-6.034,-30.063,7.949],y+.011);
+      HP(0xe0d3c3,[-33.041,-60.327,-4.816,-6.026],yc-.035,false);
+      DETAIL('B3',[-33.1,-60.4,-4.8,8],'마르퀴스 · 수영장 상부 순환 갤러리',()=>DEC(()=>
+        gallery(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING})),Y.B1);
+      const [x,z]=P(-20.5,-23.623);
+      K.zone({name:'85m 조깅 트랙',floor:'B2',sub:'마르퀴스 · 수영장 전망 · 카디오 갤러리',
+        poly:RECT(-33.1,-60.4,-4.8,-6),y0:y,y1:yc,priority:1,mapArrival:{x,z,yaw:yawTo(0,-1)}});
+
       HP({ tex: 'ceiling', color: 0xf4efe6 }, [-33.1, -6, 33.1, VB], yc - 0.01, false, [ELH]); // S151: own ceiling (centralcity's B1 slab is not drawn on the hotel page)
       // locker rooms (west block): 남성 v 14–26, 여성 v 26–38 (the floor ends at VB, north of the Line 7 concourse)
       WL(-6, 14, -6, VB, y, yc, { mat: 0xe6dccb, thick: 0.2, openings: [{ at: 3.5, w: 1.8, y0: y, y1: y + 2.5 }, { at: 21.5, w: 1.8, y0: y, y1: y + 2.5 }] });
       WL(-33.1, 14, -6, 14, y, yc, { mat: 0xe6dccb, thick: 0.2 }); WL(-33.1, 26, -6, 26, y, yc, { mat: 0xe6dccb, thick: 0.2 });
-      for (const [v0, v1, name, rows, vanV, col] of [[14, 26, '남성 라커', [17.5, 21.5], 25.4, 0x5a4636], [26, 38, '여성 라커', [29.5, 33.5], 37.4, 0x8a6e55]]) {
-        HP({ tex: 'wood', color: 0xb8946a }, [-33, v0, -6, v1], y + 0.01);
-        for (const v of rows) {
-          B({ u: -19.5, v, y, w: 17, d: 1.2, h: 2.1, mat: col, top: 0xe8e0d0 });
-          for (let u = -27.6; u < -11; u += 0.6) for (const s of [-1, 1]) { B({ u, v: v + s * 0.61, y: y + 0.1, w: 0.02, d: 0.02, h: 1.9, mat: 0x2b241d, solid: false }); B({ u: u + 0.25, v: v + s * 0.61, y: y + 1.1, w: 0.06, d: 0.02, h: 0.06, mat: 0xc9a85c, solid: false }); }
-          B({ u: -19.5, v: v + 2.25, y, w: 14, d: 0.4, h: 0.45, mat: 0xc8a477 });
-        }
-        B({ u: -20, v: vanV, y, w: 16, d: 0.6, h: 0.8, mat: 0xf2ede4, top: 0x2b241d });
-        B({ u: -20, v: vanV + (vanV > 50 ? 0.28 : 0.28), y: y + 1.05, w: 15.6, d: 0.04, h: 1.2, mat: { tex: 'glass', color: 0xe8f2f8 }, solid: false });
-        for (let u = -27; u <= -13; u += 2.3) { B({ u, v: vanV - 0.8, y, w: 0.45, d: 0.45, h: 0.55, mat: 0x6b4a32, solid: false }); B({ u, v: vanV + 0.1, y: y + 0.8, w: 0.18, d: 0.12, h: 0.22, mat: 0x1a1a1a, solid: false }); }
+      const suite=(rect,name,fn,...args)=>DETAIL('B2',rect,name,()=>DEC(()=>
+        fn(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING},...args)));
+      for(const [v0,v1,name] of [[14,26,'남성 라커'],[26,38,'여성 라커']]){
+        HP({tex:'wood',color:0xa98567},[-33,v0,-6,v1],y+.01);
         WL(-29, v0, -29, v1, y, yc, { mat: { tex: 'tile', color: 0xdfe8ec }, thick: 0.15, openings: [{ at: (v1 - v0) * 0.3, w: 1.4, y0: y, y1: y + 2.3 }, { at: (v1 - v0) * 0.7, w: 1.4, y0: y, y1: y + 2.3 }] });
         SG(['샤워실'], { u: -28.9, v: v0 + (v1 - v0) * 0.3, y: y + 2.6, w: 1.4, h: 0.32, f: 'E', bg: '#2b241d', fg: '#efe2c4' }); SG(['건식 사우나'], { u: -28.9, v: v0 + (v1 - v0) * 0.7, y: y + 2.6, w: 1.6, h: 0.32, f: 'E', bg: '#2b241d', fg: '#efe2c4' });
         HP({ tex: 'tile', color: 0xdfe8ec }, [-33, v0, -29, v1], y + 0.012);
-        for (let v = v0 + 1.5; v < v0 + (v1 - v0) * 0.5; v += 1.6) { B({ u: -32.9, v, y: y + 1.9, w: 0.2, d: 0.2, h: 0.1, mat: 0xc0c0c0, solid: false }); WL(-33.1, v + 0.8, -31.5, v + 0.8, y, y + 2.1, { mat: { tex: 'glass', color: 0xdff0f6 }, thick: 0.03, solid: false }); }
-        B({ u: -31, v: v0 + (v1 - v0) * 0.78, y, w: 3.6, d: 3.0, h: 0.45, mat: { tex: 'wood', color: 0xb8865a } }); B({ u: -32.6, v: v0 + (v1 - v0) * 0.78, y: y + 0.45, w: 0.8, d: 3.0, h: 0.45, mat: { tex: 'wood', color: 0xb8865a } });
-        LIGHTS([-29, v0, -6, v1], yc, 3.6, 0.8, 0xfff0d6); LIGHTS([-33, v0, -29, v1], yc, 3, 0.5, 0xffe2b8);
-        CROWD([-27, v0 + 2, -9, v1 - 2], y, 5, v0 * 7);
+        suite([-33.1,v0,-6,v1],name+' · 라커뱅크와 파우더룸',changing,v0);
         SUBZ(name, 'B2', '사물함 · 파우더룸 · 샤워 · 건식 사우나', [-33.1, v0, -6, v1]);
       }
       for (const r of [[-6, 14, 8.8, 38], [8.8, 14, 17, 24.2], [15.9, 24.2, 17, 38]]) HP({ tex: 'marble', color: 0xe9e0d0 }, r, y + 0.01);
-      B({ u: -3.2, v: 28, y, w: 0.9, d: 7, h: 1.08, mat: 0x2b241d, top: 0xefe7da }); MAN(-4.3, 26.5, y, { shirt: 0x111111, rotY: FACE.E }); MAN(-4.3, 29.5, y, { shirt: 0x111111, rotY: FACE.E });
-      B({ u: -5.9, v: 28, y, w: 0.15, d: 12, h: yc - y, mat: WALNUT, solid: false, skip: ['top', 'bottom'] });
-      SG(['MARQUIS'], { u: -5.75, v: 28, y: y + 3.2, w: 6, h: 0.9, f: 'E', bg: '#6b4a32', fg: '#d8b878' });
-      SG(['마르퀴스 스파 & 피트니스 클럽'], { u: -5.75, v: 28, y: y + 2.3, w: 5.4, h: 0.5, f: 'E', bg: '#6b4a32', fg: '#efe2c4' });
-      for (const [v, n] of [[17.5, '남성 라커 · 사우나'], [35.5, '여성 라커 · 사우나']]) SG([n], { u: -5.85, v, y: y + 2.8, w: 2.8, h: 0.38, f: 'E', bg: '#2b241d', fg: '#efe2c4' });
-      SG(['수영장 B3 · 피트니스 B4 →', '엘리베이터 · 계단 이용'], { u: 8.7, v: 20.5, y: y + 2.5, w: 3.0, h: 0.6, f: 'W', bg: '#2b241d', fg: '#efe2c4' });
+      suite([-6,14,17,38],'마르퀴스 스파 · 리셉션과 대기석',reception);
+      SPAWN('마르퀴스 리셉션 · B2',4.126,32.083,y,-1,-.291,{arrivalFloor:'B2'});
       SUBZ('마르퀴스 리셉션', 'B2', '회원 · 투숙객 체크인', [-6, 14, 8.8, 38]);
       // spa corridor + treatment rooms (9 + couples)
       const rooms = []; for (let i = 0; i < 10; i++) rooms.push([-30 + i * 6, -24 + i * 6, i < 9 ? `트리트먼트 ${i + 1}` : '커플 스위트']);
       ROOMROW('v', 8, rooms, y, yc - y, 'S', { dw: 1.2, lw: 1.8, mat: 0xe6dccb });
       PARTS('u', 0, rooms.slice(1).map(r => r[0]), -6, 8, y, yc - y, 0xe6dccb);
-      WL(-33.1, 8, -30, 8, y, yc, { mat: 0xe6dccb }); WL(30, 8, 33.1, 8, y, yc, { mat: 0xe6dccb });
+      WL(-33.1, 8, -30, 8, y, yc, {mat:0xe6dccb,openings:[{at:1.55,w:1.972,y0:y,y1:y+2.565}]}); WL(30, 8, 33.1, 8, y, yc, { mat: 0xe6dccb });
       WL(-30, -6, -30, 8, y, yc, { mat: 0xe6dccb }); WL(30, -6, 30, 8, y, yc, { mat: 0xe6dccb });
-      const MBED = (u, v) => { B({ u, v, y, w: 0.8, d: 2.0, h: 0.7, mat: 0x5a4636, skip: ['bottom'] }); B({ u, v, y: y + 0.7, w: 0.82, d: 2.0, h: 0.06, mat: 0xf8f6f2, solid: false }); B({ u, v: v - 0.75, y: y + 0.76, w: 0.6, d: 0.3, h: 0.1, mat: 0xe8dcc4, solid: false }); B({ u, v: v + 0.4, y: y + 0.76, w: 0.82, d: 0.6, h: 0.05, mat: 0xb89a74, solid: false }); };
+      suite([-33,8,33,14],'마르퀴스 · 트리트먼트 홀',treatmentEntry);
       rooms.forEach(([a, b], i) => {
         const c = (a + b) / 2, couple = i === 9;
         HP({ tex: 'wood', color: 0x9a7452 }, [a, 0, b, 8], y + 0.01); HP({ tex: 'tile', color: 0xd8d0c4 }, [a, -6, b, 0], y + 0.012);
         WL(a, 0, b, 0, y, yc, { mat: 0xe6dccb, thick: 0.12, openings: [{ at: 4.6, w: 0.9, y0: y, y1: y + 2.2 }] });
-        if (couple) { MBED(c - 1.2, 3.6); MBED(c + 1.2, 3.6); B({ u: c - 1.2, v: -3, y, w: 1.8, d: 2.6, h: 0.6, mat: 0xf8f8f6, top: 0xcfe4ec }); }
-        else { MBED(c, 3.6); B({ u: a + 0.9, v: -3.4, y, w: 1.4, d: 1.4, h: 0.04, mat: 0xc8c0b4, solid: false }); WL(a + 0.1, -2.6, a + 1.7, -2.6, y, y + 2.1, { mat: { tex: 'glass', color: 0xdff0f6 }, thick: 0.02, solid: false }); }
-        B({ u: b - 0.55, v: 3.6, y, w: 0.5, d: 0.8, h: 0.85, mat: 0x6b4a32, solid: false }); for (let k = 0; k < 3; k++) CY(b - 0.55, 3.3 + k * 0.3, y + 0.85, 0.11, 0.1, 0xfbfaf6, { seg: 8, solid: false });
-        B({ u: a + 0.35, v: 6.8, y, w: 0.6, d: 1.6, h: 0.85, mat: 0x6b4a32, top: 0xefe9de }); CY(a + 0.35, 6.8, y + 0.85, 0.18, 0.1, 0xffffff, { seg: 8, solid: false });
-        CY(c + 1.4, 6.6, y, 0.22, 0.45, 0x3a2c20, { seg: 8, solid: false }); PLANT(a + 0.6, 1.0, y, 0.7);
-        B({ u: (a + a + 4.0) / 2, v: 0.1, y, w: 3.8, d: 0.06, h: 3.0, mat: { tex: 'wood', color: 0x8a6446 }, solid: false });
-        B({ u: c, v: 0.15, y: y + 1.2, w: 1.4, d: 0.04, h: 0.9, mat: [0x8aa0b0, 0xb89a74, 0x9fb08a][i % 3], solid: false });
-        for (const du of [-1.6, 1.6]) B({ u: c + du, v: 0.2, y: y + 1.7, w: 0.22, d: 0.08, h: 0.4, mat: { tex: 'emit', color: 0xffcf90 }, solid: false });
-        for (let k = 0; k < 3; k++) CY(b - 0.5, 1.2 + k * 0.25, y, 0.06, 0.12, { tex: 'emit', color: 0xffc070 }, { seg: 6, solid: false });
-        K.quad({ tex: 'emit', color: 0xffd8a8 }, [P(c - 0.8, 2.6), P(c + 0.8, 2.6), P(c + 0.8, 4.6), P(c - 0.8, 4.6)].map(q => [q[0], yc - 0.02, q[1]]), [0, -1, 0]);
+        suite([a,-6,b,8.71],rooms[i][2]+' · 테라피와 세정 공간',care,c,i);
         SUBZ(couple ? '커플 스위트' : `트리트먼트 ${i + 1}`, 'B2', couple ? '마르퀴스 스파 · 2인 트리트먼트 · 욕조' : '마르퀴스 스파 · 트리트먼트룸 · 샤워', [a, -6, b, 8]);
-        if (i % 3 === 1) MAN(c + 0.8, 4.6, y, { shirt: 0xf2ede4, rotY: FACE.W });
       });
       SUBZ('스파 복도', 'B2', '트리트먼트룸 1–9 · 커플 스위트', [-33, 8, 33, 14]);
       HP({ tex: 'darkstone', color: 0x6d6258 }, [-33, 8, 33, 14], y + 0.012);
@@ -2572,53 +2428,43 @@ export function build(K) {
       FRONT('u', 17, 14, 38, y, yc, 'W', '스파 레스토랑', { sub: '마르퀴스 · 한식', door: 22, dw: 2.4, signAt: 30, fascia: 0x2b241d, fg: '#efe2c4' });
       WL(17, 14, 33.1, 14, y, yc, { mat: WARM });
       HP({ tex: 'wood', color: 0xb8946a }, [17, 14, 33, 38], y + 0.01);
-      for (let u = 20.5; u <= 30; u += 3.2) for (let v = 17; v <= 36; v += 3.8) TABLE(u, v, y, { square: true, r: 0.45, chairs: 4, rot: Math.PI / 4, chair: 0x8a6e55 });
-      CROWD([19, 16, 31, 36], y, 10, 1201);
+      suite([17,14,33,38],'마르퀴스 스파 · 한식 식당',diningRoom);
       SUBZ('마르퀴스 스파 레스토랑', 'B2', '한식 · 건강식', [17, 14, 33, 38]);
-      for (const [u, v, f] of [[0, 36, 'N'], [12, 18, 'S']]) SOFA(u, v, y, 2.4, f, 0xf0e8dc);
-      LIGHTS([-6, 14, 17, 38], yc, 4.2, 0.8, 0xfff0d6, (u, v) => inR(u, v, [8.8, 24.2, 15.9, 39.5], 0.6));
-      LIGHTS([-33, 8, 33, 14], yc, 3.5, 0.5, 0xffe2b8);
-      CROWD([-4, 15, 8, 35], y, 8, 1202);
     }
     // ---------- B3 pool ----------
     {
       const y = Y.B3, yc = NEXT.B3 - 0.3;
       BOH([-33.1, -8, 4.9, VB], y, yc - y, 0xdde6ea); BOH([9.2, -8, 33.1, 24.0], y, yc - y, 0xdde6ea); BOH([15.95, 24.0, 33.1, VB], y, yc - y);
-      BOH([18, -60.4, 33.1, -40], y, yc - y, 0xd8cfc0);
-      HP({ tex: 'tile', color: 0xdfe8ec }, [-33, -60.4, 33, -8], y + 0.01, true, [POOL, KIDS, SCUBA]);
+      surfaces(baseKit);
+      poolMaterials(baseKit);
+      WL(18,-60.4,18,-40,y,yc,{mat:'jwPoolStone',openings:[3.4,9.4,15.4].map(at=>
+        ({at,w:2.161,y0:y,y1:y+2.427}))});
+      for(const z of [-54,-48,-40])WL(18,z,33.1,z,y,yc,{mat:'jwPoolStone'});
+      HP('jwPoolStone',[-33,-60.4,33,-8],y+.01,true,[POOL,KIDS,SCUBA,THERAPY]);
       const basin = (r, fy, entry) => {
         const [u0, v0, u1, v1] = r;
-        SLAB(r, fy, { mat: { tex: 'tile', color: 0x5fa8cc }, under: false, edge: false });
+        SLAB(r, fy, { mat: 'jwAqua', under: false, edge: false });
         const op = entry ? [{ at: entry - u0, w: 1.4, y0: fy, y1: y }] : [];
-        WL(u0, v0, u1, v0, fy, y, { mat: { tex: 'tile', color: 0x7fbcd8 }, thick: 0.2 });
-        WL(u0, v1, u1, v1, fy, y, { mat: { tex: 'tile', color: 0x7fbcd8 }, thick: 0.2, openings: op });
-        WL(u0, v0, u0, v1, fy, y, { mat: { tex: 'tile', color: 0x7fbcd8 }, thick: 0.2 }); WL(u1, v0, u1, v1, fy, y, { mat: { tex: 'tile', color: 0x7fbcd8 }, thick: 0.2 });
-        HP('water', r, y - 0.14); HP('water', r, y - 0.15, false); // S137: surface seen from inside the basin
+        WL(u0, v0, u1, v0, fy, y, { mat: 'jwAqua', thick: 0.2 });
+        WL(u0, v1, u1, v1, fy, y, { mat: 'jwAqua', thick: 0.2, openings: op });
+        WL(u0, v0, u0, v1, fy, y, { mat: 'jwAqua', thick: 0.2 }); WL(u1, v0, u1, v1, fy, y, { mat: 'jwAqua', thick: 0.2 });
+        HP('jwSpaWater',r,y-.14);  // one double-sided surface for the deck and the basin
       };
       basin(POOL, y - 1.6, -14.2); STR(-14.2, -28, -14.2, -25.1, y - 1.6, y, 1.2, { rails: false });
-      for (let i = 0; i < 6; i++) { const uc = POOL[0] + 1.25 + i * 2.5; K.quad(0x1d3a5a, [P(uc - 0.12, -49), P(uc + 0.12, -49), P(uc + 0.12, -26), P(uc - 0.12, -26)].map(q => [q[0], y - 1.58, q[1]]), [0, 1, 0]); }
-      for (let i = 1; i < 6; i++) B({ u: POOL[0] + i * 2.5, v: -37.5, y: y - 0.2, w: 0.08, d: 24.6, h: 0.08, mat: i & 1 ? 0xd23a3a : 0x2a5ad2, solid: false });
-      for (let i = 0; i < 6; i++) { FT(String(i + 1), { u: POOL[0] + 1.25 + i * 2.5, v: -51, y: y + 0.03, w: 0.8, h: 0.8, fg: '#1d3a5a' }); B({ u: POOL[0] + 1.25 + i * 2.5, v: -50.6, y, w: 0.7, d: 0.7, h: 0.45, mat: 0xf2f2f2 }); }
-      basin(KIDS, y - 0.45); basin(SCUBA, y - 3.5, -7.3); STR(-7.3, -24, -7.3, -20.1, y - 3.5, y, 1.2, { rails: false });
-      SG(['키즈풀'], { u: -4, v: -50.3, y: y + 2.4, w: 1.8, h: 0.4, f: 'S', bg: '#1d3a5a', fg: '#fff' });
-      SG(['스쿠버 다이빙 풀'], { u: -4, v: -19.8, y: y + 2.4, w: 2.6, h: 0.4, f: 'S', bg: '#1d3a5a', fg: '#fff' });
-      // jacuzzi
-      for (const [du, dv, w, d] of [[0, -2.6, 5.2, 0.4], [0, 2.6, 5.2, 0.4], [-2.6, 0, 0.4, 5.2], [2.6, 0, 0.4, 5.2]]) B({ u: -4 + du, v: -35 + dv, y, w, d, h: 0.5, mat: { tex: 'tile', color: 0x9fcfe0 } });
-      HP('water', [-6.4, -37.4, -1.6, -32.6], y + 0.42); SG(['자쿠지'], { u: -4, v: -32.2, y: y + 2.2, w: 1.6, h: 0.36, f: 'S', bg: '#1d3a5a', fg: '#fff' });
-      for (let v = -48; v <= -27; v += 3.5) { B({ u: -31, v, y, w: 0.8, d: 2.0, h: 0.35, mat: 0xf2f2ee, solid: false }); B({ u: -31, v: v - 0.8, y: y + 0.35, w: 0.8, d: 0.5, h: 0.4, mat: 0xf2f2ee, solid: false }); }
-      for (let u = 4; u <= 14; u += 3.3) B({ u, v: -12, y, w: 0.8, d: 2.0, h: 0.35, mat: 0xf2f2ee, solid: false });
-      for (const [v, n] of [[-57, '건식 사우나'], [-51, '습식 사우나'], [-45, '냉탕 · 온탕']]) { DOORP(17.97, v, y, 'W', 1.0, 0x9a7452); SG([n], { u: 17.9, v, y: y + 2.5, w: 1.8, h: 0.36, f: 'W', bg: '#2b241d', fg: '#efe2c4' }); }
-      SG(['MARQUIS POOL'], { u: -20.5, v: -60.2, y: y + 3.2, w: 6, h: 0.8, f: 'S', bg: '#d9d4cb', fg: '#1d3a5a', sub: '마르퀴스 수영장 · 25m 6레인' });
-      for (let u = -30; u <= 30; u += 10) for (const v of [-56, -42, -28, -14]) if (!inR(u, v, POOL, 0.8) && !inR(u, v, KIDS, 0.8) && !inR(u, v, SCUBA, 0.8) && !inR(u, v, [18, -60.4, 33.1, -40], 0.6) && !inR(u, v, [-6.6, -37.6, -1.4, -32.4], 0.5)) CY(u, v, y, 0.45, yc - y, 0xeef2f4, { seg: 12 });
-      LIGHTS([-33, -60.4, 33, -8], yc, 4, 1.2, 0xeaf6ff, (u, v) => inR(u, v, [18, -60.4, 33.1, -40]));
-      HP({ tex: 'tile', color: 0xdfe8ec }, [4.9, -8, 9.2, VB], y + 0.01);
-      LIGHTS([4.9, -8, 9.2, VB], yc, 3.5, 0.6);
-      SG(['수영장 ↑'], { u: 7.05, v: 22, y: y + 2.8, w: 1.8, h: 0.4, f: 'S', bg: '#1d3a5a', fg: '#fff' });
-      CROWD([-32, -58, -29, -26], y, 4, 1301); CROWD([-12, -48, 16, -10], y, 6, 1302);
-      for (let i = 0; i < 5; i++) { const [x, z] = P(POOL[0] + 1.25 + (i % 6) * 2.5, -45 + i * 4); K.person(x, y - 1.25, z, { shirt: 0x2a5ad2 }); }
+      basin(KIDS,y-.45,-3.12); STR(-3.12,-43.238,-3.12,-42.049,y-.45,y,1.192,{rails:false});
+      basin(SCUBA,y-3.5,-7.3); STR(-7.3,-24,-7.3,-20.1,y-3.5,y,1.2,{rails:false});
+      basin(THERAPY,y-.7,10.727); STR(10.727,-38.643,10.727,-37.012,y-.7,y,1.181,{rails:false});
+      HP('jwSpaWater',[-6.4,-37.4,-1.6,-32.6],y+.42);
+      for(let i=0;i<6;i++)FT(String(i+1),{u:POOL[0]+1.25+i*2.5,v:-51.461,y:y+.036,w:.723,h:.711,fg:'#273653'});
+      const detail=(rect,name,fn,y1=yc)=>DETAIL('B3',rect,name,()=>DEC(()=>
+        fn(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING})),y1);
+      detail([-33,-60.4,-9,-8],'마르퀴스 수영장 · 6레인과 카바나',poolHall,Y.B1);
+      detail([-13,-60.4,33.1,34.1],'마르퀴스 수영장 · 가족 풀과 테라피 데크',bathDeck);
+      detail([16.3,-60.4,33.1,-40],'마르퀴스 수영장 · 건식과 습식 사우나',baths);
       // A customer searching for a pool arrives on its dry deck, facing the water.
       for (const [name,sub,basinRect] of [
         ['25m 6레인 수영장','마르퀴스',POOL], ['키즈풀','마르퀴스',KIDS], ['스쿠버 다이빙 풀','수심 3.5m',SCUBA],
+        ['테라피 풀','마르퀴스',THERAPY],
       ]) {
         const [west,north,east,south] = basinRect;
         const [x,z] = P((west+east)/2,south+.90);
@@ -2626,92 +2472,64 @@ export function build(K) {
           y0:y,y1:NEXT.B3,priority:1,mapArrival:{x,z,yaw:yawTo(0,-1)}});
       }
       SUBZ('자쿠지', 'B3', '마르퀴스', [-6.6, -37.6, -1.4, -32.4]); SUBZ('사우나', 'B3', '건식 · 습식 · 냉탕 · 온탕', [18, -60.4, 33.1, -40]); SUBZ('수영장 통로', 'B3', '엘리베이터 ↔ 수영장', [4.9, -8, 9.2, VB]);
-      SUBZ('마르퀴스 수영장', 'B3', '25m 6레인 · 키즈풀 · 자쿠지 · 스쿠버 다이빙 풀 · 사우나', [-33, -60.4, 33, -8]);
+      SUBZ('마르퀴스 수영장', 'B3', '25m 6레인 · 키즈풀 · 테라피 풀 · 자쿠지 · 스쿠버 다이빙 풀 · 사우나', [-33, -60.4, 33, -8]);
     }
     // ---------- B4 fitness ----------
     {
       const y = Y.B4, yc = NEXT.B4 - 0.3;
       BOH([-33.1, -60.4, 1, -20], y, yc - y, 0x9a968e); SG(['수영장 기계실'], { u: -16, v: -19.9, y: y + 2.6, w: 2.4, h: 0.38, f: 'S', bg: '#333', fg: '#fff' });
       BOH([-33.1, 22, 4.9, VB], y, yc - y); BOH([15.95, 24, 33.1, VB], y, yc - y);
-      // basketball court
-      const CT = [2, -58, 32, -43];
-      HP({ tex: 'wood', color: 0xd2a26a }, CT, y + 0.012);
-      const line = (u0, v0, u1, v1) => K.quad(0xffffff, [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)].map(q => [q[0], y + 0.02, q[1]]), [0, 1, 0]);
-      line(2, -58, 32, -57.9); line(2, -43.1, 32, -43); line(2, -58, 2.1, -43); line(31.9, -58, 32, -43); line(16.95, -58, 17.05, -43);
-      for (const [u, s] of [[2.6, 1], [31.4, -1]]) { B({ u, v: -50.5, y: y + 2.9, w: 0.08, d: 1.8, h: 1.05, mat: 0xf6f6f6, solid: false }); CY(u + s * 0.45, -50.5, y + 3.05, 0.23, 0.04, 0xe06020, { seg: 10, solid: false, caps: false }); B({ u: u - s * 0.3, v: -50.5, y, w: 0.15, d: 0.15, h: 3.4, mat: 0x333333 }); }
+      const activity=(rect,name,fn)=>DETAIL('B4',rect,name,()=>DEC(()=>
+        fn(baseKit,{P,y,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING})));
+      const CT=[2,-58,32,-43];
+      HP({tex:'wood',color:0xd8b481},CT,y+.012);
+      activity([1,-60.4,33.1,-42.8],'농구 코트 · 백보드와 골대',courts);
       WL(2, -43, 13, -43, y, y + 3.5, { mat: 0x2b2b2b, thick: 0.05, solid: true }); WL(21, -43, 32, -43, y, y + 3.5, { mat: 0x2b2b2b, thick: 0.05 });
       SG(['농구 코트'], { u: 17, v: -42.9, y: y + 3.9, w: 2.6, h: 0.42, f: 'S', bg: '#2b241d', fg: '#efe2c4' });
       SUBZ('농구 코트', 'B4', '마르퀴스 피트니스', CT);
       // squash + screen golf + GX studio
-      for (const u0 of [2, 9]) { WL(u0, -40, u0, -30, y, yc, { mat: 0xf2f2f2, thick: 0.15 }); WL(u0, -40, u0 + 6.4, -40, y, yc, { mat: 0xf2f2f2, thick: 0.15 }); WL(u0 + 6.4, -40, u0 + 6.4, -30, y, yc, { mat: 0xf2f2f2, thick: 0.15 }); WL(u0, -30, u0 + 6.4, -30, y, y + 3, { mat: GL, thick: 0.05, openings: [{ at: 5.4, w: 0.9, y0: y, y1: y + 2.2 }] }); HP({ tex: 'wood', color: 0xe0b888 }, [u0, -40, u0 + 6.4, -30], y + 0.012); line(u0 + 0.1, -39.2, u0 + 6.3, -39.1); }
+      for(const x of [2,9]){
+        const mat=0xf3f1eb;
+        WL(x,-40,x,-30,y,yc,{mat,thick:.15});
+        WL(x,-40,x+6.4,-40,y,yc,{mat,thick:.15});
+        WL(x+6.4,-40,x+6.4,-30,y,yc,{mat,thick:.15});
+        WL(x,-30,x+6.4,-30,y,y+3,{mat:GL,thick:.05,openings:[{at:5.4,w:.9,y0:y,y1:y+2.2}]});
+        HP({tex:'wood',color:0xe0b888},[x,-40,x+6.4,-30],y+.012);
+      }
+      WL(8.41,-30,8.991,-30,y,yc,{mat:WALNUT,thick:.163});
       SG(['스쿼시'], { u: 8.7, v: -29.9, y: y + 3.4, w: 1.8, h: 0.38, f: 'S', bg: '#2b241d', fg: '#efe2c4' });
-      for (let i = 0; i < 3; i++) { const u0 = 17 + i * 5; WL(u0, -40, u0, -30, y, yc, { mat: 0x3a3a3a, thick: 0.15 }); B({ u: u0 + 2.5, v: -39.7, y: y + 0.5, w: 4.2, d: 0.08, h: 2.6, mat: { tex: 'emit', color: 0x6abf5a }, solid: false }); HP({ tex: 'grass', color: 0x4f9a48 }, [u0, -40, u0 + 5, -30], y + 0.012); MAN(u0 + 2.5, -34, y, { rotY: FACE.N }); }
+      for(const x of [17,22,27]){
+        WL(x,-40,x,-30,y,yc,{mat:0x3a3a3a,thick:.15});
+        HP({tex:'grass',color:0x71995c},[x,-40,x+5,-30],y+.012);
+      }
+      activity([1.19,-43,33,-26],'스쿼시와 스크린 골프',practice);
       WL(32, -40, 32, -30, y, yc, { mat: 0x3a3a3a, thick: 0.15 }); WL(17, -40, 32, -40, y, yc, { mat: 0x3a3a3a, thick: 0.15 });
       SG(['스크린 골프'], { u: 24.5, v: -29.9, y: y + 3.4, w: 2.6, h: 0.38, f: 'S', bg: '#2b241d', fg: '#efe2c4' });
       FRONT('v', -4, 17, 33.1, y, yc, 'S', 'GX STUDIO', { sub: '필라테스 · 요가', door: 19, dw: 1.6, fascia: 0x2b2b2b, gh: 3.0 });
       WL(17, -26, 33.1, -26, y, yc, { mat: 0xdfe8ec }); WL(17, -26, 17, -4, y, yc, { mat: 0xdfe8ec });
       HP({ tex: 'wood', color: 0xd6b88c }, [17, -26, 33, -4], y + 0.012);
-      for (let u = 19; u <= 31; u += 2.4) for (let v = -24; v <= -8; v += 3.2) B({ u, v, y, w: 0.65, d: 1.8, h: 0.03, mat: 0x6a5aa0, solid: false });
-      B({ u: 32.8, v: -15, y: y + 0.3, w: 0.06, d: 20, h: 3.5, mat: 0xcfe0ea, solid: false });
-      // 85 m jogging track + gym floor
-      const TR = [-31, -17, -5, -0.5];
-      HP({ tex: 'concrete', color: 0xb8433a }, TR, y + 0.014, true, [[-29.4, -15.4, -6.6, -2.1]]);
-      FT('조깅 트랙 85m', { u: -18, v: -16.2, y: y + 0.03, w: 4, h: 1, fg: '#ffffff' });
-      for (let i = 0; i < 6; i++) B({ u: -26 + i * 3.6, v: -9, y, w: 1.0, d: 2.0, h: 0.03, mat: 0x2b5a8a, solid: false });
-      HP({ tex: 'tile', color: 0x6a6a6a }, [-32, 0, 4.9, 22], y + 0.012);
-      for (let i = 0; i < 8; i++) { const u = -30 + i * 3.4; B({ u, v: 2.4, y, w: 0.9, d: 2.0, h: 0.3, mat: 0x2b2b2b }); B({ u, v: 1.6, y: y + 0.3, w: 0.8, d: 0.12, h: 1.2, mat: 0x3a3a3a, solid: false }); B({ u, v: 1.6, y: y + 1.5, w: 0.6, d: 0.3, h: 0.35, mat: { tex: 'emit', color: 0x5aa0e0 }, solid: false }); }
-      for (let i = 0; i < 6; i++) { const u = -29 + i * 4.5; B({ u, v: 7.5, y, w: 0.6, d: 1.4, h: 1.1, mat: 0x3a3a3a }); CY(u, 7.0, y + 0.4, 0.3, 0.06, 0x111111, { seg: 10, solid: false }); }
-      for (let i = 0; i < 10; i++) { const u = -30 + (i % 5) * 6, v = 12 + Math.floor(i / 5) * 5.5; B({ u, v, y, w: 1.4, d: 2.0, h: 2.1, mat: [0x2b2b2b, 0x4a4a4a][i & 1] }); B({ u: u + 0.9, v, y: y + 0.4, w: 0.2, d: 1.2, h: 1.2, mat: 0xb8b8b8, solid: false }); }
-      for (const v of [10, 16]) B({ u: 2.5, v, y, w: 0.6, d: 3.6, h: 1.6, mat: 0x3a3a3a });
-      B({ u: -32.9, v: 11, y: y + 0.3, w: 0.06, d: 21, h: 3.2, mat: 0xcfe0ea, solid: false });
-      SG(['MARQUIS FITNESS'], { u: -32.8, v: 11, y: y + 4.1, w: 6, h: 0.6, f: 'E', bg: '#2b241d', fg: '#d8b878', sub: '마르퀴스 피트니스 · 장비 350여 대' });
-      CROWD([-31, 1, 3, 21], y, 14, 1401); CROWD([-30, -16.5, -6, -1], y, 5, 1402); CROWD([4, -56, 30, -45], y, 6, 1403);
-      LIGHTS([-33, -20, 33, 22], yc, 4, 1.2, 0xf2f6ff, (u, v) => inR(u, v, [17, -40, 32, -30]));
-      LIGHTS(CT, yc, 5, 1.6, 0xf8faff);
-      // ---- free weights (SE): rubber floor, power racks, benches, dumbbell racks, mirror wall ----
-      HP({ tex: 'concrete', color: 0x3a3c40 }, [16.2, -3.6, 33, 22], y + 0.013);
-      B({ u: 32.9, v: 9, y: y + 0.2, w: 0.06, d: 22, h: 2.6, mat: { tex: 'glass', color: 0xe8f2f8 }, solid: false });
-      for (let i = 0; i < 4; i++) {
-        const v = -1 + i * 4.2, u = 19.5;
-        for (const [du, dv] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) B({ u: u + du, v: v + dv, y, w: 0.1, d: 0.1, h: 2.3, mat: 0x1a1a1a });
-        for (const dv of [-0.6, 0.6]) B({ u, v: v + dv, y: y + 2.25, w: 1.3, d: 0.1, h: 0.08, mat: 0x1a1a1a, solid: false });
-        B({ u, v, y: y + 1.35, w: 2.2, d: 0.05, h: 0.05, mat: 0xb8b8b8, solid: false }); for (const du of [-0.95, 0.95]) CY(u + du, v, y + 1.12, 0.23, 0.05, 0x111111, { seg: 12, solid: false });
-        B({ u, v, y, w: 1.6, d: 1.6, h: 0.04, mat: 0x6a4a2a, solid: false });
-      }
-      for (let i = 0; i < 4; i++) { const v = 0 + i * 4.2, u = 24.5; B({ u, v, y, w: 0.4, d: 1.3, h: 0.45, mat: 0x1a1a1a }); B({ u, v: v - 0.45, y: y + 0.45, w: 0.4, d: 0.5, h: 0.5, mat: 0x1a1a1a, solid: false, r: 0.5 }); }
-      for (const v of [2, 12]) { B({ u: 31.8, v, y, w: 0.9, d: 7, h: 0.75, mat: 0x2b2b2b }); for (let k = 0; k < 12; k++) for (const dy of [0.75, 0.42]) B({ u: 31.8, v: v - 3.2 + k * 0.58, y: y + dy, w: 0.5, d: 0.16, h: 0.16, mat: 0x555555, solid: false }); }
-      for (let i = 0; i < 6; i++) CY(28 + (i % 3) * 0.9, 19.5 + Math.floor(i / 3) * 0.9, y, 0.32, 0.12 + (i % 2) * 0.06, 0x202020, { seg: 10 });
-      MAN(20.3, 3.2, y, { shirt: 0x2b2b2b }); MAN(24.5, 4.3, y, { shirt: 0x8a1c2a }); MAN(30.6, 12, y, { shirt: 0x2a5ad2, rotY: FACE.E });
-      SG(['FREE WEIGHTS'], { u: 32.8, v: 9, y: y + 3.4, w: 4, h: 0.5, f: 'W', bg: '#2b241d', fg: '#d8b878', sub: '프리웨이트 존' });
+      // The machines and fixed seating use the same room boundaries and
+      // access points, now split by activity for per-floor detail loading.
+      HP({tex:'wood',color:0xb69b75},[-33,-19.99,16.913,-4.531],y+.011);
+      HP({tex:'wood',color:0xb69b75},[-33,-4.53,-4.81,-.011],y+.011);
+      HP({tex:'concrete',color:0x845345},[-31,-17,-5,-.5],y+.014,true,[[-29.4,-15.4,-6.6,-2.1]]);
+      FT('워밍업',{u:-17.997,v:-16.582,y:y+.036,w:2.841,h:.429,fg:'#f1e8d2'});
+      HP({tex:'wood',color:0xb08b6d},[-33,0,4.886,22],y+.012);
+      HP({tex:'wood',color:0xb08b6d},[4.89,-4.517,16.174,19.354],y+.012);
+      HP({tex:'tile',color:0x534b47},[16.19,-3.891,33,23.91],y+.012);
+      HP({tex:'grass',color:0x5e8054},[-4,-19,16,-15.5],y+.015);
+      activity([16.19,-3.874,33.1,23.998],'프리웨이트 · 랙과 플레이트',weights);
+      activity([-33.1,-4.501,16.179,21.984],'카디오 · 트레드밀과 케이블 스테이션',exercise);
+      activity([-33.1,-26,33.1,.013],'GX · 필라테스 및 기능성 운동',training);
+      activity([4.88,19.117,16.131,38.1],'피트니스 리셉션과 수건',fitnessWelcome);
+      SPAWN('마르퀴스 피트니스 · B4',7.393,24.127,y,.006,-1,{arrivalFloor:'B4'});
       SUBZ('프리웨이트 존', 'B4', '파워랙 · 벤치 · 덤벨', [16.2, -3.6, 33, 22]);
-      // ---- cardio (centre): treadmills + bikes facing the screens ----
-      for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) {
-        const u = 6.5 + i * 2.2, v = -1.5 + r * 5.4;
-        B({ u, v, y, w: 0.8, d: 1.9, h: 0.22, mat: 0x2b2b2b }); B({ u, v: v - 0.75, y: y + 0.22, w: 0.75, d: 0.1, h: 1.1, mat: 0x3a3a3a, solid: false });
-        B({ u, v: v - 0.82, y: y + 1.32, w: 0.55, d: 0.08, h: 0.32, mat: { tex: 'emit', color: 0x5aa0e0 }, solid: false });
-        for (const du of [-0.34, 0.34]) B({ u: u + du, v: v - 0.4, y: y + 0.22, w: 0.05, d: 0.7, h: 0.9, mat: 0x4a4a4a, solid: false });
-      }
-      for (let i = 0; i < 4; i++) { const u = 6.5 + i * 2.2, v = 15.5; B({ u, v, y, w: 0.5, d: 1.2, h: 0.55, mat: 0x3a3a3a }); B({ u, v: v - 0.5, y: y + 0.55, w: 0.4, d: 0.2, h: 0.5, mat: 0x3a3a3a, solid: false }); B({ u, v: v + 0.3, y: y + 0.6, w: 0.3, d: 0.4, h: 0.08, mat: 0x111111, solid: false }); }
-      for (let i = 0; i < 3; i++) { B({ u: 7.6 + i * 3.3, v: -4.4, y: y + 1.6, w: 1.6, d: 0.06, h: 0.95, mat: 0x0d1014, solid: false }); B({ u: 7.6 + i * 3.3, v: -4.36, y: y + 1.64, w: 1.5, d: 0.01, h: 0.87, mat: { tex: 'emit', color: 0x3a6a9a }, solid: false }); }
-      for (const [u, v] of [[6.5, 0.4], [10.9, 5.8], [13.1, -1.5], [8.7, 11.2]]) MAN(u, v, y + 0.22, { shirt: [0x2a5ad2, 0xc84d5a, 0x2b2b2b, 0x6b8f4a][(u | 0) & 3] });
       SUBZ('카디오 존', 'B4', '러닝머신 · 실내 사이클', [4.9, -4, 15.9, 20]);
-      // ---- stretching / functional (north-centre): turf lane, mats, plyo boxes, rig ----
-      HP({ tex: 'grass', color: 0x4f8a48 }, [-4, -19, 16, -15.5], y + 0.013);
-      for (let i = 0; i < 4; i++) B({ u: 2 + i * 3.5, v: -17.2, y, w: 0.9, d: 0.6, h: 0.45 + (i % 2) * 0.15, mat: 0x2b2b2b });
-      for (let u = -3; u <= 15; u += 1.8) for (const v of [-12, -9]) B({ u, v, y, w: 0.65, d: 1.8, h: 0.03, mat: [0x6a5aa0, 0x2b5a8a, 0x9a4a5a][((u + 3) / 1.8 | 0) % 3], solid: false });
-      for (const u of [-3.5, 1.5, 6.5, 11.5]) B({ u, v: -6, y, w: 0.1, d: 0.1, h: 2.6, mat: 0x1a1a1a }); B({ u: 4, v: -6, y: y + 2.55, w: 15.2, d: 0.12, h: 0.12, mat: 0x1a1a1a, solid: false });
-      for (let i = 0; i < 8; i++) CY(-3 + i * 0.6, -14.2, y, 0.13, 0.28, 0x2b2b2b, { seg: 8 });
-      MAN(4, -12, y, { shirt: 0x9a4a5a }); MAN(8, -17, y, { shirt: 0x2b2b2b });
       SUBZ('스트레칭 · 기능성 존', 'B4', '터프 레인 · 매트 · 플라이오 박스', [-4, -20, 16, -4.5]);
-      // ---- fitness desk at the elevator hall + water station ----
-      B({ u: 12.8, v: 21.1, y, w: 5, d: 0.9, h: 1.08, mat: 0x2b241d, top: 0xefe7da }); MAN(12.8, 21.9, y, { shirt: 0x111111, rotY: FACE.N });
-      B({ u: 15.4, v: 23.0, y, w: 0.6, d: 1.8, h: 2.0, mat: WALNUT }); for (let k = 0; k < 4; k++) B({ u: 15.08, v: 23, y: y + 0.3 + k * 0.42, w: 0.04, d: 1.6, h: 0.22, mat: 0xfbfaf6, solid: false });
-      SG(['MARQUIS FITNESS DESK'], { u: 12.8, v: 20.6, y: y + 2.7, w: 3.6, h: 0.42, f: 'N', bg: '#2b241d', fg: '#d8b878', sub: '마르퀴스 피트니스 데스크' });
-      B({ u: 5.4, v: 12, y, w: 0.6, d: 0.6, h: 1.2, mat: 0xd8dcdf }); CY(5.4, 12, y + 1.2, 0.2, 0.45, { tex: 'glass', color: 0xbfe0f0 }, { seg: 10, solid: false });
       SUBZ('피트니스 데스크', 'B4', '수건 · 락커 키 · PT 예약', [9.5, 19.5, 16, 24]);
       SUBZ('GX 스튜디오', 'B4', '필라테스 · 요가 · 그룹 운동', [17, -26, 33, -4]);
-      SUBZ('85m 조깅 트랙', 'B4', '마르퀴스 피트니스', [-31, -17, -5, -0.5]);
-      SUBZ('마르퀴스 피트니스', 'B4', '장비 350여 대 · 85m 조깅트랙 · GX 스튜디오', [-33, -20, 33, 22]);
+      SUBZ('워밍업 코스', 'B4', '본 트랙은 B2 수영장 갤러리', [-31, -17, -5, -0.5]);
+      SUBZ('마르퀴스 피트니스', 'B4', '웨이트 · 워밍업 · GX 스튜디오', [-33, -20, 33, 22]);
       SUBZ('스쿼시 · 스크린 골프', 'B4', '마르퀴스 피트니스', [2, -40, 32, -30]);
     }
   }
@@ -2725,7 +2543,7 @@ export function build(K) {
     // Haeahn's entrance elevation shows three glazed barrel vaults across the drop-off.
     // The central arch shares the pedestrian axis above the Famille gallery.
     const span=7, back=v+11.9, front=back+7.2;
-    const glass={tex:'glass',color:0xbad4dc},rim=0x9c846e,strip={tex:'emit',color:0xffedd3};
+    const glass={tex:'glass',color:0x7e99a6},rim=0x91765a,strip={tex:'emit',color:0xffedd3};
     for(const bay of [-1,0,1]){
       const mid=u+bay*span;
       for(let i=0;i<12;i++){
@@ -2768,7 +2586,7 @@ export function build(K) {
         }
       }
     }
-    fixture('bow',u,back-.61,deck+5.65);
+    fixture('bow',u,back+.177,deck+5.028);
     // The east frontage panel would stand inside the ballroom escalator wing, whose own south wall carries the cladding.
     fixture('frontage',u-9.31,back-.77,deck+4.52);
     for(const edge of [-1.5,-.5,.5,1.5]) for(const depth of [back,front]){
@@ -2776,7 +2594,7 @@ export function build(K) {
     }
     // The public entrance meets the kerb under the middle vault. The recessed
     // hotel wall behind the gallery is the inner threshold of this approach.
-    const bronze=0x835c4a, mullion=0x342e2a;
+    const bronze=0x745947, mullion=0x342e2a;
     const facade=back-.15;
     for (const side of [-1,1]) {
       B({u:u+side*2.68,v:facade,y:deck,w:.54,d:.35,h:3.94,mat:bronze});
@@ -2792,7 +2610,7 @@ export function build(K) {
     B({u,v:facade,y:deck+3.94,w:span*3,d:.4,h:.37,mat:0x604a40,solid:false});
     B({u,v:facade-.12,y:deck+4.31,w:span*3,d:.16,h:1.32,mat:0x796351,solid:false});
     B({u,v:facade+.193,y:deck+3.22,w:4.32,d:.045,h:.61,mat:0x473830,solid:false});
-    SG('JW MARRIOTT',{u,v:facade+.226,y:deck+3.55,w:3.55,h:.38,f:'S',bg:null,fg:'#fff0d5',pxPerM:180});
+    trimEntrance(baseKit,{P,B,CY,MAN,ROD,u,v,back,front,facade,deck,span,angle:R});
     for (const rib of [-1.5,-.5,.5,1.5]) {
       B({u:u+rib*span,v:(back+front)/2,y:deck+4.29,w:.15,d:front-back,h:.08,mat:0x605344,solid:false});
     }
@@ -2824,9 +2642,12 @@ export function build(K) {
       const p=new Path();p.moveTo(x0,y0);p.lineTo(x1,y0);p.lineTo(x1,y1);p.lineTo(x0,y1);p.closePath();return p;
     };
     const frame=rectangle(T.Shape,-.713,.011,.713,3.077);
-    frame.holes.push(rectangle(T.Path,-.667,.085,.667,3.003));
-    // All four frame rails share one mesh and both halves reuse their geometry.
-    const frameGeo=new T.ExtrudeGeometry(frame,{depth:.070,bevelEnabled:false});
+    // Continuous protection rail in each sliding leaf lines up with the
+    // fixed sidelights. One bevelled frame mesh per leaf as before.
+    frame.holes.push(rectangle(T.Path,-.667,.106,.667,1.137));
+    frame.holes.push(rectangle(T.Path,-.667,1.184,.667,3.003));
+    const frameGeo=new T.ExtrudeGeometry(frame,{depth:.070,bevelEnabled:true,
+      bevelThickness:.005,bevelSize:.005,bevelSegments:2});
     frameGeo.translate(0,0,-.035);
     const paneGeo=new T.PlaneGeometry(1.338,2.928);
     doorGlass.side=T.DoubleSide;
@@ -2984,14 +2805,8 @@ export function build(K) {
       FLOWER(x,v+1.04,floor+.76,.97,[0xf3d799,0xf6ecdc,0xedbf72,0x788a45],{stems:21,roundStems:true});
       shadow(x,v+1.04,.61);
     }
-    SOFA(west+.81,v+7.44,floor,4.24,'E',0xa26f4d);
-    for(const z of [v+6.36,v+8.52]){
-      ROUND(west+1.98,z,floor,.51,.65,'jwDarkMarble');
-      shadow(west+1.98,z,.67);
-      shadow(west+3.18,z,.57);
-      CHAIR(west+3.18,z,floor,'W',0xc1a388);
-      CY(west+1.98,z,floor+.66,.065,.134,IVORY,{solid:false});
-    }
+    DETAIL('3F',lounge,'호텔 정문 · 커피와 대기 좌석',()=>DEC(()=>
+      valetLounge(baseKit,{P,y:floor,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING},{counter,v,west})),ceiling);
 
     // The lower route turns into its own department-store passage behind
     // the artwork. The salon floor occupies the far side of these partitions.
@@ -3021,7 +2836,12 @@ export function build(K) {
     // Follow the same recess as the wall so the adjacent rising escalator remains uncovered.
     K.slab([[24.25,29.15],[27.05,29.15],[27.05,56.5],[24.25,56.5],[24.25,42],
       [25.12,41.4],[25.12,31],[24.25,30.2]].map(([u,v])=>P(u,v)),deck+3.46,soffit);
+    // Unqualified 3F visits begin at the valet entrance. Retain the separate
+    // gallery destination, aliases and its map camera for explicit visits.
+    SPAWN('JW 메리어트 정문',u,facade-1,floor,0,-1,{arrivalFloor:'3F'});
     registerRetailGallery(baseKit,P,RECT,R,deck);
+    DETAIL('3F',[-.9,29.15,27.05,60.45],'호텔 연결통로 · 벽면 전시와 방향 안내',()=>DEC(()=>
+      retailLink(baseKit,{P,y:deck+.032,R,B,CY,ROD,MAN,SG,ROUND,PLACESETTING})),deck+3.47);
     // Below the 3F floor the House lift hall (centralcity, walnut east wall at JW u 26.83), the hall
     // timber at u 27.30 and the partition below close the House side of the former ramp slot.
     WL(27.05,20.5,27.05,29.25,7,deck-.3,{mat:passageMat});
@@ -3050,9 +2870,13 @@ export function build(K) {
     WL(u+7,facade,27.2,facade,8.7,deck,{mat:'jwGreyStone'});
     WL(27.2,v-.4,27.2,facade,8.7,deck,{mat:'jwGreyStone'});
     WL(u+7,v+.35,27.2,v+.35,8.7,deck,{mat:'jwGreyStone',solid:false});
-    SPAWN('JW 메리어트 정문',u,facade-1,deck,0,-1);
-    // sidewalk planters along the east side
-    for (let v = -50; v <= 30; v += 10) { B({ u: 35.0, v, y: 0, w: 1.4, d: 3.6, h: 0.6, mat: { tex: 'jwStone' } }); TREE(35.0, v, 0.6, { h: 6, kind: 'zelkova' }); }
+    southernTerrace(baseKit,{P,B,CY,WL,ROD,TREE,MAN,SG,ZN,DETAIL,DEC,ROUND,PLACESETTING,R,back});
+    // Keep the five-metre public doorway and its kerb ramp clear.
+    for (let v = -50; v <= 30; v += 10) {
+      if (v === 0) continue;
+      B({ u: 35, v, y: 0, w: 1.4, d: 3.6, h: 0.6, mat: { tex: 'jwStone' } });
+      TREE(35, v, 0.6, { h: 6, kind: 'zelkova' });
+    }
     CROWD([33.5, -40, 37.5, 36], 0, 8, 1501);
   }
 }

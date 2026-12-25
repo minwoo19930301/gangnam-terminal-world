@@ -413,6 +413,47 @@ def shoes(obj):
                 )
             m.loft(rows, _tile(2), False)
     m.finish()
+    obj.data["base_trainer_vertices"] = len(obj.data.vertices)
+    _lace_returns(obj)
+
+
+def _lace_returns(obj):
+    """Cross the existing laces over the tongue and turn the eyelet rims."""
+    m = _Loft(obj)
+    for side, name in [(1, "L"), (-1, "R")]:
+        m.side = side
+
+        def vamp(u, y, dz, name=name):
+            width, h, centre = (np.interp(-y, [-r[0] for r in _LAST], [r[k] for r in _LAST])
+                                for k in [1, 2, 4])
+            x = 100 + centre + width * u
+            height = h - (h - 20) * 0.26 * u * u + dz
+            return m.vertex((x, y, height), _between("foot" + name, "toe" + name, (-y - 91) / 48))
+
+        for j in range(6):
+            y = -110 + j * 14
+            direction = (-1) ** j
+            crossing = []
+            for k in range(7):
+                u = (k - 3) / 3
+                lift = 10.0 - 5.0 * u**4
+                crossing.append([
+                    vamp(0.568 * u, y - 6 * direction * u + d, lift + z)
+                    for d, z in [(2.7, -1.1), (1.9, 0.72), (-1.9, 0.72), (-2.7, -1.1)]
+                ])
+            m.loft(crossing, _tile(2), False)
+            for edge in [-1, 1]:
+                rings = []
+                for scale, lift in [(1, 5.1), (0.55, 6.25)]:
+                    ring = []
+                    for k in range(8):
+                        angle = k * pi / 4
+                        u = 0.577 * edge + scale * 0.095 * cos(angle)
+                        v = y - 5 * direction * edge + scale * 4.4 * sin(angle)
+                        ring.append(vamp(u, v, lift))
+                    rings.append(ring)
+                m.loft(rings, _tile(3))
+    m.finish()
 
 
 def shoe_maps():

@@ -17,6 +17,9 @@ import { heroMaterials, eyeMaterial } from './hero-mat.js';
 import { fitClothes } from './garments.js';
 export { accessories } from './accessories.js';
 
+// Each game and fitting room has its own scene. The car can reuse the
+// fitted geometry without loading a second GLB or the player's textures.
+export const fittedActors = new WeakMap();
 export const HERO_URL = 'assets/characters/minjun/';
 const LOD_IN = [9, 24], LOD_HYST = 1.5;     // metres: full detail within 9 m, the middle model to 24 m, then the far one
 
@@ -24,7 +27,7 @@ const LOD_IN = [9, 24], LOD_HYST = 1.5;     // metres: full detail within 9 m, t
 // across a deployment while the previous face is still cached by the browser.
 export async function loadHeroFiles(url, key, textures) {
   const asset = file => {
-    const revision = file.endsWith('.glb') || file === 'hero.json' ? 'wardrobe18' : 'valid16';
+    const revision = file.endsWith('.glb') || file === 'hero.json' ? 'terminal25b' : 'valid16';
     return new URL(url + file + '?v=' + revision, document.baseURI).href;
   };
   const man = await fetch(asset('hero.json')).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -64,7 +67,7 @@ export async function loadHero(key = 'minjun', { url = HERO_URL, fade = { value:
   return { key, lods, tex: T, mats: heroMaterials(T, key, fade), info, fade };
 }
 
-const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+const tri = g => Math.min(g.drawRange.count,g.index ? g.index.count : g.attributes.position.count)/3;
 export function heroTris(H, lod = 0) {
   let s = 0; for (const g of Object.values(H.lods[lod])) s += tri(g); return s;
 }

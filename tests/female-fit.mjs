@@ -51,8 +51,13 @@ try {
       check(left<0 && right>0,'Missing vertices at '+low+'–'+high);
       return [fitLeft/left,fitRight/right];
     };
-    for (const female of [false,true]) for (const jacket of [false,true]) {
-      const look={female,jacket,jacketShape:jacket?'stripedshirt':undefined};
+    // The starter outfit is a crew T-shirt (js/character/crew.js). It appends
+    // its panels after the shipped cloth vertices and eases the skin inwards
+    // under the shirt. The sleeveless top shares that base with open armholes:
+    // there the skin has to be back exactly as shipped.
+    for (const female of [false,true]) for (const outfit of ['crew','sleeveless','stripedshirt']) {
+      const jacket=outfit==='stripedshirt', crew=outfit==='crew';
+      const look={female,jacket:!crew,jacketShape:crew?undefined:outfit};
       check(await avatar.load(look),'Load avatar');
       const {style}=avatar.state;
       const raw=await loadHero('minjun',{url:'assets/characters/'+style+'/'});
@@ -60,21 +65,41 @@ try {
       for(const [li,level] of avatar.hero.levels.entries()) for (const part of ['body','cloth']) {
         const base=raw.lods[li][part].attributes;
         const fit=level.meshes[part].geometry.attributes;
-        const key=style+'/'+li+'/'+part;
+        const key=[style,outfit,li,part].join('/');
+        const skin=crew && part==='body';
+        check(crew && part==='cloth' ? fit.position.count>base.position.count
+          : fit.position.count===base.position.count,key+' vertex count');
         for (const attr of ['skinIndex','skinWeight']) {
-          check(fit[attr].array.every((v,i)=>v===base[attr].array[i]),key+' weights');
+          check(base[attr].array.every((v,i)=>v===fit[attr].array[i]),key+' weights');
         }
         check(fit.normal.array.every(Number.isFinite),key+' normals');
         const p=fit.position, q=base.position;
-        for (let i=0;i<p.count;i++) {
-          const y=q.getY(i);
+        let eased=0;
+        for (let i=0;i<q.count;i++) {
+          const y=q.getY(i), dx=p.getX(i)-q.getX(i), dz=p.getZ(i)-q.getZ(i);
+          if (skin && y>=(female?1.265:1.206) && y<=1.53) {
+            // Under the shirt: down only and by about 3 cm at most.
+            // The throat above the collar stays where it was.
+            const drop=y-p.getY(i), move=Math.hypot(drop,dx,dz);
+            check(drop>=0 && drop<.032 && Math.hypot(dx,dz)<.031,key+' skin eased too far '+[y,drop,dx,dz]);
+            check(y<1.51 || move<.012,key+' visible throat moved '+[y,drop,dx,dz]);
+            if (drop>.02) eased++;
+            continue;
+          }
           check(y===p.getY(i),key+' height');
+          // Pullovers close the jacket's V opening along the centre front.
+          if (!female && jacket && part==='cloth' && Math.abs(q.getX(i))<.0001 && q.getZ(i)>.05 && y>1.16 && y<1.49) {
+            check(dx===0 && dz>=0 && dz<.017,key+' centre seam '+dz);
+            continue;
+          }
           // Only the clothing mesh contains hips. Skin in this band is hands.
           if (!female || y<=.67 || y>=1.52 || (part==='body' && y<=.99)) {
             check(q.getX(i)===p.getX(i) && q.getZ(i)===p.getZ(i),key+' unintended displacement');
           }
         }
-        if (!female) continue;
+        check(!skin || eased>0,key+' skin not eased under the shirt');
+        // The shape ratios are for the shipped cut, without the T-shirt.
+        if (!female || crew) continue;
         const before=extent(q),after=extent(p);
         const ratio=after.width/before.width;
         if (part===(jacket?'cloth':'body')) check(ratio>.95 && ratio<.975,key+' shoulder ratio '+ratio);
@@ -142,7 +167,7 @@ try {
       }
     }
   });
-  console.log('OK: female hip, waist, chest, shoulder fit and rig, unchanged male meshes across all four styles and three LODs');
+  console.log('OK: female hip, waist, chest, shoulder fit and rig, unchanged male meshes, and skin eased only under the crew shirt, across all four styles and three LODs');
 } finally {
   await browser.close();
   await new Promise(resolve=>server.close(resolve));

@@ -1,3 +1,4 @@
+import {counterService} from './_familleMerchantRooms.js';
 import {displayGoods} from '../../assets/models/shopping-goods/counter.js';
 import {shopSign} from './famille_signs.js';
 
@@ -34,9 +35,9 @@ export function buildGalleryRestaurants(K, {P, rect, B, wall, sign, cyl, R, grou
     B(counterU,counterV,.905,5.05,.73,.05,sushi?0x9a9c97:0x98866e);
     if(sushi){
       // Dark conveyor strip down the oak counter, with the plates facing the aisle.
-      B(u,back+.20,1.44,6.08,.32,.06,timber);
+      B(u,back+.185,1.44,6.08,.479,.06,timber);
       for(const du of [-.9,.77,1.17])
-        for(let k=0;k<4;k++)cyl(u+du,back+.22,1.50+k*.028,.13,.021,0xe9e4d6);
+        for(let k=0;k<4;k++)cyl(u+du,back+.34,1.50+k*.028,.13,.021,0xe9e4d6);
       B(counterU,counterV+.12,.955,4.94,.36,.025,0x424742);
       for(let k=-3;k<=3;k++)cyl(counterU+k*.62,counterV+.12,.980,.16,.021,0xf4e8d8);
     } else {
@@ -57,16 +58,7 @@ export function buildGalleryRestaurants(K, {P, rect, B, wall, sign, cyl, R, grou
     K.detail({name:name+' · 메뉴와 창가',floor:'1F',poly,y0:0,y1:3.8},()=>{
       const oak={tex:'wood',color:sushi?0xb77641:0x61412e};
       const glow={tex:'emit',color:0xffe1ae};
-      B(u,back+.09,1.53,6.34,.07,1.74,oak);
-      B(u,back+.18,3.22,6.32,.15,.045,glow);
-      for(let i=-3;i<=3;i++){
-        B(u+i*.81,back+.15,2.15,.76,.05,.86,sushi?0xfff2d4:0x7c362a);
-        B(u+i*.81,back+.17,2.23,.64,.05,.025,sushi?0x92271c:0xe8d3bb);
-      }
-      sign(sushi?'회전초밥':'한식',u,back+.21,2.62,.6,.19,'v',{fg:sushi?'#842819':'#f9ebd1'});
-      B(counterU,counterV+.34,.06,4.96,.035,.78,oak);
-      for(let i=0;i<28;i++)B(counterU-2.35+i*.174,counterV+.365,.075,.042,.035,.75,timber);
-      B(counterU,counterV+.367,.83,4.94,.04,.027,glow);
+      counterService(K,{P,R,u,sushi,back,counterU,counterV});
       if(sushi){
         // Frame the menu on the return so diners can read it from the approach.
         B(hi+.05,1.95,.04,.04,2.79,2.82,oak);

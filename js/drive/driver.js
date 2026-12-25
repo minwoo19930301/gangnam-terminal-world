@@ -1,13 +1,12 @@
-// The driver of the player's car, seen through the glass from the chase camera. The player's own character dissolves
-// at the door (js/main.js) and has no seated pose here; this is one of the crowd's people (js/crowd.js) in its seated
-// pose, dressed like the player (assets/characters/minjun: black hair, light warm skin, a dark teal jacket, charcoal
-// jeans, grey trainers), sat in the driver's seat (left, +x in the car's frame).
-// It is a child of the car's group, so it pitches and rolls with the body; its material is rigid on the terrain like
-// the car's. Hidden when the camera comes within a metre of the head (a chase camera pressed against a wall).
+// Adapted from GTA-Times-Square by Patrick Sun (MIT)
+// The chase camera can reuse the selected walking figure in a seated
+// pose. Until a player model is available the same crowd driver also
+// covers first-person sessions and non-player vehicles.
 import { crowdBatch } from '../crowd.js';
 
+let seating;
 const MODEL = 0;            // seoul-m01, or p56 with the fallback bundle
-// the player's clothes: matching the jacket and denim swatches in assets/characters/minjun/minjun_cloth_albedo.jpg
+// Fallback cabin outfit for first-person arrivals and traffic.
 // (tests/people-look.mjs checks the row's hair, skin and shoes)
 export const DRESS_ROW = 17, JACKET = 0x22323d, JEANS = 0x31363e;
 
@@ -23,14 +22,20 @@ export function createDriverFigure(THREE) {
   mesh.name = 'driver'; mesh.frustumCulled = false; mesh.visible = false;
   mesh.userData.dynamic = true;
   const M = new THREE.Matrix4(), R = new THREE.Matrix4(), head = new THREE.Vector3();
-  let car = null;
+  let car = null, driver, module;
+  function release() {
+    driver?.dispose();
+    driver=null;
+    mesh.count=1;
+  }
   return {
     mesh,
     // car: the driven car (js/drive/vehicle.js) or null; show: the player's character is not standing in for him
     update(v, show, camera) {
       const seat = v?.seat;
-      if (!seat || !show) { mesh.visible = false; return; }
+      if (!seat || !show) { if (driver) release(); mesh.visible=false; return; }
       if (car !== v) {
+        if (driver) release();
         car = v; v.group.add(mesh);
         M.makeTranslation(seat[0], seat[1] - drop, seat[2] + forward).multiply(R.makeRotationX(lean));
         if (modern) M.scale(new THREE.Vector3(.92, .92, .92));
@@ -38,6 +43,22 @@ export function createDriverFigure(THREE) {
       }
       head.set(seat[0], seat[1], seat[2]).applyMatrix4(v.group.matrixWorld);
       mesh.visible = camera.position.distanceTo(head) > 1;
+      // Do not load avatar code when merely passing a parked vehicle.
+      if (!v.driven || v.patrol || !mesh.visible) return;
+      if (module===undefined) {
+        module=null;
+        seating ??= import('../character/seated.js');
+        seating.then(api=>{ module=api; }).catch(e=>console.warn('[driver] keeping seated fallback',e));
+      }
+      const actor=module?.fittedActors.get(v.group.parent);
+      if (!actor) return;
+      if (driver?.actor!==actor) {
+        release();
+        driver=module.seatActor(actor,v);
+        mesh.add(driver.root);
+        mesh.count=0;
+      }
+      driver.steer(v.controls?.steer);
     },
   };
 }

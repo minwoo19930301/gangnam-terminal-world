@@ -39,6 +39,10 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 공통으로 MakeHuman 기본 메시와 타깃, game_engine 가중치와 위에 명시한 CMU 걷기·대기 애니메이션을 썼습니다. high-poly 눈은 각 모델의 눈높이를 구하는 데 사용했습니다. 은서·재민·유리를 생성할 때 각각 female_elegantsuit01, male_casualsuit01, female_elegantsuit01을 피팅한 뒤 최종 의상은 `tools/blender_seoul_midseason.py`의 래글런 생성 함수와 새로 만든 바지·직물 패턴으로 구성했습니다. 재민의 안경도 함께 생성합니다.
 
+## 터미널 인물 리모델링
+
+`source/commuter-sculpts.bin.gz`는 위 MPFB 기반 인물 파일에서 얼굴, 눈, 머리카락, 안경, 손과 해당 정점의 가중치를 추출해 보관한 입력 자료입니다. 기존 의상과 신발은 포함하지 않습니다. `tools/blender_terminal_people.py`가 이 자료를 바탕으로 얼굴과 손, 머리카락을 조형하고 상의, 하의, 신발과 장신구를 새로 만듭니다. 편집용 뼈대의 관절 위치는 `js/character/rig.js`와 맞췄습니다. 해당 코드의 출처와 사용 조건은 [MIT 라이선스](../../../LICENSES/GTA-Times-Square-MIT.txt)에 있습니다. 연령, 헤어스타일, 옷의 여유를 조절하는 모양 키와 휴대폰, 안경, 모자, 시계는 이 제작 단계에서 만들었습니다. `js/crowd.js`는 위 동작 자료를 바탕으로 고개와 어깨의 움직임을 조정하고 손목 위치를 정해 팔꿈치 각도를 계산합니다. 가방과 손을 사용하는 자세에도 같은 뼈대를 사용합니다.
+
 ## 이전 제작 단계에서 보존한 자료
 
 - `source/young-asian-female.jpg`: MakeHuman Community CC0 시스템 자산의

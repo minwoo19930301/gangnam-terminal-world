@@ -1,6 +1,6 @@
 """Bake local occlusion for the Banpo commuter meshes.
 
-Run after blender_banpo_commuters.py:
+Run after blender_terminal_people.py:
 blender -b -t 4 --factory-startup --python-exit-code 1 -P tools/blender_commuter_detail.py
 No new joints or draw calls.
 """
@@ -43,10 +43,14 @@ def ambient(m):
                           m['indexCount'], m['index']).reshape(-1, 3)
     # The sculpt carries the orbital, lip and nostril pigment on the mesh.
     # Keep skin and corneas free of duplicate shadows from the hair cards.
-    tree = BVHTree.FromPolygons(position.tolist(), index[~np.isin(roles[index[:, 0]], [0,7])].tolist(), all_triangles=True)
+    # Phones, glasses and headwear are optional per passenger. Their
+    # shadows would remain on the head or hands when the items are away.
+    excluded = (0, 7, 10, 11, 12)
+    opaque = index[~np.isin(roles[index[:, 0]], excluded)]
+    tree = BVHTree.FromPolygons(position.tolist(), opaque.tolist(), all_triangles=True)
     result = bytearray()
     for p, n, role in zip(position.tolist(), normal.tolist(), roles.tolist()):
-        if role in (0,7):
+        if role in excluded:
             result.append(255)
             continue
         direction = Vector(n).normalized()

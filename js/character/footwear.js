@@ -4,10 +4,10 @@
 // The shoes are one skinned draw per pair, including the socks or boot shafts.
 import * as THREE from 'three';
 import { BONE_INDEX } from './rig.js';
-import { hook } from './hero-mat.js';
+import { hook, soleDetail } from './hero-mat.js';
 
-// All four Blender exports use the same shoe last. Share the 4 × 3 static
-// geometries across outfits and previews. Each avatar keeps its own dye.
+// Keep one trainer last per lead. The three other shapes share the same
+// profiles across outfits and previews. Each avatar keeps its own dye.
 const cache = new Map();
 const rubber = 0, welt = 3, quarter = 4, leather = 5, sock = 7;
 
@@ -117,6 +117,14 @@ function tailored(shape, lod) {
         [[44,40,65],[83,43,63],[95,45,61],[106,43,60],[120,46,61],[181,50,66],[187,50,66]]);
       shaft(quarter,lod ? [[187,50,66],[184,42,58]] : [[187,50,66],[190,49,65],[190,45,61],[153,44,59]]);
       if(!lod) {
+        // Raised double leather seam over a separate, curved toe cap.
+        patch(quarter,16,3,(u,v,j)=>{
+          const p=upper(loft[12],(u-.5)*3,1.1+2.3*sin(PI*v));
+          const dz=[-7,-5,0,2][j]+2.7*sin(PI*u);
+          p[1]-=dz*.21;
+          p[2]+=dz;
+          return p;
+        });
         // Ribbed elastic gore and the pull tab at the back of the shaft.
         for (const a of [0,PI]) {
           shaft(quarter,[[76,43,62,.3],[86,46,64,.8],[104,45,62,.92],[180,51,67]],a-.46,.92,8);
@@ -154,9 +162,13 @@ function tailored(shape, lod) {
         p[2]+=v*2;
         return p;
       });
-      patch(quarter,16,2,(u,v,j)=>upper(loft[j+8],(u-.5)*2.8,3+sin(v*PI)));
+      patch(quarter,16,2,(u,v,j)=>upper(loft[j+8],(u-.5)*2.8,3+1.5*sin(v*PI)));
+      // Edge binding turns down on both sides of the raised strap.
+      for (const j of [8,10]) {
+        patch(welt,16,1,(u,v)=>upper(loft[j],(u-.5)*2.8,.18+3.2*v));
+      }
       patch(sock,10,1,(u,v)=>{
-        const p=upper(loft[9],(u-.5)*.61,5.2);
+        const p=upper(loft[9],(u-.5)*.61,6.1);
         const dz=(v-.5)*(3+3*Math.abs(u-.5));
         p[2]+=dz; p[1]-=dz*.43;
         return p;
@@ -187,7 +199,7 @@ export function fitShoes(levels, skeleton, fade, breath) {
     // Remove the beige/brown tint of the source leather and outsole in
     // linear space. Preserve the atlas grain and leave sock and laces alone.
     material ??= hook(originals[0].material.clone(),'footwear',{
-      fade, breath, env:.25, uniforms:{uShoeDye:dye,uSole:sole}, fragPars:'uniform vec3 uShoeDye, uSole;',
+      fade, breath, env:.25, surface:soleDetail, uniforms:{uShoeDye:dye,uSole:sole}, fragPars:'uniform vec3 uShoeDye, uSole;',
       fragMap:`{
         float swatch = floor(vMapUv.x*4.) + 4.*floor((1.-vMapUv.y)*2.);
         float luma = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
@@ -195,13 +207,24 @@ export function fitShoes(levels, skeleton, fade, breath) {
         if (swatch==1.) diffuseColor.rgb = uSole * (luma/.604);
         if (swatch>=4. && swatch<7.) diffuseColor.rgb = uShoeDye *
           (luma/(swatch==4. ? .568 : swatch==5. ? .759 : .686));
+        if (swatch==4.) {
+          vec2 st=(fract(vMapUv*vec2(4.,2.))-.5)/vec2(.88,.94);
+          float edge=max(abs(st.x),abs(st.y));
+          float fade=1.-smoothstep(.0018,.004,length(fwidth(vFigureRest)));
+          float perimeter=abs(edge-.395);
+          float stitches=(1.-smoothstep(.022,.066,perimeter))*(1.-smoothstep(.45,.51,edge));
+          float spacing=(vFigureRest.z+vFigureRest.x+.4*vFigureRest.y)*165.;
+          float thread=.45+.55*smoothstep(-.37,.5,cos(spacing*6.283));
+          diffuseColor.rgb*=.755-.25*smoothstep(.38,.50,edge);
+          diffuseColor.rgb+=fade*thread*stitches*(.22*diffuseColor.rgb+vec3(.014,.008,.004));
+        }
       }`,
     });
     dye.value.setHex(look.shoesColor ?? 0x403a38);
     sole.value.setHex(look.shoesTrim ?? 0x34282a);
     material.roughness = shape==='loafer' ? .74 : shape==='clog' ? 1.35 : 1;
     pairs.forEach((pair,i)=>{
-      const key = shape+i;
+      const key = shape+i+(shape==='shoe' && look.female ? '-f' : '');
       if (!cache.has(key)) {
         const g = shape==='shoe' ? trainer(originals[i].geometry) : tailored(shape,i);
         cache.set(key,g);

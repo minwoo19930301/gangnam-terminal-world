@@ -6,7 +6,7 @@
 // far crowd, with its 25 / 20 m hysteresis); two instanced draws per person model, packed every frame with the
 // walkers in view only.
 // A car the player drives or left in their way: they step aside or stop (carThreat below).
-import { crowdBatch, streetModels, lookOf, prepareCrowdRun, footContacts } from './crowd.js';
+import { crowdBatch, streetModels, LOOKS, lookOf, prepareCrowdRun, footContacts } from './crowd.js';
 import { placedVisitors } from './visitor-view.js';
 import { visitorScale } from './visitors.js';
 import { heightFor } from './people-look.js';
@@ -134,6 +134,7 @@ export function createPedestrians({ THREE, scene, phys, osm, sun, onDown, count 
         }
       }
       const b = batches[w.mi][w.far ? 1 : 0], k = b.mesh.count++;
+      if(w.look>=2*LOOKS)b.showAprons();
       b.mesh.instanceMatrix.array.set(w.m, k * 16);
       b.anim.array.set(w.anim, k * 4); b.look.array[k] = w.look;
       b.tints[0].array.set(w.top, k * 3); b.tints[1].array.set(w.bottom, k * 3);

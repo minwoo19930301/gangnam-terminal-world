@@ -1,11 +1,10 @@
 // Adapted from GTA-Times-Square by Patrick Sun (MIT)
 import * as THREE from 'three';
 import { BONE_INDEX as joints } from './rig.js';
-import { usesJacket, fullLength } from '../shopping/wardrobe.js';
+import { usesJacket, fullLength, shortSleeves } from '../shopping/wardrobe.js';
 
 const cuts = { stripedshirt:1, puffer:2, knitwear:3, cardigan:4, shirt:5, pajamas:6, hanbok:7,
-  jacket:8, coat:9, blouse:10, hoodie:11, sweatshirt:12, vest:13, sleeveless:14, dress:15 };
-export const shortSleeves = shape => ['shirt','dress','pajamas'].includes(shape);
+  jacket:8, coat:9, blouse:10, hoodie:11, sweatshirt:12, vest:13, sleeveless:14, dress:15, crew:16 };
 
 // Follow the GLB patterns from assets/models/shopping-goods in bind space.
 // A single material program covers the whole wardrobe, including both rigs.
@@ -13,7 +12,7 @@ export const shortSleeves = shape => ['shirt','dress','pajamas'].includes(shape)
 const pattern = `
   varying float vSleeve;
   uniform vec3 uShell, uTrim, uDenim, uHem;
-  uniform float uFabric, uPants, uBare, uJacket;
+  uniform float uFabric, uPants, uShort, uJacket;
   float threadLine(float x, float w, float aa) {
     return 1.-smoothstep(w-aa,w+aa,abs(x));
   }
@@ -59,9 +58,10 @@ const pattern = `
       float pocket=threadLine(y-(coat ? .987 : 1.10)-.17*x,.004,aa)*threadLine(x-.10,.038,aa);
       fabric=mix(fabric,uTrim,pocket);
     } else if (uFabric==${cuts.knitwear}.) {
-      float braid=mod(p.x+.005*sin(y*93.)+.025,.05)-.025;
-      float cable=threadLine(braid,.004,aa)*step(x,.122)*step(1.035,y)*step(y,1.39);
-      fabric=mix(fabric,uTrim,cable);
+      float braid=mod(p.x+.025,.05)-.025;
+      float field=threadLine(x,.129,aa)*threadLine(y-1.215,.186,aa);
+      float strand=threadLine(abs(braid)-.008*abs(sin(72.*y)),.005,aa);
+      fabric=mix(fabric,uTrim,.38*field*strand);
     } else if (uFabric==${cuts.shirt}. || uFabric==${cuts.pajamas}.) {
       float pocket=threadLine(p.x-.083,.036,aa)*step(1.267,y)*step(y,1.336);
       if (uFabric==${cuts.shirt}.) fabric=mix(fabric,uTrim,pocket);
@@ -91,15 +91,30 @@ const pattern = `
     }
     return mix(uShell,fabric,front);
   }
+  // Determine the height of twisted cable yarn along the front and back.
+  // The two ridges swap over and under at each crossover.
+  float cableKnit(vec3 p) {
+    float row=72.*p.y;
+    float braid=mod(p.x+.025,.05)-.025;
+    float a=bell((braid-.008*sin(row))/.0045);
+    float b=bell((braid+.008*sin(row))/.0045);
+    float over=.5+.5*cos(row);
+    float height=max(a*(.53+.47*over),b*(1.-.47*over));
+    float edge=bell((abs(braid)-.020)/.0029);
+    float field=(1.-smoothstep(.121,.134,abs(p.x)))*
+      (1.-smoothstep(.17,.189,abs(p.y-1.215)));
+    return field*(height-.28*edge);
+  }
+
 `;
 
 export function fabrics() {
   const uShell={value:new THREE.Color()}, uTrim={value:new THREE.Color()};
   const uDenim={value:new THREE.Color()}, uHem={value:new THREE.Color()};
-  const uFabric={value:0}, uPants={value:0}, uBare={value:0}, uJacket={value:0};
+  const uFabric={value:0}, uPants={value:0}, uShort={value:0}, uJacket={value:0};
   return {
     shader: {
-      uniforms: {uShell,uTrim,uDenim,uHem,uFabric,uPants,uBare,uJacket},
+      uniforms: {uShell,uTrim,uDenim,uHem,uFabric,uPants,uShort,uJacket},
       vertPars: 'varying float vSleeve;',
       vert: `{
         vSleeve = 0.;
@@ -115,6 +130,17 @@ export function fabrics() {
         float tile = floor(vMapUv.x*4.)+4.*floor((1.-vMapUv.y)*3.);
         bool leg = tile==1. || tile==11.;
         float aa=clamp(length(fwidth(p))*.48,.0008,.014);
+        bool facing=tile==7. && uFabric>0.;
+        bool jersey=(uFabric==${cuts.crew}. || uShort>0.) && !leg && !facing;
+        if (jersey) {
+          float rib=vColor.g;
+          float stitch=cos((p.x+.42*p.z)*1690.)*(1.-smoothstep(.001,.003,aa));
+          normal=nonPerturbedNormal;
+          vec3 body=uShort>0. ? tailoring(p,tile,aa) : uShell;
+          diffuseColor.rgb=mix(body,uTrim,rib*(uShort>0. ? .52 : 1.))*(vColor.r+.057*stitch*rib);
+          roughnessFactor=.87;
+          metalnessFactor=0.;
+        }
         if (tile<3. && !(leg && uPants==1.)) fabricDetail(diffuseColor.rgb,normal);
         // Divide out the linear luminance of each UV island in
         // tools/hero_tailoring.py. Keep the fibre detail and baked shadows,
@@ -152,16 +178,78 @@ export function fabrics() {
             float stitch=max(pocket,seam)*smoothstep(-.014,.026,p.z);
             diffuseColor.rgb=mix(diffuseColor.rgb,uHem,stitch*.93);
           }
-        } else if (uFabric>0. && tile<=6.) {
+        } else if (facing) {
+          vec3 dye=mix(uShell,uTrim,vColor.g);
+          float tag=vColor.b;
+          if (tag>.9) dye=vec3(.335,.465,.38);
+          else if (tag>.8) dye=vec3(.222,.043,.059);
+          else if (tag>.58) dye=vec3(.056,.036,.024);
+          else if (tag>.4) dye=vec3(.61,.349,.095);
+          else if (tag>.2) dye=vec3(.82,.79,.71);
+          float fabric=grain(p.xy*305.)+.51*grain(p.xy*59.);
+          diffuseColor.rgb=dye*(vColor.r+.19*fabric);
+          normal=nonPerturbedNormal;
+          bool hardware=tag>.2 && tag<.75;
+          roughnessFactor=hardware ? .37 : .79;
+          metalnessFactor=hardware ? .36 : 0.;
+        } else if (!jersey && uFabric>0. && tile<=6.) {
           float base=tile==0. ? mix(.7149,.0599,uJacket) :
                      tile==2. ? mix(.564,.0223,uJacket) :
                      tile==3. ? .7993 : tile==5. ? .0414 : .0265;
-          float shade=clamp(light/base,.13,1.67);
+          // The base jacket's pocket shadows do not belong on pullovers.
+          float shade=clamp(light/base,.24,1.67);
+          float donor=smoothstep(.028,.083,p.z)*bell((p.y-1.1)/.13)*bell((abs(p.x)-.101)/.041);
+          shade=mix(shade,.97,.79*donor);
           diffuseColor.rgb=tailoring(p,tile,aa)*shade;
-          roughnessFactor=uFabric==${cuts.puffer}. ? .43 : .86;
+          roughnessFactor=uFabric==${cuts.puffer}. ? .57 : .86;
         }
-        if ((leg && uPants==2. && p.y<.551) ||
-            (uBare>0. && !leg && vSleeve>.6 && p.y<1.225)) {
+        // Separate the yarn, edge stitching and fabric sheen from the
+        // borrowed jacket's shading and pockets, even on the same UVs.
+        if (!leg && !facing && !jersey && uFabric>0.) {
+          float x=abs(p.x);
+          float detail=1.-smoothstep(.001,.0037,aa);
+          vec2 yarn=vec2(p.x+.52*p.z,p.y+.22*p.z);
+          float rib=.54*cos(1388.*yarn.x)+.46*cos(1580.*yarn.y);
+          float band=bell((p.y-.966)/.031)+vSleeve*bell((p.y-.912)/.041);
+          float relief=0.;
+          if (uFabric==${cuts.knitwear}. || uFabric==${cuts.cardigan}.) {
+            float cable=uFabric==${cuts.knitwear}. ? cableKnit(p) : 0.;
+            float knit=.069*detail*rib;
+            float shadow=bell((x-.163)/.022)*bell((p.y-1.376)/.081);
+            diffuseColor.rgb*=1.+knit+.16*cable+.38*shadow;
+            relief=.0024*cable+.00012*detail*rib;
+            roughnessFactor=.95;
+          } else if (uFabric==${cuts.vest}.) {
+            vec2 diag=vec2(p.x-.81*p.y,p.x+.81*p.y);
+            vec2 check=cos(70.*diag);
+            float diamond=.5+.5*check.x*check.y;
+            float row=threadLine(max(check.x,check.y)-1.,.042,aa*51.);
+            float front=smoothstep(.015,.051,p.z)*threadLine(p.y-1.18,.21,aa);
+            diffuseColor.rgb=mix(diffuseColor.rgb*(.91+.12*diamond),
+              uTrim,.14*row*front);
+            relief=.00015*rib*detail;
+          } else if (uFabric==${cuts.sleeveless}.) {
+            float row=cos((p.x+.63*p.z)*1510.)*detail;
+            diffuseColor.rgb*=1.+.1*row;
+            relief=.00011*row;
+          } else if (uFabric==${cuts.sweatshirt}. || uFabric==${cuts.stripedshirt}.) {
+            float top=1.-smoothstep(1.46,1.489,p.y);
+            float seam=x-.064-.74*(1.49-p.y);
+            float edge=threadLine(abs(seam)-.004,.0016,aa)*top;
+            float thread=.61+.38*detail*sin(1060.*p.y);
+            if (uFabric==${cuts.sweatshirt}.) {
+              diffuseColor.rgb*=1.-.34*edge*thread;
+              relief=.00062*edge;
+            }
+            relief+=.00013*rib*detail*(.38+band);
+          } else if (uFabric==${cuts.hanbok}. || uFabric==${cuts.blouse}.) {
+            float sheen=.045*cos(947.*yarn.y)*detail;
+            diffuseColor.rgb*=1.+sheen+.06*grain(yarn*109.);
+            roughnessFactor=.65;
+          }
+          normal=fabricNormal(normal,relief);
+        }
+        if (leg && uPants==2. && p.y<.551) {
           diffuseColor.rgb=vec3(.64,.385,.272);
           normal=nonPerturbedNormal;
           roughnessFactor=.59;
@@ -172,12 +260,12 @@ export function fabrics() {
     wear(look) {
       const top=look.jacketShape;
       uJacket.value=+usesJacket(look);
-      uBare.value=+shortSleeves(top);
-      uFabric.value=cuts[top] ?? 0;
+      uShort.value=+shortSleeves(top);
+      uFabric.value=cuts[top] ?? (look.jacket ? 0 : cuts.crew);
       uPants.value=fullLength(top) || look.bottomShape==='skirt' ? 3 :
         look.bottomShape==='bermudas' ? 2 : look.bottomShape==='jeans' ? 4 : +(look.bottomShape==='trousers');
-      uShell.value.setHex(look.jacketColor ?? 0x36455f);
-      uTrim.value.setHex(look.jacketTrim ?? look.jacketColor ?? 0x36455f);
+      uShell.value.setHex(look.jacketColor ?? (look.female ? 0xf0e3d5 : 0x425964));
+      uTrim.value.setHex(look.jacketTrim ?? look.jacketColor ?? (look.female ? 0x943e35 : 0x324750));
       uDenim.value.setHex(look.bottomColor ?? 0x4d6c8f);
       uHem.value.setHex(look.bottomTrim ?? look.bottomColor ?? 0x4d6c8f);
     },

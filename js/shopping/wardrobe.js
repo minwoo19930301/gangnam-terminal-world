@@ -23,7 +23,11 @@ export const slotLabels = Object.fromEntries(Object.entries(slots).map(([slot,[l
 const shapeSlot = new Map(Object.entries(slots).flatMap(([slot,[, ...shapes]]) => shapes.map(s => [s,slot])));
 export const slotOf = item => shapeSlot.get(item?.shape) ?? null;
 export const fullLength = shape => shape === 'dress' || shape === 'hanbok';
-export const usesJacket = look => !!look.jacket && !['sleeveless','vest'].includes(look.jacketShape);
+// Short sleeves use the full, skinned arm of the light base. Reserve
+// the outerwear mesh for garments which actually cover the forearm.
+export const shortSleeves = shape => ['shirt','dress','pajamas'].includes(shape);
+export const usesJacket = look => !!look.jacket && !shortSleeves(look.jacketShape)
+  && !['sleeveless','vest'].includes(look.jacketShape);
 export const itemKey = line => JSON.stringify([line.merchant, line.place, line.floor, line.unit, line.name]);
 
 export function wearLabel(item, equipped = false) {

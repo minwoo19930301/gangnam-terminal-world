@@ -278,10 +278,10 @@ def decimate(ob, ratio):
 
 
 LOD_RATIO = {  # part: (level 1, level 2) of the full mesh's triangles; None leaves the part out of that level
-    "body": (0.13, 0.04),
-    "cloth": (0.28, 0.11),
+    "body": (0.155, 0.065),
+    "cloth": (0.28, 0.13),
     "shoes": (0.20, 0.065),
-    "hair": (0.34, 0.18),
+    "hair": (0.295, 0.108),
     "eyes": (0.24, 0.10),
     "brows": (1.0, None),
     "lashes": (None, None),
@@ -368,7 +368,12 @@ def apply_sculpt(path, objs, closed, head_count, scalp_end, denim_count):
         bare = hand_mask(meshes["body"])
 
     def transfer(part, target, source):
-        if BASIC or part not in ("body", "cloth"):
+        extra = {"hair": "base_groom_vertices", "shoes": "base_trainer_vertices"}
+        if part in extra and len(source) == objs[part].data.get(extra[part]):
+            # Earlier editing files predate the extra strands and lace ends.
+            # Keep their sculpted base and append the new details only once.
+            target[:len(source)] = source
+        elif BASIC or part not in ("body", "cloth"):
             if source.shape != target.shape:
                 raise ValueError(f"{path}: incompatible {part} topology")
             target[:] = source
@@ -395,7 +400,7 @@ def apply_sculpt(path, objs, closed, head_count, scalp_end, denim_count):
         if part == "eyes":
             iris_scale = np.ptp(edited[:, 2]) / np.ptp(target[:, 2])
         if part == "hair" and not BASIC and FEMALE:
-            edited += drape
+            edited += drape[:len(edited)]
         if part in closed:
             key = source.shape_keys.key_blocks["blink"]
             shut = np.array([v.co for v in key.data], np.float32)
@@ -516,6 +521,16 @@ def export(ro, objs, closed, report, tex, iris_scale):
             sc.collection.objects.link(c)
             if r < 1:
                 decimate(c, r)
+                if part == "hair":
+                    # Decimation can take a long strand just past its
+                    # silhouette. Preserve the groom's width at each cut.
+                    xs = [v.co.x for v in ob.data.vertices]
+                    reduced = [v.co.x for v in c.data.vertices]
+                    width = max(xs) - min(xs)
+                    span = max(reduced) - min(reduced)
+                    if span > width and width > 0:
+                        for vertex in c.data.vertices:
+                            vertex.co.x *= width / span
             lods[li][part] = c
 
     # the blink on the full skin and lashes

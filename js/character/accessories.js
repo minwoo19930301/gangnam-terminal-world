@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hat, tuckHair } from './headwear.js';
 import { REST } from './rig.js';
+import { frontSampler } from './facings.js';
 import { hook } from './hero-mat.js';
-import { shortSleeves } from './fabrics.js';
 import { usesJacket } from '../shopping/wardrobe.js';
 
 const tau = 2 * Math.PI;
@@ -23,21 +23,26 @@ const bead = (r, x, y, z) => new THREE.SphereGeometry(r, 9, 6).translate(x,y,z);
 const hoop = (r, thickness) => new THREE.TorusGeometry(r, thickness, 6, 24);
 const stone = (r, x, y, z) => new THREE.IcosahedronGeometry(r).translate(x,y,z);
 
-// Chain profiles follow the sternum and turn over the collar. The outer
-// layer has a raised neckline and thicker lapels than the tank top.
-function necklace(add, color, shape, female, jacket) {
-  const front = jacket ? (female ? 133 : 126) : (female ? 137 : 114);
-  const half = jacket ?
-    [[0,1350,front],[27,1366,front+2],[44,1390,front+1],[62,1425,122],
-     [70,1451,123],[77,1491,99],[75,1526,53],[70,1532,-16],[58,1525,-82],[34,1517,-102]] :
-    [[0,1350,front],[23,1365,female?132:119],[39,1390,119],[52,1416,106],
-     [59,1446,86],[60,1476,62],[57,1494,46],[55,1505,19],[52,1517,-34],[35,1506,-71]];
-  const points = [...half, [0,jacket?1514:1506,jacket?-110:-75],
-    ...half.slice(1).reverse().map(([x,y,z])=>[-x,y,z])];
-  add(tube(points, 1.55, true, 64),color);
-  add(hoop(3.3,1.1).translate(0,1347,front+1), color);
-  if (shape === 'ballpendant') {
-    add(bead(8,0,1337,front+5), color);
+// Scan the fitted neckline, including lapels and pockets. The pendant
+// and the short links beside it share a plane tangent to the garment.
+function necklace(add,color,shape,female,jacket,trim,pattern,cloth) {
+  const sample=frontSampler(cloth);
+  const depth=(x,y)=>1000*(sample(x*.001,y*.001)?.z??0)+8;
+  const front=Math.max(depth(0,1350),depth(0,1330),depth(-7,1337),depth(7,1337));
+  const collar=jacket ? 77 : 67;
+  const arc=s=>{
+    const points=[[12,1357,front-3],[24,1367,front-9],[37,1384,front-13],
+      [48,1404,front-22],[56,1427,front-31],[60,1449,front-51],
+      [62,1466,front-57],[63,1481,front-66],[65,1494,front-81]];
+    return points.map(([x,y,z])=>[x*s,y,Math.max(z,depth(x*s,y))]).concat([
+      [collar*s,jacket?1505:1497,40],[collar*s,jacket?1514:1507,-12],
+      [(collar-9)*s,1514,-64],[33*s,1508,-91]]);
+  };
+  const points=[[0,1350,front],...arc(1),[0,1506,-99],...arc(-1).reverse()];
+  add(tube(points,1.38,true,82),color);
+  add(hoop(3.3,1.1).translate(0,1347,front+1),color);
+  if (shape==='ballpendant') {
+    add(bead(8,0,1337,front+5),color);
   } else {
     add(hoop(8.1,1.7).scale(1,1.2,1).translate(0,1334,front+3),color);
     add(stone(8,0,0,0).scale(1,1.2,1).translate(0,1334,front+4),0x45cfbf);
@@ -92,7 +97,7 @@ function glasses(add, color, shape, female) {
 }
 
 function ring(add, color, shape) {
-  const x=228, y=778, z=-11;
+  const x=226.5, y=778, z=-11.4;
   add(hoop(10,shape === 'ring' ? 2.45 : 1.75).rotateX(Math.PI/2).translate(x,y,z),color);
   if (shape === 'ring') return;
   if (shape === 'crownring') {
@@ -231,7 +236,6 @@ export function accessories(bones, fade) {
   return (look,levels,pattern) => {
     tuckHair(levels,look.hat && pattern ? look.hatShape : null,look.female);
     const jacket = usesJacket(look);
-    const cuff = jacket && !shortSleeves(look.jacketShape);
     for (const [slot,[joint,build]] of Object.entries(fittings)) {
       let mesh = cache.get(slot);
       if (!look[slot] || (slot==='hat' && !pattern)) {
@@ -239,9 +243,10 @@ export function accessories(bones, fade) {
         continue;
       }
       const shape = look[slot+'Shape'], color = look[slot+'Color'] ?? 0xf5ce85;
-      const outer = joint === 'spine3' ? jacket : joint.startsWith('forearm') && cuff;
+      const outer = jacket && (joint === 'spine3' || joint.startsWith('forearm'));
       const trim=look[slot+'Trim'];
-      const signature = [shape,color,trim,look.female,outer].join('/');
+      const cut=slot==='necklace' ? look.jacketShape : null;
+      const signature = [shape,color,trim,look.female,outer,cut].join('/');
       if (mesh) {
         mesh.visible = true;
         if (mesh.userData.signature === signature) continue;
@@ -255,7 +260,7 @@ export function accessories(bones, fade) {
           g.setAttribute('color',new THREE.BufferAttribute(colors,3));
         }
         parts.push(g);
-      }, color, shape, look.female, outer, trim, pattern);
+      }, color, shape, look.female, outer, trim, pattern, levels[0].meshes.cloth.geometry);
       const origin = REST[joint];
       const geometry = mergeGeometries(parts).scale(.001,.001,.001).translate(-origin.x,-origin.y,-origin.z);
       if (!mesh) {
