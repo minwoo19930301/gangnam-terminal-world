@@ -105,8 +105,8 @@ await page.waitForTimeout(1200);
 s = await S(); assert.ok(s.sound.rain && s.sound.rms > 0.005, 'the rain bed again with the next rain: ' + JSON.stringify(s.sound));
 lines.push(`rain bed: stopped 4 s after the rain, built again with the next (rms ${s.sound.rms.toFixed(4)})`);
 
-// under a deck (the covered forecourt at x -65, z 60, 6.5 m roof): the drops stay outside the roof's outline
-await page.evaluate(() => { const w = window.__world; w.player.teleport(-65, 0.15, 60, Math.PI / 2); w.player.pitch = 0; });
+// under a deck (the Honam line bus bays at x 16, z 176, 4.8 m roof): the drops stay outside the roof's outline
+await page.evaluate(() => { const w = window.__world; w.player.teleport(16, 0.15, 176, Math.PI / 2); w.player.pitch = 0; });
 await page.waitForTimeout(1200); await frames(5);
 const cov = await page.evaluate(() => { const u = window.__world.weather.precip.rain.material.uniforms; return { near: u.uNear.value, reach: [...u.uCover.value] }; });
 s = await S();
