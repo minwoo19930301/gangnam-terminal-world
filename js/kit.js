@@ -6,6 +6,7 @@ import {visitorView} from './visitor-view.js';
 import { drawHardware } from '../assets/models/street-and-lift/draw.js';
 import { makeStep, drawStepRails } from '../assets/models/staircase/render.js';
 import { createEscalatorRenderer } from '../assets/models/escalator/render.js';
+import { surfaceGLSL } from './render/surfaces.js';
 import { treeInstances } from './streetscape.js';
 import { createRiverWater } from './river-water.js';
 import { fleetInstances, vehicleContacts, vehicleSize, vehicleShadows, isCarBody, plateColor, seoulPaint, seoulBody, CAR_FAR_LEVEL, CAR_FAR2_LEVEL, CAR_BODY_LOD, CAR_FAR2_LOD, hideWhenEmpty, carMaterials } from './fleet.js';
@@ -82,7 +83,7 @@ export function createKit(THREE, scene, { osm, phys, asphalt = null, repairs = n
     }
     else throw new Error('unknown material key ' + key);
     // GLOSS_NIGHT is not applied: exit stairs and halls outside any lit zone lost the shine that keeps them readable at night.
-    if (m.isMeshLambertMaterial) addBounce(m);
+    if (m.isMeshLambertMaterial) addBounce(m, '', false, '', key);
     if (key==='tex:apt') lightApartmentWindows(m,apartmentNight(K),'paint');
     materials.set(key, m); return m;
   }
@@ -274,17 +275,21 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   float glossDark = 1.0 - smoothstep(.012, .245, ambientLightColor.r);
   if (glossDark > 0.0) outgoingLight = mix(outgoingLight, glossBase, glossDark * (1.0 - smoothstep(.04, .3, roomAt(cameraPosition - (vViewPosition * mat3(viewMatrix)) + .48 * (normal * mat3(viewMatrix))))));
 #endif`;
-  function addBounce(m, extra = '', isAtlas = false, envmap = '') {
+  const NORMAL_MAPS = () => THREE.ShaderChunk.normal_fragment_maps + '\n/*road*/';
+  function addBounce(m, extra = '', isAtlas = false, envmap = '', key = null) {
+    const surf = key === 'glass' ? 'glass' : isAtlas ? surfaceGLSL(null, m.userData.arr.userData.layerKeys) : key && !/^floortext|^water/.test(key) ? surfaceGLSL(key.replace(/^gl\d+:/, '')) : '';
     const gw = m.userData.groundWeather;
     const withEnvmap = () => envmap && (envmap !== GLOSS_NIGHT || THREE.ShaderLib.lambert.fragmentShader.includes('float roomAt('));
     m.onBeforeCompile = (sh) => {
+      if (surf === 'glass') sh.fragmentShader = '#define KIT_GLASS\n' + sh.fragmentShader;
+      else if (surf) sh.fragmentShader = '#define KIT_SURFACE\n#define SURF_TEXEL ' + (gw?.road ? 'roadTexel' : 'sampledDiffuseColor') + '\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', NORMAL_MAPS().replace('KIT_SURFACE_VALUES', surf));
       if (withEnvmap()) sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_fragment>', envmap);
       sh.uniforms.uBounce = bounce;
       if (gw) {
         if (gw.road) {
           sh.fragmentShader = '#define ROAD_SURFACE\n' + sh.fragmentShader
             .replace('#include <map_fragment>', roadMap(gw, isAtlas))
-            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>'+ROAD_NORMAL);
+            .replace(/\/\*road\*\/|#include <normal_fragment_maps>/, m0 => m0 + ROAD_NORMAL);
           if (repairMap) {
             sh.uniforms.uRoadRepairs = {value:repairMap};
             sh.fragmentShader = '#define ROAD_REPAIRS\nuniform sampler2D uRoadRepairs;\n'+sh.fragmentShader;
@@ -307,9 +312,9 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vDown;')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvDown = -normalize(mat3(modelMatrix) * objectNormal).y;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDown;\nuniform float uBounce;')
-        .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uBounce * smoothstep(0.35, 0.95, vDown);\n' + extra + '#include <opaque_fragment>');
+        .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uBounce * smoothstep(0.35, 0.95, vDown)\n#ifdef ROOM_BY_LIGHTS\n * (1.0 - roomNow.r)\n#endif\n;\n' + extra + '#include <opaque_fragment>');
     };
-    m.customProgramCacheKey = () => 'bounce1' + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? (ground.shade ? 'shade' : 'w') + (gw.road ? (repairMap ? 'surfaced' : 'aggregate') : '') + gw.wet + '|' + gw.cover + '|' + gw.roadMask + '|' + gw.paintMask + '|' + gw.paveMask : '') + (withEnvmap() ? (envmap === GLOSS_NIGHT ? 'n' : 'f') : '');
+    m.customProgramCacheKey = () => 'bounce1' + surf + (extra ? 'g' : '') + (isAtlas ? 'arr' : '') + (gw ? (ground.shade ? 'shade' : 'w') + (gw.road ? (repairMap ? 'surfaced' : 'aggregate') : '') + gw.wet + '|' + gw.cover + '|' + gw.roadMask + '|' + gw.paintMask + '|' + gw.paveMask : '') + (withEnvmap() ? (envmap === GLOSS_NIGHT ? 'n' : 'f') : '');
   }
   const customTex = new Map();
   const customMats = new Map();
@@ -471,6 +476,20 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     return true;
   }
   // emit a quad. p: 4 points [x,y,z], n: intended normal, uvs: 4 [u,v]
+  const fixtures = [];                                          // ceiling luminaires: every glowing face that looks down
+  function noteFixture(sp, p, n) {
+    if (sp.key !== 'emit' || n[1] > -.5) return;
+    let x = 0, y = 0, z = 0; for (const v of p) { x += v[0]; y += v[1]; z += v[2]; } x /= p.length; y /= p.length; z /= p.length;
+    let area = 0; for (let i = 1; i + 1 < p.length; i++) area += Math.abs((p[i][0]-p[0][0])*(p[i+1][2]-p[0][2]) - (p[i][2]-p[0][2])*(p[i+1][0]-p[0][0]))/2;
+    const bright = Math.max(...sp.c);
+    // a long strip or a glowing ceiling is a row of 2.4 m patches, not one very bright point
+    const xs = p.map(v => v[0]), zs = p.map(v => v[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const nx = Math.min(60, Math.max(1, Math.round((x1-x0)/2.4))), nz = Math.min(60, Math.max(1, Math.round((z1-z0)/2.4))), poly = p.map(v => [v[0], v[2]]);
+    if (nx*nz === 1) { fixtures.push([x, y + relief(x, z), z, area*bright, Math.min(3, Math.sqrt(area))]); return; }
+    const spots = []; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const px = x0+(i+.5)*(x1-x0)/nx, pz = z0+(j+.5)*(z1-z0)/nz; if (pointInPoly(px, pz, poly)) spots.push([px, pz]); }
+    if (!spots.length) spots.push([x, z]);
+    for (const [px, pz] of spots) fixtures.push([px, y + relief(px, pz), pz, area*bright/spots.length, 1.6]);
+  }
   function quad(sp, p, n, uvs, split = true) {
     if (parkedPose) [p,n] = parkedPose(p,n);
     else if (split && keep && mayKeep && surelyDropped(p)) return;
@@ -482,6 +501,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     const bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
     const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
     const flip = cx * n[0] + cy * n[1] + cz * n[2] < 0;
+    noteFixture(sp, p, n);
     pushVerts(b, p, uvs, 4);
     recordFace(b, sp, n, flip ? -4 : 4);
     stats.quads++;
@@ -496,6 +516,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     const bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
     const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
     const flip = cx * n[0] + cy * n[1] + cz * n[2] < 0;
+    noteFixture(sp, p, n);
     pushVerts(b, p, uvs, 3);
     recordFace(b, sp, n, flip ? -3 : 3);
   }
@@ -1624,6 +1645,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     buildInstanced();
     return out;
   }
+  const casters = [];
   let treesDone = 0, peopleDone = 0, parkedDone = 0;
   // group instances by cell + tile so each group can be frustum-culled and cell-culled on its own
   function groupBy(n, at, tile = TILE) {
@@ -1786,6 +1808,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
         for (const mesh of treeInstances(THREE, group.idx.map(i => trees[first + i]))) {
           scene.add(mesh);
           track(mesh, group.cell);
+          casters.push({ geometry: mesh.userData.lod?.[1] ?? mesh.geometry, material: mesh.material, count: mesh.count, matrices: mesh.instanceMatrix.array.slice(0, mesh.count*16), bounds: mesh.boundingSphere.clone() });
           clipStaticInstances(mesh);
           lodList.push(mesh);
         }
@@ -1984,7 +2007,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
     // own buildings and of the buildings drawn on a street page.
     areaMayKeep: (x0, z0, x1, z1, y0 = -Infinity, y1 = Infinity) => !keep || !mayKeep || !canSkip?.(current) || mayKeep(current, x0, z0, x1, z1, y0, y1, sharedShell),
     // internals for engine
-    _: { bounce, ground, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, parked, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
+    _: { fixtures, casters, bounce, ground, coveredWells, cull, cullList, deckVisibility, finalize, finalizeStreet, details, detailErrors, ensureDetail, buildAllDetail, frameFns, interactables, spawns, zonesList, elevators, claims, mapMarks, groundHoles, stats, atlas, trees, people, parked, setCurrent: (id, meta) => { current = id; if (meta) perPlace[id] = meta; } },
   };
   return K;
 }

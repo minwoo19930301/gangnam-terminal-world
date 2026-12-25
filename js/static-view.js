@@ -32,7 +32,7 @@ export function streetBatchView(THREE, scene, deck = null) {
   scene.onBeforeRender = function(renderer, world, camera, ...args) {
     beforeScene.call(this,renderer,world,camera,...args);
     sceneCamera = camera;
-    if (!camera.isPerspectiveCamera) return;
+    if (!camera.isPerspectiveCamera && !camera.isSunCamera) return;
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     if (previous.equals(projection) && deckRevision === (deck?.revision ?? 0)) return;
     deckRevision = deck?.revision ?? 0;
@@ -110,7 +110,7 @@ export function streetBatchView(THREE, scene, deck = null) {
     const g = mesh.geometry, source = g.index;
     if (!source || mesh.material.transparent || (largeOnly && source.count < MIN_INDICES)) return;
     function ordinary(camera, material, group) {
-      return camera === sceneCamera && camera.isPerspectiveCamera && !group && !material.wireframe &&
+      return camera === sceneCamera && (camera.isPerspectiveCamera || camera.isSunCamera) && !group && !material.wireframe &&
         mesh.matrixWorld.equals(identity) && g.drawRange.start === 0 && g.drawRange.count === Infinity;
     }
     if (source.count < MIN_INDICES) {
