@@ -40,17 +40,29 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
   for (const n of ['L', 'R']) for (let i = 0; i < 5; i++) for (let k = 0; k < 3; k++) fingers[n].push(rig.bones[fingerBoneName(n, i, k)]);
   const relaxed = { L: fingerQuats('relaxed', 1), R: fingerQuats('relaxed', -1) };
   const loose = { L: fingerQuats('open', 1), R: fingerQuats('open', -1) };
+  const running = { L: fingerQuats('wheel', 1), R: fingerQuats('wheel', -1) };
   // The sculpted thumbs splay farther than the finger rig. Let them fall
   // beside the index fingers and leave the fingertips loosely curled.
   for (const n of ['L', 'R']) {
     const sign = n === 'L' ? 1 : -1;
     relaxed[n][12].premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.54, 0, sign * .30)));
-    const curl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -sign * .18);
+    const curl = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -sign * .107);
     for (let i = 0; i < 4; i++) {
       relaxed[n][i * 3 + 1].multiply(curl);
     }
     // With the arms down, soften the curl and let the thumb rest by the index.
-    for (let i = 0; i < 15; i++) loose[n][i].slerp(relaxed[n][i], i < 12 ? .61 : .9);
+    for (let i=0;i<15;i++) {
+      const digit=Math.floor(i/3);
+      loose[n][i].slerp(relaxed[n][i], i<12?.61:.9);
+      running[n][i].slerp(relaxed[n][i], i<12?.47:.77);
+      if (i<12) relaxed[n][i].slerp(loose[n][i],.29+.09*digit);
+      if (i>=12 || i%3) continue;
+      // Close the gaps at the knuckles. The bind mesh already contains
+      // the natural stagger of the fingers and the little finger's turn.
+      const fan=[.060,.012,-.030,-.077][digit];
+      const adjust=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),fan);
+      for(const pose of [loose,relaxed,running]) pose[n][i].premultiply(adjust);
+    }
   }
   let action;
   function setAction(id, focused, flashTime, progress) {
@@ -67,7 +79,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
   // Keep one animated skeleton and mount only the selected outfit. Reusing
   // the four lazy model promises avoids rebuilding GPU assets on each toggle.
   const styles = new Map(), textures = new Map();
-  let selected, wearAccessories;
+  let selected, wearAccessories, actors;
   function load(look = {}) {
     const style = usesJacket(look) ? (look.female ? 'jacket-f' : 'jacket') : (look.female ? 'basic-f' : 'minjun');
     selected = look;
@@ -77,7 +89,8 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     }
     st.request = style;
     if (!styles.has(style)) {
-      styles.set(style, import('./hero.js').then(async ({ loadHero, makeHero, accessories }) => {
+      styles.set(style, import('./hero.js').then(async ({ loadHero, makeHero, accessories, fittedActors }) => {
+        actors=fittedActors;
         const H = await loadHero('minjun', { fade, textures, url: 'assets/characters/' + style + '/' });
         if (!H) return Promise.reject(new Error('Missing character ' + style));
         wearAccessories ??= accessories(rig.bones, fade);
@@ -105,6 +118,7 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     st.hero.wear(look);
     wearAccessories(look, st.hero.levels, pattern);
     st.look = look;
+    actors.set(scene,{look,hero:st.hero,rig});
     return true;
   }
 
@@ -181,7 +195,11 @@ export function createAvatar({ THREE, scene, relief = () => 0, floorAt, sun }) {
     }
     if (s.mo?.tr) seen[s.mo.tr.kind] = (seen[s.mo.tr.kind] || 0) + 1;
     const hands = st.look?.female ? loose : relaxed;
-    for (const n of ['L', 'R']) for (let i = 0; i < 15; i++) fingers[n][i].quaternion.copy(hands[n][i]);
+    const curl=THREE.MathUtils.smoothstep(ch.speed,1.1,4.6);
+    for (const n of ['L','R']) for(let i=0;i<15;i++) {
+      const q=fingers[n][i].quaternion.copy(hands[n][i]);
+      if (curl>0) q.slerp(running[n][i],curl);
+    }
     if (action?.visible) action.pose(dt, p.camera.rotation.x, ch.speed, s.phase);
     group.updateMatrixWorld(true);
     // When straddling a kerb the player's centre can still be on the road.

@@ -506,6 +506,56 @@ def style_hair(hair, scalp_end, basic=BASIC):
             points.append(envelope(a, h, 0.65 + 1.6 * sin(pi * t)))
         lock(points, 2.7, 3)
 
+    # Layer a loose, parted fringe over the fitted crown. The lock paths
+    # below use millimetres, with positive second coordinate toward the face.
+    # Curved cards preserve the side silhouette even on a turned head.
+    # Retain a named boundary so an earlier edited sculpt can still be used.
+    hair.data["base_groom_vertices"] = len(bm.verts)
+    style_rng = np.random.default_rng(352 if FEMALE else 414)
+
+    def curl(path, width, index):
+        a, b, c, d = [Vector((x, -z, h)) for x, z, h in path]
+        sections = 13
+        trail = []
+        for t in np.linspace(0, 1, sections + 1):
+            s = 1.0 - t
+            point = a * s**3 + b * (3*t*s**2) + c * (3*s*t**2) + d * t**3
+            point.x += 1.25 * sin(t*pi*2.0 + index) * sin(t*pi)
+            point.y -= 1.4 * sin(t*pi*2.0 + index*.72) * sin(t*pi)
+            trail.append(point)
+        lock(trail, width, (1, 2, 1, 3)[index % 4], .21 if index % 2 == 0 else 0)
+
+    for sign, count in ((-1, 15 if FEMALE else 18), (1, 15 if FEMALE else 10)):
+        for i in range(count):
+            f = (i + style_rng.uniform(.0, .9)) / count
+            drift, lift, loose = style_rng.uniform(-1., 1., 3)
+            if FEMALE:
+                # Split at the brow and sweep into the longer panels at
+                # the temples. Leave clearance in front of the cheekbones.
+                end = sign * (42. + 41.*f)
+                height = 1682. - 83.*f + 11.*drift
+                path = [
+                    (16 + sign*7*f, 64 + 3*lift, 1744 + 24*f),
+                    (sign*(12 + 33*f), 111 + 6*loose, 1741 + 13*lift),
+                    (sign*(31 + 49*f), 94 - 11*f + 6*lift, height + 37),
+                    (end, 84 - 46*f + 3*loose, height),
+                ]
+                width = 7.8 + 1.5*drift
+            else:
+                # The longer bank is combed across the forehead. The short
+                # bank comes forward from the opposite side of the part.
+                left = sign < 0
+                end = 17.-80.*f if left else 34.+31.*f
+                height = 1677. + 12*f + 11*drift + (0 if left else 5)
+                path = [
+                    (18 + sign*12*f, 59 - 15*f, 1749 + 26*f),
+                    (sign*(15 + 19*f), 117 + 6*lift, 1751 + 12*loose),
+                    (end - 16 if left else end + 11, 106 - 7*f + 4*drift, height + 29.),
+                    (end, 91 - 29*(abs(end)/65)**2 + 5*lift, height),
+                ]
+                width = 7.6 - 1.8*f + 1.4*loose
+            curl(path, width, i)
+
     bm.to_mesh(hair.data)
     bm.free()
     hair.data.update()

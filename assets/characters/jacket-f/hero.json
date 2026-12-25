@@ -6,30 +6,30 @@
     "eyes": 760,
     "brows": 228,
     "lashes": 88,
-    "hair": 7128,
-    "shoes": 3288,
+    "hair": 8324,
+    "shoes": 4104,
     "cloth": 6826,
-    "total": 36132
+    "total": 38144
    },
    {
-    "body": 2314,
+    "body": 2761,
     "eyes": 182,
     "brows": 228,
-    "hair": 2423,
-    "shoes": 656,
+    "hair": 2455,
+    "shoes": 820,
     "cloth": 1910,
-    "total": 7713
+    "total": 8356
    },
    {
-    "body": 712,
+    "body": 1156,
     "eyes": 76,
-    "hair": 1283,
-    "shoes": 213,
-    "cloth": 749,
-    "total": 3033
+    "hair": 898,
+    "shoes": 266,
+    "cloth": 887,
+    "total": 3283
    }
   ],
-  "bytes": 2421600,
+  "bytes": 2591224,
   "tex": {
    "body_albedo": "../basic-f/minjun_skin.jpg",
    "body_normal": "../minjun/minjun_skin_normal.jpg",
@@ -47,12 +47,12 @@
   "eye_r": 0.01478,
   "eyes": [
    [
-    0.02961,
+    0.03065,
     1.66248,
     0.06727
    ],
    [
-    -0.02961,
+    -0.03065,
     1.66248,
     0.06727
    ]

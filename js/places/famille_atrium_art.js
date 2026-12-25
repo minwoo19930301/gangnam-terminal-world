@@ -1,3 +1,5 @@
+import {reserveFront,lantern,reserveCafe} from './_familleReserve.js';
+import {crossingGallery,waitingGallery} from './_familleMezzanine.js';
 import {placeDomeLining} from '../../assets/models/famille-dome/model.js';
 import {placeReserveTimber} from '../../assets/models/famille-reserve-timber/model.js';
 import { galleryLights, portraitDisplay } from '../../assets/models/famille-atrium/model.js';
@@ -8,7 +10,8 @@ const TAU = 2 * Math.PI;
 const ribs = 16, eave = 13.1;
 const roofRings = roofY => [[18.5,eave],[17.96,eave+.26],[12.1,16.22],[11.93,16.6],[4.65,roofY-2.45]];
 
-function glazedRoof(K, { cx, cz, roofY, round, entryTubeWorld: beam }) {
+function glazedRoof(K, layout) {
+  const {cx,cz,roofY,round,entryTubeWorld:beam}=layout;
   const rings = roofRings(roofY);
   const polar = (i, [r, h]) => [cx + r * Math.cos(i * TAU / ribs), h, cz + r * Math.sin(i * TAU / ribs)];
   const polygon = r => Array.from({ length: ribs }, (_, i) => {
@@ -72,27 +75,10 @@ function glazedRoof(K, { cx, cz, roofY, round, entryTubeWorld: beam }) {
         const band = [lower[0] - run * frac, lower[1] + height * frac];
         beam(outer(polar(i, band)), outer(polar(i + 1, band)), .062, frame);
       }
-      if (j === 3) {
-        const below = p => [p[0], p[1] - .20, p[2]];
-        const joint = a.map((v, k) => (v + b[k] + c[k] + d[k]) * .25);
-        for (const corner of [a, b, c, d]) beam(below(corner), below(joint), .20, timber);
-        beam(below(a), below(b), .20, timber);
-        beam(below(d), below(c), .20, timber);
-      }
     }
-    const upper = [4.65, roofY - .6];
-    const a = polar(i, upper), b = polar(i + 1, upper);
-    pitchedCeiling([a,b,[cx,roofY,cz]]);
-    K.quad(0x487c6b, [a, b, [cx, roofY, cz], [cx, roofY, cz]], [0, 1, 0]);
-    K.quad(0xb2c3b1, [a, b, [cx, roofY, cz], [cx, roofY, cz]], [0, -1, 0]);
-    beam(polar(i, rings.at(-1)), a, .14, frame);
-    // The lantern is visible from the 1F clock and from the café ring.
-    // Radial rafters seat on the mullions and terminate at a brass hub.
-    beam(polar(i,[4.65,roofY-.67]),polar(i,[.54,roofY-.14]),.11,timber);
-    beam(polar(i,[4.47,roofY-.69]),polar(i+1,[4.47,roofY-.69]),.047,light);
+    pitchedCeiling([polar(i,[4.65,roofY-.624]),polar(i+1,[4.65,roofY-.624]),[cx,roofY,cz]]);
   }
-  K.cyl({x:cx,z:cz,y:roofY-.26,r:.59,h:.24,seg:ribs,mat:0x917347,solid:false});
-  K.cyl({x:cx,z:cz,y:roofY-.275,r:.44,h:.024,seg:ribs,mat:light,solid:false});
+  lantern(K,layout,rings);
   K.polyWalls(polygon(4.65), roofY - 2.45, roofY - .60, { mat: { tex: 'glass', color: 0x7aa897 }, thick: .04, solid: false });
   for (const y of [roofY - 2.45, roofY - .66]) {
     K.prism(polygon(4.72), y, y + .10, { holes: [polygon(4.49)], mat: frame, solid: false });
@@ -100,7 +86,9 @@ function glazedRoof(K, { cx, cz, roofY, round, entryTubeWorld: beam }) {
 }
 
 function clockFace(K) {
-  return K.texture('familleMemorialClock', 384, 1280, (g, w, h) => {
+  const currentTime=()=>(Math.floor(Date.now()/60000)+540)%720;
+  let minute=currentTime();
+  function paint(g,w=384,h=1280) {
     const x = w / 2;
     g.fillStyle = '#215d55';
     g.fillRect(0, 0, w, h);
@@ -131,8 +119,8 @@ function clockFace(K) {
           const a = i * TAU / 12 - Math.PI / 2;
           g.fillText(n, x + 88 * Math.cos(a), cy + 88 * Math.sin(a));
         });
-        segment(x, cy, x - 63, cy - 17, '#22262c', 7);
-        segment(x, cy, x - 36, cy + 90, '#22262c', 5);
+        for(const [a,r,l] of [[minute*Math.PI/360,62,7],[minute*Math.PI/30,98,5]])
+          segment(x,cy,x+r*Math.sin(a),cy-r*Math.cos(a),'#22262c',l);
       } else {
         for (const r of [66, 85]) {
           g.strokeStyle = '#c5ac77'; g.lineWidth = 3;
@@ -151,7 +139,17 @@ function clockFace(K) {
       }
     }
     for (const xx of [9, 23, w - 23, w - 9]) segment(xx, 0, xx, h, '#d0c7a1', 4);
-  }, [1, 1]);
+  }
+  const key=K.texture('familleMemorialClock',384,1280,paint,[1,1]);
+  const map=K.T.surface(key).tex;
+  K.onFrame(()=>{
+    const now=currentTime();
+    if(now===minute)return;
+    minute=now;
+    paint(map.image.getContext('2d'));
+    map.needsUpdate=true;
+  });
+  return key;
 }
 
 function hangingBirds(K, { cx, cz, roofY, memorial, entryTubeWorld: beam }) {
@@ -236,12 +234,11 @@ function coffeeForest(K) {
   },[1,1]);
 }
 
-function memorialGallery(K, {memorial, y1, y2, y3, entryTubeWorld: beam}) {
+function memorialGallery(K, {memorial, y1, y2, y3, entryTubeWorld: beam,finish}) {
   const {x: cx, wallZ, galleryWidth} = memorial;
   const box = (x,y,z,w,h,d,mat) => K.box({x:cx+x,y,z:wallZ+z,w,h,d,mat,solid:false});
-  const post = (x,y,z,r,h,mat) => K.cyl({x:cx+x,y,z:wallZ+z,r,h,mat,solid:false});
   const line = (a,b,width,mat) => beam([cx+a[0],a[1],wallZ+a[2]], [cx+b[0],b[1],wallZ+b[2]],width,mat);
-  const steel = 0x343a36, brass = 0xad9671, cream = 0xdfd4bc;
+  const brass = 0xad9671, cream = 0xdfd4bc;
   const walnut = {tex:'wood',color:0xaf8260};
   const half = 1.18, bottom = .72, spring = y3-1.97, crown = spring+half;
   const glaze = clockFace(K);
@@ -275,25 +272,7 @@ function memorialGallery(K, {memorial, y1, y2, y3, entryTubeWorld: beam}) {
   box(0,y1,0,3.17,.35-y1,.55,'ccStone');
   box(0,.35,0,3.17,.21,.55,cream);
 
-  // Two brick bays rise on the solid portion of the middle landing. The
-  // outer edges stop before the comb plates of the onward flights.
-  const bayWidth = (galleryWidth-3.12)/2;
-  for(const side of [-1,1]){
-    const x=side*(1.56+bayWidth/2), depth=3.12;
-    box(x,y2,depth,bayWidth,3.95,.14,'ccHallBrick');
-    const aperture=bayWidth*.61;
-    for(const face of [-1,1]){
-      box(x,y2+.37,depth+face*.09,aperture,2.18,.09,0x3c342d);
-      box(x,y2+.47,depth+face*.15,aperture-.15,1.94,.04,0x705a48);
-      box(x,y2+.94,depth+face*.18,aperture*.58,1.13,.04,0xe1cfab);
-      const pt=i=>[x+aperture*.55*Math.cos(i*Math.PI/16),y2+2.47+.49*Math.sin(i*Math.PI/16),depth+face*.20];
-      for(let i=0;i<16;i++)line(pt(i),pt(i+1),.08,steel);
-      for(const edge of [-1,1])box(x+edge*aperture*.55,y2+.05,depth+face*.20,.075,2.45,.10,steel);
-    }
-    for(let i=0;i<8;i++)box(x+bayWidth*((i+.5)/8-.5),y3-.49,depth-1,.08,.17,2.0,walnut);
-    box(x,y2+.18,depth-.32,bayWidth*.66,.36,.38,0x534c3d);
-    for(let i=0;i<5;i++)post(x+bayWidth*.13*(i-2),y2+.52,depth-.32,.16,.15+(i%3)*.06,[0x607453,0x4f6949,0x73815b][i%3]);
-  }
+  crossingGallery(K,{x:cx,z:wallZ,width:galleryWidth,y2,y3,beam,finish});
   // The photographed portrait face overlooks the open court; keep the clock on its reverse.
   portraitDisplay(K,cx,.88,wallZ-.41);
   const lights=[];
@@ -314,75 +293,22 @@ function memorialGallery(K, {memorial, y1, y2, y3, entryTubeWorld: beam}) {
   box(0,y2-.18,.09,galleryWidth,.045,.035,{tex:'emit',color:0xffdcaa});
 }
 
-function furnishStarbucks(K, { cx, cz, y3, entryTubeWorld: beam }) {
-  placeReserveTimber(K,cx,cz,y3);
-  const box = (x, y, z, w, h, d, mat, rotY = 0) => K.box({ x: cx + x, y, z: cz + z, w, h, d, mat, rotY, solid: false });
-  const tube = (x, y, z, r, h, mat) => K.cyl({ x: cx + x, z: cz + z, y, r, h, mat, solid: false });
-  const steel = 0x2f3936, walnut = { tex: 'wood', color: 0xaf8260 };
-  const coffeeTree = (x, y, z, size) => {
-    tube(x, y, z, .33 * size, .51 * size, 0x746651);
-    tube(x, y + .51 * size, z, .045 * size, 1.15 * size, 0x79664e);
-    for (let j = 0; j < 9; j++) {
-      const a = j * 2.40, r = size * (.23 + .06 * (j % 3));
-      const outer = [cx + x + r * Math.cos(a), y + size * (1.22 + .095 * j), cz + z + r * Math.sin(a)];
-      beam([cx + x, outer[1] - size * .31, cz + z], outer, .027 * size, 0x877253);
-      for (let k = -1; k < 3; k++) {
-        const dir = a + k * .78, dx = Math.cos(dir), dz = Math.sin(dir);
-        const pt = (u,v,h) => [outer[0]+size*(dx*u-dz*v),outer[1]+size*h,outer[2]+size*(dz*u+dx*v)];
-        const leaf = [pt(0,0,0),pt(.17,.095,.035),pt(.40,0,-.075),pt(.19,-.09,.01)];
-        const green = [0x466744,0x688055,0x526d49][j%3];
-        K.quad(green,leaf,[0,1,0]); K.quad(green,leaf,[0,-1,0]);
-      }
-    }
-  };
-  // The glazed upper ring houses the Reserve café. Shelving and banquettes
-  // follow its outer edge, leaving the route along the inner balustrade free.
-  const forest = coffeeForest(K);
-  for (const [start,end] of [[-158,-118],[52,65],[87,98]]) {
-    for (let deg = start; deg < end; deg += 5) {
-      const a = deg * Math.PI / 180, b = Math.min(deg + 5, end) * Math.PI / 180;
-      const edge = (theta,r) => [cx + r*Math.cos(theta),cz + r*Math.sin(theta)];
-      const p = edge(a,12.55), q = edge(b,12.55);
-      K.wall(...p,...q,y3,y3+1.12,{mat:walnut,thick:.12,solid:false});
-      K.wall(...p,...q,y3+.48,y3+.59,{mat:0x53624b,thick:.73,solid:false});
-      const l=edge(a,13.14),r=edge(b,13.14),mid=(a+b)/2;
-      const u=(deg-start)/50, v=(Math.min(deg+5,end)-start)/50;
-      K.quad(forest,[[l[0],y3+.72,l[1]],[r[0],y3+.72,r[1]],
-        [r[0],y3+3.08,r[1]],[l[0],y3+3.08,l[1]]],[-Math.cos(mid),0,-Math.sin(mid)],
-        [[u,0],[v,0],[v,1],[u,1]]);
-      K.wall(...l,...r,y3+3.08,y3+3.16,{mat:walnut,thick:.11,solid:false});
-      if ((deg-start)%15===0) tube(l[0]-cx,y3+.65,l[1]-cz,.043,2.50,walnut);
-    }
-  }
-  for(const angle of [-152,-134,58,92]){
-    const x=11.45*Math.cos(angle*Math.PI/180), z=11.45*Math.sin(angle*Math.PI/180);
-    tube(x,y3,z,.075,.72,steel); tube(x,y3+.72,z,.46,.065,walnut);
-    K.person(cx+x*1.065,y3,cz+z*1.065,{sit:true,rotY:Math.atan2(-x,-z),shirt:x<0?0xb7a79b:0x515e55});
-  }
-  // The espresso counter and service aisle follow the eastern glazing beyond the comb plates.
-  box(14.02, y3, -.90, 1.08, .98, 4.80, walnut);
-  box(14.02, y3 + .98, -.90, 1.17, .08, 4.90, 0x514d44);
-  box(15.58,y3,-.94,.26,2.58,4.95,walnut);
-  box(15.33,y3+.81,-.94,.51,.065,4.80,0x665244);
-  for(const [x,z] of [[-8.6,-6.7],[-7.1,-9.1],[4.3,8.3],[-10.85,4.95]])coffeeTree(x,y3,z,1.08);
-  K.person(cx+14.85,y3,cz-.62,{rotY:-Math.PI/2,shirt:0x365d48});
-  K.sign('STARBUCKS  RESERVE', { x: cx + 13.46, y: y3 + .55, z: cz - .90, rotY: -Math.PI / 2, w: 3.7, h: .41, bg: null, fg: '#f4ddb1' });
-  for (const [x, z] of [[-9.65, -5.65], [-10.45, -2.8], [-10.55, 4.5], [-5.35, 8.9], [-2.15, 10.25], [2.2, 10.25], [5.45, 8.9], [8.45, 7.65]]) {
-    tube(x, y3, z, .09, .71, steel);
-    tube(x, y3 + .71, z, .50, .065, walnut);
-    for (const side of [-1, 1]) {
-      box(x + side * .76, y3 + .40, z, .44, .09, .45, 0x907457);
-      box(x + side * .94, y3 + .48, z, .06, .35, .45, walnut);
-      for (const leg of [-1, 1]) box(x + side * .76, y3, z + leg * .16, .24, .40, .045, steel);
-    }
-  }
+function furnishStarbucks(K,layout) {
+  placeReserveTimber(K,layout.cx,layout.cz,layout.y3);
+  reserveCafe(K,layout,coffeeForest(K));
 }
 
 export function buildAtriumArt(K, layout) {
   glazedRoof(K, layout);
   placeDomeLining(K,layout.cx,layout.cz);
+  reserveFront(K,layout);
   const {x,wallZ} = layout.memorial;
   K.phys.addWall(x-1.58,wallZ,x+1.58,wallZ,layout.y1,layout.y2-.12,.275,'centralcity');
+  for(const side of [-1,1]){
+    K.phys.addWall(x+side*1.56,wallZ+3.12,x+side*3.813,wallZ+3.12,layout.y2,layout.y3-.46,.183,'centralcity');
+  }
+  K.detail({name:'원형관 · 창가 회랑',floor:'2F',poly:layout.round,y0:layout.y2,y1:layout.y3},
+    ()=>waitingGallery(K,layout));
   K.detail({name:'메모리얼 광장 시계와 전광판',floor:'1F',
     rect:[x-4.1,wallZ-3.7,x+4.1,wallZ+3.5],y0:layout.y1,y1:layout.y3},()=>memorialGallery(K,layout));
   K.detail({name:'메모리얼 광장 새 조형물',floor:'2F',

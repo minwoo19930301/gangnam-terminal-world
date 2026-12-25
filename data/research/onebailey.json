@@ -1,4 +1,93 @@
 {
+  "remodel_20261225": {
+    "remodel_check": {
+      "comparison": "기존 동선 주간 176쌍과 야간 29쌍의 같은 시점을 확인했다. 새로 연 상가 안쪽 구도 44곳은 별도다. 보행 중 전후 구도는 각 16곳이다.",
+      "room_budget": "상가와 공용부 56개 구도의 칸막이 가림 전후 삼각형 합계가 1.50%, 그리기 요청 합계가 2.84% 줄었다. 구도에 따라 비용이 오르는 경우가 있다.",
+      "record": "shots/onebailey/remodel-1225/summary.json"
+    },
+    "adult_posture": {
+      "finding": "지하 상점 착석객 55명 중 3명에게 성인 키를 지정했다. 전원 같은 위치에 있으며 최저 키는 1.398m에서 1.577m로 변했다.",
+      "audit": "shots/people/seating-1225/summary.json"
+    },
+    "date": "2026-12-25",
+    "scope": "지하 1층 원베일리 스퀘어와 선큰광장, 고투몰 쪽 두 입구, 공공보행통로와 방문 공간, 서쪽 한강공원 나들목 및 지상 계단·경사로 주변",
+    "source_index": "shots/onebailey/remodel-1225/qa/source-links.json",
+    "public_passage": {
+      "sources": [
+        "https://mediahub.seoul.go.kr/archives/2011689",
+        "https://mediahub.seoul.go.kr/archives/2011692",
+        "https://mediahub.seoul.go.kr/archives/2016771",
+        "https://www.tfmedia.co.kr/news/article.html?no=170057",
+        "https://www.seocho.go.kr/site/seocho/ex/bbs/View.do?bcIdx=406540&cbIdx=61",
+        "https://www.seocho.go.kr/site/seocho/04/10404081200002017101702.jsp"
+      ],
+      "alignment": "공개 소개 자료의 지하 보행 구간 약 360m와 기존 모델의 주축 359.34m를 대조했다. 광장·회전문·고투몰 G2·한강공원 연결점은 기존 위치를 유지했다.",
+      "observations": "공개공지의 어두운 천장, 오벌 채광정, 두 기둥과 계단 벽의 색띠, 보행로의 설비와 벽화, 무대 관람석과 공공라운지, 대나무 중정, 안내센터와 기획전 구간을 사진에서 구분했다.",
+      "interpretation": "벽화의 주제가 서울의 24시간이라는 자료를 참고했다. 기존 7점은 위치를 보존하고 중간 17점은 서울을 소재로 새롭게 그렸다. 시각과 제목, 인물 및 배열은 게임의 해석이다. 홀과 무대 가구, 떠받치는 보, 가지와 잎, 회전문 금속 부속의 세부 치수도 추정했다.",
+      "climbing": {
+        "url": "https://4travel.jp/travelogue/11924015",
+        "leadPhoto": "https://cdn.4travel.jp/img/tcs/t/album/src/11/92/40/src_11924015.jpg?updated_at=1724246280",
+        "more": [
+          "https://sungyesa.com/gym/4061",
+          "https://www.daangn.com/kr/local-profile/%EC%9B%90%EB%B2%A0%EC%9D%BC%EB%A6%AC-%EC%9D%B8%EB%B0%94%EC%9D%B4%ED%8A%B8-%ED%81%B4%EB%9D%BC%EC%9D%B4%EB%B0%8D-9ys3yz3j3dck/"
+        ],
+        "note": "2024년 후기의 암장 전경으로 벽 바탕과 청색 사선, 상단 로프, 여러 색 홀드를 구분했다. 암벽의 치수와 홀드별 루트는 추정했다."
+      },
+      "events": "2026 원더스트리트 전시물은 원래 게임에서처럼 안내판에서 E로 보이거나 숨길 수 있다. 인물 패널 60점과 입체 조형물의 위치, 색 및 전환을 유지하며 공통 도형을 한꺼번에 그린다. 실제 전시의 상시 운영을 뜻하지 않는다."
+    },
+    "retail": {
+      "plan": "https://rmaonebailey.cafe24.com/bbs/content.php?co_id=floor&code_page=floor&po=1",
+      "sourceImages": [
+        "https://rmaonebailey.cafe24.com/img/floor_img01_big.jpg",
+        "https://rmaonebailey.cafe24.com/img/floor_img02_big.jpg"
+      ],
+      "alignment": "상가 배치도 지하층의 폭을 1450픽셀로 두고 게임에 있던 OSM 외곽 1177226165에 맞췄다. 도면상 1픽셀을 약 0.1122m로 환산했다. 설계도면과 실측 간 차이는 검증할 수 없었다.",
+      "frontages": 65,
+      "activeFitouts": {
+        "B101": "빽다방",
+        "B102": "네일엔젤",
+        "B103": "에이프리시티",
+        "B105": "원베일리 참좋은세탁소",
+        "B106": "방배김밥",
+        "B107": "레몬 2호점",
+        "B110": "본크라상",
+        "B116": "몬안베띠",
+        "B133": "슈퍼키친",
+        "B150": "베이크드뮬란",
+        "B151": "레드바틀와인샵",
+        "B168": "도시곳간",
+        "B108·109": "고피자",
+        "B112–115": "준오헤어",
+        "B129·130": "샐러링",
+        "B135·136": "도원베일리김밥",
+        "B138·141": "헤이즈밀베이커리",
+        "B144·145": "원베일리 그레이스 세탁",
+        "B160A–162A": "더퍼스트 서래향",
+        "B120": "래미안원베일리 공인중개사사무소",
+        "B163": "김영희 아구찜·코다리냉면"
+      },
+      "uncertainty": "개별 점포 증거는 source_index의 retail 항목에 있다. 한 매장이 함께 쓰는 호실은 묶었고, 자료 시점에 따라 간판이 달라질 수 있다. B149는 자료가 엇갈려 상호를 단정하지 않았다. 확인되지 않은 구획은 호수와 진열창만 표시했다. 정확한 내부 배치와 상품은 추정했다.",
+      "retained": "원본 빽다방 B101, 본크라상 B110, 베이크드뮬란 B150의 GLB를 유지했다. 그 외 18개실에 업종별 실내를 만들었다. 폐쇄 상태였던 17개 벽은 두 끝점·높이·재료가 모두 맞는 경우에만 장소 안에서 개방했다. 원본 square.js와 엔진은 수정하지 않았다.",
+      "courtSources": [
+        "https://www.raemian.co.kr/community/times/style/view.do?seq=98",
+        "https://biz.chosun.com/real_estate/real_estate_general/2023/12/13/FW4M43USJVF67JWYFWKKQAUU4Q/",
+        "https://www.inews24.com/view/1733378"
+      ],
+      "courtInterpretation": "상가동 셋백과 낮은 화단, 금속 손스침, 회전문 입면을 대조했다. 바닥 물매·이음과 식재 수종, 차양 보와 좌석 위치는 게임 안의 추정이다."
+    },
+    "river": {
+      "sevit": "https://mediahub.seoul.go.kr/archives/2014042",
+      "context": "https://www.newsis.com/view/NISX20250403_0003125928",
+      "note": "세빛섬나들목 개통 기록을 확인했다. 사진의 보라색 곡선 모양 출입구가 서쪽 나들목과 같은 자리인지는 불분명하다. 동쪽 반포나들목과 구분하고 서쪽 출입구의 기존 계단과 경사로를 보존했다.",
+      "layout": "기존 park_exit_20261215의 서측 경사로 두 구간·계단 두 단과 참, 지상 출구 높이와 상부 경계를 보존했다. 벽쪽 거치형 조명과 손스침, 방수문 문틀, 지도 두 장과 8개 경관화는 별도 모델링 또는 자체 작화다. 지도는 위치 안내용 개략도다."
+    },
+    "verification": {
+      "folder": "shots/onebailey/remodel-1225",
+      "gallery": "shots/onebailey/compare-1225.json",
+      "routes": "상가 39회, 공공구간 44회 보행으로 총 4250.61m을 시험했다. 주보행로와 입구, 경사로, 상가 문, 관람석과 방문객 182명의 접지를 각각 확인했다.",
+      "occlusion": "실제로 막힌 매장 간벽만 기준으로 삼는다. 상가 62개 실내의 전체 모서리를 가리는 경우에만 해당 실내를 생략한다. 점포에서 8.5m 이내인 경우, 유리 전면과 원래 GLB가 있는 점포는 이 판정에서 제외했다."
+    }
+  },
   "sebit_front_kiosk": {
     "operator": "https://www.seocho.go.kr/site/seocho/04/10404081200002017101702.jsp",
     "photo": "https://www.seocho.go.kr/images/seocho/m4/tour/dobo17_20241122.png",
@@ -31,7 +120,7 @@
   },
   "id": "onebailey",
   "name": "원베일리 공공보행통로",
-  "updated": "2026-12-15",
+  "updated": "2026-12-25",
   "park_exit_20261215": {
     "identification": "공원으로 나가는 서쪽 통로(OSM 1481658416: 자전거·보행 지정, tunnel, layer -2)는 2025-04-04에 개통한 세빛섬나들목일 가능성이 높다(확신도 중간). 이 강변의 지도 자료에서 유일한 보행 터널이고, 공원 쪽 끝점 노드 13588814686이 개통 뒤인 2026-02-22에 처음 그려졌으며, 재건축 단지 옆에 있다. 두 이름을 함께 적은 출처는 찾지 못했다. 약한 근거: 서울시가 밝힌 위치 '반포2동주민센터 앞 골목 끝'의 주민센터(OSM 1461455320, 모델 약 -585, 62)는 통로의 정남쪽에 있지만 통로 도시 쪽 끝에서 약 530m, 공원 쪽 출구에서 약 660m 떨어져 있다. 맞지 않는 점: hangang.json은 세빛섬나들목을 '반포대교 서쪽'에 두는데, 모델의 통로 끝은 반포대로 진입부(반포대교 상판) 바로 밑에 있다.",
     "real_facts": "세빛섬나들목: 한강의 62번째 나들목이자 첫 민간 조성 나들목(인근 재건축조합의 공공기여). 폭 8m, 높이 3m, 길이 85m, 서초구 반포동 115-11. 도시 쪽(제내지)에 계단과 승강기가 있고 공원 쪽(제외지)에는 이중 육갑문이 있어서 공원 쪽은 공원 바닥 높이로 평평하게 나온다(공원 쪽 구성은 확신도 중간).",

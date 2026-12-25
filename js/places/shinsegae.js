@@ -1,3 +1,12 @@
+import {nursery} from './shinsegae-nursery.js';
+import {watchCase,salon,pump,reverseShoes,handbagGallery,travelWall,golfTracks} from './shinsegae-aisles.js';
+import {mezzanineCase,jewelleryHall as furnishJewelleryHall,makeupPanel,makeupCabinet,fragranceCabinet,flowerShop,arrivalMarker} from './shinsegae-counters.js';
+import {prepareOpenings,newOpening,openingShell,fitOpening} from './shinsegae-openings.js';
+import {prepareGalleries,galleryPalette,wallFinish,raisedHeader,galleryCell,ceilingBlade,diningIsland,wingPassage} from './shinsegae-galleries.js';
+import {prepareAppliances,applianceRoom,tableService,lightShelf,openCounter} from './shinsegae-appliances.js';
+import {prepareCloth,drape,smallLeather,displayShoe} from './shinsegae-tailoring.js';
+import {garageFloor,garage,mezzanine,viewingSeat,galleryLights,winterGallery,fitPassengerLift,foodLink,gardenAzaleas} from './shinsegae-arrivals.js';
+import {finishNorth,curtain,windowHead,panels,showWindows,portal,forecourt} from './shinsegae-front.js';
 import {terminalLiftLanding} from './sweet-park-plan.js';
 import {placeNorthCanopy} from '../../assets/models/shinsegae-gate-canopy/model.js';
 import {registerGlxyStudio} from '../../assets/models/ssg-glxy-studio/model.js';
@@ -6,6 +15,10 @@ import {haenyeoSeafood} from '../../assets/models/ssg-market-haenyeo/model.js';
 import {hastensBed} from '../../assets/models/ssg-hastens/model.js';
 import {ferragamoDisplay} from '../../assets/models/ssg-ferragamo/model.js';
 import {rawrowDisplay} from '../../assets/models/ssg-rawrow/model.js';
+import {cinemaRooms} from './shinsegae-cinema.js';
+import {fermentDisplays} from './shinsegae-pantry.js';
+import {bakeryRoom} from './shinsegae-bakery.js';
+import {wineHouse} from './shinsegae-wine.js';
 import {boutiqueLobby} from '../../assets/models/megabox-central/place.js';
 import {angle as cinemaYaw,point as cinemaPoint} from '../../assets/models/megabox-central/layout.js';
 import {bookAngle,bookPoint,plan as rotaryPlan} from '../../assets/models/cinema-rotary/layout.js';
@@ -205,7 +218,14 @@ const UPPER_BANKS = [
   {key:"본관 코너",u:8,v:11.95,face:"E",top:"11F"},
 ];
 
+// Match adult posture to the fixed-height dining and cafe chairs. Vary
+// by the local seating position, including seats west of the origin.
+const seatedHeight=(a,b)=>1.623+.017*(Math.abs(Math.round(83*a+137*b))%9);
 export function build(K) {
+  prepareCloth(K);
+  prepareAppliances(K);
+  prepareGalleries(K);
+  prepareOpenings(K);
   const photoAtrium = id => LV[id]>=LV['2F'] && LV[id]<=LV['10F'] ? MAIN_WELL : PHOTO_ATRIUM;
   const photoAtriumAtHeight = y => y>=LV['2F'] && y<LV['11F'] ? MAIN_WELL : PHOTO_ATRIUM;
   // GELATO PIQUE by Rag & Bone and MUKHA at the annex New Stage independently
@@ -235,6 +255,9 @@ export function build(K) {
   const mergedHoles=holes=>unionRects(holes.filter(h=>h.uvBounds).map(h=>h.uvBounds)).map(p=>p.map(q=>P(...q))).concat(holes.filter(h=>!h.uvBounds));
   const FACE = { S: RA, N: RA + PI, E: RA + PI / 2, W: RA - PI / 2 };
   const yawTo = (du, dv) => { const dx = du * CA + dv * SA, dz = -du * SA + dv * CA; return Math.atan2(-dx, -dz); };
+  // A carried bag must turn with the arm. The visitor rig supplies the
+  // bag and both handles in the same skinned draw as these outfits.
+  const shoppingOutfit=i=>({style:['blouse','suit','cardigan'][i%3],bag:true});
   const rnd = K.rand(20001003);
   const FULL = rect(0, 0, UW, VD);
   const basementOutline = [...FULL, ...marketWestReturn];
@@ -365,32 +388,12 @@ export function build(K) {
       () => draw(resource.value));
   }
   function ceilingFinish(resource, id, name, poses) {
-    if (poses.length) placeRetailFinish(resource, id, name, FULL, parts => placeFinish(K,parts,name,poses));
+    if (poses.length) placeRetailFinish(resource, id, name, id==='8F'?rect(0,0,UW,145.3):FULL, parts => placeFinish(K,parts,name,poses));
   }
 
   // ------------------------------------------------------------ surveyed exterior palette
-  // 2026 ssg_05/06: rose-taupe stone with staggered 0.3 m courses.
-  // Close-up 2025 ssg_03 resolves the same stone above the low dark pergola.
-  const lcg = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(777);
-  function stone(key, color) {
-    K.texture(key, 512, 256, (g, w, h) => {
-      g.fillStyle = color; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 3600; i++) {
-        g.fillStyle = lcg() < 0.5 ? 'rgba(55,39,35,0.055)' : 'rgba(237,220,210,0.08)';
-        g.fillRect(lcg() * w, lcg() * h, 1, 1);
-      }
-      for (let row = 0; row < 4; row++) {
-        const yy = row * h / 4;
-        g.fillStyle = 'rgba(54,40,36,0.35)'; g.fillRect(0, yy, w, 2);
-        g.fillStyle = 'rgba(239,229,231,0.35)'; g.fillRect(0, yy + 2, w, 1.5);
-        g.fillStyle = 'rgba(54,40,36,0.35)';
-        for (let x = (row % 2) * w / 4; x < w; x += w / 2) g.fillRect(x, yy, 1.5, h / 4);
-      }
-    }, [2.4, 1.2]);
-  }
-  stone('ssg_granite', '#c2abaf');
-  // Round 5 roadview correction is restricted to the two north towers.
-  stone('ssg_tower_stone', '#825d58');
+  const lcg = K.rand(777);
+  const towerStone=finishNorth(K);
   K.texture('ssg_glass', 128, 256, (g, w, h) => {
     const reflection = g.createLinearGradient(0, 0, 0, h);
     reflection.addColorStop(0, '#a9bcc4'); reflection.addColorStop(0.5, '#9cb0b9'); reflection.addColorStop(1, '#8ea3ac');
@@ -505,22 +508,22 @@ export function build(K) {
   ] });
   const dOp = (s, w = 6) => ({ s, w, y0: 0, y1: 5.86 });
   // Ground contact follows OSM; the central portal alone is set back into the slot.
-  exWall('N', 0, 0, 18.5, 0, 7, { mat: 'ssg_tower_stone' });
+  exWall('N', 0, 0, 18.5, 0, 7, { mat: towerStone });
   exWall('N', 0, 18.5, 23.2, 0, 7, { mat: 'ssg_granite' });
   exWall('N', 0, 23.2, 29.7, 0, 7, { mat: 0x44433f });
   exWall('N', 0, 39.5, 43.8, 0, 7, { mat: 0x44433f });
   exWall('N', 0, 43.8, UW - 18.5, 0, 7, { mat: 'ssg_granite' });
-  exWall('N', 0, UW - 18.5, UW, 0, 7, { mat: 'ssg_tower_stone' });
+  exWall('N', 0, UW - 18.5, UW, 0, 7, { mat: towerStone });
   // The recessed 1 GATE bay is between the north boutiques.
   const groundPortalOutline=[P(0,0),P(29.7,0),P(29.7,5),P(39.5,5),P(39.5,0),P(UW,0),P(UW,VD),P(0,VD)];
   exWall('N', 5, 29.7, 39.5, 0, 7, { mat: 'ssg_granite', openings: [{ ...dOp(34.6, 9.8), y1: 5.7 }] });
   // Recess cheeks: granite towards the open gate bay, interior finish towards the rooms behind.
   wall(29.7, 0, 29.7, 5, 0, 7, { mat: IN, mat2: 'ssg_granite', thick: 0.22 });
   wall(39.5, 0, 39.5, 5, 0, 7, { mat: 'ssg_granite', mat2: IN, thick: 0.22 });
-  exWall('E', UW, 0, 18.5, 0, 7, { mat: 'ssg_tower_stone' });
+  exWall('E', UW, 0, 18.5, 0, 7, { mat: towerStone });
   exWall('E', UW, 18.5, VS, 0, 7, { mat: 'ssg_granite' });
   exWall('E', UW, VS, VD, 0, 7, { mat: 'ssg_granite', openings: [{ ...dOp(EAST_GATE, eastGateWidth), y1: 3.45 }] });
-  exWall('W', 0, 0, 18.5, 0, 7, { mat: 'ssg_tower_stone' });
+  exWall('W', 0, 0, 18.5, 0, 7, { mat: towerStone });
   exWall('W', 0, 18.5, VS, 0, 7, { mat: 'ssg_granite' });
   exWall('W', 0, VS, VD, 0, 7, { mat: 'ssg_granite', openings: [{ s: J4V, w: 8, y0: 0, y1: 3.4 }, {s:68,w:8,y0:0,y1:3.4}, {s:39.25,w:5,y0:3.6,y1:6.3}] });
   exWall('S', VD, 0, UW, 0, 7, { mat: 'ssg_granite', openings: [{ s: 33, w: 7, y0: 0, y1: 3.25 }, {s:37.65,w:6.65,y0:3.6,y1:6.5}] });
@@ -530,9 +533,9 @@ export function build(K) {
   const TOWER_W = 18.5;
   const TOWERS = [[0, TOWER_W, LV.RF], [UW - TOWER_W, UW, LV.RF + 2.4]];
   for (const [u0, u1, top] of TOWERS) {
-    exWall('N', 0, u0, u1, 7, YB, { mat: 'ssg_tower_stone' });
+    exWall('N', 0, u0, u1, 7, YB, { mat: towerStone });
     K.prism(rect(u0, 0, u1, TOWER_W), YB, top, {
-      mat: 'ssg_tower_stone', top: 0x8b7871, solid: false, bottom: false, vBase: 0,
+      mat: towerStone, top: 0x8b7871, solid: false, bottom: false, vBase: 0,
     });
     faceBox('N', (u0 + u1) / 2, TOWER_W, 0.01, 0.08, top - 0.16, 0.16, 0xa48e84);
   }
@@ -543,77 +546,15 @@ export function build(K) {
   // A cylinder segment inside the stone recess, never a bow across the whole facade.
   // ssg_06 shows two glazed sections separated by a black recessed horizontal band.
   const BAY_BACK = 8, BAY_TOP = YB, GLASS_TOP = LV['11F'];
-  // The operator's Gangnam exterior photo shows continuous sky-blue glazing
-  // divided by silver transoms. Paint the reflection once over the full height
-  // so each storey doesn't restart the same opaque grey gradient.
-  const curtainHeight = BAY_TOP - 7;
-  K.texture('ssg_north_curtain', 128, 512, (g,w,h) => {
-    const sky = g.createLinearGradient(0,0,0,h);
-    sky.addColorStop(0,'#78aaca');
-    sky.addColorStop(.48,'#74a7c3');
-    sky.addColorStop(.78,'#88b1bf');
-    sky.addColorStop(1,'#758d91');
-    g.fillStyle = sky;
-    g.fillRect(0,0,w,h);
-    for (let rise=0; rise<curtainHeight; rise+=3.2) {
-      const seam = h*(1-rise/curtainHeight);
-      g.fillStyle='#566f7e'; g.fillRect(0,seam-2,w,2);
-      g.fillStyle='#d0d9da'; g.fillRect(0,seam-4,w,2);
-    }
-  },[1,curtainHeight]);
   const bay = [];
   for (let i = 0; i <= 24; i++) {
     const theta = PI * i / 24;
     bay.push([ENTRY - 6 * Math.cos(theta), BAY_BACK - 6 * Math.sin(theta)]);
   }
-  const bayPlan = bay.map(p => P(...p));
-  K.texture('ssg_north_flat_glass', 32, 128, (g,w,h) => {
-    const sky=g.createLinearGradient(0,0,0,h);
-    sky.addColorStop(0,'#7796a8');
-    sky.addColorStop(.42,'#86a6b7');
-    sky.addColorStop(.67,'#a7bbc2');
-    sky.addColorStop(1,'#75898c');
-    g.fillStyle=sky; g.fillRect(0,0,w,h);
-  },[21,13]);
-  exWall('N', BAY_BACK, 23, 44, 7, 20, {mat:'ssg_north_flat_glass', vBase:7});
-  exWall('N', BAY_BACK, 23, 44, 20, BAY_TOP, { mat: {tex:'ssg_north_curtain',color:0xa9c2d2}, vBase: 7 });
-  // Thin standing mullions run uninterrupted across the planar lower glazing.
-  for (let i=0; i<=12; i++) {
-    const u=23+21*i/12;
-    faceQuad(0x586c74,'N',u,7,.080,13,.065,BAY_BACK);
-  }
-  for (let i=1; i<7; i++) {
-    const yy=7+13*i/7;
-    faceQuad(0x536971,'N',ENTRY,yy-.055,21,.17,.08,BAY_BACK);
-    faceQuad(0xd3dadd,'N',ENTRY,yy,21,.095,.10,BAY_BACK);
-  }
-  // The lower curtain wall is planar. Only the upper bay projects beyond it.
-  {
-    const y0 = 24, y1 = BAY_TOP;
-    for (let i = 0; i < bay.length - 1; i++) {
-      // Reflection changes gradually across the curved bay; reuse the same batched finish.
-      const facing = Math.sin((i+.5)*PI/(bay.length-1));
-      const tint = Math.round(205+50*facing);
-      wall(...bay[i], ...bay[i + 1], y0, y1, { mat: {tex:'ssg_north_curtain',color:tint*0x010101}, thick: 0.06, vBase: 7 });
-      if (i % 2 === 0) box(bay[i][0], bay[i][1], 0.04, 0.06, y0, y1 - y0, 0x9caeb7, { solid: false });
-    }
-    const end = bay.at(-1);
-    box(end[0], end[1], 0.04, 0.06, y0, y1 - y0, 0x9caeb7, { solid: false });
-    // The main roof caps the top. This face is the visible underside of the projecting bay.
-    K.slab(bayPlan, y0, {
-      mat: 0x748783, under: 0x202a28, thick: 0.16, edgeMat: 0x85948e, walk: false, ceil: false,
-    });
-  }
-  // Dark recess is behind the curved glazing; the upper curved soffit projects over it.
-  faceQuad(0x192220, 'N', ENTRY, 20, 12, 4, 0.08, BAY_BACK);
-  for (const u of [27.5, 39.5]) wall(u, 6, u, BAY_BACK, 20, 24, { mat: 0x1b2522, thick: 0.1 });
-  // Separate flat curtain-wall enclosure behind/above the cylinder, per ssg_06.
-  if (GLASS_TOP > YB) K.prism(rect(TOWER_W, BAY_BACK, UW - TOWER_W, VS), YB, GLASS_TOP, {
-    mat: 'ssg_glass', floorH: 3.2, vBase: 7, top: 0x74817a, bottom: false, solid: false,
-  });
-  faceBox('N', ENTRY, UW - 2 * TOWER_W, 0.03, 0.15, GLASS_TOP, 0.16, 0x929d95, BAY_BACK);
+  curtain(K,{towerStone,faceQuad,faceBox,box,wall,exWall,bay,top:BAY_TOP,back:BAY_BACK});
+  faceBox('N', ENTRY, UW - 2 * TOWER_W, .08, .21, GLASS_TOP, .21, 0x929d95, BAY_BACK);
   for (const f of ['E', 'W']) {
-    exWall(f, f === 'E' ? UW : 0, 0, TOWER_W, 7, YB, { mat: 'ssg_tower_stone' });
+    exWall(f, f === 'E' ? UW : 0, 0, TOWER_W, 7, YB, { mat: towerStone });
     exWall(f, f === 'E' ? UW : 0, TOWER_W, VS, 7, YB, { mat: 'ssg_granite' });
   }
   // Only the north-facing upper extension is resolved as glazing; unseen sides stay plain.
@@ -631,7 +572,7 @@ export function build(K) {
     for (const [f, c, len] of [['N', 11.5, 23], ['N', 55.5, 23], ['W', VD / 2, VD]])
       // Follow the two wall endpoints. A subpixel rotated box intersected the
       // bilinear facade and left broken white dashes across the stone.
-      faceQuad(0xb9a6a0, f, c, yy, len, .075, .085);
+      faceQuad(0xf1dbd2, f, c, yy, len, .092, .245);
   }
   for (const yy of [8, 10.5]) faceBox('E', VS / 2, VS, 0.015, 0.025, yy, 0.07, 0xd2c3c0);
   // y is the bottom of the aperture; width and height are independent.
@@ -642,14 +583,9 @@ export function build(K) {
   }
   for (const [u0, u1, top] of TOWERS) for (let i = 0; i < 5; i++) {
     const c = 2.6 + i * (TOWER_W - 5.2) / 4;
-    squareWindow('N', u0 + c, top - 3.6 - 1.05, 1.5, 2.1);
-    squareWindow(u0 === 0 ? 'W' : 'E', c, top - 3.6 - 1.05, 1.5, 2.1);
+    windowHead({faceBox,faceQuad},'N',u0+c,top-4.65);
+    windowHead({faceBox,faceQuad},u0===0?'W':'E',c,top-4.65);
   }
-  // ssg_06 confirms the small north-face apertures beside the glass bay only.
-  for (let i = 0; i < 6; i++) {
-    for (const u of [21.3, 45.7]) squareWindow('N', u, 10 + i * 4.8, 0.78, 0.78, true);
-  }
-  squareWindow('N', 2.5, 8.5, 1.6, 1.6, true);
   for (const v of [18.5, 21.5]) {
     squareWindow('E', v, 4.0, 1.3, 1.3, true);
     for (const s of [-0.3, 0.3]) faceBox('E', v + s, 0.035, 0.245, 0.025, 4, 1.3, STEEL);
@@ -673,10 +609,7 @@ export function build(K) {
       return [x, bottom + up, z];
     });
   }
-  // The west-facing narrow insert is a separate pale banner.
-  faceBox('W', TOWER_W / 2, 3.42, .12, .18, 15.09, 14.42, 0x646660);
-  faceBox('W', TOWER_W / 2, 3.22, .23, .12, 15.19, 14.22, 0xd3d0c5);
-  faceQuad(0xd9dde0, 'W', TOWER_W / 2, 15.3, 3, 14, .31);
+  panels(K,{faceBox,faceQuad,mounts:facadeMounts});
 
   // ------------------------------------------------------------ entrance (2025 roadview 01/02)
   function eastGridCanopy(c, width, depth, y, paired = false, columns = true) {
@@ -720,7 +653,7 @@ export function build(K) {
       box(u, plane + 0.55, 0.055, 1.3, doorTop - 0.04, 0.06, STEEL, { solid: false });
     }
     const [u, v] = f === 'N' ? [c - 0.3, plane - 0.18] : [plane + 0.18, c - 0.3];
-    sign('SHINSEGAE', u, v, doorTop + fasciaH / 2, f, 2.1, east ? 0.25 : 0.31, { bg: null, fg: '#e3e7dd', bold: false });
+    sign('SHINSEGAE', u, v, doorTop + fasciaH / 2, f, 2.1, east ? 0.25 : 0.31, { bg: null, pxPerM: 192, fg: '#e3e7dd', bold: false });
     const flowerSize = east ? 0.33 : 0.44;
     faceQuad('ssg_flower', f, c + 1.45, doorTop + (fasciaH - flowerSize) / 2, flowerSize, flowerSize, 0.2, plane);
   }
@@ -740,56 +673,8 @@ export function build(K) {
   entrance('E', EAST_GATE, eastGateWidth);
   // Short return at the south end of the parking-side pergola.
   eastGridCanopy(31.6, 3.2, 2.4, 3.8, false, false);
-  K.texture('ssg_watch_display', 128, 128, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = '#77736d'; g.fillRect(49, 0, 30, h);
-    g.fillStyle = '#d6cdb9'; g.beginPath(); g.arc(w / 2, h / 2, 34, 0, PI * 2); g.fill();
-    g.fillStyle = '#e8e4db'; g.beginPath(); g.arc(w / 2, h / 2, 28, 0, PI * 2); g.fill();
-    g.strokeStyle = '#37332e'; g.lineWidth = 3;
-    g.beginPath(); g.moveTo(48, 50); g.lineTo(64, 64); g.lineTo(80, 43); g.stroke();
-  }, [1, 1], { transparent: true });
-  K.material('ssg_lit_watch', new K.THREE.MeshBasicMaterial({
-    map: K.T.surface('ssg_watch_display').tex, transparent: true, alphaTest: 0.3,
-  }));
-  function awningWindow(f, c, width = 6.5, branded = false) {
-    const top = f === 'E' ? 3.0 : 4.05, front = top - Math.tan(25 * PI / 180) * 0.8;
-    const frameH = f === 'E' ? 2.3 : 3.4;
-    // ssg_02/03: recessed dark display, one lit watch and a sloping red fabric awning.
-    const frame = 0x3b3530;
-    faceQuad(0x1c1a19, f, c, 0.67, width - 0.4, frameH - 0.45, 0.035);
-    for (const side of [-1, 1]) faceBox(f, c + side * (width / 2 - 0.1), 0.2, 0.15, 0.3, 0.45, frameH, frame);
-    for (const yy of [0.45, 0.45 + frameH - 0.18]) faceBox(f, c, width, 0.15, 0.3, yy, 0.18, frame);
-    // Deep red outer reveal and a thin pale inner frame also continue under the west tower (cc_01).
-    for (const side of [-1, 1]) {
-      faceBox(f, c + side * (width / 2 - 0.21), 0.06, 0.31, 0.025, 0.63, frameH - 0.36, 0xa8202c);
-      faceBox(f, c + side * (width / 2 - 0.28), 0.025, 0.3, 0.025, 0.67, frameH - 0.44, 0xd0c5c2);
-    }
-    faceBox(f, c, 0.85, 0.15, 0.2, 0.67, 0.45, 0x4a4744);
-    faceQuad('ssg_lit_watch', f, c, 1.13, 0.5, 0.5, 0.25);
-    if (branded) {
-      const [u, v] = f === 'N' ? [c, -0.29] : [UW + 0.29, c];
-      sign('POLO CLUB', u, v, 2.12, f, Math.min(width - 0.7, 2.2), 0.26, { bg: null, fg: '#ffffff', bold: false });
-    }
-    faceQuad({ tex: 'glass', color: 0x3e4244 }, f, c, 0.65, width - 0.4, frameH - 0.4, 0.34);
-    const ap = (s, t, yy) => {
-      const [x, z] = f === 'N' ? P(c + s, -t) : P(UW + t, c + s);
-      return [x, yy, z];
-    };
-    const slope = 25 * PI / 180, out = f === 'N' ? [-SA, -CA] : [CA, -SA];
-    const awning = [ap(-width / 2, 0.1, top), ap(width / 2, 0.1, top), ap(width / 2, 0.9, front), ap(-width / 2, 0.9, front)];
-    const normal = [out[0] * Math.sin(slope), Math.cos(slope), out[1] * Math.sin(slope)];
-    K.quad(0xa8202c, awning, normal);
-    K.quad(0x781c28, awning, normal.map(n => -n));
-    faceBox(f, c, width, 0.9, 0.05, front - 0.24, 0.24, 0xa8202c);
-    const [u, v] = f === 'N' ? [c, -0.92] : [UW + 0.92, c];
-    sign('SHINSEGAE', u, v, front - 0.12, f, Math.min(width - 0.3, 2.2), 0.19, { bg: null, fg: '#ffffff', bold: false });
-  }
-  for (const u of [3.5, 7.5, 11.5, 15]) awningWindow('N', u, 3.2);
-  awningWindow('N', 19.8, 5.2, true);
-  awningWindow('N', 48.2, 6.5, true);
-  for (const v of [18.5, 21.5]) awningWindow('E', v, 2.5);
+  showWindows(K,{towerStone,faceBox,faceQuad,sign,angle:RA});
   boxR(0, -1.6, 17, -0.2, 0.012, 0.6, 'ssg_granite');
-  boxR(0.15, -1.5, 16.85, -0.3, 0.612, 1, 0x3f593c, { solid: false });
   // Local tapered primitive: K.cyl has no top radius; avoids the kit's spherical pine crown.
   function taper(u, v, y, r0, r1, h, mat, seg = 10) {
     for (let i = 0; i < seg; i++) {
@@ -801,17 +686,17 @@ export function build(K) {
   }
   for (const u of [23, 26.5, 40.5, 44]) {
     box(u, -1.5, 1.6, 1.6, 0, 0.6, 0x3a3a3a);
-    box(u, -1.5, 1.45, 1.4, 0.6, 0.5, 0x304333, { solid: false });
-    for (const [du, dv, hh] of [[-0.35, 0.12, 2.6], [0.35, 0.1, 2.4], [0, -0.35, 2.8]]) taper(u + du, -1.5 + dv, 0.75, 0.45, 0.02, hh, 0x26402a);
   }
   for (const [key, base, dark, light, joint] of [
-    ['ssg_paving', '#4a4744', '#43413e', '#514e4b', '#3a3836'],
+    ['ssg_paving', '#928f87', '#676761', '#bfbfba', '#706e65'],
     ['ssg_plaza_paving', '#9d9a94', '#96938d', '#a5a29c', '#807d77'],
   ]) K.texture(key, 256, 128, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 1200; i++) { g.fillStyle = lcg() < 0.5 ? dark : light; g.fillRect(lcg() * w, lcg() * h, 1, 1); }
     g.fillStyle = joint; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h);
   }, [1.2, 0.6]);
+  portal(K,{faceBox,faceQuad,box,sign,lightPanel,hq,east:EAST_GATE,width:eastGateWidth});
+  forecourt(K,{box,hq,rect,ground:relief,angle:RA});
   K.slab(rect(0, -7.4, UW, 0), 0.012, { mat: 'ssg_paving', uvRot: RA, thick: 0.12, ceil: false });
   K.slab(rect(29.7, 0, 39.5, 5), 0.012, { mat: 'ssg_paving', uvRot: RA, thick: 0.12, ceil: false });
   K.slab(rect(-10, -14.6, 77, -7.6), 0.016, { mat: 'asphalt', thick: 0.12, ceil: false });
@@ -932,11 +817,14 @@ export function build(K) {
   // Round10: the guessed exterior vehicle ramp cut crossed the official Gate1
   // threshold. No official plan/photo shows a descent here: restore the level apron.
   K.slab(rect(67, 36, 75, 50), 0, {mat:{tex:'sidewalk',color:0xbcb7ad},thick:.25});
-  // The stub ends short of the Line 3 platform wall (crossed at about u 74.5).
-  K.slab(rect(65.8, 51.25, 74.0, 57.75), LV.B2, {mat:'concrete',thick:.25,under:false,ceil:false});
-  hq(66.8,51.25,74.0,57.75,-8.2,'concrete',false);
-  for(const v of [51.25,57.75])wall(66.8,v,74.0,v,LV.B2,-8.2,{mat:'concrete',thick:.18});
-  wall(74.0,51.25,74.0,57.75,LV.B2,-8.2,{mat:'concrete',thick:.18});
+  // No parking plan establishes a ramp here. The former closed end at
+  // u=74 intersected the western transfer moving walk. Only this short
+  // return projects beyond the existing garage boundary at u=67.
+  const garageEnd=69.5;
+  K.slab(rect(65.8, 51.25, garageEnd, 57.75), LV.B2, {mat:'concrete',thick:.25,under:false,ceil:false});
+  hq(66.8,51.25,garageEnd,57.75,-8.2,'concrete',false);
+  for(const v of [51.25,57.75])wall(66.8,v,garageEnd,v,LV.B2,-8.2,{mat:'concrete',thick:.18});
+  wall(garageEnd,51.25,garageEnd,57.75,LV.B2,-8.2,{mat:'concrete',thick:.18});
 
   K.texture('ssg_upper_tile', 512, 256, (g, w, h) => {
     g.fillStyle = '#8a8b8a'; g.fillRect(0, 0, w, h);
@@ -1094,7 +982,7 @@ export function build(K) {
   const outsideBasementSlots = r => beautySlots.reduce(
     (parts, slot) => parts.flatMap(part => cutRect(part, slot)), [r]);
   // F13: keep the terracotta colour; stronger environment mixing washed it pink.
-  const floorMat = { B2: { tex: 'concrete', color: 0x8c8d89 }, B1: 'ssg_marble', '1F': {tex:'ssg_1f_public_stone',gloss:.7}, '2F': {tex:'marble',color:0xf4efe4,gloss:.7}, '3F': {tex:'marble',color:0xf1ebdf,gloss:.5}, '11F': { tex: 'darkstone', color: 0xd4c5af } };
+  const floorMat = { B2: garageFloor(K), B1: 'ssg_marble', '1F': {tex:'ssg_1f_public_stone',gloss:.7}, '2F': {tex:'marble',color:0xf4efe4,gloss:.7}, '3F': {tex:'marble',color:0xf1ebdf,gloss:.5}, '11F': { tex: 'darkstone', color: 0xd4c5af } };
   // Round16: the shared circulation is polished ivory; grey sports tile stays
   // inside its official tenant cells. Lower-floor finishes are untouched.
   for (const id of ['4F', '5F', '6F', '7F', '8F', '9F', '10F', '11F']) floorMat[id] = {tex:'marble',color:0xf2ede3,gloss:.5};
@@ -1638,7 +1526,7 @@ export function build(K) {
       });
       const doors=stops.filter(f=>f.y>=lo&&f.y<=hi);
       const mapped=lo===hi;
-      const shaft=K.elevator({name:`신세계 고객 엘리베이터 (연결부 ${i+1}호기)`,x:cx,z:cz,rotY:mapped?FACE.E:FACE.N,
+      const shaft=fitPassengerLift(K,furnish,{name:`신세계 고객 엘리베이터 (연결부 ${i+1}호기)`,x:cx,z:cz,rotY:mapped?FACE.E:FACE.N,
         w:lo===LV['11F']?1.35:mapped?2.0:e.w,d:mapped?2.0:e.d,topH:mapped?4.5:3.2,floors:doors,mat:0xc9c2b4});
       const menu={...shaft,floors:mapped ? stops.filter(f=>f.label!=='1M') : stops};
       const call=K._.interactables.find(it=>it.elevator===shaft);
@@ -1789,7 +1677,7 @@ export function build(K) {
       const [x, z] = P(carU, vv), dest = face===bank.face ? P(carU + du, vv + dv) : P(carU+2.5,vv);
       const floors = ELV_FLOORS.filter(f => f.y >= lo && f.y <= hi)
         .map(f => ({...f, dx:dest[0]-x, dz:dest[1]-z}));
-      const el=K.elevator({name:`신세계 고객 엘리베이터 (${bank.key} ${i+1}호기)`,x,z,rotY:FACE[face],w:2.4,d:2.2,floors,mat:0xc9c2b4,topH:lo===hi?4.65:3.2});
+      const el=fitPassengerLift(K,furnish,{name:`신세계 고객 엘리베이터 (${bank.key} ${i+1}호기)`,x,z,rotY:FACE[face],w:2.4,d:2.2,floors,mat:0xc9c2b4,topH:lo===hi?4.65:3.2});
       // Close the 0.3m slot between the two cars' back walls, so the pair reads as one shaft from behind.
       if(byFloor&&i===1&&lo===hi){const bu=carU+(face==='W'?1.1:-1.1);wall(bu,vv-1.5,bu,vv-1.2,lo,lo+4.65,{mat:0xc9c2b4,thick:.15});}
       // Existing lower lobbies are remotely connected; they are not a
@@ -1875,7 +1763,7 @@ export function build(K) {
   cornerGroundDoors.forEach((v,i)=>{
     const [x,z]=P(cornerFrontU-1.2,v),ground=cornerGroundLanding(i);
     const corner=UPPER_BANKS.find(b=>b.key==='본관 코너'),parking=P(ELV[i].u,ELV[i].v-2.2),nw=P(36,81);
-    const el=K.elevator({name:`북서 고객 엘리베이터 ${i+1}호기`,x,z,rotY:FACE.E,w:2.6,d:2.4,topH:3.1,floors:[{label:'1F',y:0,dx:ground[0]-x,dz:ground[1]-z}]});
+    const el=fitPassengerLift(K,furnish,{name:`북서 고객 엘리베이터 ${i+1}호기`,x,z,rotY:FACE.E,w:2.6,d:2.4,topH:3.1,floors:[{label:'1F',y:0,dx:ground[0]-x,dz:ground[1]-z}]});
     const floors=ELV_FLOORS.map(f=>{
       const point=f.label==='1F'?ground:f.label==='B2'?parking:f.label==='B1'?MARKET_B1_DEST:
         f.label==='1M'?nw:cornerLiftLanding(f.label,corner,i);
@@ -2175,14 +2063,14 @@ export function build(K) {
         const s = (i + 0.5) * Wf / cols, t = 1.6 + (j + 0.5) * (Dp - 3.2) / rows;
         fb(s, t, 0.9, 0.9, y, 0.74, seed % 2 ? 0xf3efe8 : 0x5a4636);
         fb(s - 0.75, t, 0.42, 0.42, y, 0.45, 0x2f2a26, { solid: false }); fb(s + 0.75, t, 0.42, 0.42, y, 0.45, 0x2f2a26, { solid: false });
-        if ((i + j + seed) % 3 === 0) { person(s - 0.75, t, { sit: true }); person(s + 0.75, t, { sit: true }); }
+        if ((i + j + seed) % 3 === 0) { person(s - 0.75, t, { sit: true, h:seatedHeight(s-.75,t) }); person(s + 0.75, t, { sit: true, h:seatedHeight(s+.75,t) }); }
       }
     },
     cafe({ Wf, Dp, y, fb, person, seed }) {
       fb(Wf / 2, Dp - 0.7, Wf - 0.6, 0.8, y, 1.05, { tex: 'wood', color: 0x6a4a32 });
       fb(Wf / 2, Dp - 0.1, Wf - 0.4, 0.15, y + 1.8, 0.9, 0x1d2a22, { solid: false });
       const n = Math.max(1, Math.floor(Wf / 2.4));
-      for (let i = 0; i < n; i++) { const s = (i + 0.5) * Wf / n; fb(s, Dp * 0.4, 0.7, 0.7, y, 0.74, 0xf0ebe2); fb(s, Dp * 0.4 - 0.6, 0.4, 0.4, y, 0.45, 0x3a3a3a, { solid: false }); if ((i + seed) % 2) person(s, Dp * 0.4 - 0.6, { sit: true }); }
+      for (let i = 0; i < n; i++) { const s = (i + 0.5) * Wf / n; fb(s, Dp * 0.4, 0.7, 0.7, y, 0.74, 0xf0ebe2); fb(s, Dp * 0.4 - 0.6, 0.4, 0.4, y, 0.45, 0x3a3a3a, { solid: false }); if ((i + seed) % 2) person(s, Dp * 0.4 - 0.6, { sit: true, h:seatedHeight(s,seed) }); }
     },
     home({ Wf, Dp, y, fb, seed }) {
       fb(Wf * 0.3, Dp * 0.55, 2.2, 0.9, y, 0.45, [0x8a8070, 0x4a5a6a, 0xc0b0a0][seed % 3]); fb(Wf * 0.3, Dp * 0.55 + 0.4, 2.2, 0.2, y + 0.45, 0.4, [0x8a8070, 0x4a5a6a, 0xc0b0a0][seed % 3], { solid: false });
@@ -2236,7 +2124,7 @@ export function build(K) {
     service({ Wf, Dp, y, fb }) { fb(Wf / 2, Dp * 0.35, Math.min(4, Wf - 1), 0.7, y, 1.0, 0xe9e1d2); fb(Wf / 2, Dp - 0.3, Wf - 0.6, 0.4, y, 2.2, 0xd8cdb8); },
     lounge({ Wf, Dp, y, fb, person }) {
       for (let i = 0; i < 3; i++) { fb(Wf * (0.25 + i * 0.25), Dp * 0.5, 1.8, 0.8, y, 0.45, 0x6a5444); fb(Wf * (0.25 + i * 0.25), Dp * 0.5 + 0.35, 1.8, 0.12, y + 0.45, 0.4, 0x6a5444, { solid: false }); }
-      fb(Wf / 2, Dp * 0.25, 2.0, 0.7, y, 0.95, 0xe8dcc6); person(Wf * 0.5, Dp * 0.5, { sit: true });
+      fb(Wf / 2, Dp * 0.25, 2.0, 0.7, y, 0.95, 0xe8dcc6); person(Wf * 0.5, Dp * 0.5, { sit: true, h:seatedHeight(Wf,Dp) });
     },
     popup({ Wf, Dp, y, fb, seed }) {
       fb(Wf / 2, Dp / 2, Wf - 0.4, Dp - 0.4, y, 0.15, 0xf6f1ea);
@@ -2397,30 +2285,28 @@ export function build(K) {
     const y = LV.B2, H = clearH('B2');
     zone('신세계백화점 강남점 주차장', 'B2', '지하주차장 · 센트럴시티·JW 공용 지하주차장과 연결 · 개점 당시 3,650대', [0, 0, UW, VD], y, LV.B1, 1);
     columns('B2', y, H);
+    const stops=[];
+    furnish('B2',()=>garage(K,{y,H,box,hq,sign,lightPanel,columns:COLS_U,rows:COLS_V,stops,angle:RA}));
     boxR(ATR[0], ATR[1], ATR[2], ATR[3], y, H, 0xbdb8ae); // 기계실 (under the escalator stack)
-    sign(['기계실', '관계자 외 출입금지'], 33.5, ATR[1] - 0.02, y + 2.2, 'N', 2.6, 0.7, { bg: '#d8d2c6', fg: '#333' });
     const obstacles = [[ATR[0] - 0.5, ATR[1] - 0.5, ATR[2] + 0.5, ATR[3] + 0.5], [27, 62, 40, 73], [24, 55, 43, 65], [58, 51.1, UW, 57.9], [61.8,66.8,65.4,78.6], ...BASE_CORES.map(c => [c.uL - 0.5, c.v0 - 0.5, c.uR + 0.5, c.v1 + 0.5])];
     const colHit = (u, v) => COLS_U.some(cu => COLS_V.some(cv => Math.abs(cu - u) < 1.6 && Math.abs(cv - v) < 3));
     const rows = [[3, 'N'], [16, 'S'], [21.5, 'N'], [37, 'S'], [42.5, 'N'], [57, 'S'], [80, 'S']];
     for (const [vc, dir] of rows) {
       for (let u = 2; u < UW - 2; u += 2.6) {
         if (obstacles.some(r => inR(u, vc, r, 2.4)) || colHit(u, vc)) continue;
+        stops.push([u,vc+(dir==='N'?-2.14:2.14)]);
         // stall lines
         const lv0 = vc - 2.6, lv1 = vc + 2.6;
         hq(u - 1.32, lv0, u - 1.24, lv1, y + 0.015, 0xf2f2f2);
         if (rnd() < 0.72) { const [x, z] = P(u, vc); K.vehicle({ x, y, z, rotY: RA + (dir === 'N' ? PI : 0), kind: rnd() < 0.12 ? 'van' : 'car' }); }
       }
     }
-    for (const v of [9.5, 29, 49.5, 69.5]) K.floorText('백화점 입구 →', { x: P(33, v)[0], y: y + 0.02, z: P(33, v)[1], w: 6, h: 1.2, rotY: RA - PI / 2, fg: '#f2f2f2', bg: '#4d5f54' });
-    sign(['B2 주차장', '신세계백화점 강남점'], 33.5, 64.78, y + 2.7, 'N', 2.4, 0.7, { bg: '#575d52', fg: '#f5eee0' });
-    sign(['엘리베이터 · 백화점 입구'], 33.5, 58.2, y + 3.2, 'N', 3.2, 0.5, { bg: '#575d52', fg: '#f5eee0', twoSided: true });
     // Exposed concrete beams and narrow strip luminaires, not retail ceiling panels.
     for (const v of [8.25, 20, 31.5, 50.5, 61, 76.5]) box(UW / 2, v, UW - 0.5, 0.45, y + H - 0.5, 0.5, { tex: 'concrete', color: 0xa6a69f }, { solid: false });
     for (const u of [10, 26, 42, 56]) for (const v of [8.8, 28.7, 49.1, 69.4]) {
       box(u, v, 0.17, 2.9, y + H - 0.62, 0.08, 0x565952, { solid: false });
       lightPanel(u, v, y + H - 0.63, 0.1, 2.75, 0xf4efe0);
     }
-    sign('지상주차장 출구 →', 62, 54.5, y + 2.6, 'W', 2.8, 0.45, { bg: '#575d52', fg: '#f5eee0' });
     K.crowd(rect(24, 58.5, 43, 63.5), y, 4, { seed: 11 });
     // parking sections (map detail) + lift lobby + vehicle gate
     for (const [nm, r] of [['A구역 (신반포로 쪽)', [0, 0, 33.5, 31.5]], ['B구역 (신반포로 · 경부선 쪽)', [33.5, 0, UW, 31.5]], ['C구역 (센트럴시티 쪽)', [0, 31.5, 24, VD]], ['D구역 (JW 메리어트 쪽)', [43, 31.5, UW, VD]]]) {
@@ -2482,7 +2368,8 @@ export function build(K) {
     // use the1823x1367 display grid; source is2000x1500. No blog-derived locations.
     // This is a photo-anchored registration, not a metric survey; its remaining
     // source scale uncertainty is recorded in plan_transform_B1.
-    boutiqueLobby(K,y);
+    cinemaRooms(K,y,boutiqueLobby);
+    wineHouse(K,y);
     // This is the glazed vestibule on the department-store side of the
     // arcade, not the blue G5 doors within Goto Mall. Its public threshold
     // and fork stay in place. New finishes never cross the moving leaf.
@@ -2757,7 +2644,10 @@ export function build(K) {
       P(22.5,produceEnd),P(22.5,64.1),
       ...marketOutline.slice(5).map(([px,py])=>BP(px,py)),
     ];
-    const worldPoly=c=>c.kind==='supermarket'?marketFloor:BPOLY(c.planPolygon);
+    // Wine House's customer door, floor and shop zone belong to the
+    // native transverse arcade. Clipping the same guide cell here would
+    // produce an isolated 1.4 m sliver behind the BO&MIE service wall.
+    const worldPoly=c=>c.name==='와인하우스'?[]:c.kind==='supermarket'?marketFloor:BPOLY(c.planPolygon);
     const uvRect=c=>BOUNDS(c.rect);
     const officialFace=f=>({N:'E',S:'W',E:'S',W:'N',SE:'S',NW:'N'}[f]||'S');
     const reserves=[
@@ -2947,15 +2837,24 @@ export function build(K) {
     }
     // Only black strokes in the official plan are partitions. Gray deli blocks
     // are open counters, never generic enclosed shops.
-    function bw(a,b,opening=0){
+    function bw(a,b,opening=0,centre){
       const A=BP(...a),B=BP(...b),L=Math.hypot(A[0]-B[0],A[1]-B[1]);
       const mid=BPLAN((a[0]+b[0])/2,(a[1]+b[1])/2);
       if(reserved(...mid,.6))return;
-      wall(...BPLAN(...a),...BPLAN(...b),y,y+3.4,{mat:0xe7dfcf,thick:.13,openings:opening?[{at:L/2,w:Math.min(opening,L-.2),y0:y,y1:y+2.7}]:[]});
+      const c=centre&&BP(...centre),at=c?Math.hypot(A[0]-c[0],A[1]-c[1]):L/2;
+      wall(...BPLAN(...a),...BPLAN(...b),y,y+3.4,{mat:0xe7dfcf,thick:.13,openings:opening?[{at,w:Math.min(opening,L-.2),y0:y,y1:y+2.7}]:[]});
     }
+    // The lateral opening is offset to the right of the plan midpoint.
+    // The black stroke breaks around px 875..895 on the 1823px display.
+    bw([841,540],[920,540],2.91,[885.5,540]);
     for(const[a,b,op]of [
-      [[841,540],[920,540],0],[[841,540],[841,655],4],
+      [[841,540],[841,655],4],
+      [[920,574],[975,574],0],[[957,540],[957,574],0],
       [[841,655],[920,655],0],[[841,655],[841,687],3],[[920,540],[920,595],0],
+      // The 15 Dec guide closes the unmarked L behind the two stores.
+      // These three black strokes join the existing return and the front
+      // of Wine House. No customer doorway or stock crosses this pocket.
+      [[889,595],[889,655],0],[[920,655],[920,717],0],[[906,717],[975,717],0],
       [[889,595],[975,595],0],[[975,526],[975,717],4],[[975,717],[1019,717],0],
       [[841,841],[1032,841],4],[[904,894],[904,1155],0],[[623,1155],[904,1155],0],
       [[372,1155],[623,1155],0],[[678,846],[678,950],0],[[622,846],[622,950],0],
@@ -3015,8 +2914,48 @@ export function build(K) {
     const lobbyAddress=[[16,-3.8],[64,-3.8],[64,0],[45,0],[45,3.2],[31,3.2],[31,0],[16,0]];
     K.zone({name:'지하 연결 로비',floor:'B1',sub:'고투몰 · 고속터미널역',poly:lobbyAddress.map(q=>P(...q)),y0:y,y1:-2.2,priority:4});
 
-    const b1People=[];
-    function customer(u,v,staff=false){b1People.push({u,v,staff,shirt:staff?0xf4efe6:[0x53483d,0xb2aa99,0x737b67,0x545e72][Math.floor(rnd()*4)]});}
+    // The same aisle marks as the full department-store pass, rounded to
+    // the nearest mm. Anchor people here instead of consuming the next
+    // random value from whichever stock or texture happened to load first.
+    // One east aisle mark moved 20 cm on each axis to clear a late-loading
+    // wall. Check signed openings and cabinet space in the owning zone.
+    const shoppers={
+      west_strip:[
+        [44.945,15.537],[47.326,6.174],[41.507,15.011],[32.318,15.654],
+        [16.982,7.959],[42.095,15.934],[22.001,6.395],[33.339,10.385],
+        [51.067,9.147],[1.961,14.961],[30.873,11.112],[52.146,15.796],
+      ],
+      north_deli:[
+        [43.685,43.982],[54.271,40.255],[47.883,24.599],[25.899,69.551],
+        [49.021,69.535],[52.227,26.082],[47.215,39.169],[46.210,70.391],
+        [32.098,81.344],[46.442,33.624],
+      ],
+      market:[
+        [5.214,30.095],[18.615,25.509],[25.666,30.292],[27.934,37.155],
+        [7.647,35.488],[12.420,19.418],[12.562,33.402],[21.737,51.051],
+        [21.441,45.976],[23.463,37.027],[24.737,56.319],[16.193,38.041],
+        [3.87,25.706],[24.693,34.628],[31.754,20.935],[6.948,24.796],
+        [30.74,28.212],[29.024,44.220],[18.323,56.520],[15.860,49.819],
+        [25.338,27.675],[15.062,36.013],[12.768,59.179],[9.672,45.239],
+      ],
+      centre:[
+        // The first three and the shopper facing the end of the chilled
+        // aisle were beyond the return, in the blank part of the guide.
+        [12.468,72.365],[8.787,76.632],[7.232,75.718],[14.210,72.019],
+        [25.71,75.934],[15.084,66.029],[28.083,76.282],[11.776,68.444],
+        [16.91,72.52],[15.913,66.094],[30.173,66.525],[4.840,65.865],
+      ],
+    };
+    function placeB1Person(u,v,shirt,staff,outfit,turn=0){
+      if(marketEntries.some(r=>inR(u,v,r,1.6)))return;
+      const[x,z]=P(u,v),q={x,z};
+      K.phys.resolve(q,.34,y,y+1.75,.5);
+      if(Math.hypot(q.x-x,q.z-z)>(staff?1:.02)||Math.abs(K.phys.support(q.x,q.z,y+.5).y-y)>.1)return;
+      const check={...q};
+      K.phys.resolve(check,.34,y,y+1.75,.5);
+      if(Math.hypot(check.x-q.x,check.z-q.z)>.01)return;
+      K.person(q.x,y,q.z,{shirt,pants:0x383935,rotY:RA+(staff?turn:PI),browse:!staff,outfit});
+    }
     // Round18: sampled north-deli finishes (photos 16/19), kept inside the
     // official cells. These black pavilions are distinct from Sweet Park.
     K.texture('ssg_deli_tile',256,256,(g,w,h)=>{
@@ -3658,7 +3597,7 @@ export function build(K) {
       sign('쌀 방앗간',u+.54,v-.17,y+.55,'E',1.65,.25,{bg:null,fg:'#eddfc0',bold:false,pxPerM:150});
       sign('즉석 도정',u+.058,v+1.50,y+1.52,'E',.36,.092,{bg:'#353a38',fg:'#f3e6c9',bold:false});
     }
-    function brandInterior(c){
+    function brandInterior(c,clerk){
       const{W,D,at,bb,sg,face}=cellFrame(c);
       if(c.name==='보앤미'){
         // White coffer/cove replaces only the contradicted timber ceiling slats.
@@ -3669,34 +3608,19 @@ export function build(K) {
         // Lettering sits on the lintel of the 3 m entrance (u 6.6-9.6), on the aisle face.
         sg('BO&MIE',2.33,-.14,y+3.10,2.8,.42,{bg:null,fg:'#bc9552',bold:false,font:'Georgia, serif'});
         sg('VIENNOISERIE · PATISSERIE',2.33,-.14,y+2.79,2.6,.14,{bg:null,fg:'#bc9552',bold:false});
-        // The cell is L-shaped, so the bread wall spans only the run that fits (one full-width board fell outside it and left the loaves floating).
-        const run=[];for(let s=.4;s<W-.3;s+=.38)if(fits(c,...at(s,D-.42),.38,.65))run.push(s);
-        if(run.length){
-          const s0=run[0]-.19,s1=run[run.length-1]+.19,mid=(s0+s1)/2,len=s1-s0,dark={tex:'wood',color:0x3b2a20};
-          bb(mid,D-.42,len,.65,y,.52,dark,true); // just too high to step onto
-          bb(mid,D-.07,len,.05,y,1.9,dark,true);
-          for(const s of [s0+.025,s1-.025])bb(s,D-.42,.05,.65,y+.48,1.42,dark);
-          for(let row=0;row<3;row++){
-            bb(mid,D-.42,len,.65,y+.48+row*.48,.045,{tex:'wood',color:0xc8a77b});
-            for(const s of run){const[x,z]=P(...at(s,D-.42));K.dome({x,z,y:y+.58+row*.48,rx:.15,ry:.095,rz:.11,seg:8,rings:5,mat:0xd4a369});}
-          }
-        }
+        bakeryRoom(K,{P,RA,y,box,sign,rect,finish,fillFixture});
       }
       if(c.name==='발효곳간'){
-        // #551 establishes the black fascia and black refrigeration frames.
-        bb(W/2,D-.16,W-.15,.12,y,2.65,0x242320);
-        for(let row=0;row<4;row++){
-          bb(W/2,D-.42,W-.25,.6,y+.26+row*.54,.055,0x262622);
-          bb(W/2,D-.69,W-.26,.025,y+.70+row*.54,.025,{tex:'emit',color:0xffefcf});
-          for(let s=.25,k=0;s<W-.2;s+=.28,k++){const[u,v]=at(s,D-.42);if(fits(c,u,v,.17,.17))bottle(u,v,y+.315+row*.54,[0x6e4b32,0x454d37,0xa37b32,0x31554d][k%4],.82+(k%3)*.09);}
-        }
+        // Refrigerator, two returns and shelf details follow #551 and
+        // the actual L. A full-width shelf fails the stepped cell test.
+        fermentDisplays(K,{P,RA,y,box,sign,rect});
         bb(W/2,.06,W-.1,.13,y+2.67,.44,0x161616);
         sg('발효:곳간',W/2,-.02,y+2.88,Math.min(W-.3,4),.3,{bg:null,fg:'#ffffff',bold:false});
       }
       if(c.name==='카멜커피'){
         bb(W/2,D-.1,W-.15,.08,y,2.8,0xd9b98a);
         const[su,sv]=at(W*.68,Math.max(.5,D-1));
-        if(fits(c,su,sv,.35,.35)){customer(su,sv,true);cyl(su,sv,y+1.67,.13,.10,0xf7f4e9);}
+        if(fits(c,su,sv,.35,.35))clerk(su,sv);
       }
     }
     function fitFoodCounter(c){
@@ -3861,11 +3785,17 @@ export function build(K) {
           box(uu+dx,vv+dz,tw*.15,td*.14,y+.945,.016,[0xb4a05e,0x6b8549,0xddcaa2,0x975343][(k+j)%4],opt);
         }
       }
-      // Readable category blocks stay on the aisle face below the glass.
+      // Inset dark menu rails preserve the black tiled frontage beneath
+      // the lighter worktop. Cream lettering reads from the public aisle.
       for(const [a,label] of [[-.24,'후무스 · 딥'],[.22,'가스트로 샐러드']]){
-        const [uu,vv]=orient(a,-.508);
-        sign(label,uu,vv,y+.763,'W',Math.min(d*.32,.95),.108,
-          {bg:'#e6dfcf',fg:'#38332e',pxPerM:180,bold:false});
+        const [uu,vv]=orient(a,-.5),length=Math.min(d*.308,.828);
+        box(uu-.012,vv,.031,length+.052,y+.674,.149,0x201e1b,opt);
+        for(const side of [-1,1]){
+          box(uu-.026,vv+side*(length/2+.013),.018,.021,y+.692,.116,0x977549,opt);
+          box(uu-.029,vv+side*(length/2+.013),.022,.008,y+.743,.014,0xe1c990,opt);
+        }
+        sign(label,uu-.033,vv,y+.748,'W',length,.117,
+          {bg:'#211f1c',fg:'#fff6df',pxPerM:312,bold:true});
       }
     }
     // Low, open-front plating plus a raised row that stays visible down the aisle.
@@ -3972,7 +3902,16 @@ export function build(K) {
       slab(0,edge+.009,.678,.99,.03,.208,accent);
       sign(label,...uv(0,edge+.03),y+.782,face,.961,.18,{bg:'#28211b',fg:'#fff1cf',pxPerM:242});
     }
-    function counter(c,index){
+    // Thin central panels stop the player but leave room between the
+    // panel and shelf lips for a pedestrian to spawn. Fill the swept
+    // footprint of each closed island with one capsule along its spine.
+    function fillFixture(u,v,w,d,h){
+      const r=Math.min(w,d)/2,du=w/2-r,dv=d/2-r;
+      K.phys.addWall(...P(u-du,v-dv),...P(u+du,v+dv),y,y+h,r,'shinsegae');
+    }
+    function counter(c,index,placeClerk){
+      const food=c.kind==='deli'||c.kind==='cafe'||c.kind==='bakery'||c.name==='보앤미';
+      const clerk=(u,v,turn)=>placeClerk(u,v,0xf4efe6,food,turn);
       const {u0,v0,u1,v1,W,D,face,horizontal,preferred,at,w,d}=c===bakeCell?bakeFit:stockedFits.get(c)??fitFoodCounter(c);
       // Keep the lobby signs above their counters, clear of the two market lintels.
       const atEntry=entryCounter(c);
@@ -3994,8 +3933,9 @@ export function build(K) {
       if(c.name==='에맥앤볼리오스 / 고디바크레페'){
         const [x,z]=P(u,v);
         box(u,v,w,d,y,.83,0x33312c,{skip:['top','bottom','n','s','e','w']});
+        fillFixture(u,v,w,d,.83);
         placeCrepeAndWaffle(K,x,z,RA+PI/2,y);
-        if(fits(c,u-.8,v,.35,.35))customer(u-.8,v,true);
+        if(fits(c,u-.8,v,.35,.35))clerk(u-.8,v);
         deliPavilion(c,true);
         return;
       }
@@ -4012,14 +3952,14 @@ export function build(K) {
         const [x,z]=P(u,v);
         box(u,v,w,d,y,.92,0x302e29,{skip:['top','bottom','n','s','e','w']});
         bakeCounter(K,x,z,RA-PI/2,y);
-        if(fits(c,u+.8,v,.35,.35))customer(u+.8,v,true);
+        if(fits(c,u+.8,v,.35,.35))clerk(u+.8,v);
         return;
       }
       if(c.name==='블루버터플라이'){
         const [x,z]=P(u,v);
         box(u,v,w,d,y,.83,0x694733,{skip:['top','bottom','n','s','e','w']});
         placeSpringRolls(K,x,z,RA-Math.PI/2,y);
-        if(fits(c,u+.8,v,.35,.35))customer(u+.8,v,true);
+        if(fits(c,u+.8,v,.35,.35))clerk(u+.8,v);
         deliPavilion(c);
         return;
       }
@@ -4027,7 +3967,7 @@ export function build(K) {
         const [x,z]=P(u,v);
         box(u,v,w,d,y,.83,0x55463e,{skip:['top','bottom','n','s','e','w']});
         placeGuo(K,x,z,RA,y);
-        if(fits(c,u,v-.85,.35,.35))customer(u,v-.85,true);
+        if(fits(c,u,v-.85,.35,.35))clerk(u,v-.85);
         return;
       }
       if(c.name==='교토 오니마루'){
@@ -4055,6 +3995,7 @@ export function build(K) {
         for(const x of [0,86,174]){g.fillStyle='rgba(103,65,44,.18)';g.fillRect(x,0,1,H);}
       },[.78,.57]):null;
       const base=brothOak??(darkDeli?'ssg_deli_black_glaze':c.name==='카멜커피'?wood:{tex:'wood',color:wood});
+      if(boAndMie||c.name==='발효곳간')fillFixture(u,v,w,d,boAndMie?1.34:.86);
       box(u,v,w,d,y,.83,boAndMie?{tex:'marble',color:0xe9d9c4}:base);
       box(u,v,w+.025,d+.025,y+.83,.06,{tex:'marble',color:darkDeli||c.name==='카멜커피'?0x292824:0xe9debf,gloss:.7},{solid:false});
       const skewers=c.name==='야키토리코우키', wasabi=c.name==='와사비그린';
@@ -4175,8 +4116,11 @@ export function build(K) {
         }
         for(let n=0;n<4;n++)cyl(u+.22,v+.11,y+1.27+n*.03,.045,.035,0xf5efe4,false,8);
       }
-      const staff=[u+(face==='E'?-.8:face==='W'?.8:0),v+(face==='S'?-.85:face==='N'?.85:0)];
-      if(fits(c,...staff,.35,.35))customer(...staff,true);
+      // BO&MIE has a 3 m deep glass island. The common 85 cm register
+      // offset left the baker standing inside the trays, behind the glass.
+      const staff=boAndMie?[u,v+d/2+.53]:
+        [u+(face==='E'?-.8:face==='W'?.8:0),v+(face==='S'?-.85:face==='N'?.85:0)];
+      if(fits(c,...staff,.35,.35))clerk(...staff,boAndMie?PI:0);
       if(c.brands)sign([c.brands.slice(0,4).join(' · '),c.brands.slice(4,8).join(' · '),c.brands.slice(8).join(' · ')],sU,sV,y+1.7,face,Math.min(7,Math.max(W,D)-.3),.8,{bg:'#e9dfcb',fg:'#55472f',twoSided:true});
       // Merchandise shelves stay inside the same official gray cell.
       if(['retail','wine','books','shoes','accessories'].includes(c.kind)&&c.name!=='발효곳간'){
@@ -4195,7 +4139,7 @@ export function build(K) {
         for(const dd of [-.6,.6])box(tu,tv+dd,.4,.42,y+.43,.10,0x6b5845);
       }
       if(darkDeli)deliPavilion(c);
-      brandInterior(c);
+      brandInterior(c,clerk);
     }
     function lockers(c){
       const[u0,v0,u1,v1]=uvRect(c),v=v0+(c.name.startsWith('대형')?.305:.6);
@@ -4236,7 +4180,7 @@ export function build(K) {
       // B2 has its own basement shaft; the upper-floor landing is not a
       // valid parking-level arrival and can trap the player inside a wall.
       const floorList=ELV_FLOORS.map(f=>({...f,...(f.label==='B1'?b1Stop:f.label==='B2'?{dx:parking[0]-x,dz:parking[1]-z}:f.label==='1M'?{dx:mezz[0]-x,dz:mezz[1]-z}:f.label==='1F'?{dx:nw[0]-x,dz:nw[1]-z}:(()=>{const dest=remote(f);return{dx:dest[0]-x,dz:dest[1]-z};})())}));
-      const lift=K.elevator({name:c.name,x,z,rotY:market?FACE.N:FACE.W,w:2,d:1.8,topH:3.2,floors:[b1Stop]});
+      const lift=fitPassengerLift(K,furnish,{name:c.name,x,z,rotY:market?FACE.N:FACE.W,w:2,d:1.8,topH:3.2,floors:[b1Stop]});
       // The menu may teleport to a visible remote bank, but this B1 car has no
       // shaft on upper floors. Bound its call prompt to its actual B1 landing.
       const call=K._.interactables.find(it=>it.elevator===lift);Object.assign(call,{y,elevator:{...lift,floors:floorList}});
@@ -4490,6 +4434,13 @@ export function build(K) {
     });
 
     for(const[id,name,r]of zoneSpecs)if(BPOLY(BRECT(...r)).length>=3)K.detail({floor:'B1',y0:y,y1:0,poly:id==='market'?marketFloor:BPOLY(BRECT(...r)),name:`B1 공식도면 · ${name}`},()=>{
+      // A single all-floor flush can run before a cabinet is built. Bind
+      // every clerk and shopper to the callback which supplies their walls.
+      const staff=[];
+      const clerk=(u,v,shirt,apron=false,turn=0)=>{
+        const style=Math.round(u*13+v*47)%2?'shirt':'stripe';
+        staff.push([u,v,shirt,apron?{style,apron}:undefined,turn]);
+      };
       const own=cells.filter(c=>worldPoly(c).length>=3&&(c.zone===id||(c.zone==='service'&&(id==='sw_plaza'?c.rect[1]>=775:id==='north_deli'?c.rect[1]<400:id==='market'?c.name==='마켓 엘리베이터':false))));
       for(const[cindex,c]of own.entries()){
         if(c.name.includes('보관함')){lockers(c);continue;}
@@ -4499,9 +4450,9 @@ export function build(K) {
         if(c.kind==='supermarket')continue;
         if(c.kind==='event'){
           // The December guide names the space, not a permanent tenant.
-          counter({...c,kind:'popup'},cindex);continue;
+          counter({...c,kind:'popup'},cindex,clerk);continue;
         }
-        counter(c,cindex);
+        counter(c,cindex,clerk);
       }
       if(id==='market'){
         const c=cells.find(c=>c.kind==='supermarket'),core=[541,598,614,656].map(Number),[cu0,cv0,cu1,cv1]=BOUNDS(core);
@@ -4520,6 +4471,7 @@ export function build(K) {
           // This bay is immediately beside the existing meat/seafood department sign.
           // Its position within the market is fitted to a previous grocery fixture.
           if(Math.abs(u-(mU0+17.3))<.01 && Math.abs(v-(mV0+39.6))<.01){
+            fillFixture(u,v,1.1,4.4,1.2);
             const [x,z]=P(u,v);haenyeoSeafood(K,x,y,z,RA+PI/2);
             box(u,v,1.1,4.4,y,1.2,0,{skip:['top','bottom','n','s','e','w']});
             continue;
@@ -4534,6 +4486,7 @@ export function build(K) {
 
           if(u<mU0+2&&v>55&&v<60)continue; // Retain the open bay in the outer grocery row.
           if(Math.abs(u-du)<.01&&Math.abs(v-dv)<.01)continue; // The aging cabinet occupies this exact fixture.
+          fillFixture(u,v,1.1,4.4,v<mV0+7?.82:u<mU0+5?1.94:1.55);
           // M27U-isS4EA_200: a pink-covered produce island takes a grocery fixture's
           // own footprint; its precise position within the official market cell is inferred.
           if(u<mU0+2&&v>60){
@@ -4547,7 +4500,7 @@ export function build(K) {
             }
             K.stockEllipsoids('신세계 마켓 · 제철 과일',{rx:.115,ry:.12,rz:.115,seg:8,rings:5},fruit);
             sign('제철 과일',u+.57,v,y+1.02,'E',1.1,.22,{bg:'#f8f4e8',fg:'#494734',bold:false});
-            b1People.push({u:u+1.2,v:v-1.7,staff:true,shirt:0x662e3a});
+            clerk(u+1.2,v-1.7,0x662e3a);
             continue;
           }
           if(v<mV0+7){
@@ -4707,7 +4660,7 @@ export function build(K) {
       if(id==='sw_plaza'){
         K.hpoly({tex:'marble',color:0xf4e9d8,gloss:.7},BPOLY(plazaShape),y+.025,true);
         // One small popup marked in the white curved plaza, inset from the through aisle.
-        const pop={name:'팝업',kind:'popup',rect:[553,969,585,992],frontage_image:'S'};counter(pop,91);
+        const pop={name:'팝업',kind:'popup',rect:[553,969,585,992],frontage_image:'S'};counter(pop,91,clerk);
         // The guide lists brands inside one outline, not five located
         // individual shop fronts. The rotary showroom owns the real frontage.
         const[u,v]=BPLAN(805,1000);sign('메가박스',u,v,y+2.9,'N',7,.8,{bg:'#252329',fg:'#d3aaff'});
@@ -4792,27 +4745,10 @@ export function build(K) {
         // cover their own footprints, retaining the official white aisles.
         finish([u0+.15,v0+.15,u1-.15,v1-.15],y+.009,{tex:'ssg_checker',gloss:.05},.6);
       }
-      let n=0;const target=id==='market'?26:id==='sw_plaza'?22:12;
-      for(let attempt=0;attempt<4000&&n<target;attempt++){
-        const u=u0+.8+rnd()*Math.max(.1,u1-u0-1.6),v=v0+.8+rnd()*Math.max(.1,v1-v0-1.6);
-        if(v<0||reserved(u,v,.7))continue;
-        const[x,z]=P(u,v),p={x,z};K.phys.resolve(p,.36,y,y+1.75,.5);
-        if(Math.hypot(p.x-x,p.z-z)>.02)continue;
-        customer(u,v);n++;
-      }
-    });
-    K.detail({floor:'B1',y0:y,y1:0,poly:FULL,name:'B1 공식 매장 고객 · 직원'},()=>{
-      for(const [index,person] of b1People.entries()){const[x,z]=P(person.u,person.v),q={x,z};K.phys.resolve(q,.34,y,y+1.75,.5);
-        if(marketEntries.some(r=>inR(person.u,person.v,r,1.6)))continue;
-        if(Math.hypot(q.x-x,q.z-z)>1||Math.abs(K.phys.support(q.x,q.z,y+.5).y-y)>.1)continue;
-        const check={...q};K.phys.resolve(check,.34,y,y+1.75,.5);if(Math.hypot(check.x-q.x,check.z-q.z)>.01)continue;
-        K.person(q.x,y,q.z,{shirt:person.shirt,pants:0x383935,rotY:RA+(person.staff?0:PI)});
-        if(!person.staff&&index%8===0){
-          const bx=q.x+.35*CA,bz=q.z-.35*SA;
-          K.box({x:bx,z:bz,y:y+.48,w:.31,d:.23,h:.20,rotY:RA,mat:0x697161,solid:false});
-          for(const dx of [-.12,.12])K.box({x:bx+dx*CA,z:bz-dx*SA,y:y+.68,w:.018,d:.018,h:.14,rotY:RA,mat:0x303a32,solid:false});
-          K.box({x:bx,z:bz,y:y+.81,w:.26,d:.02,h:.02,rotY:RA,mat:0x303a32,solid:false});
-        }
+      for(const [u,v,shirt,outfit,turn] of staff)placeB1Person(u,v,shirt,true,outfit,turn);
+      for(const [i,[u,v]] of (shoppers[id]||[]).entries()){
+        const shirt=[0x53483d,0xb2aa99,0x737b67,0x545e72,0xa47f63,0xc3c0b8,0x384248][i%7];
+        placeB1Person(u,v,shirt,false,i%4===0?shoppingOutfit(i/4):undefined);
       }
     });
     // R20 photo walk #437–#453 / #547–#553. Corrected circulation stays open
@@ -4823,7 +4759,16 @@ export function build(K) {
       [43,67],[22.5,67],[22.5,produceEnd],[produceEdge,produceEnd],
       [produceEdge,westEntryV],[27.9,westEntryV],[27.9,54],[24,54],
     ].map(([u,v])=>P(u,v))});
-    K.zone({...lobby,priority:7,poly:rect(deliEntryU,deliEntryV-1,40.1,beautyBanks[1].exit+.7)});
+    // The east escalator faces the market diagonally. A rectangular
+    // landing from the door all the way to the escalator centre used to
+    // mask the public deli aisle and the pop-up beside it. Taper the
+    // landing to the doorway and keep the full width at the foot.
+    const eastBank=beautyBanks[1];
+    K.zone({...lobby,priority:7,poly:[
+      [deliEntryU,deliEntryV-1],[deliEntryU+1.32,deliEntryV-1],
+      [deliEntryU+1.32,deliEntryV],[eastBank.down+.9,eastBank.exit-1],
+      [eastBank.down+.9,eastBank.exit+.7],[deliEntryU,eastBank.exit+.7],
+    ].map(([u,v])=>P(u,v))});
     zone('신세계 마켓 남측 통로','B1','9게이트 · 스위트 파크 방면',[34.5,64,43.2,84.7],y,-1,7);
     K.texture('ssg_r20_cloud_glass',512,512,(g,w,h)=>{
       g.fillStyle='#eef0ed';g.fillRect(0,0,w,h);
@@ -4913,16 +4858,9 @@ export function build(K) {
       box(20.37,61.68,.29,.34,y+.674,.042,0x74513c,{solid:false});
       const [scannerX,scannerZ]=P(20.39,61.68);
       placeRipenessScanner(K,scannerX,y+.716,scannerZ,FACE.E);
-      // Flower stand is on the viewer's left of the portal, not inferred from compass.
-      box(24.1,67.0,1.0,1.8,y,.72,{tex:'wood',color:0x6a4831});
-      for(let i=0;i<9;i++){
-        const u=23.75+(i%3)*.33,v=66.4+Math.floor(i/3)*.45;
-        cyl(u,v,y+.73,.12,.24,0xc7b18c);cyl(u,v,y+.97,.013,.34,0x3a6434);
-        for(let k=0;k<5;k++){const a=k*PI*2/5,[x,z]=P(u+Math.cos(a)*.08,v+Math.sin(a)*.08);K.dome({x,z,y:y+1.28,rx:.09,ry:.045,rz:.09,hemi:false,seg:6,rings:3,mat:[0xc63e3b,0xe1bf43,0xf1e8d7][i%3]});}
-      }
-      box(24.1,67,1.25,2.1,y+2.2,.10,0xf1eee7,{solid:false});
-      for(let i=0;i<12;i++)globe(24.72,66.1+i*.16,y+2.16,.09);
-      sign('꽃',23.05,66.5,y+1.2,'E',.6,.50,{bg:'#302e29',fg:'#f6edda'});
+      // Timber florist beside the market portal. Keep the original
+      // 1.0 m by 1.8 m counter footprint and forward aisle clear.
+      flowerShop(K,P,{y,box,sign});
       // #547–#550: the ENE corridor is a 2.8 m mosaic field between black
       // bands. This owned section continues the Central City rotunda corridor.
       finish([.03,62.9,22.35,68.1],y+.040,R20WHITE,.65);
@@ -5078,16 +5016,9 @@ export function build(K) {
   let beautyStaff=0;
   function beautyPerson(u,v,y,rotY,staff=false,index=0,bag=false) {
     const [x,z]=P(u,v);
-    K.person(x,y,z,{rotY,shirt:staff?(index%3?0x20211f:0xf5f3ed):[0xb5a892,0x2a3343,0x7a4141,0x627667,0xe3d7c6][index%5],pants:staff?0x20211f:[0x353735,0x6e6255,0x273347][index%3]});
-    if(staff){
-      if(y===0)beautyStaff++;
-      box(u+.12,v-.16,.07,.02,y+1.33,.045,0xe8ddc0,{solid:false});
-    }
-    if(bag){
-      box(u+.35,v,.25,.13,y+.44,.30,index%2?0xd7c2a1:0x262826,{solid:false});
-      for(const du of[-.075,.075])box(u+.35+du,v,.02,.02,y+.74,.10,0xa48a63,{solid:false});
-      box(u+.35,v,.17,.02,y+.83,.02,0xa48a63,{solid:false});
-    }
+    K.person(x,y,z,{rotY,shirt:staff?(index%3?0x20211f:0xf5f3ed):[0xb5a892,0x2a3343,0x7a4141,0x627667,0xe3d7c6][index%5],pants:staff?0x20211f:[0x353735,0x6e6255,0x273347][index%3],
+      browse:!staff,outfit:bag?shoppingOutfit(index):undefined});
+    if(staff&&y===0)beautyStaff++;
   }
   function beautyPalette(name) {
     if(/디올/.test(name))return[0xeeeae3,0xb99b5b,'#eeeae3','#8c743f'];
@@ -5164,25 +5095,7 @@ export function build(K) {
   // A drawn-from-scratch tester surface for the Chanel counter in the
   // user's 1F walk: black makeup trays and neutral blue display panels.
   // It contains no photograph, campaign imagery or product labels.
-  K.texture('ssg_chanel_tester_panel',512,192,(g,w,h)=>{
-    g.fillStyle='#141617';g.fillRect(0,0,w,h);
-    g.fillStyle='#343737';g.fillRect(0,h*.88,w,h*.035);
-    const colors=['#8f2939','#b85a66','#cf928f','#d9b6a4','#a64b4c','#d8c7b1'];
-    for(let bay=0;bay<4;bay++){
-      const x=bay*w/4+7,bw=w/4-14;
-      g.fillStyle='#292c2b';g.fillRect(x,12,bw,h-40);
-      if(bay===1||bay===3){
-        g.fillStyle='#a6c9d9';g.fillRect(x+8,20,bw-16,h*.50);
-        g.fillStyle='#c9e0e6';g.fillRect(x+17,29,bw-34,h*.25);
-      }else for(let row=0;row<4;row++)for(let col=0;col<6;col++){
-        g.fillStyle=colors[(bay+row+col)%colors.length];
-        g.fillRect(x+8+col*(bw-16)/6,23+row*24,(bw-22)/6,16);
-      }
-      for(let col=0;col<6;col++){
-        g.fillStyle=colors[(bay+col)%colors.length];g.fillRect(x+9+col*(bw-18)/6,h-44,(bw-24)/6,12);
-      }
-    }
-  },[1,1]);
+  makeupPanel(K);
   // Procedural pale stone with dark veins: the MFK counter in the user's walk.
   // This is drawn from scratch; the private photograph is not embedded.
   K.texture('ssg_mfk_stone',256,256,(g,w,h)=>{
@@ -5221,7 +5134,7 @@ export function build(K) {
       // Map search takes the player to the zone centre. Use the viewing side
       // of the mezzanine case, so each destination is on the gallery floor.
       const centre=v+customerSide*1.0;
-      const directoryName={'알로드':'ALOD','장폴클라리쎄':'JP클라리쎄'}[name];
+      const directoryName={'알로드':'ALOD','장폴클라리쎄':'JP클라리쎄','APM모나코':'APM MONACO'}[name];
       zone(name,floor,directoryName ? directoryName+' · 주얼리' : '주얼리',
         [u0,centre-.30,u1,centre+.30],y,y+2.6,15);
     }
@@ -5244,11 +5157,15 @@ export function build(K) {
       // The 1M jewellery island is built from low pale vitrines with cool-lit
       // cases, unlike the darker cosmetics islands downstairs (photo walk).
       const isMezzJewel=floor==='1M'&&kind==='jewel';
-      const [base,accent,bg,fg]=isMezzJewel?[0xe2e5e3,0x9cb7bd,'#edf1ef','#3e5052']:beautyPalette(name),jewel=kind==='jewel';
+      const [base,accent,bg,fg]=beautyPalette(name),jewel=kind==='jewel';
       const cw=Math.max(.65,w-(w<2.5?.65:1.1)),dd=Math.min(.85,d*.30);
       // Leave the sunglasses try-on aisle in front of the cases. The narrow
       // shelving and its display header run along the back of the same cell.
       const cv=eyewear?v1-.42-dd/2:v-Math.min(.65,d*.13);
+      if(isMezzJewel){
+        mezzanineCase(K,P,{box,faceQuad,y,u,v,cv,cw,dd,name,side:customerSide});
+        return;
+      }
       if(floor==='1F'&&name==='탬버린즈'){
         // Gangnam's 2022 opening photo shows a black named display, cool-lit
         // shelving and large lime tubular forms below the black tester top.
@@ -5885,12 +5802,7 @@ export function build(K) {
           const x=u+s*(w/2-side/2-.12);
           box(x,v,side,len,y,.90,s<0?navy:stone);
           box(x,v,side+.03,len+.03,y+.90,.06,0xdedbd3,{solid:false});
-          box(x,v,side-.08,len-.16,y+.12,.53,'glass',{solid:false});
-          for(let row=0;row<3;row++){
-            const z=v-len*.32+row*len*.32;
-            box(x,z,side-.18,.45,y+.23+row*.18,.025,0xf3f3ef,{solid:false});
-            for(let j=0;j<3;j++)box(x+(j-1)*side*.21,z,.10,.13,y+.92,.14+(j%2)*.06,j%2?0xe6e2d8:0x1c2223,{solid:false});
-          }
+          fragranceCabinet(K,P,{x,v,w:side,d:len,y,box,T});
           beautyObstacles.push(R([x-side/2,v-len/2,x+side/2,v+len/2]));
         }
         const back=v1-.31,sw=Math.min(w-.24,2.8);
@@ -5978,15 +5890,7 @@ export function build(K) {
           box(x,v,unitW+.04,unitD+.04,y+.75,.09,0x181a1a,{solid:false});
           box(x,v,unitW*.84,unitD-.12,y+.84,.09,{color:0x101112,gloss:.7},{solid:false});
           for(const e of[-1,1])box(x+e*(unitW/2+.02),v,.025,unitD-.06,y+.14,.035,0x3d3c38,{solid:false});
-          for(let j=0;j<6;j++){
-            const z=v-unitD*.39+j*unitD*.156;
-            box(x,z,unitW*.75,.34,y+.94,.025,0x262626,{solid:false});
-            for(let i=0;i<4;i++){
-              const xx=x+(i-1.5)*unitW*.17;
-              box(xx,z,.065,.07,y+.97,.13,[0x971f32,0x572a2e,0xbb5b68,0xdfb49a,0x292422][(i+j)%5],{solid:false});
-              box(xx,z,.067,.07,y+1.10,.025,0x181818,{solid:false});
-            }
-          }
+          makeupCabinet(K,P,{x,v,w:unitW,d:unitD,y,box,T});
           // Photo 0425 shows a black sloping tester panel resting on the
           // cabinet, with makeup trays and bright screens. The drawn surface
           // is schematic; no product artwork or private image is embedded.
@@ -6652,7 +6556,7 @@ export function build(K) {
       box(u,cv,cw,dd,y,.94,{color:base,gloss:.5});
       box(u,cv,cw+.04,dd+.04,y+.94,.065,floor==='1F'&&name==='맥'?{color:0x303131,gloss:.5}:{tex:'marble',color:0xf6f0e6,gloss:.7},{solid:false});
       box(u,cv-dd/2-.025,cw,.025,y+.12,.045,accent,{solid:false});
-      box(u,cv-dd/2-.04,cw-.08,.02,y+.87,.025,{tex:'emit',color:isMezzJewel?0x9edce9:0xffefd1},{solid:false});
+      box(u,cv-dd/2-.04,cw-.08,.02,y+.87,.025,{tex:'emit',color:0xffefd1},{solid:false});
       if(floor==='1F')beautyObstacles.push(R([u-cw/2,cv-dd/2,u+cw/2,cv+dd/2]));
       const n=Math.max(3,Math.floor(cw/.25));
       for(let i=0;i<n;i++){
@@ -6674,12 +6578,6 @@ export function build(K) {
       }
       if(jewel){
         box(u,cv,cw-.07,dd-.07,y+1.02,.28,'glass',{solid:false});
-        if(isMezzJewel){
-          // Cool white display-case rim and softly lit counter front, visible
-          // on the real jewellery island from the arched-window corridor.
-          box(u,cv-dd/2-.047,cw-.09,.018,y+.20,.60,{tex:'emit',color:name==='제이에스티나'?0xe8c6ce:0xc7e5e9},{solid:false});
-          box(u,cv-dd/2-.055,cw-.10,.018,y+1.29,.028,{tex:'emit',color:0xe4f7ff},{solid:false});
-        }
       }
       // Every brand has an individual readable header and illuminated display within its own cell.
       const shelfV=eyewear?v1-.13:v+Math.min(d*.33,1.72),shelfH=jewel||eyewear?1.32:1.76;
@@ -6707,21 +6605,9 @@ export function build(K) {
         '에스티로더':'ESTÉE LAUDER','랑콤':'LANCÔME','시세이도':'SHISEIDO',
         '클라랑스':'CLARINS','에이피 뷰티':'AP BEAUTY','시슬리 코스메틱':'sisley',
         '산타마리아 노벨라':'SANTA MARIA NOVELLA','메종 프란시스 커정':'Maison Francis Kurkdjian'};
-      const brand=name==='알로드'?'ALOD':/샤넬/.test(name)?'CHANEL':/디올/.test(name)?'DIOR':/에르메스/.test(name)?'HERMÈS':(floor==='1F'&&beautySign[name])||name;
+      const brand=/샤넬/.test(name)?'CHANEL':/디올/.test(name)?'DIOR':/에르메스/.test(name)?'HERMÈS':(floor==='1F'&&beautySign[name])||name;
       const mfk=floor==='1F'&&name==='메종 프란시스 커정';
-      if(isMezzJewel){
-        // The low 1M cases are viewed at close range. Give each guide name a
-        // high-resolution label immediately instead of waiting for the shared
-        // sign atlas, whose low-resolution placeholder is unreadable here.
-        const label=K.texture(`ssg_1m_jewel_${name}`,512,128,(g,W,H)=>{
-          g.fillStyle=bg;g.fillRect(0,0,W,H);g.fillStyle=fg;
-          g.textAlign='center';g.textBaseline='middle';g.font='bold 76px sans-serif';
-          g.fillText(brand,W/2,H/2,W-32);
-        },[1,1]);
-        const plane=cv-dd/2-.04,labelW=Math.max(.65,cw);
-        faceQuad(label,'N',u,y+1.215,labelW,.33,.008,plane);
-        faceQuad(label,'S',u,y+1.215,labelW,.33,.008,plane);
-      }else if(floor==='1F'&&name==='맥'&&d>2.5){
+      if(floor==='1F'&&name==='맥'&&d>2.5){
         // The user's 1F walk shows the white M·A·C name on the dark header.
         box(u,shelfV,cw+.03,.24,y+shelfH,.32,0x191b1b,{solid:false});
         immediateBeautyName('M·A·C',...T(u,shelfV),y+shelfH+.16,lowerFace.N,Math.min(cw,1.6)*84.7/67,.24,.12);
@@ -7469,7 +7355,7 @@ export function build(K) {
           for(const [i,du]of tableUs.entries()){
             box(u+du,tableV,.78,.78,y+.72,.065,{tex:'wood',color:0xa38a68},{solid:false});box(u+du,tableV,.10,.10,y,.72,0x5b5144,{solid:false});
             for(const dv of[-.7,.7]){box(u+du,tableV+dv,.43,.45,y,.45,0xa78c6b,{solid:false});box(u+du,tableV+dv+(dv>0?.18:-.18),.43,.07,y+.45,.36,0xa78c6b,{solid:false});}
-            const p=P(u+du,tableV+.7);K.person(p[0],y,p[1],{sit:true,rotY:FACE.N,shirt:i%2?0xd7cab8:0x3e5046,pants:0x41413c});
+            const p=P(u+du,tableV+.7);K.person(p[0],y,p[1],{sit:true,h:seatedHeight(...p),rotY:FACE.N,shirt:i%2?0xd7cab8:0x3e5046,pants:0x41413c});
             box(u+du+.18,tableV,.09,.09,y+.79,.10,0xf6f0e3,{solid:false});
           }
         }
@@ -7928,17 +7814,9 @@ export function build(K) {
 
       // D04: six/seven glowing arches, marble lower panels, framed media screens.
       // The user's atrium walk shows illuminated dark-blue media screens in
-      // the lower bays. Draw a neutral abstract display, without the changing
-      // campaign image, so these do not remain blank while signs are queued.
-      const mediaKey=K.texture('ssg_atrium_arch_media',256,192,(g,w,h)=>{
-        const bg=g.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#0c1422');bg.addColorStop(.58,'#26394a');bg.addColorStop(1,'#101924');
-        g.fillStyle=bg;g.fillRect(0,0,w,h);
-        g.fillStyle='#455968';g.fillRect(w*.13,h*.70,w*.74,h*.025);
-        g.fillStyle='#90a3ac';g.beginPath();g.arc(w*.50,h*.44,w*.10,0,2*Math.PI);g.fill();
-        g.fillStyle='#263d4e';g.beginPath();g.arc(w*.50,h*.44,w*.073,0,2*Math.PI);g.fill();
-        g.fillStyle='#748c98';for(const x of [.28,.38,.62,.72])g.fillRect(w*x,h*.52,w*.035,h*.15);
-      },[1,1]);
-      const mediaMat=K.material('ssg_atrium_arch_media_lit',new K.THREE.MeshBasicMaterial({map:K.T.surface(mediaKey).tex,side:K.THREE.DoubleSide}));
+      // the lower bays. A seasonal botanical motif echoes the colours of
+      // the operator's 1F photograph while keeping the original media frames.
+      const media=galleryLights(K);
       for(const [u,v0,v1]of archScreens){
         const side=u<30?-1:1;
         for(let j=0;j<7;j++){
@@ -7966,7 +7844,7 @@ export function build(K) {
           for(const s of[-1,1])box(u+s*.12,v,.025,1.38,1.08,1.08,0x3d3228,{solid:false});
           for(const s of[-1,1]){
             const a=P(u+s*.155,v-.59),b=P(u+s*.155,v+.59);
-            K.quad(mediaMat,[[a[0],1.22,a[1]],[b[0],1.22,b[1]],[b[0],1.98,b[1]],[a[0],1.98,a[1]]],[CA*s,0,-SA*s]);
+            media(j,[[a[0],1.22,a[1]],[b[0],1.22,b[1]],[b[0],1.98,b[1]],[a[0],1.98,a[1]]],[CA*s,0,-SA*s]);
           }
         }
         // Black pickets and honey-oak cap beside, never across the boarding end.
@@ -8206,7 +8084,8 @@ export function build(K) {
     return [x, y, z, rotation, length];
   }
   function upperRetailCeiling(id,y) {
-    const v0=UPPER.has(id)?VS+.2:.2, yy=y+3.2;
+    const v0=UPPER.has(id)?VS+.2:.2, yy=y+3.2,end=145.3;
+    // The annex sports retailers continue beyond the old main wing depth.
     const omissions=[photoAtrium(id),upperPhysicalWell(id,true),bridgeLobby(id),...activeCores(id).map(c=>[c.uL,c.v0,c.uR,c.v1]),[23,0,44,9]];
     const runs=(a0,a1,fixed,horizontal)=>{
       let parts=[[a0,a1]];
@@ -8217,22 +8096,22 @@ export function build(K) {
       }return parts;
     };
     // 0.6 m open-cell ceiling grid; never bridge the atrium or stair openings.
-    for(let u=.5;u<UW-.5;u+=1.2)for(let v=v0+.3;v<VD-.5;v+=1.2) {
+    for(let u=.5;u<UW-.5;u+=1.2)for(let v=v0+.3;v<end-.5;v+=1.2) {
       if(omissions.some(r=>inR(u,v,r,.65)))continue;
-      hq(u-.28,v-.28,u+.88,v+.88,yy+.23,(Math.round(u*5+v*5)%3)?0x434446:0x191b1d,false);
+      hq(u-.28,v-.28,u+.88,v+.88,yy+.23,v>40&&v<66&&u>14&&u<55?0xc4c4bf:(Math.round(u*5+v*5)%3)?0x434446:0x191b1d,false);
     }
     const blades = [], battens = [];
-    for (let v = v0; v < VD - .2; v += .6) {
+    for (let v = v0; v < end - .2; v += .6) {
       for (const [a, b] of runs(.2, UW - .2, v, true)) {
-        blades.push(finishPose((a + b) / 2, v, yy, RA, b - a));
+        ceilingBlade(K,{P,relief,along:true,fixed:v,start:a,end:b,y:yy,poses:blades});
       }
     }
     for (let u = .2; u < UW - .2; u += .6) {
-      for (const [a, b] of runs(v0, VD - .2, u, false)) {
-        blades.push(finishPose(u, (a + b) / 2, yy, RA + PI / 2, b - a));
+      for (const [a, b] of runs(v0, end - .2, u, false)) {
+        ceilingBlade(K,{P,relief,along:false,fixed:u,start:a,end:b,y:yy,poses:blades});
       }
     }
-    for (let u = 2; u < UW - 1; u += 3) for (let v = v0 + 1.8; v < VD - 1; v += 3.6) {
+    for (let u = 2; u < UW - 1; u += 3) for (let v = v0 + 1.8; v < end - 1; v += 3.6) {
       if (!omissions.some(r => inR(u, v, r, .8))) battens.push(finishPose(u, v, yy));
     }
     ceilingFinish(cellBlade, id, '신세계 8층 절곡 블레이드', blades);
@@ -8356,6 +8235,8 @@ export function build(K) {
     // A Gangnam lounge photo shows pale stone walkways and grey seating rugs.
     // Keep the guide outline; the finish is a visual approximation.
     furnish(fl,()=>K.hpoly({tex:'marble',color:0xe9e5dc,gloss:.4},upperHousePoly,y+.018));
+    // The 10 December guide adds APM Monaco. Preserve the existing purchase
+    // location for the unverified Honest Seoul counter at its previous position.
     const jewels=['스톤헨지','제이에스티나','디디에두보','어니스트서울','판도라','에떼르노','장폴클라리쎄','알로드'];
     // The curved entrance opens towards the Central City passage. The guide
     // lists all eight brands in one hall without marking their individual places.
@@ -8374,17 +8255,19 @@ export function build(K) {
       const [u,v]=MPLAN(columns[i%2],rows[Math.floor(i/2)]);
       planCounter(jewels[i],[u-.69,v-.92,u+.69,v+.92],{y,kind:'jewel',floor:fl,customerSide:i%2===0?1:-1});
     }
+    const [apmU,apmV]=MPLAN(985,682);
+    planCounter('APM모나코',[apmU-.69,apmV-.92,apmU+.69,apmV+.92],{y,kind:'jewel',floor:fl,customerSide:-1});
     furnish(fl,()=>{
       K.hpoly({tex:'marble',color:0xeae4db},jewelleryPoly,y+.029);
+      for(const col of columns){
+        const [u,v]=MPLAN(col,718);
+        box(u,v,6.28,.664,y+2.709,.127,0xd3c4ab,{solid:false});
+        box(u,v,6.115,.421,y+2.681,.03,{tex:'emit',color:0xfff7ec},{solid:false});
+        for(let k=-2;k<=2;k++)box(u+k*1.223,v,.036,.486,y+2.669,.038,0xab9474,{solid:false});
+      }
       const [u0]=MPLAN(0,rows[0]),[u1]=MPLAN(0,rows.at(-1)),u=(u0+u1)/2;
       const w=Math.abs(u0-u1)+.82;
-      for(const px of columns){
-        const [,v]=MPLAN(px,0);
-        box(u,v,w,.73,y,.93,0xe2e5e3);
-        box(u,v,w+.05,.79,y+.93,.055,{tex:'marble',color:0xf8f7f2,gloss:.7},{solid:false});
-        box(u,v,w-.06,.67,y+.99,.25,'glass',{solid:false});
-        box(u,v-.39,w-.08,.025,y+.88,.025,{tex:'emit',color:0xbdebf4},{solid:false});
-      }
+      furnishJewelleryHall(K,P,{box,y,rot:FACE.N,columns,MPLAN,u,width:w});
     });
     const rail=(a,b,arcade=false)=>{
       K.wall(...a,...b,y,y+(arcade?.96:1.02),{mat:arcade?0xefe9df:'glass',thick:arcade?.18:.045});
@@ -8505,12 +8388,10 @@ export function build(K) {
           }
         }
       }
+      mezzanine(K,{y,box,hq,faceBox,arches:mezzArchCenters});
       for(const [i,u]of [30.5,34.6,39.6,55].entries()){
-        box(u,68.65,2.1,.56,y+.43,.075,{tex:'wood',color:0xa47a4f},{solid:false});
-        for(const du of [-.85,.85])box(u+du,68.65,.06,.4,y,.43,0x393c38,{solid:false});
-        box(u,68.36,2.1,.05,y+.5,.46,{tex:'wood',color:0xa47a4f},{solid:false});
-        for(let j=0;j<8;j++)box(u-.88+j*.25,68.36,.035,.06,y+.5,.42,0x9d825c,{solid:false});
-        if(i!==1)for(const du of [-.48,.48]){const p=P(u+du,68.72);K.person(p[0],y,p[1],{sit:true,rotY:FACE.S,shirt:i%2?0x292c30:0x625952,pants:0x343632});}
+        viewingSeat({u,box,y});
+        if(i!==1)for(const du of [-.48,.48]){const p=P(u+du,68.72);K.person(p[0],y,p[1],{sit:true,h:seatedHeight(...p),rotY:FACE.S,shirt:i%2?0x292c30:0x625952,pants:0x343632});}
       }
       // South-end arches carry the user's November wreaths on the hall face.
       for(const u of mezzArchCenters){
@@ -8523,9 +8404,10 @@ export function build(K) {
         const [u,v]=MPLAN(px,py);
         box(u,v,.40,.45,y,2.85,{tex:'wood',color:0x3e2f27},{solid:false});
       }
-      const [ju,jv]=MPLAN(965,751);
-      sign('주얼리',ju+.05,jv,y+1.65,'E',1.4,.38,{bg:'#51434b',fg:'#ffffff',bold:false});
+      const [ju,jv]=MPLAN(965,754);
+      sign('주얼리',ju+.267,jv,y+1.62,'E',1.482,.454,{bg:null,fg:'#fff7e4',pxPerM:355,bold:false});
       box(42.1,72.6,.6,.6,y,2.85,0xf1eee7,{solid:false});
+      arrivalMarker({box,y});
       // IMG_0448 shows this plaque on the pillar face seen from the arrival.
       const wayfinding=K.texture('ssg_mezz_arrival_directory',512,768,(g,w,h)=>{
         g.fillStyle='#262622';g.fillRect(0,0,w,h);g.fillStyle='#eee8d7';g.textAlign='left';
@@ -8612,7 +8494,7 @@ export function build(K) {
           box(tu,tv,.8,.72,y+.73,.055,vecchia?{tex:'marble',color:0xf1eee8,gloss:.35}:0x8f6d4b,{solid:false});box(tu,tv,.09,.09,y,.73,0x423c31,{solid:false});
           for(const dd of[-.7,.7]){
             box(tu+dd,tv,.48,.5,y,.44,vecchia?0xc66b3f:0x80674d,{solid:false});box(tu+dd,tv+.2,.48,.08,y+.44,.45,vecchia?0xb55f3a:0x80674d,{solid:false});
-            const pp=P(tu+dd,tv);K.person(pp[0],y,pp[1],{sit:true,rotY:dd>0?cafeFace.W:cafeFace.E,shirt:index%2?0xb6977c:0x52636a,pants:0x3d403a});
+            const pp=P(tu+dd,tv);K.person(pp[0],y,pp[1],{sit:true,h:seatedHeight(...pp),rotY:dd>0?cafeFace.W:cafeFace.E,shirt:index%2?0xb6977c:0x52636a,pants:0x3d403a});
           }
           const pp=P(tu,tv);K.cyl({x:pp[0],z:pp[1],y:y+.79,r:.075,h:.12,mat:0xf8efe0,seg:8,solid:false});
         }
@@ -8652,7 +8534,7 @@ export function build(K) {
         box(tu,tv,.86,.76,y+.74,.055,{tex:'wood',color:0xb39773},{solid:false});box(tu,tv,.1,.1,y,.74,0x675a48,{solid:false});
         for(const du of[-.72,.72]){
           box(tu+du,tv,.48,.5,y,.44,0xc4b396,{solid:false});box(tu+du,tv+.2,.48,.08,y+.44,.41,0xc4b396,{solid:false});
-          const seat=P(tu+du,tv);K.person(...[seat[0],y,seat[1]],{sit:true,rotY:du>0?FACE.W:FACE.E,shirt:du>0?0xb6b0a3:0x667467,pants:0x4c4d44});
+          const seat=P(tu+du,tv);K.person(seat[0],y,seat[1],{sit:true,h:seatedHeight(...seat),rotY:du>0?FACE.W:FACE.E,shirt:du>0?0xb6b0a3:0x667467,pants:0x4c4d44});
         }
         box(tu,tv,.10,.10,y+.8,.11,0xf5f0e5,{solid:false});
       }
@@ -8685,8 +8567,8 @@ export function build(K) {
         K.box({x:mid[0],z:mid[1],y:y+2.64,w:.25,d:.43,h:.23,rotY:Math.atan2(dx,dz)-PI/2,mat:0xf8f1e5,solid:false});
       }
       for(let u=2;u<65;u+=4)for(let v=3;v<83;v+=4){const p=P(u,v);if(K.pointInPoly(...p,MEZZ_VOID)||inR(u,v,NW_ESC,.5)||inR(u,v,SW_ESC,.5))continue;downlight(u,v,6.45,.065);}
-      sign('1M · 액세서리 · 여행 · 식음료',39,73.5,y+2.25,'N',5.2,.36,{bg:'#ded5c4',fg:'#534737',bold:false});
-      sign('센트럴시티 캐주얼 다이닝&라이프 →',38.5,80.5,y+2.25,'N',4.2,.35,{bg:'#3a3029',fg:'#ffffff',bold:false});
+      sign('1M · 액세서리 · 여행 · 식음료',39,73.5,y+2.25,'N',5.2,.36,{bg:'#ded5c4',fg:'#534737',bold:false,pxPerM:157});
+      sign('센트럴시티 캐주얼 다이닝&라이프 →',38.5,80.5,y+2.25,'N',4.2,.35,{bg:'#3a3029',fg:'#ffffff',bold:false,pxPerM:153});
     });
   }
 
@@ -8752,7 +8634,8 @@ export function build(K) {
   }
   // Small guide concessions beside the enlarged circulation wells retain
   // merchandise in audited portions of their original cells, on level platforms.
-  // Remaining envelope/circulation conflicts: 9F 알레시; 10F 루셀, 야마하,
+  // 9F Alessi uses the surviving low island before the landing.
+  // Remaining envelope/circulation conflicts: 10F 루셀, 야마하,
   // and the popup at source [1582,869,1648,890]. Their guide data is preserved,
   // but no safe selling bay fits the current flights; do not render over a well.
   const upperNiches={
@@ -8932,7 +8815,7 @@ export function build(K) {
     const frontOverrides={
       '4F:캐주얼 슈즈 (슈콤마보니/아쉬/라움에디션/비바이아)':'S','4F:헌터':'E',
       '5F:아스페시':'S','5F:디에스퍼':'S',
-      '5F:써스데이 아일랜드':'W','5F:DKNY':'W','5F:캐나다 구스':'E','5F:입점 준비 중':'N','11F:더 키친 일 포노 (이탈리안 피자)':'S','11F:꼴라주 (프렌치 경양식)':'N','11F:살롱드호우섬 (딤섬/누들/홍콩식 솥밥)':'S','11F:카테고릭 (카페)':'N','3F:PSR 컨시어지':'S','3F:트리니티 라운지':'N',
+      '5F:써스데이 아일랜드':'W','5F:DKNY':'W','5F:캐나다 구스':'E','5F:여성 의류 전시':'N','11F:더 키친 일 포노 (이탈리안 피자)':'S','11F:꼴라주 (프렌치 경양식)':'N','11F:살롱드호우섬 (딤섬/누들/홍콩식 솥밥)':'S','11F:카테고릭 (카페)':'N','3F:PSR 컨시어지':'S','3F:트리니티 라운지':'N',
       // HERNO faces the public aisle on the north side of the shared island.
       '3F:에르노':'N',
       // On the 3F guide TAG Heuer opens west onto the Longines aisle.
@@ -8966,7 +8849,7 @@ export function build(K) {
     const chanel=id==='2F'&&c.name==='샤넬',chanelArm=chanel&&c.rect[0]===1259;
     const tag=id==='3F'&&c.name==='태그호이어',tagAnnex=tag&&c.rect[1]===859;
     const amomento=id==='5F'&&c.name==='SHOP 아모멘토',amomentoAnnex=amomento&&c.rect[1]===1050;
-    const opening5=id==='5F'&&c.name==='입점 준비 중',opening5Annex=opening5&&c.rect[1]!==1021;
+    const opening5=id==='5F'&&c.name==='여성 의류 전시',opening5Annex=opening5&&c.rect[1]!==1021;
     // Both arms open onto the aisle opposite Louis Vuitton Watch & Jewelry.
     // The uninterrupted edge on the cross-wing passage is the shop's back.
     const lvFront=id==='2F'&&c.name==='루이비통' ? c.face : null;
@@ -9025,8 +8908,8 @@ export function build(K) {
     // narrow connected bands for shop zones and collision bookkeeping. The
     // visible floors and walls below use smooth geometry, not these bands.
     // https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/11/10/pLc2zpesvkoW.png
-    if(id==='4F'&&(c.name==='준지'||(c.name==='입점 준비 중'&&c.rect[0]===498))){
-      const open=c.name==='입점 준비 중', bands=[];
+    if(id==='4F'&&(c.name==='준지'||(c.name==='마가렛호웰'&&c.rect[0]===498))){
+      const open=c.name==='마가렛호웰', bands=[];
       for(let i=0;i<8;i++){
         const py0=888+(954-888)*i/8,py1=888+(954-888)*(i+1)/8;
         const dx=28*(i+.5)/8;
@@ -9096,10 +8979,8 @@ export function build(K) {
       upperSafeWall(bend,shortSide,bend,r[3],y,H,finish);
       upperSafeWall(bend,r[3],entry,r[3],y,H,finish);
     }
-    // The larger 2F opening-soon area steps back beside Moynat. The white
-    // upper-left corner on the official guide is outside its hoarding.
-    // https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/10/16/1esU4Yqhl5TX.png
-    if(id==='2F'&&c.name==='입점 준비 중'&&c.rect[0]===182)
+    // The 24 December guide retains the large notch in the newly opened boutique.
+    if(id==='2F'&&c.name==='크롬하츠'&&c.rect[0]===182)
       parts=parts.flatMap(q=>cutRect(q,upperRect(id,[182,400,345,462])));
     // The 2F guide shows only the centre of Loro Piana extending into
     // the rear bay; the two flanking white recesses are outside the shop.
@@ -9306,9 +9187,7 @@ export function build(K) {
     }
     if(amomentoAnnex){c.model={raw,local:r,parts:[],face,sourceFace,aisleEdges:[],mergedInto:[1103,1021,1261,1050]};return;}
     if(opening5&&!opening5Annex){
-      // The 2026-11-10 Gangnam 5F guide shows one stepped opening-soon
-      // area, not the single small rectangle used by the old model.
-      // https://www.shinsegae.com/cms12/SC00002/guide/floor/__icsFiles/afieldfile/2026/11/10/CR8TldsBKpZG.png
+      // The four traces of the 25 November 5F guide form one stepped bay.
       const arms=guide.cells.filter(o=>o!==c&&o.name===c.name).map(o=>upperBuildRect(id,o));
       parts=[r.slice(),...arms];
       for(const a of arms){r[0]=Math.min(r[0],a[0]);r[1]=Math.min(r[1],a[1]);r[2]=Math.max(r[2],a[2]);r[3]=Math.max(r[3],a[3]);}
@@ -9408,55 +9287,20 @@ export function build(K) {
       id==='4F'&&c.name.startsWith('컨템포러리 슈즈')?'르무통 옆 통로 · RYU · FABIO RUSCONI':null;
     const shopDescription=shopLandmarks[`${id}:${c.name}:${py}`] || shoeApproach || (id==='4F' && floor4DirectoryNames[c.name]) || retailSearchNames[c.name] || (artWall?'본관 아트월 · 본관과 신관 사이 통로':id==='5F'&&c.name==='팝업 스테이지'?'팝업 행사 공간':id==='4F'&&c.name==='쏘솔트'?'헤어 액세서리 · 스카프 · 모자':id==='4F'&&c.name==='코치'?'여성 의류 · 가방':id==='3F'&&c.name==='PSR 컨시어지'?'VIP 컨시어지':id==='3F'&&c.name==='트리니티 라운지'?'VIP 라운지':id==='3F'&&c.name==='호라이즌'?'카페 · 브런치':id==='3F'&&c.name==='트리니티'?'수입 여성의류 편집숍':id==='4F'&&c.name.startsWith('슈블루')?'구두 · 가방 수선':id==='5F'&&c.name==='부디무드라'?'요가복 · 애슬레저':id==='5F'&&c.name==='파로'?'여성 가발':id==='4F'&&c.name==='콜롬보'?'명품 핸드백':((id==='5F'&&['사바티에','동우모피','진도모피','윤진모피','디에스퍼','셀럽제이'].includes(c.name))||(id==='4F'&&c.name==='이브살로몬'))?'모피 · 여성의류':`${id} · 신세계백화점 강남점`);
     const shopName = c.model.event?.name || (id === '5F' && floor5EntranceNames[c.name]) || c.name;
-    if (opening5 || (id === '2F' && c.kind === 'closed')) {
-      // Enclose only the retained guide outline, leaving the circulation
-      // cut-outs at the edge of the building and beside the lift bank open.
-      for (const loop of unionRects(parts)) {
-        K.polyWalls(loop.map(([u,v])=>P(u,v)),y,y+H,{mat:0xe5e3df,thick:.08});
-      }
-      if (id === '2F') {
-        // The guide marks two separate unopened units. One faces the aisle
-        // between Moynat and Fendi. The other adjoins Gucci opposite Prada.
-        // The exact locations of their posted notices are schematic.
-        const betweenShops = px === 27;
-        const u = betweenShops ? (r[0]+r[2])/2 : r[0];
-        const v = betweenShops ? r[3] : (r[1]+r[3])/2;
-        const notice = betweenShops ? [u-1,v+.32,u+1,v+1.30] : [u-1.30,v-1,u-.32,v+1];
-        sign('입점 준비 중',u-(betweenShops?0:.07),v+(betweenShops?.07:0),y+2.15,
-          betweenShops?'S':'W',2.1,.32,{bg:null,fg:'#56534c',pxPerM:160});
-        zone('입점 준비 중 안내판',id,betweenShops?'모이나 · 펜디 사이':'구찌 옆 · 프라다 맞은편',notice,y,y+H,3);
-        return;
-      }
-      const [front,mid] = upperPlanPoint(id,(1512+1660)/2,1021);
-      sign('입점 준비 중',front+.07,mid,y+2.15,'E',2.1,.32,{bg:null,fg:'#56534c',pxPerM:160});
-      // Map search goes to the zone centre. Place the destination at the
-      // posted notice so players arrive in the aisle on the open floor.
-      zone('입점 준비 중 안내판',id,'던스트 옆 · 쿠론 핸드백 맞은편',
-        [front+.32,mid-1.05,front+1.30,mid+1.05],y,y+H,3);
+    if(newOpening(id,c)){
+      openingShell(K,{c,id,y,P,unionRects,yawTo,RA});
       return;
     }
     const hasMappedShops=['2F','3F','4F','5F'].includes(id) || (id!=='11F' && intersects(r,mainPublicFloor(id)));
-    if(id==='4F'&&(c.name==='준지'||(c.name==='입점 준비 중'&&c.rect[0]===498))){
-      const opening=c.name==='입점 준비 중';
-      const [lo,base,hi,far]=upperRect(id,opening?[498,888,628,954]:[663,888,719,954]);
+    if(id==='4F'&&c.name==='준지'){
+      const [lo,base,hi,far]=upperRect(id,[663,888,719,954]);
       const slant=upperRect(id,[635,888,663,954]),shift=slant[3]-slant[1];
-      const leftV=opening?far-shift:base-shift,rightV=opening?far:base;
+      const leftV=base-shift,rightV=base;
       const a=P(lo,leftV),b=P(hi,rightV),L=Math.hypot(b[0]-a[0],b[1]-a[1]);
-      if(opening){
-        // The map's Go action should arrive beside the posted notice in the
-        // public passage, midway along the diagonal partition facing JUUN.J.
-        const midU=(lo+hi)/2,midV=(leftV+rightV)/2;
-        zone('입점 준비 중 안내판',id,'준지 맞은편',
-          [midU-.4,midV+.75,midU+.4,midV+1.25],y,y+H,3);
-      }else{
-        const polygon=[[lo,leftV],[hi,rightV],[hi,far],[lo,far]].map(q=>P(...q));
-        K.zone({name:shopName,floor:id,sub:shopDescription,poly:polygon,y0:y,y1:y+H,priority:3});
-      }
-      if(opening)wall(lo,leftV,hi,rightV,y,y+3.4,{mat:0xe0dcd2,thick:.08});
-      else{
-        wall(lo,leftV,hi,rightV,y,y+3.05,{mat:'glass',thick:.035,openings:[{at:L/2,w:1.8,y0:y,y1:y+2.75}]});
-        wall(lo,leftV,hi,rightV,y+3.05,y+3.4,{mat:0x373c3b,thick:.09});
-      }
+      const polygon=[[lo,leftV],[hi,rightV],[hi,far],[lo,far]].map(q=>P(...q));
+      K.zone({name:shopName,floor:id,sub:shopDescription,poly:polygon,y0:y,y1:y+H,priority:3});
+      wall(lo,leftV,hi,rightV,y,y+3.05,{mat:'glass',thick:.035,openings:[{at:L/2,w:1.8,y0:y,y1:y+2.75}]});
+      wall(lo,leftV,hi,rightV,y+3.05,y+3.4,{mat:0x373c3b,thick:.09});
     }else if(id==='7F'&&c.name==='GLXY studio'){
       // Enter between the stone island, the chino display and the side rail.
       const u=r[2]-.39,v=(r[1]+r[3])/2-1.36,[x,z]=P(u,v);
@@ -9469,6 +9313,13 @@ export function build(K) {
       const yaw=yawTo(r[2]-1.38-u,(r[1]+r[3])/2-v);
       K.zone({name:shopName,floor:id,sub:shopDescription,poly:rect(...r),y0:y,y1:y+H,
         priority:3,mapArrival:{x,z,yaw}});
+    }else if(id==='9F'&&c.name==='알레시'&&parts.length){
+      // Keep the shop prompt and pickup point beside the low counter.
+      // The old guide rectangle extended onto the moving stair itself.
+      const [u0,v0,u1,v1]=parts[0];
+      const [x,z]=P(u1-.282,(v0+v1)/2);
+      K.zone({name:shopName,floor:id,sub:shopDescription,poly:rect(u0,v0,u1,v1),y0:y,y1:y+H,
+        priority:3,mapArrival:{x,z,yaw:yawTo(-1,0)}});
     }else if(aisleOutline){
       K.zone({name:shopName,floor:id,sub:shopDescription,poly:aisleOutline,y0:y,y1:y+H,priority:3});
     }else if(hasMappedShops||(id==='6F'&&c.name==='일레븐티')||tag||chanel||amomento||casualShoe||theilma||galleryNeighbors){
@@ -9533,7 +9384,7 @@ export function build(K) {
         continue;
       }
       // The shared diagonal boundary is built below as one smooth wall.
-      if(id==='4F'&&(c.name==='준지'||(c.name==='입점 준비 중'&&c.rect[0]===498)))continue;
+      if(id==='4F'&&c.name==='준지')continue;
       // The central walk-in portal is flanked by two display windows and two
       // silver piers in Tiffany's Gangnam reopening photo. Keep the four
       // structural faces present before nearby merchandise detail loads.
@@ -10912,12 +10763,12 @@ export function build(K) {
     // or the wall hides it (6F, 10F) or it stands free of the wall.
     const v=face==='W'&&planV>140?145.13:planV;
     if(service.lobbyStep || floor==='5F' || ((floor==='2F'||annexRestrooms[floor])&&v>140))continue; // These entrances have their own walkable landings.
-    // The guide-derived 2F–5F annex extends beyond the old 84.7m frame.
+    // All public upper floors extend beyond the original 84.7m frame.
     // Keep each icon's HUD zone local to its supported apron instead of
     // producing a reversed rectangle across the entire intervening floor.
     const expanded=['2F','3F','4F','5F'].includes(floor);
-    const serviceVMax=expanded?Math.min(145.3,Math.max(84.71,upperPlanPoint(floor,1775,700)[1]+2.5)):VD-.1;
-    const serviceVMin=expanded&&v>VD?v-.9:v-.45;
+    const serviceVMax=expanded?Math.min(145.3,Math.max(84.71,upperPlanPoint(floor,1775,700)[1]+2.5)):145.3;
+    const serviceVMin=v>VD?v-.9:v-.45;
     zone(name,floor,'고객 편의시설',[Math.max(.1,u-.7),Math.max(.1,serviceVMin),Math.min(UW-.1,u+.7),Math.min(serviceVMax,v+.45)],y,y+2.8,4);
     furnish(floor,()=>{
       const along=f==='N'||f==='S';
@@ -11732,9 +11583,8 @@ export function build(K) {
     if(/아이큐박스|키움하우스|스누피/.test(n))Object.assign(p,{wall:0xf5eee0,trim:0xd5bc85,accent:0x81aaa1});
     if(/호경전|살롱드호우섬/.test(n))Object.assign(p,{wall:0xe3d7c3,trim:0x3c4c41,accent:0x82483c});
     if(/키사라|히바린/.test(n))Object.assign(p,{wall:0xe8e0d0,trim:0x68553b,accent:0x5f4b35});
-    return p;
+    return galleryPalette(id,c,p);
   }
-  let upperSeed=0;
   // Round16 stock is category-specific, bounded to the unchanged official cell.
   // a runs along the storefront; b points into the shop. Keep the centre aisle open.
   // Bake the Blender display into the floor's existing material batches. The
@@ -11768,6 +11618,10 @@ export function build(K) {
 
   function furnishUpperStock(ctx, shopDisplay) {
     const {id,name,kind,Wf:W,Dp:D,y,face,fb,fdisk,fball,fsign,person,seed,palette:p,ST}=ctx;
+    if(id==='6F'&&name==='투미'){
+      travelWall(K,P,ctx,fb);
+      return;
+    }
     if(id==='6F' && name==='리모와'){
       // The three-bay architectural display runs down the side wall. The
       // photographed oak gallery has its own wall across the back of the shop.
@@ -11799,7 +11653,7 @@ export function build(K) {
       return;
     }
     if(id==='7F' && (name==='아워셀브스'||name==='러프사이드'||name==='바버'||name==='프레이트'||name==='보스골프'))return;
-    if(id==='6F' && (name==='브루넬로 쿠치넬리'||name==='라이카'||name==='핫셀블라드'||name==='콜렉트'||name==='버윅'||name==='CDG CDG CDG'||name==='투미'||name==='에르노'||name==='벨루티'||name==='페라가모'||name==='폴스미스'))return;
+    if(id==='6F' && (name==='브루넬로 쿠치넬리'||name==='라이카'||name==='핫셀블라드'||name==='콜렉트'||name==='버윅'||name==='CDG CDG CDG'||name==='에르노'||name==='벨루티'||name==='페라가모'||name==='폴스미스'))return;
     if(id==='8F' && (name==='브라운야드'||name==='크록스'||name==='살로몬'||name==='아크테릭스'||name==='브롬톤'||name==='스노우피크'||name==='가민'||name==='배럴'||name==='뉴발란스 메가숍'))return;
     if(id==='10F' && (name==='스누피 플레이스'||name==='스토케'||name==='마이크로 킥보드'||name==='컴프프로'||name==='토박스'||name==='아뜰리에 슈'||name==='베이비 디올'||name==='파타고니아 키즈'||name==='레고스토어'||name===toyShop))return;
     if(id==='9F' && (name.startsWith('드비알레/')||name==='타임&스타일'||name==='몰테니&C'||name==='라잇나우'||name==='유라'||name==='라마르조코'||name==='로보락'||name==='로라스타/리터로봇'||name==='TWL'||name==='허먼 밀러'||name==='USM'||name==='광주요'||name==='피숀'||name==='크리스토플'||name==='바카라'||name==='로쉐보보아'||name==='모비엘'||name==='키친툴'||name==='밀레'||name==='로얄코펜하겐'))return; // Dedicated room detail owns the presentation island.
@@ -11812,6 +11666,8 @@ export function build(K) {
       metal={tex:'metal',color:0xb4b7b5},gold={color:0xb6a17a,gloss:.5},dark=0x272a28;
     const brandStock=id==='3F'&&name==='아크리스'?[0xe5e1d8,0xc9b9a5,0x636960,0x348476,0xe9b053,0xd1c6bb]:id==='4F'&&name==='일라일'?[0xede8df,0xc9b6a4,0x6c5854,0xe2ded7,0x403b38]:kind==='fur'?[0x7c6658,0xd8c9b6,0x4d4038,0xa58f7b,0xe4ddd2]:id==='3F'&&name==='피비파일로'?[0x242827,0x383a38,0xe8e5df,0x9b9992,0x5b5a55]:id==='3F'&&name==='자크뮈스'?[0xe8e1d3,0x252925,0xaaa89c,0xd6c5a8]:id==='5F'&&name==='랙앤본'?[0xc7d2dc,0x6a82a1,0xece9df,0x354967,0x9aa9b3]:id==='4F'&&name==='N°21'?[0x212325,0xeae7e1,0xb6ada5,0x55595a,0xd3c3bd]:id==='5F'&&name==='뷰오리'?[0x343d3d,0x7b8581,0xd2d1c8,0x454b50,0xe9e8df]:id==='5F'&&name==='포유어아이즈온리'?[0xe9e7df,0xd6d3cc,0x25282a,0x9fa7a5,0xc6c1b8]:id==='3F'&&name==='더로우'?[0xf2f0e9,0x202527,0xb7b4ae,0x6d6d68]:id==='4F'&&name==='포르테 포르테'?[0xe4d4d5,0xf1e8e1,0xbdb3bd,0x90a2b6]:id==='5F'&&name==='타낫'?[0xf0efea,0x202326,0x354257,0xa5aaa8]:id==='5F'&&name==='레이브'?[0xe8e3e3,0xa7bfaf,0xd4c2d6,0xf2f1e9,0x39526a,0x303435]:id==='4F'&&name==='르무통'?[0x2f373b,0x657076,0xc6c9c6,0x4b5558]:id==='4F'&&name==='엔폴드'?[0x202522,0xf1f0e6,0x597a96,0xe4e5dd]:id==='4F'&&name==='라움'?[0xebe8e4,0x27292b,0xd3d3ce,0xdcc9c9]:id==='3F'&&name==='꾸레쥬'?[0x1d1d1d,0xf0ece4,0x9f9f9e,0xd5a9b2]:id==='5F'&&name==='룩캐스트'?[0xd6c7c8,0xe8e4da,0x222a2c,0xc9d2d4]:id==='5F'&&name==='틸아이다이'?[0xe4ddd0,0xc7bba8,0x292928,0x6d7576]:id==='5F'&&name==='루에브르'?[0xe2d6c7,0xd0bb9e,0x292622,0xf0e7d8]:id==='2F'&&name==='버버리 여성'?[0xc5aa82,0xe1d0b4,0x62584d,0xc9b9ac]:id==='4F'&&name==='씨뉴욕'?[0x26364f,0xf0ede2,0x56718a,0xc5b59b]:/막스마라/.test(name)?[0xb8875a,0xefe7d8,0x1d1d1d,0x8a8a88]:/A.P.C./.test(name)?[0x2c3a57,0x1f2a3a,0xe6dfcc,0x8a8463]:/로로피아나/.test(name)?[0xd9cbb3,0xa8957e,0xb98d5f,0xf0e9dc]:/스톤 아일랜드/.test(name)?[0x1b1c1c,0x4f5a3a,0x23304a]:/몽클레르/.test(name)?[0x121314,0x1d2433,0xf2f2ef]:name==='K2'?[0x8c9093,0xc4c8ca,0x1b1b1c,0xeae6d8,0xbb7251,0x514738]:null;
     const stock=prendang?[0x36373a,0xe8e4d8,0x8a8a89,0xa49c94,0x292b2c,0xbc976f]:daksWoman?[0xe8dfce,0xc3a887,0x282725,0xe3d7c5,0x9b846c,0x272828]:id==='5F'&&name==='유메르'?[0xe8e5dc,0xc4b8aa,0x383a38,0xd8d6d0,0x777d6e,0xada59a]:id==='5F'&&name==='위뜨'?[0xc4b8c6,0xe8ddd9,0x333438,0xdacac7,0xaba8b3,0xeee9e0]:id==='5F'&&name==='헤지스'?[0xe8e4d9,0x29343a,0xaca595,0x30313a,0xc4aa91,0x454648]:id==='4F'&&name==='바오바오'?[0xf2f0e8,0x343b3d,0xd6d8d4,0xd8c6a8,0xa8b4b2,0xebe6e0]:id==='5F'&&name==='르917 (르셉템버)'?[0xe3e0d8,0x292c2c,0xc9c4b8,0x867668,0xece9e1,0x46413d]:id==='3F'&&name==='아크네스튜디오'?[0xe9e7e2,0xd8c0cb,0xd4d1c9,0x55595a,0xefece7,0xb9b7b2]:brandStock?Array.from({length:6},(_,i)=>brandStock[i%brandStock.length]):[0xe3ddd1,0x303b43,0xb3a18a,0x5c7065,0x9c6571,0xb28b48];
+    if(id==='7F'&&name==='PXG')stock.splice(0,stock.length,0x242624,0xfcfaf5,0x6c766f,0x242628,0xbeb7a3,0xeae9df);
+    if(id==='10F'&&name.startsWith('리틀그라운드'))stock.splice(0,stock.length,0xf6eac5,0xd7653e,0xf4d378,0x718d8a,0xeeeee2,0x6d77a6);
     if (mukhaStage) stock.splice(0,stock.length,0x505150,0x614c42,0x292a2a);
     // The Gangnam directory identifies the 3F concession as women's Thom
     // Browne. Its parent group's 2024 annual report describes grey and navy as
@@ -11830,6 +11686,10 @@ export function build(K) {
     // not establish the current concession's furnishings or product stock.
     if(id==='3F'&&name==='CFCL')stock.splice(0,stock.length,0xc82730,0xf0ece1,0x242629,0x263caa,0xede8d8,0x303334);
     const toys=[0xe4b827,0xa74232,0x4b7793,0x6b9567,0xd89f9b];
+    // The appliance and tableware bays have rear shelves at a fixed
+    // depth. A proportional staff position can land inside those shelves.
+    const placement=id==='9F'&&(kind==='elec'||kind==='kitchen')?[]:null;
+    if(placement&&D>=6.7)placement.push([W*.76,D*.78,Math.min(1.4,W*.23),.59]);
     const staffColor=/프리스비/.test(name)?0x275f92:/레고/.test(name)?0xdaa51c:0x262c2b;
     const B=(a,b,w,d,h,hh,m,o={})=>{
       if(w<=0||d<=0||hh<=0||a-w/2<.2||a+w/2>W-.2||b-d/2<.2||b+d/2>D-.2)return;
@@ -11839,6 +11699,7 @@ export function build(K) {
         const [u,v]=ST(a,b);
         if(u>26&&u<43.4&&v>122.3&&v<125.3)return;
       }
+      if(placement&&h<1.68&&(w>.42||d>.42))placement.push([a,b,w,d]);
       fb(a,b,w,d,y+h,hh,m,{solid:false,...o});
     };
     const shelf=(a,b,w,rows=3,finish=oak)=>{
@@ -11866,6 +11727,11 @@ export function build(K) {
         B(a,b-.116*s,.018*s,.012*s,h+.19*s,.018*s,0xc5a876);
         return;
       }
+      if(a-.225*s>=.13&&a+.225*s<=W-.13&&b-.14*s>=.13&&b+.14*s<=D-.13&&!ctx.rearNotch&&
+         !(id==='4F'&&name==='바오바오')&&!(id==='2F'&&name==='에르메스')){
+        smallLeather(K,P,ST,y+h,a,b,col,s);
+        return;
+      }
       const bao=id==='4F'&&name==='바오바오';
       B(a,b,.31*s,.19*s,h,.25*s,bao?{tex:'ssg_baobao_triangles',color:col,gloss:.3}:{color:col,gloss:.3});
       if(!bao)B(a,b-.102*s,.28*s,.015,h+.18*s,.05*s,col);
@@ -11873,13 +11739,7 @@ export function build(K) {
       B(a,b,.20*s,.045*s,h+.34*s,.025*s,col);
       B(a,b-.115*s,.045*s,.015,h+.15*s,.045*s,gold);
     };
-    const shoe=(a,b,h,col=dark,s=1)=>{
-      B(a,b,.18*s,.35*s,h,.035*s,ivory);
-      B(a,b+.015*s,.17*s,.30*s,h+.035*s,.09*s,col);
-      B(a,b+.1*s,.15*s,.13*s,h+.10*s,.095*s,col);
-      B(a,b+.10*s,.09*s,.065*s,h+.16*s,.035*s,dark);
-      for(let j=0;j<3;j++)B(a,b-.055*s+j*.045*s,.10*s,.012*s,h+.13*s,.012*s,ivory);
-    };
+    const shoe=(a,b,h,col=dark,s=1)=>displayShoe(K,P,ctx,a,b,h,col,s);
     const folded=(a,b,h,col,s=.34)=>{
       for(let j=0;j<3;j++)B(a,b,s,.27,h+j*.055,.05,j===1?ivory:col);
       B(a,b-.14,.10,.015,h+.10,.035,0xe2dbcd);
@@ -11892,18 +11752,12 @@ export function build(K) {
         for(const da of[-.12,.12])B(a+da,b,.025,.04,h+.43,.15,col);
         B(a,b,.24,.08,h,.16,col);
       }else{
-        const coat=kind==='fur'||daksWoman||prendang||mukhaStage||/막스마라/.test(name),down=/몽클레르|K2/.test(name),m=down?{color:col,gloss:.3}:col;
-        B(a,b,.32*s,(down?.19:.12)*s,h-(coat?.30:0),(.57+(coat?.30:0))*s,m);
-        if(down)for(let j=1;j<6;j++)B(a,b-.104*s,.32*s,.012*s,h+j*.09,.018,0x4a4b4b);
-        if(/스톤 아일랜드/.test(name))B(a+.20*s,b-.07*s,.06,.014,h+.32,.065,0xe8752a);
-        for(const side of[-1,1])B(a+side*.205*s,b,.105*s,.12*s,h+.1*s,.40*s,col);
-        B(a,b-.064*s,.012,.01,h+.03*s,.49*s,0xc1b6a2);
-        for(const da of[-.06,.06])B(a+da*s,b,.095*s,.13*s,h+.54*s,.06*s,col);
-        // Fur stores use longer coats and a fuller collar; fittings are illustrative.
-        if(kind==='fur')B(a,b-.025*s,.38*s,.19*s,h+.49*s,.11*s,col);
+        const coat=kind==='fur'||daksWoman||prendang||mukhaStage||/막스마라/.test(name);
+        drape(K,P,ctx,{a,b,h,col,small,coat,down:/몽클레르|K2/.test(name),model:Math.abs(seed+Math.round(290*a+57*b))});
+        if(/스톤 아일랜드/.test(name))B(a+.20*s,b-.07*s,.06,.024,h+.32,.065,0xe8752a);
       }
-      B(a,b,.24*s,.025,h+.6*s,.025,0xaa9680);
-      B(a,b,.02,.02,h+.625*s,.13,metal);
+      B(a,b,.21*s,.026,h+.593*s,.022,0xaa9680);
+      B(a,b,.022,.022,h+.610*s,.214*s,metal);
     };
     const rail=(a,b,len,small=false,underwear=false)=>{
       if(len<.65)return;
@@ -11920,10 +11774,8 @@ export function build(K) {
     const mannequin=(a,b,small=false)=>{
       const s=small?.67:1;
       B(a,b,.60*s,.60*s,.03,.06,ivory);
-      for(const da of[-.11,.11]){B(a+da*s,b,.13*s,.15*s,.09,.73*s,0xddd6c8);B(a+da*s,b-.07*s,.14*s,.27*s,.09,.1*s,dark);}
-      garment(a,b,.81*s,stock[seed%stock.length],small);
-      B(a,b,.10*s,.11*s,1.4*s,.11*s,0xded6c5);
-      B(a,b,.21*s,.20*s,1.5*s,.26*s,0xded6c5);
+      drape(K,P,ctx,{a,b,h:.81*s,col:stock[seed%stock.length],small,form:true,
+        coat:kind==='fur'||daksWoman||prendang||mukhaStage,down:/몽클레르|K2/.test(name),model:seed+Math.round(a*2)});
     };
     // Side lanes leave >=1.2 m down the shop centre, even in compressed plan cells.
     const sideWidth=Math.max(0,(W-1.8)/2),islands=sideWidth>1.05?[W*.23,W*.77]:[],
@@ -11934,6 +11786,7 @@ export function build(K) {
       for(let bay=0;bay<bays;bay++){
         const a=.4+(bay+.5)*(W-.8)/bays,w=Math.min(4.6,(W-.8)/bays-.12),n=Math.max(2,Math.min(8,Math.floor(w/.56)));
         shelf(a,rear,w,rows,id==='2F'&&name==='모이나'?{tex:'wood',color:0x795232}:id==='2F'&&name==='미우미우'?0xe5e6e3:p.dark?walnut:oak);
+        if(placement)lightShelf(B,a,rear,w,rows);
         for(let row=0;row<rows;row++)for(let i=0;i<n;i++)fn(a-w/2+.3+i*(w-.6)/Math.max(1,n-1),rear-.15,.59+row*.61,i+bay*n,row);
       }
     };
@@ -12436,12 +12289,10 @@ export function build(K) {
       // current merchandise are approximate; no photographs are included.
       // https://tnnews.co.kr/archives/88357
       const pink=0xd9c5bf, pale=0xe8ddd7, brass=0xb9a17b, black=0x242728;
-      const heel=(a,b,h,col)=>{
-        B(a,b,.17,.34,h,.035,pale); B(a,b-.03,.15,.24,h+.04,.065,col);
-        B(a,b+.10,.14,.11,h+.10,.09,col); B(a,b+.13,.035,.04,h-.10,.12,col);
-      };
+      const heel=(a,b,h,col)=>pump(K,P,ctx,a,b,h,col);
       if(W>3&&D>2.4){
         const sw=Math.min(W-.7,4.8),a=W/2,b=D-.57;
+        reverseShoes(K,P,ctx,{B,a,b,w:sw});
         B(a,b,sw,.10,.10,1.78,pink);
         // The Gangnam opening photo shows warm illuminated panels, slender
         // satin-gold dividers and a vertically ribbed base beneath the shoes.
@@ -12457,8 +12308,7 @@ export function build(K) {
           for(let j=0;j<4;j++)heel(a-sw*.34+j*sw*.22,b-.24,h+.05,[0x222222,0xb98577,0xe5ded2,0x874040][j]);
         }
         for(const [da,col] of [[-sw*.26,0xd8d1c9],[sw*.26,0x242527]]){
-          B(a+da,b-.24,.16,.16,.53,.54,col);
-          B(a+da,b-.32,.16,.28,.52,.10,col);
+          pump(K,P,ctx,a+da,b-.24,.515,col,false,2,1.13);
         }
         B(a,b-.10,sw,.055,1.88,.25,{tex:'emit',color:0xffe9c7});
         fsign('Gianvito Rossi',a,b-.14,y+2.02,Math.min(2.2,sw-.2),.20,{bg:null,fg:'#4b4037',font:'Georgia, serif',twoSided:true});
@@ -13775,6 +13625,7 @@ export function build(K) {
       // red OMEGA lettering. Image and advertising are not included. This
       // existing clipped cell is only a shallow strip, not the real room.
       // https://www.stylechosun.co.kr/online/wp-content/uploads/2023/04/Stylechosun_Vol.251-2.pdf
+      salon(K,P,ctx,B);
       const back=D-.34,wood={tex:'wood',color:0xd6b086},count=Math.max(1,Math.min(3,Math.floor((W-.5)/2.2)));
       for(let i=0;i<count;i++){
         const width=Math.min(2.15,(W-.6)/count-.08),a=.3+(i+.5)*(W-.6)/count;
@@ -13792,13 +13643,7 @@ export function build(K) {
         }
         // A compact wood glass-topped display avoids blocking the aisle.
         const b=Math.max(.39,Math.min(D-.48,.58)),caseW=Math.min(width-.15,1.75);
-        B(a,b,caseW,.30,.06,.74,wood);
-        B(a,b,caseW,.30,.80,.12,'glass');
-        B(a,b,caseW-.10,.22,.82,.018,0xf1eadf);
-        for(const da of [-.35,0,.35])if(caseW>.9){
-          B(a+da,b,.12,.12,.85,.025,0xeee7d9);
-          B(a+da,b,.07,.07,.875,.04,0x44413d);
-        }
+        if(caseW>.9)watchCase(K,P,ctx,{B,a,b,w:caseW,i,back});
       }
       // The 2023 Gangnam photograph also shows a cluster of gold pendant
       // rods with white illuminated tips above the display island. Keep a
@@ -15845,29 +15690,13 @@ export function build(K) {
       // niches, a white glass-topped island and a vertical timber screen.
       // Sizes, placement and current stock are illustrative within the cell.
       // https://www.jongkimdesign.com/project/daks
-      const cream=0xeeeae2,white=0xf7f5ee,timber=0xb5a58d;
-      const span=Math.min(W-.65,4.7),back=D-.55,columns=3,cell=span/columns;
-      for(let i=0;i<columns;i++){
-        const a=W/2-span/2+cell*(i+.5),w=cell-.06;
-        B(a,back,w,.12,.08,2.4,cream);
-        for(const da of [-w*.46,w*.46])B(a+da,back-.05,.045,.22,.08,2.37,0xd4cec2);
-        for(let j=0;j<3;j++){
-          const h=.54+j*.60,r=Math.min(.38,w*.36);
-          fdisk(a,back-.18,r,y+h,.045,white);
-          B(a,back-.16,w-.12,.24,h,.035,white);
-          bag(a,back-.18,h+.06,[0x2b2b29,0x288052,0xe9e6dc,0x5a5148][(i+j)%4],.78);
-        }
-      }
-      if(W>4.0&&D>3.2){
-        // Compact white glass case, avoiding the middle walkable route.
-        const a=W*.29,b=Math.min(D*.36,1.9),cw=Math.min(1.65,W*.28),cd=.72;
-        B(a,b,cw,cd,.06,.70,white);
-        B(a,b,cw-.09,cd-.10,.77,.08,'glass');
-        for(let i=0;i<4;i++)B(a+(i-1.5)*cw*.18,b,.18,.15,.81,.045,[0x46423e,0xd7c9ac,0xe8e4da,0x7d6958][i]);
-        // Pale vertical slats suggest the photographed side divider.
-        const side=W-.40,z=Math.min(D-.85,D*.62);
-        for(let i=0;i<7;i++)B(side,z+(i-3)*.14,.045,.045,.08,2.38,timber);
-      }
+      handbagGallery(K,P,ctx,{B,bag,fdisk});
+      // The table fills the old side-aisle position. The attendant
+      // faces the visitor across the new display case instead.
+      person(W*.287,2.861,{shirt:0x403935,pants:0x292929,rotY:FACE[face]-.18});
+      person(W*.274,1.07,{shirt:0xa0783f,pants:0x312f2e,rotY:FACE[face]+PI-.32});
+      person(W*.621,D-1.34,{shirt:0xb7a699,pants:0x3b3e40,rotY:FACE[face]+1.184});
+      return;
     }else if(kind==='lux'||kind==='bag'){
       eachStock((a,b,h,i,r)=>bag(a,b,h,stock[(seed+i+r)%6]));
       for(const [i,a]of islands.entries()){
@@ -16212,6 +16041,7 @@ export function build(K) {
       }
     }else if(kind==='golf'){
       apparel();
+      if(id==='7F'&&name==='PXG')golfTracks(ctx,B);
       // The main sales bay has room for a full rail; the adjoining strip keeps its compact displays.
       if(id==='7F'&&name==='골프숍'&&W>9&&D>5){
         shopDisplay('putterRail',1.25,Math.min(D-.8,2.15),y+.02,ST);
@@ -16251,12 +16081,7 @@ export function build(K) {
         if(W>2.6&&D>3.3)eachStock((a,b,h,i)=>{B(a,b,.16,.16,h,.29,stock[(seed+i)%6]);B(a,b-.12,.26,.08,h,.04,ivory);},2);
       }
     }else if(kind==='kitchen'){
-      const glass=/리델|바카라|크리스토플|라리끄|생루이/.test(name),pans=/휘슬러|WMF|즈윌링|모비엘|키친툴|쿠킹/.test(name);
-      const dish=(a,b,h,i)=>{
-        if(glass){B(a,b,.14,.14,h,.025,ivory);B(a,b,.022,.022,h+.025,.14,'glass');B(a,b,.12,.12,h+.16,.14,'glass');}
-        else if(pans){B(a,b,.27,.27,h,.18,metal);B(a,b,.29,.29,h+.18,.035,metal);B(a+.20,b,.18,.045,h+.13,.045,dark);B(a,b,.065,.065,h+.22,.045,dark);}
-        else{for(let j=0;j<3;j++)B(a,b,.27-j*.02,.27-j*.02,h+j*.026,.025,ivory);B(a,b,.16,.16,h+.09,.13,i%3?ivory:stock[seed%6]);B(a+.1,b,.04,.075,h+.12,.06,gold);}
-      };
+      const dish=tableService(K,P,ctx,B);
       const samples={
         '웨지우드':['wild-strawberry-peony','mug','bowl'],'베르나르도':['plate','cupandsaucer','bowl'],
         '빌레로이 앤 보흐':['plate','mug'],'리델':['glass'],
@@ -16284,25 +16109,7 @@ export function build(K) {
         // This narrow listening room has no centre island. Keep its middle aisle free.
         for(const a of [.47,W-.47])shopDisplay('speaker',a,2.1,y+.02,ST);
       }
-      const camera=/라이카|핫셀블라드|캐논|소니/.test(name),coffee=/유라|라마르조코|드롱기|브레빌/.test(name),big=/LG|삼성|밀레|리페르|가게나우/.test(name);
-      if(big){
-        const n=Math.min(5,Math.max(2,Math.floor(W/.9)));
-        for(let i=0;i<n;i++){
-          const a=.6+i*(W-1.2)/Math.max(1,n-1),b=D-.65;
-          B(a,b,.64,.64,.04,i%2?1.85:.88,i%3?ivory:metal);
-          if(i%2){B(a,b-.33,.025,.02,.1,1.65,dark);B(a+.22,b-.35,.03,.04,.7,.48,metal);}
-          else{B(a,b-.335,.43,.035,.24,.44,dark);B(a,b-.36,.30,.015,.31,.30,0x91a8b1);B(a,b-.335,.52,.02,.75,.08,metal);}
-        }
-      }else eachStock((a,b,h,i)=>{
-        if(camera){B(a,b,.27,.18,h,.19,dark);B(a,b-.14,.15,.15,h+.04,.13,metal);B(a,b-.23,.10,.035,h+.055,.10,0x273e43);}
-        else if(coffee){B(a,b,.31,.30,h,.32,metal);B(a,b-.16,.26,.015,h+.1,.11,dark);B(a,b-.23,.12,.12,h+.02,.13,ivory);B(a,b,.25,.22,h+.32,.045,dark);}
-        else{B(a,b,.23,.21,h,.32,i%2?ivory:dark);B(a,b-.11,.16,.015,h+.05,.20,0x6f7e81);}
-      },2);
-      for(const a of islands){
-        const w=Math.min(1.6,sideWidth-.2),b=D*.4;table(a,b,w,.75,.82,ivory);
-        if(big){B(a,b,.86,.045,.97,.56,dark);B(a,b-.026,.80,.012,1,.49,{tex:'emit',color:0x87a6b0});B(a,b,.28,.22,.9,.07,metal);}
-        else{B(a,b,.37,.32,.9,.42,metal);B(a,b-.17,.28,.025,1,.20,dark);}
-      }
+      applianceRoom(K,P,ctx,{B,table,islands,sideWidth,eachStock});
     }else if(kind==='toy'||/레고|완구|야마하|마이크로 킥보드/.test(name)){
       const lego=/레고/.test(name),yamaha=/야마하/.test(name);
       if(yamaha){
@@ -16356,7 +16163,7 @@ export function build(K) {
           B(a+da+(da<0?-.20:.20),b,.08,.42,.48,.43,0xa95f3f);
           for(const db of[-.15,.15])B(a+da,b+db,.035,.035,.02,.10,0x252321);
         }
-        if(i%2===0)person(a-.62,b,{sit:true,shirt:0xd7c3ac,pants:0x393735});
+        if(i%2===0)person(a-.62,b,{sit:true,h:seatedHeight(a-.62,b),shirt:0xd7c3ac,pants:0x393735});
       }
       if(D>3&&W>5){
         const a=W-.70,b=D-.95;
@@ -16445,11 +16252,17 @@ export function build(K) {
         if(id==='11F'&&name.startsWith('꼴라주')&&i===0&&r===1)continue;
         if(id==='11F'&&(name.startsWith('밀화')||name.startsWith('평양면옥')||name.startsWith('히바린')||name.startsWith('키사라'))&&i===0&&r===0)continue;
         const b=1.5+r*2.1,w=Math.min(1.25,sideWidth-.1);table(a,b,w,.8,.72,jaju?oak:cafe?ivory:walnut);
+        if(id==='11F'||jaju){
+          diningIsland({B,fdisk,a,b,w,y,cafe,name,row:r+i});
+          if((r+i+seed)%3===0)for(const db of[-.65,.65])
+            person(a,b+db,{sit:true,h:seatedHeight(a,b+db),rotY:FACE[face]+(db<0?PI:0),shirt:stock[(r+i+seed)%6],pants:0x41423d});
+          continue;
+        }
         for(const db of[-.65,.65]){
           B(a,b+db,.43,.43,.08,.35,p.trim);B(a,b+db+(db<0?-.2:.2),.43,.07,.43,.42,p.trim);
           B(a,b+db*.38,.25,.23,.8,.025,ivory);B(a+.20,b+db*.38,.07,.07,.81,.13,ivory);
           B(a-.18,b+db*.38,.025,.2,.81,.018,gold);
-          if((r+i+seed)%3===0)person(a,b+db,{sit:true,shirt:stock[(r+i+seed)%6],pants:0x41423d});
+          if((r+i+seed)%3===0)person(a,b+db,{sit:true,h:seatedHeight(a,b+db),rotY:FACE[face]+(db<0?PI:0),shirt:stock[(r+i+seed)%6],pants:0x41423d});
         }
         B(a,b,.10,.10,.8,.23,0x76684a);
       }
@@ -16468,14 +16281,8 @@ export function build(K) {
     }else{
       const baby=/에그|부가부|스토케|아티포페|바베파파/.test(name),underwear=kind==='lingerie'||/바바라|트라이엄프|비비안/.test(name);
       if(baby){
-        for(const a of islands)for(let r=0;r<Math.min(2,Math.floor(D/2.4));r++){
-          const b=1.4+r*2.3;
-          if(id==='10F'&&name==='부가부'){shopDisplay('stroller',a,b,y+.02,ST);continue;}
-          B(a,b,.55,.75,.42,.18,stock[(seed+r)%6]);B(a,b+.28,.55,.14,.6,.5,stock[(seed+r)%6]);
-          for(const da of[-.26,.26])for(const db of[-.3,.3])B(a+da,b+db,.10,.12,.06,.16,dark);
-          for(const da of[-.24,.24])B(a+da,b+.37,.035,.035,.5,.73,metal);B(a,b+.37,.50,.045,1.23,.04,dark);
-        }
-        eachStock((a,b,h,i)=>folded(a,b,h,stock[(seed+i)%6]),2);
+        nursery(K,P,ctx,{B,shopDisplay,eachStock,folded,yaw:FACE[face]});
+        return;
       }else{
         apparel(kind==='kid'||id==='10F',underwear);
         if(/룰루레몬/.test(name)&&W>4.5){
@@ -16488,6 +16295,31 @@ export function build(K) {
           B(W*.22,Math.min(1.4,D*.4),.68,.24,.85,.10,0x6b7c76);
         }
       }
+    }
+    if(placement&&W>2.1&&D>1.2){
+      const stand=(a,b,staff,i)=>{
+        const blocked=(u,v)=>u<.46||u>W-.46||v<.52||v>D-.48||
+          placement.some(([x,z,w,d])=>Math.abs(x-u)<w/2+.36&&Math.abs(z-v)<d/2+.33);
+        // Keep a visible path in front of the goods for a customer and
+        // a salesperson, with a full shoulder clearance to the fixtures.
+        for(const t of [0,-.67,.67,-1.34,1.34,-2.01]){
+          for(const r of [0,-.68,.68,-1.36,1.36]){
+            const u=a+r,v=b+t;
+            if(blocked(u,v)||Math.abs(u-W/2)<Math.min(.62,W*.15))continue;
+            const turn=staff?(u>W/2?.47:-.47):Math.PI+(i%2?.54:-.54);
+            person(u,v,{shirt:staff?staffColor:stock[(seed+i)%stock.length],pants:0x343c43,rotY:FACE[face]+turn});
+            placement.push([u,v,.82,.78]);
+            return;
+          }
+        }
+      };
+      stand(W*.77,D*.86,true,0);
+      stand(W*.32,D*.31,false,2);
+      if(W*D>35)stand(W*.65,D*.61,false,4);
+      if(W*D>55)stand(W*.22,D*.83,true,0);
+      if(W*D>85)stand(W*.33,D*.66,false,1);
+      if(W*D>120)stand(W*.76,D*.52,true,0);
+      return;
     }
     // Staff remain behind/alongside the counter; customers are clear of the centre aisle.
     // Very small cut fragments are stock niches, not separate staffed shops.
@@ -16503,13 +16335,27 @@ export function build(K) {
         if(staffSide)sa=staffSide[0]+(staffSide[0]>W/2?-1:1)*(staffSide[2]/2+.45);
       }
       person(sa,sb,{shirt:staffColor,pants:0x222828});
-      if(W*D>55)person(W*.22,Math.max(.7,D*.83),{shirt:staffColor,pants:0x252b2c});
-      if(W*D>120)person(W*.76,Math.max(.8,D*.52),{shirt:staffColor,pants:0x252b2c});
+      // A person can face the stock from either end of a rack. Keep shoulders
+      // clear of the knitwear and folded stock, including shallow paired lanes.
+      const shopper=(a,b,o)=>{
+        const blocked=(a,b)=>inSideRail(a,b)||(rearRail&&Math.abs(b-rearRail[0])<.55&&Math.abs(a-W/2)<rearRail[1]/2+.3)||
+          (sideRails.length&&b<1.86&&(Math.abs(a-W*.23)<1.1||Math.abs(a-W*.80)<.65))||
+          (Math.abs(a-W*.76)<Math.min(.7,W*.115)+.34&&Math.abs(b-D*.78)<.59);
+        if(blocked(a,b)){
+          const alternatives=[b-.69,b+.69,b-.94].filter(t=>t>.58&&t<D-.65&&!blocked(a,t));
+          if(!alternatives.length)return;
+          b=alternatives[0];
+        }
+        const turn=(a<W/2?1:-1)*(sideRails.length?1.26:.38);
+        person(a,b,{rotY:FACE[face]+turn,...o});
+      };
+      if(W*D>55)shopper(W*.22,Math.max(.7,D*.83),{shirt:staffColor,pants:0x252b2c});
+      if(W*D>120)shopper(W*.76,Math.max(.8,D*.52),{shirt:staffColor,pants:0x252b2c});
       if(kind!=='rest'&&kind!=='cafe'&&kind!=='lounge'&&!(id==='5F'&&name==='더일마')&&!(id==='4F'&&name==='라움')){
-        if(!(id==='4F'&&name==='르무통'))person(id==='5F'&&name==='레이브'?W*.82:W*.32,Math.max(.65,Math.min(D-.55,D*.31)),{shirt:stock[(seed+2)%6],pants:0x424747});
+        if(!(id==='4F'&&name==='르무통'))shopper(id==='5F'&&name==='레이브'?W*.82:W*.32,Math.max(.65,Math.min(D-.55,D*.31)),{shirt:stock[(seed+2)%6],pants:0x424747});
         // (Where the staff left a side rail, the customer who would stand in that same rail is left out.)
-        if(W*D>35&&!(staffSide&&inSideRail(W*.65,Math.max(.7,Math.min(D-.5,D*.61)))))person(W*.65,Math.max(.7,Math.min(D-.5,D*.61)),{shirt:stock[(seed+4)%6],pants:0x343c43});
-        if(W*D>85)person(W*.33,Math.max(.75,D*.66),{shirt:0xd5c4b0,pants:0x343a3a});
+        if(W*D>35&&!(staffSide&&inSideRail(W*.65,Math.max(.7,Math.min(D-.5,D*.61)))))shopper(W*.65,Math.max(.7,Math.min(D-.5,D*.61)),{shirt:stock[(seed+4)%6],pants:0x343c43});
+        if(W*D>85)shopper(W*.33,Math.max(.75,D*.66),{shirt:0xd5c4b0,pants:0x343a3a});
       }
     }
   }
@@ -16530,7 +16376,7 @@ export function build(K) {
   function immediateUpperFascia(id,text,u,v,yy,width,h,face,o){
     let a=immediateFasciaAtlases.get(id);
     if(!a){
-      const sw=256,sh=32,cols=4,rows=Math.ceil((id==='1F'?BEAUTY_CELLS.length:upperGuidePlans[id].cells.length)/cols);
+      const sw=256,sh=parseInt(id)>=6?40:32,cols=4,rows=Math.ceil((id==='1F'?BEAUTY_CELLS.length:upperGuidePlans[id].cells.length)/cols);
       const W=sw*cols,H=2**Math.ceil(Math.log2(Math.max(sh,rows*sh)));
       const key='ssg_fascia_atlas_'+id;
       const tk=K.texture(key,W,H,(g,w,h)=>g.clearRect(0,0,w,h),[1,1],{transparent:true});
@@ -16547,7 +16393,7 @@ export function build(K) {
     g.save();g.beginPath();g.rect(px+pad,py+pad,cw,ch);g.clip();
     if(o.bg){g.fillStyle=o.bg;g.fillRect(px+pad,py+pad,cw,ch);}
     g.fillStyle=o.fg||'#ffffff';g.textAlign='center';g.textBaseline='middle';
-    g.font=`${id==='1F'&&o.bold?600:400} ${Math.floor(ch*.72)}px Arial, sans-serif`;
+    g.font=`${(id==='1F'&&o.bold)||parseInt(id)>=6?600:400} ${Math.floor(ch*.72)}px Arial, sans-serif`;
     // Keep letter proportions stable when the fascia is unusually wide.
     const sx=(cw/ch)/(width/h);
     g.translate(px+a.sw/2,py+a.sh/2);g.scale(sx,1);g.fillText(text,0,0,cw*.86/sx);g.restore();
@@ -16563,7 +16409,10 @@ export function build(K) {
   }
   function fitUpperCell(id,c,seed) {
     if(id==='7F'&&c.name==='GLXY studio')return; // The native studio includes its own floor, rails, name and display table.
-    if (c.kind==='closed' && (id==='2F'||id==='5F')) return;
+    if(newOpening(id,c)){
+      fitOpening(K,{id,c,y:LV[id],P,FACE,box,sign,downlight});
+      return;
+    }
     if (id==='3F' && c.name==='신세계 갤러리') {
       // The Gangnam Art Wall exhibition photos show shallow recesses opening
       // directly onto the retail floor. Artwork and recess spacing are schematic.
@@ -16604,40 +16453,23 @@ export function build(K) {
         joinedMembers=true;
       }
     }
-    // The guide diagrams the two facing shop edges diagonally. Render each
-    // as one smooth trapezoid so the passage reads as a passage rather than
-    // dozens of small floor fragments. Registration and storefront details
-    // are schematic; preserve the existing escalator clearance at one side.
-    if(id==='4F'&&(c.name==='준지'||(c.name==='입점 준비 중'&&c.rect[0]===498))){
-      const opening=c.name==='입점 준비 중';
-      const [lo,base,hi,far]=upperRect(id,opening?[498,888,628,954]:[663,888,719,954]);
+    if(id==='4F'&&c.name==='준지'){
+      const [lo,base,hi,far]=upperRect(id,[663,888,719,954]);
       const slant=upperRect(id,[635,888,663,954]),shift=slant[3]-slant[1];
-      const poly=opening?[[lo,base],[hi,base],[hi,far],[lo,far-shift]]:
-        [[lo,base-shift],[hi,base],[hi,far],[lo,far]];
-      // Clip the visual floor to the same pre-existing escalator clearance.
-      // Each clip is convex, so the joined polygons stay seamless.
-      const clip=(poly,axis,k,greater)=>{
-        const out=[];for(let i=0;i<poly.length;i++){
-          const a=poly[i],b=poly[(i+1)%poly.length],da=(a[axis]-k)*(greater?1:-1),db=(b[axis]-k)*(greater?1:-1);
-          if(da>=0)out.push(a);
-          if((da<0&&db>0)||(da>0&&db<0)){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}
-        }return out;
-      };
-      const clipRect=(p,r)=>{for(const [a,k,g] of [[0,r[0],true],[0,r[2],false],[1,r[1],true],[1,r[3],false]]){p=clip(p,a,k,g);if(p.length<3)return [];}return p;};
-      const regions=opening?[[lo,base,19.6,far],[19.6,base,hi,50.3],[19.6,54.1,hi,far]]:[[lo,base-shift,hi,far]];
-      for(const r of regions){const p=clipRect(poly,r);if(p.length>=3)K.hpoly(palette.floor,p.map(([u,v])=>P(u,v)),y+.019,true);}
-      const leftV=opening?far-shift:base-shift,rightV=opening?far:base;
+      const poly=[[lo,base-shift],[hi,base],[hi,far],[lo,far]];
+      K.hpoly(palette.floor,poly.map(([u,v])=>P(u,v)),y+.019,true);
+      const leftV=base-shift,rightV=base;
       // The two corridor-facing edges share the same diagonal. Full-height
       // partitions follow those edges; the JUUN.J front remains open at u=lo.
       const a=P(lo,leftV),b=P(hi,rightV),L=Math.hypot(b[0]-a[0],b[1]-a[1]);
       const mid=P((lo+hi)/2,(leftV+rightV)/2),dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,nx=-dz,nz=dx;
       // Schematic but immediately legible name panels follow the two sloped
       // edges. The guide confirms the names, not actual sign placements.
-      const label=opening?'입점 준비 중':'JUUN.J',key=opening?'ssg4f_diag_soon':'ssg4f_diag_juunj';
+      const label='JUUN.J',key='ssg4f_diag_juunj';
       const tex=K.texture(key,512,128,(g,w,h)=>{
-        g.fillStyle=opening?'#e0dcd2':'#303635';g.fillRect(0,0,w,h);
-        g.fillStyle=opening?'#494841':'#f7f5ed';g.textAlign='center';g.textBaseline='middle';
-        g.font=opening?'500 48px sans-serif':'500 58px sans-serif';g.fillText(label,w/2,h/2);
+        g.fillStyle='#303635';g.fillRect(0,0,w,h);
+        g.fillStyle='#f7f5ed';g.textAlign='center';g.textBaseline='middle';
+        g.font='500 58px sans-serif';g.fillText(label,w/2,h/2);
       },[1,1]);
       const signMat=K.material(key+'_mat',new K.THREE.MeshBasicMaterial({map:K.T.surface(tex).tex}));
       for(const side of [-1,1]){
@@ -16645,7 +16477,7 @@ export function build(K) {
         const q=[[x-dx*half,y+2.38,z-dz*half],[x+dx*half,y+2.38,z+dz*half],[x+dx*half,y+2.72,z+dz*half],[x-dx*half,y+2.72,z-dz*half]];
         if(side===1)K.quad(signMat,q,[nx,0,nz]);else K.quad(signMat,[q[1],q[0],q[3],q[2]],[-nx,0,-nz]);
       }
-      if(!opening){
+      {
         // Minimal single concession; its stock and typography are an
         // approximation, while its name is from the Gangnam directory.
         wall(hi,base,hi,far,y,y+3.4,{mat:0xe4e1da,thick:.08,solid:false});
@@ -16918,6 +16750,15 @@ export function build(K) {
         // The Gangnam Vuori wordmarks sit on a wood fascia and a pale screen.
         // Draw both with the floor atlas so the screen is identified at entry.
         if(id==='5F'&&c.name==='뷰오리'&&text==='vuori'&&immediateUpperFascia(id,text,u,v,yy,width,h,face,o))return;
+        // The sports and living annex labels share one short atlas per floor.
+        // Give open counters a solid, suspended header instead of bare white
+        // lettering against an unrelated ceiling or the next shop's sign.
+        if(parseInt(id)>=6&&parseInt(id)<=10&&b===.075&&o.twoSided&&typeof text==='string'&&width>.3){
+          const panelWidth=Math.min(width,Math.max(2.3,Array.from(text).length*.34+.76));
+          const darkBand=id!=='10F'||palette.dark;
+          raisedHeader({id,a,width:panelWidth,height:h,yy,y,fb,darkBand});
+          if(immediateUpperFascia(id,text,u,v,yy,panelWidth,h,face,{...o,bg:null,fg:darkBand?'#fff8ea':'#413a32'}))return;
+        }
         // Draw upper-floor shop names with the floor atlas for clearer Korean
         // lettering. Canvas falls back to an available system Hangul font.
         if(['2F','3F','4F','5F'].includes(id)&&b===.075&&o.twoSided&&typeof text==='string'&&width>.3&&immediateUpperFascia(id,text,u,v,yy,width,h,face,o))return;
@@ -16930,6 +16771,13 @@ export function build(K) {
         const[u,v]=ST(a,b);if(v<8||(c.model.rearNotch&&inR(u,v,c.model.rearNotch,.22)))return;
         occupied.push([a,b]);const[x,z]=P(u,v);K.person(x,y,z,{rotY:FACE[face],...o});
       };
+      // The back of an enclosed bay hid the approach to the 9F flights.
+      // Retain the goods in the short remnant north of the public apron.
+      if(id==='9F'&&c.name==='알레시'){
+        hq(u0+.13,v0+.13,u1-.13,v1-.13,y+.018,palette.floor);
+        openCounter(K,P,{name:c.name,Wf,Dp,ST,y,fb,fsign});
+        continue;
+      }
       if (id === '9F' && c.name === '히프노스' && q === largest) {
         hq(u0+.13, v0+.13, u1-.13, v1-.13, y+.018, {tex:'tile',color:0xd4cbbc,gloss:.30});
         const point = (a,b) => { const [x,z] = P(...ST(a,b)); return [x,y+.020,z]; };
@@ -17199,7 +17047,7 @@ export function build(K) {
         }else if(isabelJoin){
           const remaining=Math.min(Wf,Math.max(0,isabelJoin[1]-v0));
           if(remaining>.4)fb(remaining/2,Dp-.20,remaining-.2,.12,y,H-.2,palette.wall);
-        }else fb(Wf/2,Dp-.20,Wf-.3,.12,y,H-.2,palette.wall);
+        }else fb(Wf/2,Dp-.20,Wf-.3,.12,y,H-.2,wallFinish(id,c,palette));
       }
       // The Cartier interior is enclosed in the branch photograph. Carry the
       // existing rear partition up to the underside of the next floor so the
@@ -17239,7 +17087,7 @@ export function build(K) {
       if(id!=='2F'&&id!=='11F'&&!openIsland&&!popupStage){
         // The lift-side wall of Miss Gee turns around the rear sales bay.
         const sides=id==='5F'&&c.name==='미스지 컬렉션'?[Wf-.20]:[.20,Wf-.20];
-        for(const a of sides)fb(a,Dp-sideDepth/2-.16,.10,sideDepth,y,H-.2,palette.wall);
+        for(const a of sides)fb(a,Dp-sideDepth/2-.16,.10,sideDepth,y,H-.2,wallFinish(id,c,palette,true));
       }
       fb(Wf/2,Dp-.29,Wf-.4,.04,y+.10,.055,palette.trim);
       if((luxury||palette.apple)&&!photoOpen){
@@ -18890,7 +18738,8 @@ export function build(K) {
         fsign(shoeGroup?fasciaName:id==='5F'&&c.name==='미샤'?'MICHAA':id==='4F'&&c.name==='샤넬 슈 부틱'?'CHANEL':id==='5F'&&c.name==='킨더살몬'?'KINDERSALMON':id==='5F'&&c.name==='에스실'?'SSIL':id==='5F'&&c.name==='넘버링'?'NUMBERING':id==='4F'&&c.name==='폴로 랄프 로렌'?'POLO RALPH LAUREN':id==='4F'&&c.name==='레페토'?'repetto':id==='4F'&&c.name==='쏘솔트'?'SOSALT':id==='4F'&&c.name==='린드버그'?'LINDBERG':id==='4F'&&c.name==='코치'?'COACH':id==='4F'&&c.name==='버켄스탁'?'BIRKENSTOCK':id==='2F'&&brand2[c.name]?brand2[c.name]:id==='4F'&&c.name==='오트리'?'AUTRY':id==='4F'&&c.name==='헌터'?'HUNTER':id==='3F'&&c.name==='다미아니'?'DAMIANI':id==='3F'&&brand3[c.name]?brand3[c.name]:id==='4F'&&c.name==='이브살로몬'?'YVES SALOMON':id==='4F'&&brand4[c.name]?brand4[c.name]:id==='5F'&&brand5[c.name]?brand5[c.name]:c.name==='몽클레르'?'MONCLER':c.name==='펜디'?'FENDI':id==='5F'&&c.name==='룰루레몬'?'lululemon':c.name==='불가리'&&id==='2F'?'BVLGARI':c.name==='티파니앤코'&&id==='2F'?'TIFFANY & CO.':c.name==='로에베'&&id==='3F'?'LOEWE':c.name==='막스마라'&&id==='3F'?'MAX MARA':c.name,(id==='2F'&&c.name==='불가리'?Wf-1.8:frontAt),.075,y+(sharedEntry?2.91:id==='8F'?2.75:id==='2F'&&c.name==='고야드'?3.34:id==='2F'&&c.name==='티파니앤코'?2.94:3.25),Math.min(publicWidth-.55,id==='2F'&&c.name==='불가리'?2.8:8.5),id==='2F'&&c.name==='고야드'?.26:Math.min(id==='8F'?.35:.45,.19+Wf*.035),{bg:id==='2F'&&c.name==='고야드'?null:bg,fg:id==='2F'&&c.name==='고야드'?'#dfc77d':palette.dark&&!chanel2&&id!=='8F'?'#f4eee0':fg,twoSided:true});
       }
       // A clear counter at the rear side, payment terminal and framed mirror.
-      if(!(id==='7F'&&(c.name==='아워셀브스'||c.name==='러프사이드'||c.name==='바버'||c.name==='프레이트'||c.name==='보스골프'))&&!(id==='6F'&&(c.name==='브루넬로 쿠치넬리'||c.name==='라이카'||c.name==='핫셀블라드'||c.name==='콜렉트'||c.name==='버윅'||c.name==='CDG CDG CDG'||c.name==='리모와'||c.name==='투미'||c.name==='에르노'||c.name==='벨루티'||c.name==='페라가모'||c.name==='폴스미스'))&&!(id==='8F'&&(c.name==='브라운야드'||c.name==='크록스'||c.name==='살로몬'||c.name==='아크테릭스'||c.name==='브롬톤'||c.name==='스노우피크'||c.name==='가민'||c.name==='배럴'||c.name==='뉴발란스 메가숍'))&&!(id==='10F'&&(c.name==='스누피 플레이스'||c.name==='스토케'||c.name==='마이크로 킥보드'||c.name==='컴프프로'||c.name==='토박스'||c.name==='아뜰리에 슈'||c.name==='베이비 디올'||c.name==='파타고니아 키즈'||c.name==='레고스토어'||c.name===toyShop))&&!(id==='9F'&&(c.name==='타임&스타일'||c.name==='몰테니&C'||c.name==='라잇나우'||c.name==='유라'||c.name==='라마르조코'||c.name==='로보락'||c.name==='로라스타/리터로봇'||c.name==='TWL'||c.name==='허먼 밀러'||c.name==='USM'||c.name==='광주요'||c.name==='피숀'||c.name==='크리스토플'||c.name==='바카라'||c.name==='로쉐보보아'||c.name==='모비엘'||c.name==='키친툴'||c.name==='밀레'||c.name==='로얄코펜하겐'))&&!popupStage&&!jewelryIsland&&!(id==='5F'&&['베네통','캐나다 구스'].includes(c.name))&&Wf>2.3&&Dp>2.8&&!(id==='2F'&&['생 로랑','불가리','보테가 베네타','헬렌카민스키','디올'].includes(c.name))&&!(id==='3F'&&['아디르','더로우','호라이즌','알라이아','분더샵 여성','바쉐론 콘스탄틴','릭오웬스','오데마피게','로에베','몽블랑','발렌티노','브레게','프레드','부쉐론','끌로에','아크리스','블랑팡'].includes(c.name))&&!(id==='4F'&&['토리버치','A.P.C.','포르테 포르테','N°21','메종 키츠네','레페토','폴로 랄프 로렌','샤넬 슈 부틱','루이비통','지안비토로시','린드버그'].includes(c.name))&&!(id==='5F'&&['델라라나','위뜨','헤지스','더일마','룩캐스트','루에브르','타낫','뷰오리','포유어아이즈온리','랙앤본','킨더살몬','던스트','에스실','넘버링','미샤','쁘렝땅','조셉앤 스테이시','렉토','럭키슈에뜨','르917 (르셉템버)','멤버스바','SHOP 아모멘토'].includes(c.name))){
+      const sharedCounter=id==='9F'&&(c.kind==='kitchen'||c.kind==='elec')&&Dp<6.7;
+      if(!sharedCounter&&!(id==='7F'&&(c.name==='아워셀브스'||c.name==='러프사이드'||c.name==='바버'||c.name==='프레이트'||c.name==='보스골프'))&&!(id==='6F'&&(c.name==='브루넬로 쿠치넬리'||c.name==='라이카'||c.name==='핫셀블라드'||c.name==='콜렉트'||c.name==='버윅'||c.name==='CDG CDG CDG'||c.name==='리모와'||c.name==='투미'||c.name==='에르노'||c.name==='벨루티'||c.name==='페라가모'||c.name==='폴스미스'))&&!(id==='8F'&&(c.name==='브라운야드'||c.name==='크록스'||c.name==='살로몬'||c.name==='아크테릭스'||c.name==='브롬톤'||c.name==='스노우피크'||c.name==='가민'||c.name==='배럴'||c.name==='뉴발란스 메가숍'))&&!(id==='10F'&&(c.name==='스누피 플레이스'||c.name==='스토케'||c.name==='마이크로 킥보드'||c.name==='컴프프로'||c.name==='토박스'||c.name==='아뜰리에 슈'||c.name==='베이비 디올'||c.name==='파타고니아 키즈'||c.name==='레고스토어'||c.name===toyShop))&&!(id==='9F'&&(c.name==='타임&스타일'||c.name==='몰테니&C'||c.name==='라잇나우'||c.name==='유라'||c.name==='라마르조코'||c.name==='로보락'||c.name==='로라스타/리터로봇'||c.name==='TWL'||c.name==='허먼 밀러'||c.name==='USM'||c.name==='광주요'||c.name==='피숀'||c.name==='크리스토플'||c.name==='바카라'||c.name==='로쉐보보아'||c.name==='모비엘'||c.name==='키친툴'||c.name==='밀레'||c.name==='로얄코펜하겐'))&&!popupStage&&!jewelryIsland&&!(id==='5F'&&['베네통','캐나다 구스'].includes(c.name))&&Wf>2.3&&Dp>2.8&&!(id==='2F'&&['생 로랑','불가리','보테가 베네타','헬렌카민스키','디올'].includes(c.name))&&!(id==='3F'&&['아디르','더로우','호라이즌','알라이아','분더샵 여성','바쉐론 콘스탄틴','릭오웬스','오데마피게','로에베','몽블랑','발렌티노','브레게','프레드','부쉐론','끌로에','아크리스','블랑팡'].includes(c.name))&&!(id==='4F'&&['토리버치','A.P.C.','포르테 포르테','N°21','메종 키츠네','레페토','폴로 랄프 로렌','샤넬 슈 부틱','루이비통','지안비토로시','린드버그'].includes(c.name))&&!(id==='5F'&&['델라라나','위뜨','헤지스','더일마','룩캐스트','루에브르','타낫','뷰오리','포유어아이즈온리','랙앤본','킨더살몬','던스트','에스실','넘버링','미샤','쁘렝땅','조셉앤 스테이시','렉토','럭키슈에뜨','르917 (르셉템버)','멤버스바','SHOP 아모멘토'].includes(c.name))){
         const cw=Math.min(1.4,Wf*.23),a=Wf*.76,b=Dp*.78;
         fb(a,b,cw,.55,y,.93,palette.wall,{solid:true});
         fb(a,b,cw+.04,.59,y+.93,.045,{color:palette.trim,gloss:.5});
@@ -18930,7 +18779,7 @@ export function build(K) {
             immediateUpperFascia(id,c.name,ru,rv,y+.43,sw,.20,face,opts);
           }
         }
-      }else if(!/입점 준비/.test(c.name))furnishUpperMerch({id,name:c.name,kind:retailKind,Wf,Dp,y,H,face,fb,fdisk,fball,fsign,person,seed,palette,special,lvInnerSeam,ST,largestPart:q===largest,phoebeNotchWidth:id==='3F'&&c.name==='피비파일로'&&q===largest&&parts.length>1?Math.max(0,v1-parts.find(p=>p!==q)[3]):0,gucciPhotoCell:id==='2F'&&c.name==='구찌'&&c.rect[0]===487,
+      }else if(!/입점 준비/.test(c.name))furnishUpperMerch({id,name:c.name,kind:retailKind,rearNotch:c.model.rearNotch,Wf,Dp,y,H,face,fb,fdisk,fball,fsign,person,seed,palette,special,lvInnerSeam,ST,largestPart:q===largest,phoebeNotchWidth:id==='3F'&&c.name==='피비파일로'&&q===largest&&parts.length>1?Math.max(0,v1-parts.find(p=>p!==q)[3]):0,gucciPhotoCell:id==='2F'&&c.name==='구찌'&&c.rect[0]===487,
         ...(vivienneJoin?{rearOpenWidth:Math.min(Wf,Math.max(0,vivienneJoin[3]-v0))}:{}),
         ...(isabelJoin?{rearOpenFrom:Math.min(Wf,Math.max(0,isabelJoin[1]-v0))}:{}),
         ...(southJoin&&c.name==='엠포리오아르마니'?{rearOpenWidth:Math.min(Wf,Math.max(0,v1-southJoin[1]))}:{}),
@@ -18959,6 +18808,8 @@ export function build(K) {
         }
         hq(u0+.13,v0+.13,u1-.13,v1-.13,y+.027,{tex:'marble',color:0xc4c8ca,gloss:.3});
       }
+      if(q===largest&&!popupStage&&!jewelryIsland)galleryCell({id,c,W:Wf,D:Dp,y,fb,fdisk,palette,seed,
+        sideWall:id!=='2F'&&id!=='11F'&&!openIsland,photoOpen});
       // Warm spots and high, calm store ceilings; no low grid through shop signs.
       const ceilingY=y+3.93;
       // The decorative 2F ceiling must open with the 3F slab; otherwise it
@@ -19034,20 +18885,25 @@ export function build(K) {
       if(placed.length>=target)break;
       if(placed.some(p=>Math.hypot(p[0]-u,p[1]-v)<1.7))continue;
       placed.push([u,v]);const[x,z]=P(u,v),i=placed.length;
-      K.person(x,y,z,{rotY:RA+rng()*PI*2,shirt:[0x57646b,0xc8bba5,0x343936,0x96796a,0xd4c9bc,0x788379][i%6],pants:i%3?0x393e3e:0x59626a});
-      if(i%3===0){box(u+.24,v,.23,.12,y+.60,.32,0xbea27a,{solid:false});}
+      K.person(x,y,z,{rotY:RA+rng()*PI*2,shirt:[0x57646b,0xc8bba5,0x343936,0x96796a,0xd4c9bc,0x788379][i%6],pants:i%3?0x393e3e:0x59626a,
+        browse:true,outfit:i%3===0?shoppingOutfit(i/3):undefined});
     }
   }
   // Shop partitions are already in the structural pass. Schedule their stock
   // from the actual guide footprints so a view of one wing can load it alone.
+  // Keep seat occupancy, shop palettes and products attached to their
+  // own cells. Reserve indices in the original full-build order. In a
+  // streamed game 11F can arrive before 2F, or 8F after 10F.
   const stockSeeds = new Map();
-  function shopSeed(id, index) {
-    if (!stockSeeds.has(id)) {
-      stockSeeds.set(id, upperSeed);
-      upperSeed += upperGuidePlans[id].cells.length;
-    }
-    return stockSeeds.get(id) + index;
+  const floorOrder = new Set(['2F','3F','4F','5F','6F','7F','11F','8F','9F','10F',...Object.keys(upperGuidePlans)]);
+  let nextStockSeed = 0;
+  for (const id of floorOrder) {
+    const guide = upperGuidePlans[id];
+    if (!guide) continue;
+    stockSeeds.set(id, nextStockSeed);
+    nextStockSeed += guide.cells.length;
   }
+  const shopSeed = (id, index) => stockSeeds.get(id) + index;
   function shopSection(id, stores, name) {
     const boxes = stores.flatMap(({cell}) => cell.model.parts);
     if (!boxes.length) return;
@@ -19111,8 +18967,8 @@ export function build(K) {
       for(const [a,b,c,d] of [[28.8,145.3,28.8,147],[35.2,145.3,35.2,147],[28.8,147,35.2,147]])wall(a,b,c,d,y,y+4.1,{mat:0xe9e5dc,thick:.08,solid:false});
       K.hpoly(CEIL,rect(28.8,145.3,35.2,147),y+4.1,false);
     }
-    if(id==='2F' || sectionFloors.includes(id))shopSeed(id,0);
-    else for(const c of guide.cells)fitUpperCell(id,c,upperSeed++);
+    if(id!=='2F' && !sectionFloors.includes(id))
+      guide.cells.forEach((cell,index)=>fitUpperCell(id,cell,shopSeed(id,index)));
     // R19 N4: remove obsolete advertising panels; locate slots from this well.
     // D8 supplies the matching corner piers in the structural pass.
     if(id==='2F'||id==='3F'){
@@ -19126,24 +18982,27 @@ export function build(K) {
     if(id==='8F')upperRetailCeiling(id,y);
     const crossing=bridgeAisles[id];
     if(id==='11F'){
+      winterGallery(K,{y,link:gardenLink,box,hq,sign,lightPanel,faceQuad,angle:RA});
       // The passage has different destinations on its two faces.
-      box(34,90.7,4.45,.16,y+2.48,.64,0x274337,{solid:false});
-      for(const u of [32.35,35.65])box(u,90.7,.04,.04,y+3.12,.08,0x523d2e,{solid:false});
-      sign('↑   S GARDEN   옥상정원',34,90.8,y+2.8,'S',4.33,.54,{bg:'#274337',fg:'#fff5d9'});
-      sign('↑   전문식당가     ·     에스컬레이터',34,90.6,y+2.8,'N',4.33,.54,{bg:'#274337',fg:'#fff5d9'});
+      box(34,89.365,4.45,.16,y+2.48,.64,0x274337,{solid:false});
+      for(const u of [32.35,35.65])box(u,89.365,.04,.04,y+3.12,.08,0x523d2e,{solid:false});
+      sign('↑   S GARDEN   옥상정원',34,89.465,y+2.8,'S',4.33,.54,{bg:'#274337',fg:'#fff5d9',pxPerM:159});
+      sign('↑   전문식당가     ·     에스컬레이터',34,89.265,y+2.8,'N',4.33,.54,{bg:'#274337',fg:'#fff5d9',pxPerM:159});
     }else if(crossing){
-      const [u0,v0,u1,v1]=crossing.bounds;
-      sign('본관 ↔ 신관',(u0+u1)/2,(v0+v1)/2,y+2.70,'N',Math.min(2,u1-u0),.27,
-        {bg:'#36322f',fg:'#fffaf3',twoSided:true});
+      wingPassage({id,y,box,faceQuad,sourcePoint,bounds:crossing.bounds});
     }else{
       sign([`${id} ${upperCats[id]}`,'본관 ↔ 신관'],39.8,51,y+2.8,'N',5,.5,
         {bg:'#f1e9da',fg:'#4d4133',twoSided:true});
     }
     const [liftU,liftV]=bridgeLiftFront[id];
-    sign('엘리베이터',liftU+.07,liftV,y+2.78,'E',2.3,.30,{bg:'#36322b',fg:'#e3ceb1'});
+    sign('엘리베이터',liftU+.07,liftV,y+2.78,'E',2.3,.30,{bg:'#36322b',fg:'#e3ceb1',pxPerM:191});
     {
       const ar=upperAnnexAtriumRect(id);
-      sign(id==='2F'?['2F · 에스컬레이터','호텔 연결통로 · 불가리 옆']:`${id} · 에스컬레이터`,(ar[0]+ar[2])/2,ar[1]-.6,y+2.3,'N',id==='2F'?3.2:2.5,id==='2F'?.55:.32,{bg:'#35332d',fg:'#f0e7d4'});
+      const width=id==='2F'?3.2:2.5,mid=(ar[0]+ar[2])/2,edge=ar[1]-.6;
+      const head=id==='2F'?.55:.32;
+      box(mid,edge+.065,width+.11,.095,y+2.27-head*.5,head+.06,0x35332d,{solid:false});
+      for(const side of [-1,1])box(mid+side*width*.37,edge+.065,.035,.035,y+2.29+head*.5,(id==='8F'?3.13:3.92)-2.29-head*.5,0x807565,{solid:false});
+      sign(id==='2F'?['2F · 에스컬레이터','호텔 연결통로 · 불가리 옆']:`${id} · 에스컬레이터`,mid,edge,y+2.3,'N',width,head,{bg:'#35332d',fg:'#f0e7d4',pxPerM:157});
     }
   });
 
@@ -19438,6 +19297,7 @@ export function build(K) {
           if(k%2===0)K.quad(film,[W(u+a,v,h-.05),W(u+a+.18,v+.045,h-.17),W(u+a,v,h-.29),W(u+a-.15,v-.045,h-.17)],[SA,0,CA]);
         }
       }
+      gardenAzaleas(K,y);
       function hydrangea(u,v){
         upperBall(u,v,y+.4,.44,0x5f7f45,.32);
         for(let j=0;j<3;j++){
@@ -19467,7 +19327,7 @@ export function build(K) {
       box(43.6,48.64,3.1,.08,y+1.13,.74,0x6b6257,{solid:false});for(const du of[-1.4,1.4])box(43.6+du,48.64,.08,.08,y,1.13,0x6b6257,{solid:false});
       const[x,z]=P(35,26);K.person(x,y,z,{shirt:0xc3b5a1,rotY:FACE.W});
       for(const [u,v,f] of [[30.6,46,'N'],[30.85,74.6,'E'],[38.15,61.4,'W']]){
-        const [x,z]=P(u,v);K.person(x,y,z,{shirt:0x59645c,sit:true,rotY:FACE[f]});
+        const [x,z]=P(u,v);K.person(x,y,z,{shirt:0x59645c,sit:true,h:seatedHeight(x,z),rotY:FACE[f]});
       }
       for(const [u,v,f] of [[32,70,'W'],[36,64,'E'],[24,36,'E'],[29,36,'N'],[18,44,'N'],[54,46,'S'],[31,50,'N'],[42,52,'N']]){
         const [x,z]=P(u,v);K.person(x,y,z,{rotY:FACE[f]});
@@ -19498,9 +19358,10 @@ export function build(K) {
       K.box({ x, y: top - 0.2, z: -61.5, w: 0.24, h: 0.18, d: 43, mat: CEIL, solid: false });
       K.hpoly(0x8b7862, [[x - 0.07, -84], [x + 0.07, -84], [x + 0.07, -39], [x - 0.07, -39]], y + 0.015);
     }
+    foodLink(K,{y,top,gZ,sZ});
     // From the west wall, the food floor to the south is on the reader's left.
-    K.sign(['← 신세계 식품관', '스위트 파크 · 신세계 마켓'], { x: -78.85, y: y + 1.6, z: -80.2, w: 3.6, h: 0.55, rotY: PI / 2, bg: '#e4d7c2', fg: '#544536' });
-    K.sign('← 고투몰 · 고속터미널역', { x: -65.5, y: y + 1.6, z: -42, w: 3.6, h: 0.4, rotY: -PI / 2, bg: '#e4d7c2', fg: '#544536' });
+    K.sign(['← 신세계 식품관', '스위트 파크 · 신세계 마켓'], { x: -78.586, y: y + 1.6, z: -79.785, pxPerM:132, w: 3.6, h: 0.55, rotY: PI / 2, bg: '#e4d7c2', fg: '#544536' });
+    K.sign('← 고투몰 · 고속터미널역', { x: -61.414, y: y + 1.6, z: -45.034, pxPerM:132, w: 3.6, h: 0.4, rotY: -PI / 2, bg: '#e4d7c2', fg: '#544536' });
     for (let z = -84; z < -39; z += 4.5) for (const x of [-72, -68]) {
       K.cyl({ x, y: top - 0.04, z, r: 0.18, h: 0.03, seg: 10, mat: 0x9c8b70, solid: false });
       const disc = Array.from({ length: 10 }, (_, i) => [x + Math.cos(i * PI / 5) * 0.14, z + Math.sin(i * PI / 5) * 0.14]);
@@ -19515,15 +19376,18 @@ export function build(K) {
   sp('신세계 강남점 정문 (신반포로)', ENTRY, -9, 0, 0, 1);
   sp('신세계 강남점 동문 (경부선 터미널 방면)', UW + 1.2, EAST_GATE - .55, 0, -1, 0);
   sp('1F 화장품 · 주얼리', 33.3, 65.5, 0, 0, -1);
-  sp('1M 액세서리 · 여행 · 식음료', 43.3, 71.6, LV['1M'], -1, 0);
+  // Stay in the public aisle, one step back so the pier directory is visible in full.
+  sp('1M 액세서리 · 여행 · 식음료', 44.18, 71.6, LV['1M'], -1, 0);
 
   // Bare floor URLs and the map's floor shortcuts use the same spawn list.
   // Aim each at an identifiable shop from the public aisle on its floor guide.
   function aisleStart(name, id, px, py, lookX, lookY) {
     const [u,v]=upperPlanPoint(id,px,py);
     const [toU,toV]=upperPlanPoint(id,lookX,lookY);
-    // Keep the named winter shortcut while opening the bare 8F link in the aisle.
-    sp(name,u,v,LV[id],toU-u,toV-v,id==='8F'?id:undefined);
+    // Keep the winter shortcut and the Lusell guide result available by
+    // name. Bare 8F and 10F links should open in their public shopping aisles.
+    const preferred=id==='8F'||id==='10F';
+    sp(name,u,v,LV[id],toU-u,toV-v,preferred?id:undefined);
   }
   sp('8F 겨울 매장 · 에스컬레이터', MAIN_WELL[2]+1.1, 49.2, LV['8F'], 1, 0);
   aisleStart('4F 슈즈','4F',1476,946,1275,833); // Gianvito Rossi and Louis Vuitton shoes
@@ -19564,8 +19428,8 @@ export const upperGuidePlans = {};
   const c=(name,x0,y0,x1,y1,face='S',kind=p.kind)=>p.cells.push({name,rect:[x0,y0,x1,y1],face,kind});
   const r=(xs,y0,y1,names,face='S',kind=p.kind)=>names.split('|').forEach((name,i)=>c(name,xs[i],y0,xs[i+1],y1,face,kind));
   start('2F',[398,673,627,757],370,1127,'lux');
-  c('모이나',27,463,165,569,'E');c('입점 준비 중',27,570,148,646,'E','closed');
-  c('입점 준비 중',182,400,486,526,'S','closed');c('구찌',487,400,629,526);c('루이비통 주얼리',630,463,821,526,'S','jewel');
+  c('모이나',27,463,165,569,'E');c('핸드백 전시',27,570,148,646,'E','bag');
+  c('크롬하츠',182,400,486,526,'S','jewel');c('구찌',487,400,629,526);c('루이비통 주얼리',630,463,821,526,'S','jewel');
   c('펜디',54,647,148,732,'E');c('몽클레르',28,733,148,938,'E');
   // The guide's Louis Vuitton return begins at x852, not x821: the
   // intervening white strip belongs outside the grey selling area.
@@ -19614,7 +19478,7 @@ export const upperGuidePlans = {};
   // 케이스스터디 occupies the former opening-soon cell by the connecting hall.
   r([660,718,780],634,694,'메종 키츠네|R13');c('위크엔드막스마라',660,695,780,735,'E');c('케이스스터디',809,632,965,760,'W','fashion');
   c('바오바오',181,777,278,809,'W','bag');c('N°21',181,829,338,886,'W');r([181,262,338],887,954,'라움|포르테 포르테','W');
-  c('쏘솔트',358,750,390,833,'W');c('팝업',631,750,663,833,'E','popup');r([370,498,628],888,954,'꼼데가르송 플레이|입점 준비 중','N');
+  c('쏘솔트',358,750,390,833,'W');c('팝업',631,750,663,833,'E','popup');r([370,498,628],888,954,'꼼데가르송 플레이|마가렛호웰','N');
   c('일라일',663,840,780,887,'E');c('준지',663,888,719,954,'E');c('콜롬보',719,888,780,954,'E','bag');c('산드로',819,821,908,882,'W');c('바네사 브루노',819,883,874,941,'W');c('송지오 파리',909,821,966,941,'W');
   r([180,394,468,552,632,788],984,1077,'엠포리오아르마니|플리츠 플리즈|파비아나 필리피|쉐르|폴로 랄프 로렌','N');
   c('캐주얼 슈즈 (슈콤마보니/아쉬/라움에디션/비바이아)',1061,447,1368,632,'E','shoe');c('슈블루 (여성구두 전문수선실)',1369,447,1450,519,'S','service');c('르무통',1450,447,1533,519,'S','shoe');
@@ -19654,10 +19518,10 @@ export const upperGuidePlans = {};
   c('루즈앤 라운지',1529,855,1623,900,'E','bag');c('조셉앤 스테이시',1529,901,1623,946,'E','bag');c('쿠론',1529,947,1623,991,'E','bag');
   c('SHOP 아모멘토',1103,1021,1261,1050,'N');c('SHOP 아모멘토',1189,1050,1261,1081,'N');
   r([1261,1338,1423,1512],1021,1111,'부디무드라|르917 (르셉템버)|던스트','N');
-  c('입점 준비 중',1512,1021,1734,1080,'N','closed');
-  c('입점 준비 중',1660,914,1734,1021,'W','closed');
-  c('입점 준비 중',1512,1080,1706,1108,'N','closed');
-  c('입점 준비 중',1512,1108,1603,1140,'N','closed');
+  c('여성 의류 전시',1512,1021,1734,1080,'N','fashion');
+  c('여성 의류 전시',1660,914,1734,1021,'W','fashion');
+  c('여성 의류 전시',1512,1080,1706,1108,'N','fashion');
+  c('여성 의류 전시',1512,1108,1603,1140,'N','fashion');
   start('6F',[372,749,626,832],443,1138,'lux');
   r([180,257,342,419,550,652,759],537,599,'듀퐁|에르노|엠포리오 아르마니|일레븐티|RRL|B&O (뱅앤올룹슨)');
   c('라이카',54,569,148,639,'E','elec');c('코넬리아니',54,640,148,703,'E');c('조르지오 아르마니',54,704,148,870,'E');c('키톤',28,871,148,943,'E');c('핫셀블라드',28,944,148,1014,'E','elec');

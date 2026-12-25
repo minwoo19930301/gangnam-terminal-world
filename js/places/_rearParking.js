@@ -1,3 +1,5 @@
+import {eastCap,eastGardenDatum} from './_familleGarageCap.js';
+import {relief} from '../banpo_relief.js';
 import { parkingRoof, eastParkingSecond, eastParkingThird } from './_gardenGrade.js';
 // The outdoor aisle is at terminal grade. Its roof-level neighbour is the
 // restaurant garden. Naver's January 2026 drive follows the north frontage.
@@ -68,7 +70,10 @@ export function buildRearParking(K) {
     for(const level of [0,5,9]){
       K.slab(footprint,level,{mat:floor,under:0x46494b,thick:.32});
     }
-    if(b<=197) K.slab(footprint,12.6,{mat:'sidewalk',under:0x626564,thick:.3});
+    if(b<=197){
+      const start=a===104.85?104.86:a;
+      eastCap(K,[[start,front],[b,front],[b,vb],[start,va]],0x626564,.3);
+    }
   }
   // Two rows of parked cars can be seen through the openings from the
   // bridge. Leave the stair approaches and the inside circulation aisle free.
@@ -87,12 +92,32 @@ export function buildRearParking(K) {
   for(const [y0,y1] of [[0,0],[5,eastParkingSecond],[9,eastParkingThird]]){
     K.ramp(...P(270,7.8),...P(291.72,7.8),{ya:y0,yb:y1,w:18.4,mat:floor,rails:false});
   }
+  // Return a steel guard around the open parking roof above the bus
+  // aisle. Follow the fall into the short east landing, not a flat 12.6.
+  K.withTerrainSurface(eastGardenDatum,()=>{
+    const guard=(s,v,t,w)=>{
+      const a=P(s,v),b=P(t,w),L=Math.hypot(s-t,w-v);
+      const n=Math.ceil(L/1.46),turn=rot-Math.atan2(w-v,t-s);
+      for(let j=0;j<=n;j++){
+        const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n;
+        K.box({x,z,rotY:turn,y:12.62,w:.068,d:.073,h:1.056,mat:0x373932,solid:false});
+      }
+      const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2;
+      for(const h of [.049,.382,.712,1.051])K.box({x,z,y:12.6+h,w:L+.062,d:.095,h:.061,
+        mat:h>1?0xaaa599:0x373932,rotY:turn,solid:false});
+      K.phys.addWall(...a,...b,12.56,13.72,.064,'streets');
+    };
+    guard(104.88,front+.082,104.88,.095);
+    guard(104.88,front+.082,188.93,front+.082);
+    guard(188.93,front+.082,196.38,front+.082);
+  });
+  const crest=s=>s>197?parkingRoof(s):12.6+eastGardenDatum(...P(s,front))-relief(...P(s,front));
   const pale=0xd5d7d4;
   for(const [a,b] of [[104.85,196.75],[207.5,291.7]]){
     const count=Math.ceil((b-a)/7.5);
     for(let i=0;i<=count;i++){
       const s=a+(b-a)*i/count;
-      box(s,front+.12,0,.35,.42,parkingRoof(s)-.15,pale,true);
+      box(s,front+.12,0,.35,.42,crest(s)-.15,pale,true);
       if(i===count) continue;
       const pitch=(b-a)/count, mid=s+pitch/2, blend=Math.min(1,Math.max(0,(mid-270)/21.72));
       const second=5+(eastParkingSecond-5)*blend, third=9+(eastParkingThird-9)*blend;
@@ -115,14 +140,15 @@ export function buildRearParking(K) {
         const c=(left+right)/2, width=right-left;
         for(const h of [.28,.62,.98]) box(c,front,second+h,width,.06,.048,0x565f61);
         K.phys.addWall(...P(left,front),...P(right,front),second,second+1.05,.04,'streets');
-        box(c,front,third,width,.14,parkingRoof(c)-.24-third,0x909a9e);
+        box(c,front,third,width,.14,Math.min(crest(left),crest(right))-.24-third,0x909a9e);
         const glassH=Math.min(1.55,parkingRoof(c)-.24-third-.28);
         box(c,front-.10,third+.28,Math.max(.1,width-.22),.07,glassH,0x50696d);
         for(const j of [1,2,3]) box(left+width*j/4,front-.15,third+.28,.065,.07,glassH,pale);
         box(c,front-.155,third+.28+glassH*.37,width-.1,.085,.045,0x87979a);
       }
       box(mid,front,third-.33,pitch,.47,.33,pale);
-      box(mid,front,parkingRoof(mid)-.23,pitch,.46,.22,pale);
+      const crown=()=>box(mid,front,parkingRoof(mid)-.23,pitch,.46,.22,pale);
+      if(a<197)K.withTerrainSurface(eastGardenDatum,crown);else crown();
     }
   }
   // Glazed pedestrian stair tower in the January panorama near station 222.

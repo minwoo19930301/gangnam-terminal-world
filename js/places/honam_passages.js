@@ -165,13 +165,8 @@ export function honamPassages(K,{P,R,RECT,lbox,lwall,lcyl,lsign,lzone,entryTube,
   K.detail({name:'호남선 · 중층 식당가',floor:'1M',y0:upper,y1:top,poly:RECT(163,-27,193,-1)},()=>{
     for(let i=0;i<7;i++)lightBay(165.5+i*3.58,-14.52,2.94,2.56,top,2,2);
     for(let i=0;i<3;i++)lightBay(165.5,-3.8-3.2*i,2.54,2.64,top,2,2);
-    // The upper end of the stair looks directly onto a tall brick return.
-    for(let i=0;i<8;i++){
-      const s=156.3+1.54*i;
-      trim(s,-1.51,1.51,.06,upper+.06,.86,oak);
-      trim(s,-1.55,1.53,.055,upper+.92,.042,gold);
-      if(i%3===0)trim(s,-1.58,.09,.11,upper+1.63,.73,lamp);
-    }
+    // The lift landing and the trim on its recessed service wall
+    // now share a datum in _familleWestGallery.lobby.
     // Wrap the blind backs of the nail and hair shops. The doors face
     // the railing on the far side, so only directions on this side.
     for(const t of [-10.85,-6.16]){

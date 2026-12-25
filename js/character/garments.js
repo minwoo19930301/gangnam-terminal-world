@@ -1,11 +1,12 @@
 // Adapted from GTA-Times-Square by Patrick Sun (MIT)
 import * as THREE from 'three';
 import { fitFemaleBase, widthTaper, depthTaper } from './female-fit.js';
+import { crew, fitCrewSkin } from './crew.js';
+import { finishFront } from './facings.js';
 import { fitShoes } from './footwear.js';
 import { hook } from './hero-mat.js';
-import { shortSleeves } from './fabrics.js';
 import { BONE_INDEX as joints } from './rig.js';
-import { usesJacket, fullLength } from '../shopping/wardrobe.js';
+import { usesJacket, fullLength, shortSleeves } from '../shopping/wardrobe.js';
 
 const bell = t => Math.exp(-t*t);
 const smooth = THREE.MathUtils.smoothstep;
@@ -13,7 +14,7 @@ const tileAt = (uv,i) => Math.floor(uv.getX(i)*4) + 4*Math.floor((1-uv.getY(i))*
 const denim = tile => tile === 1 || tile === 11;
 const armBones = new Set([joints.forearmL,joints.forearmR,joints.upperarmL,joints.upperarmR]);
 
-// The sewn, continuous jacket body also forms the foundation for shirts.
+// The sewn jacket shell is the basis of the long-sleeved tops.
 // The zip, pocket welts and leather collar are separate islands. Weld only
 // for connectivity, leaving the original UV seams and normals untouched.
 function panels(geo) {
@@ -50,7 +51,7 @@ function tailor(base,look,panel) {
   const skirt = bottom === 'skirt' || fullLength(top);
   // The jacket pattern has an inset jersey under a V-shaped opening.
   // Close the insert on the pullovers, matching the surrounding weave.
-  const closed=look.female && panel && !['jacket','coat','cardigan'].includes(top);
+  const closed=panel && !['jacket','coat','cardigan'].includes(top);
   const retained = [], tri = geo.index.array;
   for (let f=0; f<tri.length; f+=3) {
     const i = tri[f], tile = tileAt(uv,i);
@@ -86,10 +87,10 @@ function tailor(base,look,panel) {
         const cz=-.005-.013*bell((y-.875)/.072)-.018*bell((y-.32)/.18)+.01*bell((y-.755)/.08);
         const a=Math.atan2((Math.abs(x)-cx)*1.22,z-cz);
         const waist=smooth(y,.65,.817), leg=smooth(y,.114,.772);
-        const centre=.1-.012*leg, width=.093-.011*leg;
+        const centre=.1-.012*leg, width=.071+.012*leg;
         const fold=.006*Math.pow(Math.abs(Math.cos(a)),18);
         const px=sign*(centre+width*Math.sin(a));
-        const pz=-.012+.01*leg+(.081+.014*leg+fold)*Math.cos(a);
+        const pz=-.012+.01*leg+(.068+.027*leg+fold)*Math.cos(a);
         p.setXYZ(i,px+(x-px)*waist,y,pz+(z-pz)*waist);
       } else if (look.shoesShape === 'ankleboot' && y < .28) {
         const taper = 1-smooth(y,.186,.28);
@@ -113,16 +114,22 @@ function tailor(base,look,panel) {
     }
     // Tuck the waist into the skirt yoke. The coat falls outside it.
     if (skirt && top!=='coat' && arm<.3 && y<1.1) {
-      const tuck=1-.17*(1-smooth(y,1.02,1.10));
-      p.setXYZ(i,x*tuck,y,z*tuck);
-    } else if (short && y<1.24 && arm>.7) {
-      const t = (y-.895)/.55;
-      const cx = .228-.027*t+.005*Math.sin(t*Math.PI);
-      const cz = -.026*Math.sin(t*2.16)-.005*bell((y-1.152)/.048);
-      const a = Math.atan2((x*sign-cx)*1.18,z-cz);
-      const r = (.021+.018*smooth(y,.91,1.075)-.004*bell((y-1.153)/.04)+.005*smooth(y,1.17,1.21))
-        * (look.female ? .94 : 1);
-      p.setXYZ(i,sign*(cx+r*Math.sin(a)),y,cz+1.21*r*Math.cos(a));
+      if (top==='dress') {
+        // Match the belt ellipse just inside the folded lip, independent
+        // of the cotton ripples. Carry those ripples back up to the ribs.
+        const u=x/(look.female ? .126 : .153), v=(z+.006)/(look.female ? .098 : .118);
+        const k=1/Math.max(.1,Math.hypot(u,v));
+        const taper=k+(1-k)*smooth(y,1.068,1.10);
+        p.setXYZ(i,x*taper,y,(z+.006)*taper-.006);
+      } else {
+        const tuck=1-.17*(1-smooth(y,1.02,1.10));
+        p.setXYZ(i,x*tuck,y,z*tuck);
+      }
+    } else if (short && arm>.7) {
+      const hem=1-smooth(y,1.21,1.355);
+      const rise=top==='dress' ? .022 : top==='pajamas' ? -.028 : .008;
+      const width=top==='dress' ? -.127 : top==='pajamas' ? .055 : -.025;
+      p.setXYZ(i,x+width*hem*(x-.216*sign),y+rise*hem,z+width*hem*(z+.016));
     } else if (top==='vest' && z>.04 && y>1.28) {
       const neck=bell(x/.05)*smooth(y,1.29,1.382);
       p.setY(i,y-.049*neck);
@@ -130,10 +137,12 @@ function tailor(base,look,panel) {
       const fullness=.34*bell((y-1.086)/.10);
       p.setXYZ(i,x+fullness*(x-sign*.223),y,z+fullness*(z+.024));
     } else if (top === 'puffer') {
-      const puff = (.012+.017*Math.sin((y+.017*Math.cos(x*13))*Math.PI*12)**2)
+      const puff = (.015+.010*Math.sin((y+.017*Math.cos(x*13))*Math.PI*12)**2)
         * smooth(y,.935,1.006)*(1-smooth(y,1.385,1.5));
-      const mid = arm>.7 ? sign*.219 : 0;
-      p.setXYZ(i,x+puff*(x-mid)/(arm>.7 ? .066 : .19),y,z+puff*z/(arm>.7 ? .075 : .124));
+      const bend=smooth(arm,.28,.87);
+      const centre=sign*(.219-.017*smooth(y,1.29,1.414));
+      const dx=(1-bend)*x/.19+bend*(x-centre)/.072;
+      p.setXYZ(i,x+puff*dx,y,z+puff*((1-bend)*z/.124+bend*(z+.021)/.078));
     } else if (top === 'coat' && arm < .3) {
       const hem = 1-smooth(y,.939,1.159);
       const height=y-.285*hem;
@@ -169,6 +178,7 @@ function tailor(base,look,panel) {
 // transfer gradually to the nearest leg so it follows the stride.
 function drape(shape, look, segments) {
   const hood = shape==='hoodie', long = shape==='hanbok', pleated = shape==='skirt';
+  const dress = shape==='dress';
   const wide = look.female ? .199 : .181;
   const hem = skirtHem(shape);
   const flare = long ? .161 : pleated ? .114 : .084;
@@ -200,6 +210,13 @@ function drape(shape, look, segments) {
     rings[1]=[1.012,.166+ease,.121+ease,-.006];
     rings[2]=[1.007,.171+ease,.126+ease,-.008];
   }
+  if (dress) {
+    // Fold the upper lip of the sash inwards and add two turned seams.
+    const [y,w,d,z]=rings[0];
+    rings.splice(0,1,[y+.003,w-.016,d-.015,z],[y+.009,w,d,z],
+      [y+.006,w+.001,d+.002,z],[y-.011,w+.003,d+.004,z],
+      [y-.015,w+.005,d+.005,z],[y-.017,w+.003,d+.003,z]);
+  }
   if (pleated && look.jacketShape==='coat') {
     // Cut the hidden part above the hips and tuck the rest under the coat.
     rings.splice(0,7,[.798,.13,.076,0],[.731,.151,.109,0]);
@@ -211,14 +228,19 @@ function drape(shape, look, segments) {
     const depth = fitted ? d*(1-depthTaper(y)) : d;
     for (let i=0;i<segments;i++) {
       const a=2*Math.PI*i/segments, side=Math.sin(a);
-      const t=1-smooth(y,hem,1.029), ripple=Math.cos(a*(pleated ? 16 : 12)+.38*t);
+      const t=1-smooth(y,hem,long ? 1.165 : 1.029);
+      const tension=.27*Math.sin(3*a+.9*y)+.31*Math.sin(5*a-2.1*y);
+      const ripple=Math.cos(a*(pleated ? 16 : long ? 15 : 12)+.38*t+tension);
       // The fitted waistband stays smooth above the first row of pleats.
       const fold=hood ? .003*Math.cos(a*5) : fitted && j<2 ? 0 :
-        (pleated ? .003+.018*t : t*.014)*ripple;
-      pos.push((width+fold)*side,y,cz+(depth+fold)*Math.cos(a));
-      const shade = j===rings.length-1 || (long && j<2) ? .66 : .95+(pleated ? .18 : .06)*ripple;
-      const c = pleated && y>1.01 ? trim : base;
-      const seam = shape==='dress' && j>=2 && j<rings.length-1 &&
+        (pleated ? .003+.018*t : long ? .003+.017*t : t*.014)*ripple;
+      const drop=hood ? 0 : t*(.0043*ripple+.0052*Math.cos(3*a-.42));
+      pos.push((width+fold)*side,y-drop,cz+(depth+fold)*Math.cos(a));
+      const sash=dress && j<6;
+      const detail=sash ? [.52,.86,1,1,.81,.53][j] : .94+(pleated ? .16 : long ? .12 : .075)*ripple;
+      const shade=j===rings.length-1 || (long && j<2) ? .66 : detail;
+      const c=sash ? base.clone().lerp(trim,.42) : pleated && y>1.01 ? trim : base;
+      const seam = dress && j>=7 && j<rings.length-1 &&
         Math.cos(a)>0 && (Math.abs(side-.5)<.024 || Math.abs(side+.5)<.024 ||
         Math.abs(Math.abs(side)-.204)<.024);
       const dye = seam ? base.clone().lerp(trim,.18) : c;
@@ -226,6 +248,10 @@ function drape(shape, look, segments) {
       if (hood) {
         bones.push(joints.spine3,joints.neck,0,0);
         weights.push(.94,.06,0,0);
+      } else if (dress && y>.99) {
+        const spine=smooth(y,.99,1.085);
+        bones.push(joints.hips,joints.spine1,0,0);
+        weights.push(1-spine,spine,0,0);
       } else {
         const [leg,left]=thighBlend(w*side,y);
         // Ease the hem across both knees. Copying every degree of the
@@ -244,6 +270,31 @@ function drape(shape, look, segments) {
       idx.push(k,next,k-segments,next,next-segments,k-segments);
     }
   });
+  if (dress && segments>48) {
+    // Rounded metal buckle stitched through the belt. Sample the sash
+    // directly so the clasp follows the waist taper and the tucked top.
+    const n=segments===96 ? 16 : 8;
+    const [,w,d,cz]=rings[3];
+    const r=w*(1-(fitted ? widthTaper(1.043) : 0));
+    const depth=d*(1-(fitted ? depthTaper(1.043) : 0));
+    const start=pos.length/3;
+    for (const [j,h,scale,light] of [[0,-.004,.97,.35],[1,.007,1,.63],[2,.009,.84,1],[3,.005,.70,.62]]) {
+      for(let i=0;i<n;i++) {
+        const a=2*Math.PI*i/n;
+        const round=t=>Math.sign(t)*Math.sqrt(Math.abs(t));
+        const x=.043+.025*scale*round(Math.sin(a)), y=1.044+.016*scale*round(Math.cos(a));
+        pos.push(x,y,cz+depth*Math.sqrt(1-x*x/(r*r))+h);
+        colours.push(light*.72,light*.475,light*.19);
+        const spine=smooth(y,.99,1.085);
+        bones.push(joints.hips,joints.spine1,0,0);
+        weights.push(1-spine,spine,0,0);
+        if (j) {
+          const u=start+j*n+i,v=start+j*n+(i+1)%n;
+          idx.push(u,v,u-n,v,v-n,u-n);
+        }
+      }
+    }
+  }
   const geo=new THREE.BufferGeometry();
   geo.setIndex(idx);
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
@@ -256,12 +307,19 @@ function drape(shape, look, segments) {
 
 export function fitClothes(levels,skeleton,fade,breath) {
   const shoes=fitShoes(levels,skeleton,fade,breath);
-  const parts=levels.map(({g,meshes:{cloth}})=>({g,cloth,base:cloth.geometry}));
+  const parts=levels.map(({g,meshes:{cloth,body}})=>({g,cloth,body,base:cloth.geometry}));
   const fabric = hook(new THREE.MeshStandardMaterial({
     side:THREE.DoubleSide, roughness:.83, vertexColors:true,
   }),'cloth',{key:'drape',fade,breath,surface:`
     // Vertical fabric folds continue to the hem without trouser knee creases.
-    diffuseColor.rgb *= 1.+.08*grain(vFigureRest.xy*260.);
+    vec3 p=vFigureRest;
+    vec2 panel=vec2(p.x+.46*p.z,p.y-.27*p.z);
+    float detail=1.-smoothstep(.0018,.006,length(fwidth(p)));
+    float fibre=detail*grain(panel*323.);
+    float roll=.54*sin(42.*p.y+27.*p.x)+.46*cos(69.*p.y-12.*p.z);
+    float abrasion=grain(panel*68.);
+    diffuseColor.rgb*=1.+.14*fibre+.059*abrasion+.024*roll;
+    normal=fabricNormal(normal,.00012*fibre+.00045*roll);
   `});
   let last;
   return look => {
@@ -276,16 +334,24 @@ export function fitClothes(levels,skeleton,fade,breath) {
     const skirt=fullLength(top) ? top : bottom==='skirt' ? bottom : null;
     const shapes=[skirt,top==='hoodie' ? top : null].filter(Boolean);
     const plain=usesJacket(look) && top;
+    const short=shortSleeves(top), tee=short || !look.jacket;
     const boots=look.shoesShape==='ankleboot';
-    const changed=plain || skirt || boots || top==='vest' || ['bermudas','trousers'].includes(bottom);
-    const key=[top,bottom,boots,look.jacketColor,look.bottomColor,look.bottomTrim].join('/');
+    const changed=plain || short || skirt || boots || top==='vest' || ['bermudas','trousers'].includes(bottom);
+    const key=[top,bottom,boots,look.jacketColor,look.jacketTrim,look.bottomColor,look.bottomTrim].join('/');
     if (last===key) return;
     last=key;
     for (const [li,part] of parts.entries()) {
       const {g,cloth,base}=part;
-      if (cloth.geometry!==base) cloth.geometry.dispose();
+      if (cloth.geometry!==base && cloth.geometry!==part.crew) cloth.geometry.dispose();
       if (plain) part.panels ??= panels(base);
-      cloth.geometry=changed ? tailor(base,look,plain ? part.panels : null) : base;
+      fitCrewSkin(part,tee,look.female);
+      if (tee && !part.crew) {
+        part.tee=crew(base,li,look.female);
+        part.crew=li || look.female ? part.tee : finishFront(part.tee,'crew');
+      }
+      const source=short ? part.tee : tee ? part.crew : base;
+      const cut=changed ? tailor(source,look,plain ? part.panels : null) : source;
+      cloth.geometry=li || !(short || plain) ? cut : finishFront(cut,top);
       for (const mesh of part.layers ?? []) {
         mesh.removeFromParent();
         mesh.geometry.dispose();

@@ -17,7 +17,11 @@ export function visitorScale(hash, height, out, modelHeight = 1.745) {
 const seated = streetModels.flatMap((m, i) => m.legs === 'skirt' ? [] : [i]);
 export function visitorModel(hash, sit = false, outfit) {
   if (outfit) {
-    const index = streetModels.findIndex(m => m.style === outfit && (!sit || m.legs !== 'skirt'));
+    // Place modules can request {style, bag:true} for a customer with
+    // purchases or {style, apron:true} for service staff in shirt or
+    // stripe. Plain garment strings still select the same mesh.
+    const style = outfit.style ?? outfit;
+    const index = streetModels.findIndex(m => m.style === style && (!sit || m.legs !== 'skirt'));
     if (index >= 0) return index;
   }
   return sit && seated.length ? seated[hash % seated.length] : hash % streetModels.length;
@@ -41,6 +45,9 @@ export function visitorInstances(THREE, people, indices) {
     mesh.userData.split = true;
     mesh.userData.visitorModel = model;
     mesh.userData.visitorIds = group;
+    // A dense 96 m tile can span both enclosed shopping aisles. Keep the
+    // ordinary two-tier policy for single guests and other locations.
+    if(group.every(i=>people[i].place==='gotomall'))mesh.userData.mallVisitors=true;
     mesh.userData.seatedClip = m.clips.sit.start * 100 + m.clips.sit.frames;
     group.forEach((i, j) => {
       const p = people[i], hash = i * 2654435761 >>> 0;

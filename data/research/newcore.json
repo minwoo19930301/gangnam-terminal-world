@@ -1,4 +1,178 @@
 {
+  "remodel_20261225": {
+    "checked": "2026-12-25",
+    "official": [
+      "https://www.elandretail.com/store02.do?BDID=0003001B&branchID=00110001&lang=000600KO",
+      "https://www.elandretail.com/store02.do?BDID=0003002B&branchID=00110001&lang=000600KO",
+      "https://www.elandretail.com/store02.do?BDID=0003003B&branchID=00110001&lang=000600KO"
+    ],
+    "maps": [
+      {
+        "hall": 1,
+        "floor": "5F",
+        "map": "https://www.elandretail.com/upload/20251107133441030_0.jpg",
+        "observed": "문화센터와 라운지 E, 중앙의 애슐리퀸즈, 옥소반, 유천냉면, 휴게 공간."
+      },
+      {
+        "hall": 1,
+        "floor": "4F",
+        "map": "https://www.elandretail.com/upload/20251107142056502_0.jpg",
+        "observed": "모던하우스의 침구, 아동, 수납·가전, 주방, 홈데코, 갤러리 가구 구획."
+      },
+      {
+        "hall": 1,
+        "floor": "3F",
+        "map": "https://www.elandretail.com/upload/20261223155013499_0.jpg",
+        "observed": "12월 23일 갱신 안내도에 캘리클럽, 뉴발란스 키즈·베네통 키즈, 해피랜드 하우스, 신디키즈·탑텐키즈·스파오 키즈가 표시된다."
+      },
+      {
+        "hall": 1,
+        "floor": "2F",
+        "map": "https://www.elandretail.com/upload/20261111151257_3.jpg",
+        "observed": "우리은행, 고객상담실, 이헌영·모라도·애니바디, 반대쪽 파올라·이상봉 및 마담포라."
+      },
+      {
+        "hall": 1,
+        "floor": "1F",
+        "map": "https://www.elandretail.com/upload/20260603113655521_0.jpg",
+        "observed": "올리브영과 K2가 정문 쪽에 있고 ABC마트·노스페이스가 후문 쪽에 있다. 중앙부에는 아웃도어, 반대 열에는 명랑안경·레드페이스·웨스트우드가 있다."
+      },
+      {
+        "hall": 1,
+        "floor": "B1",
+        "map": "https://www.elandretail.com/upload/20260810172519901_0.jpg",
+        "observed": "오근내닭갈비, 평양옥, 봉혜자부대찌개, 두끼, 한성돈까스, 솥내음과 퍼부어, 옥된장, 피자몰, 리미니 가든. 2관 연결로는 옥된장 쪽 끝."
+      },
+      {
+        "hall": 2,
+        "floor": "5F",
+        "map": "https://www.elandretail.com/upload/20261111151159_0.jpg",
+        "observed": "골프와 남성 패션. 볼빅, 루이까스텔, 파크랜드, 아디다스골프, AK 골프, 로가디스, 닥스와 마에스트로."
+      },
+      {
+        "hall": 2,
+        "floor": "4F",
+        "map": "https://www.elandretail.com/upload/20260826114444422_0.jpg",
+        "observed": "스포츠와 캐주얼. 뉴발란스, 스케쳐스, 게스진, 아디다스, NBA, 지오다노."
+      },
+      {
+        "hall": 2,
+        "floor": "3F",
+        "map": "https://www.elandretail.com/upload/20260529132506120_0.jpg",
+        "observed": "여성 전문관. 요하넥스, 모조에스핀, 미샤, 보티첼리, 오브제와 앤클라인."
+      },
+      {
+        "hall": 2,
+        "floor": "2F",
+        "map": "https://www.elandretail.com/upload/20260826114444041_0.jpg",
+        "observed": "영캐주얼과 컨템포러리. 잇미샤, JJ지고트, 베네통, 보브, 시슬리와 톰보이."
+      },
+      {
+        "hall": 2,
+        "floor": "1F",
+        "map": "https://www.elandretail.com/upload/20261111151035_4.jpg",
+        "observed": "정문 쪽 프랑제리, 닥스와 NC럭스, 제화·잡화 매장, 헤지스 종합관, 후문 쪽 폴바셋. 명품 편집숍과 행사 구획도 보인다."
+      },
+      {
+        "hall": 2,
+        "floor": "B1",
+        "map": "https://www.elandretail.com/upload/20261111151036_5.jpg",
+        "observed": "킴스클럽과 델리, 고객 서비스와 포장 공간, 카트 무빙워크 한 쌍. 1관 식당가로 통한다."
+      },
+      {
+        "hall": 3,
+        "floor": "1F",
+        "map": "https://www.elandretail.com/upload/20251024151056462_0.jpg",
+        "observed": "카페 마마스·핏제리아오·차이797과 밀도·스타벅스·버거킹이 두 열에 있다. 백미당과 약국, 안경점, 휴대전화 매장, 자동문과 승강기도 확인했다."
+      }
+    ],
+    "site": "OSM 413372929·413372930·443718139와 주차동 413372931의 꼭짓점, 잠원로 방향, 기존 층간 높이와 승강기, 20개 자동 이동 열을 유지했다. 안내도에는 방위와 축척이 없어 정문 쪽과 후문 쪽의 상대 관계를 적용했다. 일부 매장을 골라 게임 내 보행 공간에 배치했다.",
+    "street": [
+      {
+        "refs": [
+          "https://www.sisajournal.com/news/articleView.html?idxno=210350",
+          "https://ameblo.jp/41264755/entry-12889620161.html",
+          "https://ameblo.jp/cozyseoul/entry-12882595501.html"
+        ],
+        "observed": "1관은 아치 두 곳의 회색 판, 검은 천 차양 위 별과 백금색 글씨, 가장자리 조명, 석재 기단·세로 홈과 돌출 쐐기돌, 올리브영 출입문을 확인했다. 오래된 사진의 SPAO 글씨는 현행 안내도와 달라 입면에 넣지 않았다."
+      },
+      {
+        "refs": [
+          "https://www.she.com/fashion/%E9%9F%93%E5%9C%8Boutlet-%E9%A6%96%E7%88%BE-%E6%A8%82%E5%A4%A9-%E9%80%80%E7%A8%85",
+          "https://www.ktourmap.com/spotDetails.jsp?contentId=2901609",
+          "https://www.baristapaulbassett.co.kr/store/StoreView.pb?shopSeq=2000084001"
+        ],
+        "observed": "1관 짧은 끝의 흰 석재와 짙은 줄무늬, 유리 승강기와 우리은행 안내, 2관 닥스의 차양·회색 아치·카페 좌석과 폴바셋 외부 접이문, 블록 줄눈과 천 차양의 비례를 비교했다."
+      },
+      {
+        "refs": [
+          "https://english.visitkorea.or.kr/svc/contents/contentsView.do?vcontsId=147907"
+        ],
+        "observed": "3관 북쪽 주차탑의 P와 청록색 두 창, 관 번호가 있는 판과 짙은 차양, 바로 옆 버거킹의 파란색 차양, 주차 난간 아래 연속 슬릿을 참고했다. 과거 도로 자료에는 붉은 차양도 보인다."
+      }
+    ],
+    "ground": {
+      "sources": [
+        "https://www.seoul.co.kr/news/seoulPrintNew.php?id=20051104232001",
+        "https://www.titamax.com/en/blog/our-projects-1/nc-outlet-luxury-gallery-57",
+        "https://www.energydaily.co.kr/news/articleView.html?idxno=120619",
+        "https://www.diningcode.com/profile.php?rid=z7XdsLpgesyG",
+        "https://www.diningcode.com/profile.php?rid=BB7hSeWnIrok",
+        "https://www.diningcode.com/profile.php?rid=5vn06MY0xEOI"
+      ],
+      "observed": "과거 강남점 가방 진열과 다른 NC 럭셔리갤러리의 세로 목재 마감·유리 진열장을 같은 업종 참고로 활용했다. 3관 차이797 앞의 검은 기하학 띠, 녹색 벽체와 메뉴 거치대, 식당가의 노출 천장과 궤도 조명을 비교했다.",
+      "fit": "1관 올리브영은 후문 쪽에서 정문 쪽으로 판매대와 상품 동작·정밀 제품을 함께 옮겼다. 반대편은 ABC마트 신발과 부츠 진열로 채웠다. 우리은행 창구는 2층으로 유지하고 1층에는 진입 안내를 두었다. 2관 1층은 기존 상품 모델·상점 호출과 은행 위치를 유지했다. 3관 뒤 열의 버거킹·핏제리아오·생활 편의시설은 기존 구매 좌표와 계단을 피했다.",
+      "limits": "도면과 과거 촬영의 시점 차이가 있다. 긴 거리에서의 브랜드 표시는 기존 사진을 따른 구간이 있으며 여러 출입문이 한 매장으로 연결되기도 한다. 주차장 층수, 서비스 면의 창·루버, 외벽의 광고·층 안내, 외부 벽선 안쪽의 매대 수와 브랜드별 상품·조명은 게임용 재구성이다."
+    },
+    "basement": {
+      "sources": [
+        "https://ameblo.jp/sylphy97delightful/entry-12793632852.html",
+        "https://www.newsspace.kr/news/article.html?no=3181",
+        "https://www.diningcode.com/profile.php?rid=SpZnV39l8gbB"
+      ],
+      "observed": "1관 식당가 사진에서 검은 마름모 돌출 간판과 작은 꽃무늬 타일, 사선으로 놓인 포장재, 천장의 냉난방기와 레일, 창가의 높은 의자를 확인했다. 강남점 델리 개장 당시 취재 사진의 밝은 품목 글씨와 짙은 진열대, 금속 조리 시설을 참고했다. 카페 사진에서는 나무 천장과 샌드위치 쇼케이스를 참고했다.",
+      "fit": "1관 식당가에 매장별 주문대와 진열 식기, 대표 메뉴 표기, 벽과 바닥 마감을 추가했다. 2관 델리의 기존 정밀 상품과 판매대를 유지했다. 스타벅스 구매 지점은 1관 식당가에서 2관 지하 카페로 옮기고 같은 자리에 두끼를 배치했다. 3관 1층의 별도 스타벅스도 남겼다. 연결 통로는 두 관의 서로 다른 축과 출발 지점을 그대로 잇고 천장재가 상부 승강 공간을 막지 않게 했다.",
+      "limits": "옛 사진의 입점 순서는 따르지 않았다. 판매대와 의자 수, 통로 폭, 마감 치수, 간이 메뉴의 배치는 기존 지하 평면과 보행 간격에 맞춘 추정이다."
+    },
+    "upper": {
+      "sources": [
+        "https://tencl.co.kr/main/?mc_code=1012",
+        "https://www.megaeconomy.co.kr/news/newsview.php?ncode=1065587662970617",
+        "https://www.hinews.co.kr/view.php?ud=2026093010034140259284fa285d_48",
+        "https://www.viva100.com/article/201511264507082",
+        "https://www.mk.co.kr/news/business/10715935",
+        "https://chinese.visitkorea.or.kr/svc/contents/contentsView.do?vcontsId=76946"
+      ],
+      "comparisons": [
+        "https://tencl.co.kr/modules/board/bd_view.html?al=asc&id=notice&mc_code=1312&no=42&or=bd_order&p=3",
+        "https://tencl.co.kr/modules/board/bd_view.html?id=caliclub&mc_code=1210&no=28",
+        "https://blog.naver.com/ivoryegg/223083085531",
+        "https://www.mk.co.kr/news/business/10722000",
+        "https://ameblo.jp/800149jyjcy/entry-12851318655.html"
+      ],
+      "observed": "층별 안내도로 1관 2층의 우리은행, 3층의 캘리클럽, 4층 모던하우스의 상품 구획, 5층 문화센터와 식당을 구분했다. 강남점 과거 매장 사진에서는 모던하우스의 밝은 침구와 목재 가구, 어두운 천장, 흰 옷장과 청바지 진열을 참고했다. 캘리클럽의 푸른색과 분홍색 조명을 쓴 접수대, 공 던지기와 그물은 같은 브랜드 시설의 예시다.",
+      "fit": "1관의 은행 대기석과 번호 안내, 아동용 놀이 시설, 침구·주방·수납 코너, 문화시설과 식당 입구가 각각 다른 형식이다. 2관 2층부터 5층까지는 기존 의류·가방 상품을 유지하고 층별 안내에 맞춰 행거, 모자, 가방, 진열 벽과 판매대를 배치했다. 모든 층에서 계단과 승강기, 중앙 통로는 계속 연결된다.",
+      "limits": "브랜드와 층 확인에는 운영사 자료를 우선했다. 매장 크기와 집기 위치, 개별 놀이기구, 조명 색상은 추정이다. 비교 사진 중 일부는 다른 지점의 예시이며 현재 강남점의 실측 자료가 아니다."
+    },
+    "parking": {
+      "sources": [
+        "https://data.si.re.kr/photo/04O00104db8000",
+        "https://data.si.re.kr/sites/default/files/photos/04O00103da7000.jpg",
+        "https://english.visitkorea.or.kr/svc/contents/contentsView.do?vcontsId=147907"
+      ],
+      "observed": "서울연구원 과거 항공사진의 녹색 옥상 주차면과 주차동의 수평 개구부, 모서리 주차 안내를 참고했다. 낮은 3관의 상업시설과 아치에는 더 최근 관광공사 자료를 우선했다.",
+      "fit": "주차동 4개 층과 3관 옥상에 차선·주차면·바퀴 받침과 주차 차량, 입구 안내와 요금소, 계단실과 승강기 앞 통행 공간을 구분했다. 종전 진입 폭 8m와 주차동 층 높이는 유지했다.",
+      "limits": "주차동 층수와 높이, 옥상 차량과 빈 면의 수, 요금소와 차선 위치는 모델링을 위한 가정이다. 과거 항공사진과 현재의 시설이 같은지는 확인되지 않았다. 자동차로 오르내리는 경사로를 실측해서 연결한 구조는 아니다."
+    },
+    "restaurant_detail": "애슐리퀸즈 기존 샐러드바와 겹치던 임시 좌석을 덜어내고 애슐리퀸즈·유천냉면·옥소반의 기존 정밀 모델 양쪽을 좌석과 서빙 구역으로 이어 주었다. 측면 좌석 수, 빈자리, 좌석 간격과 벽 장식은 게임용 추정이다. 세 매장의 안내 및 구매 지점은 유지했다.",
+    "tests_1225": {
+      "gallery": "shots/newcore/compare-1225.json",
+      "evidence": "shots/newcore/remodel-1225/README.md",
+      "movement": "원래 플레이어 물리로 95개 경로의 간격 86,343건과 계단 60회, 승강기 축 18곳, 매장 64곳까지의 통행을 검사했다. 별도로 외부와 주차동 사이 변경된 문 경계에서 282회 보행, 진입점 5개 양방향 실제 화면 전환 10회를 확인했다.",
+      "retail": "게임 안에서 E 키로 구매 창 64개를 열어 상호·상품을 확인했다. 결제나 실구매는 하지 않았다.",
+      "limitations": "한 대의 맥에서 음소거한 Chrome의 테스트다. 장식과 이용객을 늘리면서 렌더 정점과 드로 호출은 늘었다. 실제 휴대전화 성능과 현장의 실제 영업 상태는 이 검사로 확인할 수 없다."
+    }
+  },
   "kims_apple_counter_20261213": {
     "place": "뉴코아아울렛 강남점 2관 B1 킴스클럽",
     "operator": "https://www.eland.co.kr/mgzn/viewMgzn?categoryIdx=2&mgznIdx=1525",
@@ -42,7 +216,13 @@
   "ashley_dessert": {
     "checked": "2026-11-26",
     "place": "1관 5층 애슐리퀸즈 뉴코아 강남점",
-    "sources": ["https://map.naver.com/p/entry/place/1920897502", "https://pcmap.place.naver.com/restaurant/1920897502/photo", "https://www.elandretail.com/store05.do?branchID=00110001&lang=000600KO", "https://krcaus.tistory.com/m/210", "https://veritas-lux-mea-72421.tistory.com/481"],
+    "sources": [
+      "https://map.naver.com/p/entry/place/1920897502",
+      "https://pcmap.place.naver.com/restaurant/1920897502/photo",
+      "https://www.elandretail.com/store05.do?branchID=00110001&lang=000600KO",
+      "https://krcaus.tistory.com/m/210",
+      "https://veritas-lux-mea-72421.tistory.com/481"
+    ],
     "observed": "11월 10일 초콜릿 분수 클립, 11월 22일 매장 전경과 황동 레일, 11월 26일 스테이크 접시. 지난 방문 사진에서 이중 와플 프레스, 12칸 토핑 접시, 벽의 구움틀을 대조했다.",
     "estimated": "게임 내 카운터·테이블·바닥 타일 간격, 높이와 세부 배치는 공간에 맞춘 근사값이다."
   },
@@ -101,7 +281,7 @@
   },
   "id": "newcore",
   "name": "뉴코아아울렛 강남점",
-  "updated": "2026-11-25",
+  "updated": "2026-12-25",
   "upper_floor_review": {
     "checked": "2026-11-25",
     "floor_guides": [
