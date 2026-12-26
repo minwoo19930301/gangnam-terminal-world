@@ -1862,6 +1862,9 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
       detailObjects = null;
     }
   }
+  // Built detail is hidden DETAIL_AWAY metres beyond the build range and shown again DETAIL_BACK metres beyond it.
+  const DETAIL_AWAY = 30, DETAIL_BACK = 14;
+  let detailReach = 45;
   function updateDetailLayers(x, y, z) {
     for (const d of details) {
       if (!d.renderables?.length) continue;
@@ -1873,6 +1876,16 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
         if (y > d.y1 + 10) hidden = phys.ceilingAbove(x, z, d.y1 + .1, y) < Infinity;
         else if (y < d.y0 - 10) hidden = phys.ceilingAbove(x, z, y, d.y0 - .1) < Infinity;
       }
+      // Detail the walk has left behind stays built, so a return shows it at once, but it is not drawn: beyond the
+      // range it is built at (with a margin, so a step back and forth does not flicker), or on another storey with
+      // one slab across every sightline to it (phys.slabHidesBox, which errs toward "seen"). Without this every
+      // room of a visited floor kept its draw calls for the rest of the visit.
+      if (!hidden) {
+        const range = Math.max(detailReach, d.silhouetteDistance || 0) + (d.away ? DETAIL_BACK : DETAIL_AWAY);
+        d.away = dx*dx + dz*dz > range*range;
+        hidden = d.away || (!!d.poly && (y < d.y0 - .25 || y > d.y1 + .25) && !!phys.slabHidesBox?.(x, y, z, d.bb[0], d.bb[1], d.bb[2], d.bb[3], d.y0, d.y1));
+        d.left = hidden;
+      } else d.left = false;
       if (!!d.hidden === hidden) continue;
       d.hidden = hidden;
       for (const o of d.renderables) {
@@ -1910,6 +1923,7 @@ float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 *
   // geometry range alone. Interactive callers also supply their actual camera.
   function ensureDetail(x, y, z, reach = 45, budgetMs = Infinity, camera = null) {
     const t0 = performance.now();
+    detailReach = reach;
     const viewChanged = !camera || !lastView || lastView.count !== details.length ||
       lastView.reach !== reach || Math.hypot(x-lastView.x,z-lastView.z) > 1.25 ||
       Math.abs(y-lastView.y) > .35 || camera.quaternion.angleTo(lastView.direction) > .065 ||

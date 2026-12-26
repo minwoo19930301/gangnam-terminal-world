@@ -25,7 +25,7 @@ try{
   await ready();
   if (await page.locator('#start').isVisible()) await page.locator('#start').click();
   await pick('신의주 순대');
-  await page.waitForFunction(()=>window.__world?.ready && __world.area==='out:banpo',null,{timeout:100000});
+  await page.waitForFunction(()=>window.__world?.ready && __world.area==='out:banpo_west',null,{timeout:100000});
   await page.waitForTimeout(450);
   const street=await state();
   console.log('remote pin',JSON.stringify(street));

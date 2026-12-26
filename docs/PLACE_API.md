@@ -67,7 +67,11 @@ Collision model: player capsule r=0.32, height 1.75, step-up 0.5 m. Walls block 
 storefront or a short stretch of corridor. Give each group a tight footprint and height range. The first view prepares
 nearby objects within 24 m. As the camera turns or moves, the runtime streams groups in view out to 48 m, prioritizing
 the player's floor and the closest groups. Furniture within 8 m on the same floor loads in every direction for collision.
-Openings in ceilings allow visible details on adjacent floors to load. Built groups are reused on return visits. A purely visual exterior group may set
+Openings in ceilings allow visible details on adjacent floors to load. Built groups are reused on return visits, but a
+built group is not drawn 30 m beyond the range it streams at (back in view 14 m beyond it), nor while one whole floor slab
+lies across every sightline to its footprint and height range: a slab cut into pieces, one with an opening in the way or
+one the group reaches past hides nothing (`phys.slabHidesBox`, `tests/detail-retire.mjs`). So the tight footprint and the
+height range decide what is drawn after the visit too, and a floor registered as one outline hides more than a patchwork. A purely visual exterior group may set
 `visualOnly: true, silhouetteDistance: metres` to draw a lightweight distant shape in view while its close model streams separately.
 A fixture at a shared interior doorway can set `sharedWith` to the adjoining place ID. Both pages then use the usual distance and sightline checks.
 Screenshot mode and tests can request groups without a view filter.
@@ -122,7 +126,7 @@ reflections (department-store marble floors, hotel lobbies, subway granite, glaz
 fabric, plaster. Not for glass/transparent textures. Each gloss level is its own material, so stick to a few levels (0.3/0.5/0.7).
 
 ## Area loading (js/areas.js)
-A page load builds one AREA, not the whole world: an outdoor district (고속터미널 일대 / 잠원·뉴코아 / 반포한강공원) or one
+A page load builds one AREA, not the whole world: an outdoor district (고속터미널 일대 / 잠원·뉴코아 / 반포한강공원 / 반포동 서쪽; their boxes never overlap) or one
 building's interior (고투몰+고속터미널역 are one area). Walking into a building, out of it, or across a district edge reloads
 the page at the new address with a loading screen. Inside the area everything is built as before; around it:
 - a building page builds that building only; modules it connects to underground are built for walking, but only the first
