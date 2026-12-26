@@ -23,7 +23,7 @@ K._.setCurrent('city');
 const claimedRoads = new Set(Object.values(metadata).flatMap(a => a.claimRoads));
 const roads = buildCity(K,osm,{claimedBuildings:new Set(),claimedRoads,claimedAreas:new Set()});
 const camera = new THREE.PerspectiveCamera(72,16/9,.08,4000);
-const eye = {core:[29,-116.5],jamwon:[302,-520],banpo:[-628,-200]};
+const eye = {core:[29,-116.5],jamwon:[302,-520],banpo:[-600,-640],banpo_west:[-628,-200]};
 for (const district of DISTRICTS) {
   const [x,z] = eye[district.id];
   const start = K.scene.children.length;

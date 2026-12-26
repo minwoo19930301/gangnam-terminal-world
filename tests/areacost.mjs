@@ -13,7 +13,7 @@ const { planArea } = await import('../js/areas.js');
 const osm = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/osm.json'), 'utf8'));
 const META = JSON.parse(fs.readFileSync(path.join(ROOT, 'js/places/_meta.json'), 'utf8'));
 const tris = sc => sc.children.reduce((a, o) => a + ((o.isMesh || o.isInstancedMesh) ? (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1) : 0), 0);
-const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['all', 'out:core', 'out:jamwon', 'out:banpo', 'in:shinsegae', 'in:gotomall+station', 'in:gyeongbu', 'in:newcore'];
+const ids = process.argv.slice(2).length ? process.argv.slice(2) : ['all', 'out:core', 'out:jamwon', 'out:banpo', 'out:banpo_west', 'in:shinsegae', 'in:gotomall+station', 'in:gyeongbu', 'in:newcore'];
 const rows = [];
 for (const id of ids) {
   const A = planArea(id, META, JUNCTIONS);

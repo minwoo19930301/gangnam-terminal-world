@@ -63,6 +63,22 @@ const EMPTY = [];
 
 export function createPhysics() {
   const walls = new Grid(8), surfs = new Grid(8), holes = new Grid(16), zones = new Grid(16), ceilings = new Grid(8);
+  const slabsSeen = new Set();
+  // does any edge of the outline pass through the inside of the rectangle? (Liang-Barsky, touching the border is not through)
+  function outlineCrossesRect(poly, x0, z0, x1, z1) {
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const ax = poly[j][0], az = poly[j][1], dx = poly[i][0] - ax, dz = poly[i][1] - az;
+      let t0 = 0, t1 = 1, out = false;
+      for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dz, az - z0], [dz, z1 - az]]) {
+        if (Math.abs(p) < 1e-12) { if (q <= 1e-9) { out = true; break; } continue; }
+        const r = q / p;
+        if (p < 0) { if (r > t0) t0 = r; } else if (r < t1) t1 = r;
+        if (t0 >= t1 - 1e-9) { out = true; break; }
+      }
+      if (!out) return true;
+    }
+    return false;
+  }
   const stats = { walls: 0, surfaces: 0, holes: 0, zones: 0 };
   let hasPitchedCeilings = false;
   let heightOffset = null;
@@ -193,6 +209,41 @@ export function createPhysics() {
         lo = y;
       }
       return lo;
+    },
+    // True only when one flat slab lies between the eye and the box x0..x1, z0..z1, y0..y1 and crosses every sightline
+    // to it: the box's shadow on the slab's plane, taken as a rectangle, is inside the slab's outline and clear of its
+    // openings. A slab cut into several pieces, a sloped one or one that follows the terrain never hides anything
+    // here, and neither does a floor with a void anywhere in the shadow: the answer errs toward "seen".
+    // A box seen from above ends at a slab in its top metre: nothing of a room shows above its own ceiling. The slab
+    // has to be in the box's upper half too, or the floor under a plate on a table would count as the plate's ceiling.
+    slabHidesBox(ex, ey, ez, x0, z0, x1, z1, y0, y1) {
+      const below = ey < y0;
+      if (!below && ey <= y1) return false;
+      const cx = (x0+x1)/2, cz = (z0+z1)/2;
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(cx-ex), Math.abs(cz-ez)) / ceilings.cell));
+      slabsSeen.clear();
+      for (let i = 0; i <= steps; i++) {
+        for (const c of ceilings.at(ex + (cx-ex)*i/steps, ez + (cz-ez)*i/steps)) {
+          if (slabsSeen.has(c)) continue;
+          slabsSeen.add(c);
+          if (c.slope || c.heightOffset) continue;
+          const p = c.y;
+          if (below ? (p <= ey + .1 || p > y0 + .05) : (p >= ey - .1 || p < y1 - Math.min(1, (y1-y0)/2))) continue;
+          const near = below ? Math.max(y0, p) : Math.min(y1, p), far = below ? Math.max(y1, near) : Math.min(y0, near);
+          let rx0 = Infinity, rz0 = Infinity, rx1 = -Infinity, rz1 = -Infinity;
+          for (const edge of [near, far]) {
+            const t = (p-ey)/(edge-ey);
+            const ax = ex + (x0-ex)*t, bx = ex + (x1-ex)*t, az = ez + (z0-ez)*t, bz = ez + (z1-ez)*t;
+            rx0 = Math.min(rx0, ax, bx); rx1 = Math.max(rx1, ax, bx); rz0 = Math.min(rz0, az, bz); rz1 = Math.max(rz1, az, bz);
+          }
+          if (rx0 < c.bb[0] || rx1 > c.bb[2] || rz0 < c.bb[1] || rz1 > c.bb[3]) continue;
+          if (!pointInPoly(rx0, rz0, c.poly) || !pointInPoly(rx1, rz0, c.poly) || !pointInPoly(rx1, rz1, c.poly) || !pointInPoly(rx0, rz1, c.poly)) continue;
+          if (outlineCrossesRect(c.poly, rx0, rz0, rx1, rz1)) continue;
+          if (c.holes?.some(h => { const b = polyBBox(h); return b[0] < rx1 && b[2] > rx0 && b[1] < rz1 && b[3] > rz0; })) continue;
+          return true;
+        }
+      }
+      return false;
     },
     // Intersect the sightline with the ceiling plane, including its atrium
     // openings. Skipping a boundary cell only makes the visibility test conservative.

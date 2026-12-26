@@ -89,10 +89,10 @@ console.log('approaching the edge', JSON.stringify(before.car));
 // on through the reload, still steered
 await driveIntoReload(ROUTE);
 const reloadAt = Date.now();
-await page.waitForFunction(() => window.__world?.area === 'out:banpo' && window.__world?.ready, null, { timeout: 300000 });
+await page.waitForFunction(() => window.__world?.area === 'out:banpo_west' && window.__world?.ready, null, { timeout: 300000 });
 console.log(`reloaded into 반포 in ${((Date.now() - reloadAt) / 1000).toFixed(1)} s`);
 s = await S();
-assert.equal(s.area, 'out:banpo');
+assert.equal(s.area, 'out:banpo_west');
 await page.waitForFunction(() => window.__world.character.view === 3, null, { timeout: 120000 }).catch(() => { });
 const kept = await page.evaluate(() => ({ weather: window.__world.weather.state.name, view: window.__world.character.view }));
 assert.deepEqual(kept, { weather: 'rain', view: 3 }, 'weather and view kept through the reload');

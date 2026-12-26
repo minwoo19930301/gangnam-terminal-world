@@ -13,8 +13,12 @@ export const CLUSTERS = [['gotomall', 'station'], ['famille', 'centralcity']];
 export const DISTRICTS = [
   { id: 'core', name: '고속터미널 일대', box: [-430, -330, 1000, 700] },
   { id: 'jamwon', name: '잠원 · 뉴코아 · 반원상가 · 잠원한강공원', box: [-60, -2900, 1600, -330] },
-  { id: 'banpo', name: '반포한강공원 · 세빛섬 · 서래', box: [-1950, -2900, -60, 700] },
+  { id: 'banpo', name: '반포한강공원 · 세빛섬 · 서래섬', box: [-1950, -2900, -60, -330] },
+  { id: 'banpo_west', name: '반포동 서쪽 · 반포천', box: [-1950, -330, -430, 700] },
 ];
+// The boxes do not overlap. A page builds every building within 60 m of its box at full exterior detail and draws it
+// from anywhere in the district, so a box that reaches over another district's buildings (the river park's once
+// covered the whole terminal block) makes that page carry them all: tests/outdoor-districts.mjs checks it.
 const CITY_MARGIN = 220;   // generic city ground clutter (roads, markings, trees) kept this far beyond the area
 const EXT_MARGIN = 200;    // other buildings' exteriors kept this far beyond an interior area
 const UNDER = -1.5;        // below this a primitive is underground
