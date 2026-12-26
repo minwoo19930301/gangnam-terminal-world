@@ -22,7 +22,7 @@ function coveredShare(zone, physics) {
   return inside ? covered/inside : 0;
 }
 
-function roomLightVolume(THREE, zones, physics, maxSize, budget, groundHoles = []) {
+function roomLightVolume(THREE, zones, physics, maxSize, budget, groundHoles = [], fixtures = []) {
   // An exit stair climbs to the street through a narrow opening in the ground.
   // Its light follows it up, past the last step. A wide opening is a sunken
   // yard under the sky and keeps the rule for passages below.
@@ -110,11 +110,29 @@ function roomLightVolume(THREE, zones, physics, maxSize, budget, groundHoles = [
       }
     }
   }
+  // Second channel: light arriving from the real luminaires, inverse square with a soft source, summed per cell.
+  const lit = new Float32Array(w*d*h), REACH = 9;
+  for (const [fx, fy, fz, power, size] of fixtures) {
+    const i0 = Math.max(0, Math.ceil((fx-REACH-x0)/step)), i1 = Math.min(w-1, Math.floor((fx+REACH-x0)/step));
+    const j0 = Math.max(0, Math.ceil((fz-REACH-z0)/step)), j1 = Math.min(d-1, Math.floor((fz+REACH-z0)/step));
+    const k0 = Math.max(0, Math.ceil((fy-7-y0)/dy)), k1 = Math.min(h-1, Math.floor((fy+.5*dy-y0)/dy));
+    for (let k=k0;k<=k1;k++) for (let j=j0;j<=j1;j++) for (let i=i0;i<=i1;i++) {
+      const at = (k*d+j)*w+i; if (!data[at]) continue;
+      const dx = x0+i*step-fx, dz = z0+j*step-fz, up = Math.max(.4, fy-(y0+k*dy)), d2 = dx*dx+dz*dz+up*up;
+      lit[at] += Math.max(power, .12) * (up/Math.sqrt(d2)+.35) / (d2 + size*size + 1);
+    }
+  }
+  // Exposure: the median lit cell of this page reads as 1, so a dim bar and a bright mall keep their ratio inside a page.
+  const some = []; for (let i=0;i<lit.length;i+=7) if (data[i] && lit[i]>1e-3) some.push(lit[i]); some.sort((a,b)=>a-b);
+  const middle = some.length ? some[some.length>>1] : 1, lampData = new Uint8Array(data.length);
+  for (let i=0;i<data.length;i++) { const v = lit[i]/middle; lampData[i]=data[i] ? Math.round(255*Math.min(1, .5*Math.max(.28, v/(.35+.65*v)))) : 128; }
   const texture = new THREE.Data3DTexture(data,w,d,h);
   texture.format = THREE.RedFormat;
+  const lamps = new THREE.Data3DTexture(lampData,w,d,h);
+  lamps.format = THREE.RedFormat; lamps.minFilter = lamps.magFilter = THREE.LinearFilter; lamps.needsUpdate = true;
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
-  return {texture, origin:new THREE.Vector3(x0-step/2, z0-step/2, y0-dy/2),
+  return {texture, lamps, origin:new THREE.Vector3(x0-step/2, z0-step/2, y0-dy/2),
     inverseSize:new THREE.Vector3(1/(w*step),1/(d*step),1/(h*dy))};
 }
 
@@ -243,7 +261,9 @@ function streetLightTiles(THREE, lamps, physics) {
 }
 
 const declarations = `
+#define ROOM_LIGHT
 uniform highp sampler3D roomLightMap;
+uniform lowp sampler3D roomLampMap;
 uniform vec3 roomOrigin, roomInverseSize;
 uniform highp sampler2D streetLightMap, streetIndexMap, streetExtraMap;
 uniform vec2 streetOrigin;
@@ -252,6 +272,16 @@ float roomAt(vec3 worldPos) {
   vec3 uv=(worldPos.xzy-roomOrigin)*roomInverseSize;
   if(any(lessThan(uv,vec3(0.0)))||any(greaterThan(uv,vec3(1.0))))return 0.0;
   return texture(roomLightMap,uv).r;
+}
+// Room light, the same by day and by night: fixtures overhead (their share is shadowed), light thrown back by the room.
+vec2 roomCell(vec3 worldPos) {
+  vec3 uv=(worldPos.xzy-roomOrigin)*roomInverseSize;
+  if(any(lessThan(uv,vec3(0.0)))||any(greaterThan(uv,vec3(1.0))))return vec2(0.0,1.0);
+  float r=texture(roomLightMap,uv).r; return vec2(r, r>0.0 ? texture(roomLampMap,uv).r*2.0 : 1.0);
+}
+vec3 roomIrradiance(vec2 cell, vec3 n, float overhead) {
+  float up=max(n.y,0.0), side=1.0-abs(n.y);
+  return cell.r*vec3(1.0,.955,.885)*(.27+.13*cell.g+cell.g*(.62*up*overhead+.22*side)+.36*max(-n.y,0.0));
 }
 vec3 electricDiffuse(vec3 worldPos, vec3 surfaceNormal, float room) {
   vec3 light=room*vec3(.90,.81,.71)*(.74+.19*surfaceNormal.y);
@@ -310,17 +340,17 @@ vec3 electricDiffuse(vec3 worldPos, vec3 surfaceNormal, float room) {
 // as the camera. This also works for moving vehicles and Blender instances.
 // budget: bytes for the room volume (one byte per cell).
 export function installElectricLighting(THREE, kit, physics, lamps, maxSize, budget = 24e6) {
-  const rooms=roomLightVolume(THREE,[...kit._.zonesList,...kit._.coveredWells],physics,maxSize,budget,kit._.groundHoles);
+  const rooms=roomLightVolume(THREE,[...kit._.zonesList,...kit._.coveredWells],physics,maxSize,budget,kit._.groundHoles,kit._.fixtures);
   const streets=streetLightTiles(THREE,lamps,physics);
   // Three clones ShaderLib uniforms for each material. Texture.copy() marks the
   // shared source dirty, reuploading these same lookup tables on the next draw.
   // The tables belong to this scene and are read-only after construction.
-  for (const texture of [rooms.texture, streets.texture, streets.indexTexture, streets.extraTexture]) texture.clone = () => texture;
+  for (const texture of [rooms.texture, rooms.lamps, streets.texture, streets.indexTexture, streets.extraTexture]) texture.clone = () => texture;
   for(const name of ['lambert','phong','standard','physical','toon']) {
     const lib=THREE.ShaderLib[name];
     if(!lib)continue;
     Object.assign(lib.uniforms,{
-      roomLightMap:{value:rooms.texture},roomOrigin:{value:rooms.origin},roomInverseSize:{value:rooms.inverseSize},
+      roomLightMap:{value:rooms.texture},roomLampMap:{value:rooms.lamps},roomOrigin:{value:rooms.origin},roomInverseSize:{value:rooms.inverseSize},
       streetLightMap:{value:streets.texture},streetOrigin:{value:streets.origin},
       streetIndexMap:{value:streets.indexTexture},streetExtraMap:{value:streets.extraTexture},streetExtraBox:{value:streets.extraBox},
     });
@@ -334,12 +364,21 @@ export function installElectricLighting(THREE, kit, physics, lamps, maxSize, bud
           float sunHeight=dot(directionalLights[0].direction,mat3(viewMatrix)[1]);
           interiorFill=max(afterDark,.5*(1.0-smoothstep(-.10,.32,sunHeight)));
         #endif
+        #ifdef ROOM_BY_LIGHTS
+          interiorFill=mix(interiorFill,afterDark,roomMode.x);   // with the room light on, it already joined the irradiance
+        #endif
         if(interiorFill>0.0) {
           vec3 worldPos=cameraPosition-(vViewPosition*mat3(viewMatrix));
           vec3 worldN=normal*mat3(viewMatrix);
           float room=roomAt(worldPos+.48*worldN);
           if(afterDark>0.0)
-            outgoingLight+=diffuseColor.rgb*electricDiffuse(worldPos,worldN,room)*afterDark;
+            {
+              #ifdef ROOM_BY_LIGHTS
+                outgoingLight+=diffuseColor.rgb*max(vec3(0.0),electricDiffuse(worldPos,worldN,room)-roomMode.x*room*vec3(.90,.81,.71)*(.74+.19*worldN.y))*afterDark;
+              #else
+                outgoingLight+=diffuseColor.rgb*electricDiffuse(worldPos,worldN,room)*afterDark;
+              #endif
+            }
           if(interiorFill>afterDark && room>0.0)
             outgoingLight+=diffuseColor.rgb*electricDiffuse(worldPos,worldN,1.0)*room*(interiorFill-afterDark);
           #ifdef HERO_FIGURE

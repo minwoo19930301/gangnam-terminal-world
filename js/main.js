@@ -40,6 +40,8 @@ import { createCitySound } from './sound/city-sound.js';
 import { MOVE_CODES, releaseKey, keyIs, keyHeld, keyLabel, movementLabel, helpHTML, startKeysText } from './keys.js';
 
 import { installRelief, relief } from './banpo_relief.js';
+import { reverseDepth } from './render/reverse-depth.js';
+import { installRender, createRender } from './render/index.js';
 import { jamwonRiverExtension } from './banpo_dem.js';
 import { cutSurface } from './ground.js';
 // ?debug prints build statistics and checks every shader program (a synchronous GPU round trip per program)
@@ -123,7 +125,9 @@ async function boot() {
   // Quality: ?q=low forces the light path (no MSAA, lower pixel-ratio ceiling); phones and small-memory devices
   // pick it automatically. The render resolution adapts further to the measured frame rate (see adaptResolution).
   const LOW = Q.get('q') === 'low' || (!Q.get('q') && ((navigator.deviceMemory && navigator.deviceMemory <= 4) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)));
-  const renderer = new THREE.WebGLRenderer({ antialias: !SHOT && !LOW, logarithmicDepthBuffer: true, preserveDrawingBuffer: SHOT, powerPreference: 'high-performance' });
+  // ?render=opus: sun shadows, ambient occlusion, tone curve and room light (js/render/). Off, the page draws as before.
+  const OPUS = Q.get('render') === 'opus', RZ = (OPUS || Q.has('rz')) && !!document.createElement('canvas').getContext('webgl2')?.getExtension('EXT_clip_control');
+  const renderer = new THREE.WebGLRenderer({ antialias: !SHOT && !LOW && !Q.has('noaa'), logarithmicDepthBuffer: !RZ, preserveDrawingBuffer: SHOT, powerPreference: 'high-performance' });
   const MAX_PR = SHOT ? 1 : Math.min(devicePixelRatio, LOW ? 1.25 : 2);
   let pixelRatio = MAX_PR;
   renderer.setPixelRatio(pixelRatio);
@@ -135,6 +139,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.08, 4000);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
+  const reversed = RZ ? reverseDepth(THREE, renderer, camera) : null;
   const phys = createPhysics();
   // The third-person model used to start downloading only after the entire
   // city had been built. Resolve the saved outfit before starting that same
@@ -324,6 +329,7 @@ async function boot() {
   const gl = renderer.getContext();
   // Phones and small-memory devices keep the room light volume at its former size.
   installElectricLighting(THREE,K,phys,streetLuminaires,gl.getParameter(gl.MAX_3D_TEXTURE_SIZE),LOW ? 10e6 : 24e6);
+  const sunU = installRender(THREE, daylight.uniforms, reversed);
   K._.cull(6, 1.6, -125, true);
   const streetShade = exteriorTerrain && roadsInfo ? createStreetShade(THREE, K._, osm.buildings, LOW, osm.roads, sun) : null;
   const reStand = reModels.length ? reModelStandIns({ THREE, K, osm, scene, models: reModels, terrain: exteriorTerrain }) : new Map();
@@ -840,6 +846,11 @@ async function boot() {
   camera.position.set(player.x, player.y + player.eye + relief(player.x, player.z), player.z);
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   K._.ensureDetail(player.x, player.y + player.eye, player.z, SHOT ? 45 : 24, Infinity, SHOT ? null : camera);
+  createRender({ THREE, renderer, scene, camera, kit: K._, daylight, U: sunU, shade: streetShade, reversed,
+    // height above the eye of the overhead light plane: just under the ceiling, 0 under the open sky
+    roof: () => { const zn = phys.zoneAt(player.x, player.y + .1, player.z); if (!zn?.place || zn.place === 'city' || OUTDOOR.has(zn.place)) return 0;
+      const top = phys.ceilingAbove(player.x, player.z, player.y + .5, player.y + 15) - player.y - player.eye; return Number.isFinite(top) ? Math.max(.3, Math.min(1.15, top - .2)) : 0; } });
+  if (OPUS) window.__lab.set({ shadow: 1, sun: 2.6, sky: .7, tone: 'neutral', ao: LOW ? 0 : 1, samples: LOW ? 0 : 4, room: 1, surf: 1 });
   const clock = new THREE.Clock(); let t = 0, frames = 0, fpsT0 = performance.now(), fps = 0;
   let signsGo = false;
   const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d');
@@ -1170,6 +1181,7 @@ async function boot() {
     // after the weather: the sky reads this frame's weatherCloudiness / weatherHaze, not last frame's
     daylight.sync();
     streetShade?.update(camera.position, daylight.state, scene.userData.weatherCloudiness);
+    if (streetShade?.real) { streetShade.sun.strength = 0; K._.ground.shade.uShadeArea.value.w = 0; }
     if (streetShade && shelter !== 'open') streetShade.sun.strength = 0;
     if (sound) {
       const W = weather.state;
@@ -1198,7 +1210,7 @@ async function boot() {
       pedestrians?.update(slowDt, player, camera, carBoxes.length || response.car ? pedCars() : null);
       weather.update(slowDt, { shelter, camera, height: renderer.domElement.height, reach: coverRing });
       K._.cull(player.x, player.y + player.eye, player.z, false, camera);
-      renderer.render(scene,camera);
+      renderer.render(scene, camera);
       requestAnimationFrame(frame);
       return;
     }
@@ -1325,7 +1337,7 @@ async function boot() {
       K._.cull(player.x,player.y+player.eye,player.z,true,camera);
       await prepareArrivalView(THREE,renderer,scene,camera);
     }
-    renderer.render(scene,camera);
+    renderer.render(scene, camera);
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
   await initialView;

@@ -189,9 +189,10 @@ export function createDaylight(THREE, scene, site, bounce, initialMode, onChange
     uniforms.horizon.value.lerp(overcast,cloud*.8);
     scene.fog.color.lerp(overcast,cloud*.8); scene.fog.near=(350-160*cloud)*(1-.75*haze); scene.fog.far=(2600-1350*cloud)*(1-.6*haze);
     ambient.intensity=.012+.238*clamp((altitude+10)/10);
-    hemi.intensity=mix(7)*(1-.16*cloud);
+    const rig=scene.userData.rig||{sun:1,sky:1,bounce:1};
+    hemi.intensity=mix(7)*(1-.16*cloud)*rig.sky;
     sun.position.fromArray(direction).multiplyScalar(700);
-    sun.intensity=mix(8)*(1-.8*cloud); bounce.value=mix(9);
+    sun.intensity=mix(8)*(1-.8*cloud)*rig.sun; bounce.value=mix(9)*rig.bounce;
     // Partial cumulus by default, thicker when the river view reports overcast.
     const drift=(instant/MINUTE)%4096;
     uniforms.cloud.value=clamp(.48+cloud*.45,0,.92);
@@ -208,7 +209,7 @@ export function createDaylight(THREE, scene, site, bounce, initialMode, onChange
   }
   const solarHandlers=[];
   sync();
-  return {sky,sync,get state(){return state;},
+  return {uniforms,sky,sync,get state(){return state;},
     onNight(fn){handlers.push(fn);fn(state.night);},
     onSolarAltitude(fn){solarHandlers.push(fn);fn(state.altitude);},
     setMode(next){if(!timeModes.includes(next))return; mode=next;cacheDate=undefined;sync(Date.now(),true);},
